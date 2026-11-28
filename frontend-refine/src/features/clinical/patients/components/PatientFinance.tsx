@@ -14,6 +14,7 @@ import {
   Plus,
   Wallet,
   type LucideIcon,
+  Printer,
 } from "lucide-react";
 import { Card, CardContent } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
@@ -381,6 +382,12 @@ export function PatientFinance({ contact }: { contact: Contact }) {
             </button>
           ))}
         </div>
+        <Button asChild size="sm" variant="outline" className="gap-1.5">
+          <a href={`/patients/${contact.id}/financeiro/imprimir`} target="_blank" rel="noreferrer">
+            <Printer className="h-4 w-4" />
+            Imprimir extrato
+          </a>
+        </Button>
         {can("finance:manage") && (
           <Button size="sm" className="gap-1.5" onClick={() => setDialogOpen(true)}>
             <Plus className="h-4 w-4" />

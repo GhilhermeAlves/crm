@@ -51,6 +51,12 @@ public class AssessmentController {
     private final ExamCopilotService copilot;
     private final ReportService reports;
     private com.becommerce.crm.clinical.trichology.application.service.LabDocumentService labDocuments;
+    private com.becommerce.crm.clinical.trichology.application.service.TreatmentPlanService plans;
+
+    @org.springframework.beans.factory.annotation.Autowired
+    public void setPlans(com.becommerce.crm.clinical.trichology.application.service.TreatmentPlanService plans) {
+        this.plans = plans;
+    }
 
     @org.springframework.beans.factory.annotation.Autowired
     public void setLabDocuments(com.becommerce.crm.clinical.trichology.application.service.LabDocumentService labDocuments) {
@@ -246,5 +252,26 @@ public class AssessmentController {
             @CurrentCompanyId(OWN_COMPANY) UUID companyId, @PathVariable UUID contactId, @PathVariable UUID id,
             @AuthenticationPrincipal CurrentUser user) {
         return labDocuments.opinion(companyId, contactId, id, user.userId());
+    }
+
+    // ------------------------------------------------------------ plano de tratamento (V166)
+
+    @PostMapping("/assessments/{id}/plan/suggestion")
+    @PreAuthorize("hasAuthority('trichology:write')")
+    public com.becommerce.crm.clinical.trichology.application.service.TreatmentPlanService.PlanSuggestion planSuggestion(
+            @CurrentCompanyId(OWN_COMPANY) UUID companyId, @PathVariable UUID contactId, @PathVariable UUID id,
+            @AuthenticationPrincipal CurrentUser user) {
+        return plans.suggest(companyId, contactId, id, user.userId());
+    }
+
+    @PostMapping("/assessments/{id}/plan")
+    @PreAuthorize("hasAuthority('trichology:write')")
+    public com.becommerce.crm.clinical.trichology.application.service.TreatmentPlanService.AppliedPlan applyPlan(
+            @CurrentCompanyId(OWN_COMPANY) UUID companyId, @PathVariable UUID contactId, @PathVariable UUID id,
+            @RequestBody com.becommerce.crm.clinical.trichology.application.service.TreatmentPlanService.ApplyPlanRequest
+                    request,
+            @AuthenticationPrincipal CurrentUser user) {
+        boolean finance = user.permissions() != null && user.permissions().contains("finance:manage");
+        return plans.apply(companyId, contactId, id, request, user.userId(), finance);
     }
 }
