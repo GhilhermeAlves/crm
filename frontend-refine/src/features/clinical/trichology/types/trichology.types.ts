@@ -317,4 +317,5 @@ export type LabExtraction = {
   results: ExtractedLab[];
   unmatched: { sourceLabel: string | null; value: string | null; unit: string | null }[];
   warning: string | null;
+  status: "PENDING" | "DONE" | "FAILED" | "NONE";
 };

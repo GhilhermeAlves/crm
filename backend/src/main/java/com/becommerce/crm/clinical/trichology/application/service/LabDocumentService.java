@@ -47,7 +47,15 @@ public class LabDocumentService {
     }
 
     public record LabExtraction(UUID documentId, LocalDate collectedOn, List<ExtractedLab> results,
-                                List<UnmatchedLab> unmatched, String warning) {
+                                List<UnmatchedLab> unmatched, String warning, String status) {
+        LabExtraction(UUID documentId, LocalDate collectedOn, List<ExtractedLab> results, List<UnmatchedLab> unmatched,
+                      String warning) {
+            this(documentId, collectedOn, results, unmatched, warning, "DONE");
+        }
+
+        LabExtraction withStatus(String s) {
+            return new LabExtraction(documentId, collectedOn, results, unmatched, warning, s);
+        }
     }
 
     public record LabOpinionView(String opinion, java.time.Instant generatedAt) {
@@ -61,6 +69,12 @@ public class LabDocumentService {
     private final TrichologyAccess access;
     private final AssessmentAnamnesisLinks links;
     private final ObjectMapper mapper;
+    private LabExtractionWorker worker;
+
+    @org.springframework.beans.factory.annotation.Autowired(required = false)
+    public void setWorker(@org.springframework.context.annotation.Lazy LabExtractionWorker worker) {
+        this.worker = worker;
+    }
 
     public LabDocumentService(AssessmentService core, CatalogRepository catalog, StorageUseCase storage,
                               ObjectProvider<AiMediaProvider> media, ObjectProvider<AiProvider> text,
@@ -92,7 +106,59 @@ public class LabDocumentService {
         UUID documentId = storage.uploadForContact(companyId, contactId,
                 fileName == null || fileName.isBlank() ? "exame-laboratorio" : fileName, type, data, userId).id();
         inTenant(companyId, () -> links.saveLabDocument(companyId, assessmentId, documentId));
+        String sex = String.valueOf(detail.quizAnswers() == null ? "" : detail.quizAnswers().getOrDefault("sex", ""));
+        if (worker == null) {
+            return read(companyId, documentId, type, data, sex);
+        }
+        // A IA pode passar do tempo do gateway: lê em segundo plano e a tela consulta o resultado.
+        inTenant(companyId, () -> links.saveLabExtraction(companyId, assessmentId, "PENDING", null));
+        worker.run(companyId, assessmentId, documentId, type, data, sex);
+        return new LabExtraction(documentId, null, List.of(), List.of(), null, "PENDING");
+    }
 
+    /** Resultado da última leitura (PENDING enquanto a IA lê). */
+    public LabExtraction extraction(UUID companyId, UUID contactId, UUID assessmentId) {
+        core.get(companyId, contactId, assessmentId);
+        TenantContext.setCompanyId(companyId);
+        try {
+            var stored = links.labExtraction(companyId, assessmentId);
+            if (stored == null || stored.status() == null) {
+                return new LabExtraction(null, null, List.of(), List.of(), null, "NONE");
+            }
+            if (stored.json() == null) {
+                return new LabExtraction(stored.documentId(), null, List.of(), List.of(), null, stored.status());
+            }
+            return mapper.readValue(stored.json(), LabExtraction.class).withStatus(stored.status());
+        } catch (Exception e) {
+            return new LabExtraction(null, null, List.of(), List.of(),
+                    "Não foi possível ler o documento. Lance os valores manualmente.", "FAILED");
+        } finally {
+            TenantContext.clear();
+        }
+    }
+
+    /** Chamado pelo worker assíncrono: lê com a IA e grava o resultado. */
+    void readAndStore(UUID companyId, UUID assessmentId, UUID documentId, String type, byte[] data, String sex) {
+        LabExtraction result;
+        try {
+            result = read(companyId, documentId, type, data, sex);
+        } catch (RuntimeException e) {
+            result = new LabExtraction(documentId, null, List.of(), List.of(),
+                    "Não foi possível ler o documento. Lance os valores manualmente.", "FAILED");
+        }
+        String status = result.results().isEmpty() && result.warning() != null
+                && result.warning().startsWith("Não foi possível") ? "FAILED" : "DONE";
+        String json;
+        try {
+            json = mapper.writeValueAsString(result.withStatus(status));
+        } catch (Exception e) {
+            json = null;
+        }
+        String saved = json;
+        inTenant(companyId, () -> links.saveLabExtraction(companyId, assessmentId, status, saved));
+    }
+
+    private LabExtraction read(UUID companyId, UUID documentId, String type, byte[] data, String sex) {
         AiMediaProvider ai = media.getIfAvailable();
         if (ai == null || !access.aiEnabled()) {
             return new LabExtraction(documentId, null, List.of(), List.of(),
@@ -108,8 +174,7 @@ public class LabDocumentService {
             return new LabExtraction(documentId, null, List.of(), List.of(),
                     "Não foi possível ler o documento. Lance os valores manualmente.");
         }
-        return parse(documentId, json, markers, String.valueOf(detail.quizAnswers() == null ? ""
-                : detail.quizAnswers().getOrDefault("sex", "")));
+        return parse(documentId, json, markers, sex);
     }
 
     static String systemPrompt(List<Marker> markers) {

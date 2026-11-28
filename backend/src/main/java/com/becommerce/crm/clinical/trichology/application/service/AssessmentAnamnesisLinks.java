@@ -108,6 +108,23 @@ public class AssessmentAnamnesisLinks implements AnamnesisCompletionListener {
                 documentId, companyId, assessmentId);
     }
 
+    public record StoredExtraction(String status, String json, UUID documentId) {
+    }
+
+    public StoredExtraction labExtraction(UUID companyId, UUID assessmentId) {
+        List<StoredExtraction> rows = jdbc.query("SELECT lab_extraction_status, lab_extraction::text AS j, "
+                + "lab_document_id FROM trichology_assessments WHERE company_id = ? AND id = ?",
+                (rs, n) -> new StoredExtraction(rs.getString("lab_extraction_status"), rs.getString("j"),
+                        rs.getObject("lab_document_id", UUID.class)), companyId, assessmentId);
+        return rows.isEmpty() ? null : rows.get(0);
+    }
+
+    public void saveLabExtraction(UUID companyId, UUID assessmentId, String status, String json) {
+        flush();
+        jdbc.update("UPDATE trichology_assessments SET lab_extraction_status = ?, lab_extraction = CAST(? AS jsonb) "
+                + "WHERE company_id = ? AND id = ?", status, json, companyId, assessmentId);
+    }
+
     public void saveLabOpinion(UUID companyId, UUID assessmentId, String opinion) {
         flush();
         jdbc.update("UPDATE trichology_assessments SET lab_opinion = ?, lab_opinion_at = now() "
