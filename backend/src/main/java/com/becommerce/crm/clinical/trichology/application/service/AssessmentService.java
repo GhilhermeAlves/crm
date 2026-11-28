@@ -410,7 +410,8 @@ public class AssessmentService {
                 visit.map(AssessmentAnamnesisLinks.VisitInfo::previousPublishedAt).orElse(null),
                 lab.map(AssessmentAnamnesisLinks.LabOpinion::text).orElse(null),
                 lab.map(AssessmentAnamnesisLinks.LabOpinion::at).orElse(null),
-                lab.map(AssessmentAnamnesisLinks.LabOpinion::documentId).orElse(null));
+                lab.map(AssessmentAnamnesisLinks.LabOpinion::documentId).orElse(null),
+                anamnesisLinks == null ? null : anamnesisLinks.treatmentBudgetOf(s.companyId(), s.id()));
     }
 
     ImageView view(UUID companyId, AssessmentImage i, CaptureProtocol protocol, BigDecimal minConfidence,

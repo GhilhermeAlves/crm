@@ -125,6 +125,14 @@ public class AssessmentAnamnesisLinks implements AnamnesisCompletionListener {
                 + "WHERE company_id = ? AND id = ?", status, json, companyId, assessmentId);
     }
 
+    /** Orçamento gerado pelo plano de tratamento do exame (V166). */
+    public UUID treatmentBudgetOf(UUID companyId, UUID assessmentId) {
+        List<UUID> ids = jdbc.queryForList("SELECT treatment_budget_id FROM trichology_assessments "
+                + "WHERE company_id = ? AND id = ? AND treatment_budget_id IS NOT NULL", UUID.class, companyId,
+                assessmentId);
+        return ids.isEmpty() ? null : ids.get(0);
+    }
+
     public void saveLabOpinion(UUID companyId, UUID assessmentId, String opinion) {
         flush();
         jdbc.update("UPDATE trichology_assessments SET lab_opinion = ?, lab_opinion_at = now() "

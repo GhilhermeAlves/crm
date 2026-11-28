@@ -110,7 +110,8 @@ public final class TrichologyDtos {
                                    Instant publishedAt, Instant cancelledAt, String cancelReason, Instant createdAt,
                                    Instant updatedAt, UUID anamnesisId, java.time.LocalDateTime anamnesisCompletedAt,
                                    UUID appointmentId, UUID previousAssessmentId, Instant previousPublishedAt,
-                                   String labOpinion, Instant labOpinionAt, UUID labDocumentId) {
+                                   String labOpinion, Instant labOpinionAt, UUID labDocumentId,
+                                   UUID treatmentBudgetId) {
     }
 
 
