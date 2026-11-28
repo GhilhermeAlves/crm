@@ -36,6 +36,8 @@ import java.util.UUID;
 @Service
 public class LabDocumentService {
 
+    private static final org.slf4j.Logger log = org.slf4j.LoggerFactory.getLogger(LabDocumentService.class);
+
     static final Set<String> ACCEPTED = Set.of("application/pdf", "image/jpeg", "image/png", "image/webp");
     static final long MAX_BYTES = 15L * 1024 * 1024;
 
@@ -171,10 +173,30 @@ public class LabDocumentService {
             json = ai.analyzeImageJson(data, type, systemPrompt(markers), userPrompt(), access.visionModel(), 2500)
                     .json();
         } catch (RuntimeException e) {
-            return new LabExtraction(documentId, null, List.of(), List.of(),
-                    "Não foi possível ler o documento. Lance os valores manualmente.");
+            log.warn("Leitura do exame (modo JSON) falhou: {} {}", e.getClass().getSimpleName(), e.getMessage());
+            try {
+                // Plano B: leitura de mídia comum (aceita PDF) e o JSON vem no texto.
+                json = extractJson(ai.describe(data, type, "exame.pdf",
+                        systemPrompt(markers) + "
+
+" + userPrompt()));
+            } catch (RuntimeException e2) {
+                log.warn("Leitura do exame (texto) falhou: {} {}", e2.getClass().getSimpleName(), e2.getMessage());
+                return new LabExtraction(documentId, null, List.of(), List.of(),
+                        "Não foi possível ler o documento. Lance os valores manualmente.");
+            }
         }
         return parse(documentId, json, markers, sex);
+    }
+
+    /** Recorta o primeiro objeto JSON de uma resposta em texto (com ou sem bloco de código). */
+    static String extractJson(String text) {
+        if (text == null) {
+            return "{}";
+        }
+        int start = text.indexOf('{');
+        int end = text.lastIndexOf('}');
+        return start >= 0 && end > start ? text.substring(start, end + 1) : "{}";
     }
 
     static String systemPrompt(List<Marker> markers) {

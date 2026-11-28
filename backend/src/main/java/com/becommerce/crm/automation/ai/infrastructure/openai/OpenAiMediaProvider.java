@@ -90,7 +90,7 @@ public class OpenAiMediaProvider implements AiMediaProvider {
                         "file_data", dataUrl));
         Map<String, Object> body = Map.of(
                 "model", visionModel,
-                "max_tokens", 500,
+                "max_tokens", 2000,
                 "messages", List.of(Map.of("role", "user", "content", List.of(
                         Map.of("type", "text", "text", instruction), mediaPart))));
         Map<?, ?> response = call(() -> restClient.post().uri("/v1/chat/completions")
