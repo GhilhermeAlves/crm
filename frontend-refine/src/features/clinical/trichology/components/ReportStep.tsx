@@ -121,6 +121,15 @@ export function ReportStep({
             )}
           </p>
           <div className="flex flex-wrap gap-2">
+            <Button asChild type="button" size="sm" variant="outline">
+              <a
+                href={`/patients/${contactId}/tricoscopia/${assessment.id}/fechamento`}
+                target="_blank"
+                rel="noreferrer"
+              >
+                Imprimir fechamento
+              </a>
+            </Button>
             <Button type="button" size="sm" onClick={() => void download()} disabled={downloading}>
               <FileDown className="mr-2 h-4 w-4" /> Abrir PDF
             </Button>

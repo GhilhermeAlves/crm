@@ -7,7 +7,9 @@ import type {
   ExamRule,
   Finding,
   ImageQuality,
+  AppliedPlan,
   LabExtraction,
+  PlanSuggestion,
   LabResult,
   Measures,
   PullTest,
@@ -63,6 +65,21 @@ export const TrichologyService = {
     }
     return result;
   },
+
+  planSuggestion: async (companyId: string, contactId: string, id: string) =>
+    (await api.post<PlanSuggestion>(`${exam(companyId, contactId, id)}/plan/suggestion`)).data,
+
+  applyPlan: async (
+    companyId: string,
+    contactId: string,
+    id: string,
+    body: {
+      items: { catalogItemId: string; sessions: number; priceCents: number }[];
+      reassessmentMonths: number | null;
+      title: string;
+      notes: string | null;
+    },
+  ) => (await api.post<AppliedPlan>(`${exam(companyId, contactId, id)}/plan`, body)).data,
 
   labOpinion: async (companyId: string, contactId: string, id: string) =>
     (

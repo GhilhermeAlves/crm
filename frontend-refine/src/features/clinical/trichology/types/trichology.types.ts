@@ -158,6 +158,7 @@ export type AssessmentDetail = {
   labOpinion: string | null;
   labOpinionAt: string | null;
   labDocumentId: string | null;
+  treatmentBudgetId: string | null;
   clinicalNotes: string | null;
   pullTest: PullTest | null;
   pullTestPositive: boolean;
@@ -318,4 +319,34 @@ export type LabExtraction = {
   unmatched: { sourceLabel: string | null; value: string | null; unit: string | null }[];
   warning: string | null;
   status: "PENDING" | "DONE" | "FAILED" | "NONE";
+};
+
+/** Procedimento de serviço do catálogo (preço em centavos). */
+export type CatalogOption = {
+  catalogItemId: string;
+  name: string;
+  category: string | null;
+  priceCents: number;
+};
+
+export type PlanItem = {
+  catalogItemId: string;
+  name: string;
+  sessions: number;
+  priceCents: number;
+  reason: string | null;
+};
+
+export type PlanSuggestion = {
+  items: PlanItem[];
+  reassessmentMonths: number | null;
+  notes: string | null;
+  catalog: CatalogOption[];
+};
+
+export type AppliedPlan = {
+  budgetId: string;
+  procedures: number;
+  recallCreated: boolean;
+  recallWarning: string | null;
 };

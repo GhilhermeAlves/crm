@@ -20,6 +20,7 @@ import { useAssessment, useAssessmentMutations, useCopilot } from "../hooks/useT
 import { STATUS_LABELS } from "../types/trichology.types";
 import Link from "next/link";
 import { CaptureStep, ClinicalStep, LabsStep } from "./AssessmentSteps";
+import { PlanStep } from "./PlanStep";
 import { CopilotPanel } from "./CopilotPanel";
 import { ReportStep } from "./ReportStep";
 
@@ -119,6 +120,7 @@ export function AssessmentWorkspace({
             <TabsTrigger value="clinical">Clínico</TabsTrigger>
             <TabsTrigger value="labs">Laboratório</TabsTrigger>
             <TabsTrigger value="report">Relatório</TabsTrigger>
+            <TabsTrigger value="plan">Plano</TabsTrigger>
           </TabsList>
           <TabsContent value="capture" className="pt-4">
             <CaptureStep {...step} />
@@ -139,6 +141,9 @@ export function AssessmentWorkspace({
               mutations={mutations}
               onOpenAssessment={onOpenAssessment}
             />
+          </TabsContent>
+          <TabsContent value="plan" className="pt-4">
+            <PlanStep companyId={companyId} contactId={contactId} assessment={assessment} />
           </TabsContent>
         </Tabs>
         <aside>
