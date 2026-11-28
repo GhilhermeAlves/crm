@@ -43,11 +43,25 @@ export const TrichologyService = {
   labDocument: async (companyId: string, contactId: string, id: string, file: File) => {
     const form = new FormData();
     form.append("file", file, file.name);
-    return (
+    let result = (
       await api.post<LabExtraction>(`${exam(companyId, contactId, id)}/labs/document`, form, {
         headers: { "Content-Type": "multipart/form-data" },
       })
     ).data;
+    // A IA lê em segundo plano: acompanha até terminar (até ~3 min).
+    for (let i = 0; i < 60 && result.status === "PENDING"; i++) {
+      await new Promise((resolve) => setTimeout(resolve, 3000));
+      result = (await api.get<LabExtraction>(`${exam(companyId, contactId, id)}/labs/document`))
+        .data;
+    }
+    if (result.status === "PENDING") {
+      return {
+        ...result,
+        warning:
+          "A leitura está demorando. Volte à aba em instantes ou lance os valores manualmente.",
+      };
+    }
+    return result;
   },
 
   labOpinion: async (companyId: string, contactId: string, id: string) =>
