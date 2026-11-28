@@ -307,12 +307,18 @@ public class LabDocumentService {
         input.put("collectedOn", d.labCollectedOn());
         input.put("anamnesis", d.quizAnswers() == null ? Map.of() : d.quizAnswers());
         input.put("chiefComplaint", d.chiefComplaint());
+        List<UnmatchedLab> others = otherExams(companyId, assessmentId);
+        if (!others.isEmpty()) {
+            input.put("otherExams", others);
+        }
         String system = """
                 Você é um assistente de tricologia. Escreva um parecer curto (até 8 frases) sobre os exames
                 laboratoriais fornecidos para o profissional revisar: aponte valores fora da faixa ou no limite
                 e o que podem significar para a queda/afinamento capilar, como hipóteses a investigar.
                 Não afirme diagnóstico, não prescreva medicamentos nem doses. Se faltar exame relevante,
-                diga qual vale pedir. Use só os dados fornecidos. Português do Brasil.
+                diga qual vale pedir. "otherExams" são resultados do mesmo laudo fora do catálogo de tricologia
+                (sem faixa calculada): comente só os que tiverem relação com a queda capilar, usando a faixa usual
+                do exame. Use só os dados fornecidos. Português do Brasil.
                 Responda apenas JSON: {"opinion":"..."}""";
         String opinion;
         try {
@@ -332,6 +338,25 @@ public class LabDocumentService {
         String saved = opinion;
         inTenant(companyId, () -> links.saveLabOpinion(companyId, assessmentId, saved));
         return new LabOpinionView(saved, java.time.Instant.now());
+    }
+
+    /** Itens do último exame enviado que ficaram fora do catálogo (com valor), para o parecer. */
+    List<UnmatchedLab> otherExams(UUID companyId, UUID assessmentId) {
+        TenantContext.setCompanyId(companyId);
+        try {
+            var stored = links.labExtraction(companyId, assessmentId);
+            if (stored == null || stored.json() == null || !"DONE".equals(stored.status())) {
+                return List.of();
+            }
+            LabExtraction e = mapper.readValue(stored.json(), LabExtraction.class);
+            return e.unmatched() == null ? List.of() : e.unmatched().stream()
+                    .filter(u -> u.value() != null && !u.value().isBlank() && !"null".equalsIgnoreCase(u.value()))
+                    .limit(40).toList();
+        } catch (Exception e) {
+            return List.of();
+        } finally {
+            TenantContext.clear();
+        }
     }
 
     private static void inTenant(UUID companyId, Runnable r) {
