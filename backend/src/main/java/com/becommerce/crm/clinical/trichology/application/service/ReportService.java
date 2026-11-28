@@ -229,7 +229,8 @@ public class ReportService {
             TenantContext.setCompanyId(companyId);
             byte[] pdf = renderer.render(new TrichologyReportPdfRenderer.Input(clinicName, patientName,
                     professionalName.trim(), blankToNull(request.professionalRegistry()), s.reportVersion(), now,
-                    s.finalReportPayload().sections(), pdfPhotos, s.rpsSummary(), code, verifyUrl(code), logoUrl));
+                    s.finalReportPayload().sections(), pdfPhotos, s.rpsSummary(), code, verifyUrl(code), logoUrl,
+                    measureRows(companyId, a), history(companyId, contactId, a, now)));
             String sha = sha256(pdf);
             StorageResponse stored = storage.uploadForContact(companyId, contactId,
                     "relatorio-tricologia-" + DATE.format(now).replace('/', '-') + "-v" + s.reportVersion() + ".pdf",
@@ -436,6 +437,75 @@ public class ReportService {
     }
 
     // ------------------------------------------------------------ apoio
+
+    static final String DENSITY = "hairDensityPerCm2";
+
+    /** Médias das medidas confirmadas por região, com a densidade do exame anterior para comparação. */
+    List<TrichologyReportPdfRenderer.MeasureRow> measureRows(UUID companyId, TrichologyAssessment a) {
+        try {
+            List<AssessmentImage> linked = images.listByAssessment(companyId, a.getId());
+            List<com.becommerce.crm.clinical.trichology.domain.AssessmentData.RegionMeasure> now =
+                    ExamCopilotService.measures(linked);
+            if (now.isEmpty()) {
+                return List.of();
+            }
+            Evolution evolution = copilot.evolution(companyId, a, linked);
+            CaptureProtocol protocol = core.protocolOf(a);
+            Map<String, Map<String, java.math.BigDecimal>> byRegion = new LinkedHashMap<>();
+            now.forEach(m -> byRegion.computeIfAbsent(m.regionCode(), k -> new LinkedHashMap<>())
+                    .put(m.measure(), m.value()));
+            List<TrichologyReportPdfRenderer.MeasureRow> rows = new ArrayList<>();
+            byRegion.forEach((region, m) -> {
+                java.math.BigDecimal previous = evolution == null ? null : evolution.deltas().stream()
+                        .filter(d -> d.regionCode().equals(region) && DENSITY.equals(d.measure()))
+                        .map(com.becommerce.crm.clinical.trichology.application.dto.TrichologyDtos.MeasureDelta::previous)
+                        .findFirst().orElse(null);
+                String label = protocol == null ? region : protocol.region(region)
+                        .map(CaptureProtocol.Region::label).orElse(region);
+                rows.add(new TrichologyReportPdfRenderer.MeasureRow(label, m.get(DENSITY), m.get("thinHairPercent"),
+                        m.get("singleHairFollicularUnitsPercent"), m.get("meanShaftDiameterMicrons"), previous));
+            });
+            return rows;
+        } catch (RuntimeException e) {
+            return List.of();
+        }
+    }
+
+    /** Exames publicados do paciente (mais o atual) com RPS geral e densidade média, em ordem de data. */
+    List<TrichologyCharts.HistoryPoint> history(UUID companyId, UUID contactId, TrichologyAssessment current,
+                                                Instant now) {
+        try {
+            List<TrichologyCharts.HistoryPoint> points = new ArrayList<>();
+            for (TrichologyAssessment prev : assessments.listByContact(companyId, contactId)) {
+                var ps = prev.state();
+                if (prev.getId().equals(current.getId()) || ps.publishedAt() == null
+                        || !"PUBLISHED".equals(ps.status().name())) {
+                    continue;
+                }
+                points.add(point(companyId, prev, ps.publishedAt()));
+            }
+            points.add(point(companyId, current, now));
+            points.sort(java.util.Comparator.comparing(TrichologyCharts.HistoryPoint::date,
+                    java.util.Comparator.nullsFirst(java.util.Comparator.naturalOrder())));
+            return points.size() > 8 ? points.subList(points.size() - 8, points.size()) : points;
+        } catch (RuntimeException e) {
+            return List.of();
+        }
+    }
+
+    private TrichologyCharts.HistoryPoint point(UUID companyId, TrichologyAssessment a, Instant when) {
+        var s = a.state();
+        java.math.BigDecimal density = ExamCopilotService.measures(images.listByAssessment(companyId, a.getId()))
+                .stream().filter(m -> DENSITY.equals(m.measure())).map(m -> m.value())
+                .reduce(java.math.BigDecimal::add)
+                .map(sum -> sum.divide(java.math.BigDecimal.valueOf(Math.max(1,
+                        ExamCopilotService.measures(images.listByAssessment(companyId, a.getId())).stream()
+                                .filter(m -> DENSITY.equals(m.measure())).count())), 1,
+                        java.math.RoundingMode.HALF_UP))
+                .orElse(null);
+        return new TrichologyCharts.HistoryPoint(when.atZone(java.time.ZoneId.of("America/Sao_Paulo")).toLocalDate(),
+                s.rpsSummary() == null ? null : s.rpsSummary().overallScore(), density);
+    }
 
     private List<TrichologyReportPdfRenderer.Photo> photosFor(UUID companyId, UUID contactId, TrichologyAssessment a) {
         CaptureProtocol protocol = core.protocolOf(a);
