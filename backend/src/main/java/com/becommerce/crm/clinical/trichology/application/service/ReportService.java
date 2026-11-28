@@ -385,13 +385,14 @@ public class ReportService {
             input.put("quiz", s.quizAnswers() == null ? Map.of() : s.quizAnswers());
         }
         input.put("chiefComplaint", s.chiefComplaint());
+        core.labOpinionText(a).ifPresent(op -> input.put("labOpinion", op));
         input.put("clinicalNotes", s.clinicalNotes());
         input.put("trichoscopyPerformed", s.trichoscopyPerformed());
         input.putAll(facts);
         input.remove("identificationText");
         String system = """
                 Você redige seções de um relatório de avaliação tricológica para o profissional revisar.
-                Use SOMENTE os dados fornecidos (achados aceitos pelo profissional, anamnese ou quiz, laboratório).
+                Use SOMENTE os dados fornecidos (achados aceitos pelo profissional, anamnese ou quiz, laboratório e o parecer laboratorial já revisado, quando houver).
                 Não invente achados, números ou exames. Não afirme diagnóstico: fale em hipóteses a investigar.
                 Não prescreva medicamentos nem doses. Se a tricoscopia não foi realizada, não a mencione como feita.
                 Português do Brasil, frases curtas, tom técnico.
