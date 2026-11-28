@@ -387,7 +387,13 @@ export function LabsStep({
   const readByAi = (code: string) => extraction?.results.find((r) => r.markerCode === code);
 
   const markerOf = (code: string) => markers.find((m) => m.code === code);
-  const shown = requested.length > 0 ? requested : codes;
+  // Tudo o que a IA leu aparece, mesmo fora da lista visível de marcadores.
+  const shown = Array.from(
+    new Set([
+      ...(requested.length > 0 ? requested : codes),
+      ...(extraction?.results.map((r) => r.markerCode) ?? []),
+    ]),
+  );
 
   const toggle = (code: string) =>
     setRequested((cur) => (cur.includes(code) ? cur.filter((c) => c !== code) : [...cur, code]));
@@ -399,7 +405,7 @@ export function LabsStep({
         .map((code) => ({
           markerCode: code,
           value: Number(values[code]),
-          unit: markerOf(code)?.unit ?? null,
+          unit: markerOf(code)?.unit ?? readByAi(code)?.unit ?? null,
         })),
       collectedOn: collectedOn || null,
     });
@@ -485,11 +491,14 @@ export function LabsStep({
             <div className="text-xs text-muted-foreground">
               <p className="font-medium">Itens do exame fora do catálogo de marcadores:</p>
               <ul className="list-disc pl-5">
-                {extraction.unmatched.slice(0, 20).map((u, i) => (
-                  <li key={`${u.sourceLabel}-${i}`}>
-                    {u.sourceLabel ?? "—"}: {u.value ?? "—"} {u.unit ?? ""}
-                  </li>
-                ))}
+                {extraction.unmatched
+                  .filter((u) => u.value && u.value !== "null")
+                  .slice(0, 20)
+                  .map((u, i) => (
+                    <li key={`${u.sourceLabel}-${i}`}>
+                      {u.sourceLabel ?? "—"}: {u.value ?? "—"} {u.unit ?? ""}
+                    </li>
+                  ))}
               </ul>
             </div>
           )}
@@ -514,8 +523,12 @@ export function LabsStep({
             return (
               <div key={code} className="grid grid-cols-[1fr_7rem] items-center gap-2">
                 <Label htmlFor={`${uid}-${code}`} className="font-normal">
-                  {m?.label ?? code}
-                  {m?.unit ? ` (${m.unit})` : ""}
+                  {m?.label ?? readByAi(code)?.label ?? code}
+                  {m?.unit
+                    ? ` (${m.unit})`
+                    : readByAi(code)?.unit
+                      ? ` (${readByAi(code)?.unit})`
+                      : ""}
                   {m?.referenceMin !== null && m?.referenceMin !== undefined && (
                     <span className="block text-xs text-muted-foreground">
                       ref. {m.referenceMin} a {m.referenceMax}
