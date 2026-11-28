@@ -36,7 +36,7 @@ const companySchema = z.object({
 type CompanyFormData = z.infer<typeof companySchema>;
 
 const LOGO_TYPES = ["image/png", "image/jpeg", "image/svg+xml"];
-const LOGO_MAX_BYTES = 500 * 1024;
+const LOGO_MAX_BYTES = 2 * 1024 * 1024;
 
 export default function CompanyDataPage() {
   const { user } = useAuth();
@@ -62,7 +62,7 @@ export default function CompanyDataPage() {
       return;
     }
     if (file.size > LOGO_MAX_BYTES) {
-      toast.error("O logo deve ter até 500 KB.");
+      toast.error("O logo deve ter até 2 MB.");
       return;
     }
     const reader = new FileReader();
@@ -187,8 +187,9 @@ export default function CompanyDataPage() {
 
         <div className="space-y-2">
           <p className="text-xs text-muted-foreground">
-            O logo da empresa aparece no formulário que o paciente responde. Tamanho máximo de 500
-            KB, nos formatos PNG, JPG ou SVG.
+            O logo da empresa aparece no formulário que o paciente responde e nos laudos, relatórios
+            e impressões. Tamanho máximo de 2 MB, nos formatos PNG, JPG ou SVG (no PDF entram PNG e
+            JPG).
           </p>
           <input
             ref={logoInput}

@@ -107,7 +107,7 @@ public final class PdfReportLayout {
     }
 
     /** Imagem da logo pronta para o PDF, ou {@code null} quando não dá para usar. */
-    static Image logo(String logoUrl) {
+    public static Image logo(String logoUrl) {
         if (logoUrl == null || logoUrl.isBlank()) {
             return null;
         }

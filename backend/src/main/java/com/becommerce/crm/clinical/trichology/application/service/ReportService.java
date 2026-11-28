@@ -149,6 +149,8 @@ public class ReportService {
                     s.trichoscopyPerformed() && narrative != null ? ReportSection.AI : ReportSection.CODE));
             sections.add(new ReportSection("labs", "Exames laboratoriais e RPS",
                     (String) facts.get("labsText"), ReportSection.CODE));
+            core.labOpinionText(a).ifPresent(op -> sections.add(
+                    new ReportSection("labOpinion", "Parecer do laboratório", op, ReportSection.AI)));
             sections.add(textSection("analysis", "Análise integrada e hipóteses", aiText));
             sections.add(textSection("conduct", "Conduta e orientações", aiText));
             if (evolution != null) {
@@ -210,7 +212,9 @@ public class ReportService {
         // Serviços de contato/storage limpam o TenantContext; cada etapa reabre o contexto.
         ContactResponse contact = contacts.getById(companyId, contactId);
         String patientName = (safe(contact.firstName()) + " " + safe(contact.lastName())).trim();
-        String clinicName = companies.findById(companyId).map(Company::getTradingName).orElse("");
+        var company = companies.findById(companyId);
+        String clinicName = company.map(Company::getTradingName).orElse("");
+        String logoUrl = company.map(Company::getLogoUrl).orElse(null);
 
         return core.inTenant(companyId, () -> {
             TrichologyAssessment a = core.require(companyId, contactId, id);
@@ -225,7 +229,7 @@ public class ReportService {
             TenantContext.setCompanyId(companyId);
             byte[] pdf = renderer.render(new TrichologyReportPdfRenderer.Input(clinicName, patientName,
                     professionalName.trim(), blankToNull(request.professionalRegistry()), s.reportVersion(), now,
-                    s.finalReportPayload().sections(), pdfPhotos, s.rpsSummary(), code, verifyUrl(code)));
+                    s.finalReportPayload().sections(), pdfPhotos, s.rpsSummary(), code, verifyUrl(code), logoUrl));
             String sha = sha256(pdf);
             StorageResponse stored = storage.uploadForContact(companyId, contactId,
                     "relatorio-tricologia-" + DATE.format(now).replace('/', '-') + "-v" + s.reportVersion() + ".pdf",

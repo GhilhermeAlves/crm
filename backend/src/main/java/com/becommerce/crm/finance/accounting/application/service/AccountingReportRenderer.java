@@ -38,9 +38,15 @@ public class AccountingReportRenderer {
 
     public byte[] render(AccountingReportType type, ReportFormat format, YearMonth month, String companyName,
                          AccountingReportDataset dataset, int generatedCount) {
+        return render(type, format, month, companyName, dataset, generatedCount, null);
+    }
+
+    /** @param logoUrl logo da empresa (data URL PNG/JPG) no topo do PDF. */
+    public byte[] render(AccountingReportType type, ReportFormat format, YearMonth month, String companyName,
+                         AccountingReportDataset dataset, int generatedCount, String logoUrl) {
         return switch (format) {
             case CSV -> csv(type, dataset);
-            case PDF -> pdf(type, month, companyName, dataset, generatedCount);
+            case PDF -> pdf(type, month, companyName, dataset, generatedCount, logoUrl);
         };
     }
 
@@ -137,7 +143,7 @@ public class AccountingReportRenderer {
     // =========================================================================
 
     private static byte[] pdf(AccountingReportType type, YearMonth month, String companyName,
-                              AccountingReportDataset dataset, int generatedCount) {
+                              AccountingReportDataset dataset, int generatedCount, String logoUrl) {
         Document document = new Document(PageSize.A4, 50, 50, 50, 50);
         ByteArrayOutputStream out = new ByteArrayOutputStream();
         try {
@@ -149,6 +155,10 @@ public class AccountingReportRenderer {
             Font cellFont = FontFactory.getFont(FontFactory.HELVETICA, 8);
             Font headFont = FontFactory.getFont(FontFactory.HELVETICA_BOLD, 8);
 
+            com.lowagie.text.Image logo = com.becommerce.crm.reports.export.application.service.render.PdfReportLayout.logo(logoUrl);
+            if (logo != null) {
+                document.add(logo);
+            }
             document.add(new Paragraph(title(type), titleFont));
             document.add(new Paragraph(trim(companyName), subFont));
             document.add(new Paragraph("Mês referência: " + FinanceLabels.monthLabel(month), subFont));
