@@ -178,8 +178,8 @@ public class LabDocumentService {
                 // Plano B: leitura de mídia comum (aceita PDF) e o JSON vem no texto.
                 json = extractJson(ai.describe(data, type, "exame.pdf",
                         systemPrompt(markers) + System.lineSeparator() + userPrompt()));
-            } catch (RuntimeException e2) {
-                log.warn("Leitura do exame (texto) falhou: {} {}", e2.getClass().getSimpleName(), e2.getMessage());
+            } catch (RuntimeException ex) {
+                log.warn("Leitura do exame (texto) falhou: {} {}", ex.getClass().getSimpleName(), ex.getMessage());
                 return new LabExtraction(documentId, null, List.of(), List.of(),
                         "Não foi possível ler o documento. Lance os valores manualmente.");
             }
