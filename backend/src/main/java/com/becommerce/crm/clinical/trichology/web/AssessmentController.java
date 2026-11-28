@@ -233,6 +233,13 @@ public class AssessmentController {
                 file.getBytes(), user.userId());
     }
 
+    @GetMapping("/assessments/{id}/labs/document")
+    @PreAuthorize("hasAuthority('trichology:read')")
+    public com.becommerce.crm.clinical.trichology.application.service.LabDocumentService.LabExtraction labExtraction(
+            @CurrentCompanyId(OWN_COMPANY) UUID companyId, @PathVariable UUID contactId, @PathVariable UUID id) {
+        return labDocuments.extraction(companyId, contactId, id);
+    }
+
     @PostMapping("/assessments/{id}/labs/opinion")
     @PreAuthorize("hasAuthority('trichology:write')")
     public com.becommerce.crm.clinical.trichology.application.service.LabDocumentService.LabOpinionView labOpinion(
