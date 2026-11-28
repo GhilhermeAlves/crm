@@ -172,6 +172,7 @@ public class LabDocumentService {
         try {
             json = ai.analyzeImageJson(data, type, systemPrompt(markers), userPrompt(), access.visionModel(), 2500)
                     .json();
+            log.info("Leitura do exame: resposta da IA com {} caracteres", json == null ? 0 : json.length());
         } catch (RuntimeException e) {
             log.warn("Leitura do exame (modo JSON) falhou: {} {}", e.getClass().getSimpleName(), e.getMessage());
             try {
@@ -259,6 +260,8 @@ public class LabDocumentService {
                 }
             }
         } catch (Exception e) {
+            log.warn("Resposta da IA ilegível na leitura do exame ({}): {}", e.getClass().getSimpleName(),
+                    json == null ? "null" : json.substring(0, Math.min(300, json.length())));
             return new LabExtraction(documentId, null, List.of(), List.of(),
                     "Não foi possível ler o documento. Lance os valores manualmente.");
         }
