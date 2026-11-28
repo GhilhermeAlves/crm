@@ -2,8 +2,6 @@ import type { LucideIcon } from "lucide-react";
 import {
   Blocks,
   Smartphone,
-  Send,
-  Mail,
   Users,
   Contact,
   GitBranch,
@@ -29,7 +27,6 @@ import {
   LayoutDashboard,
   Briefcase,
   Headphones,
-  Wrench,
   LineChart,
   Settings,
   ServerCog,
@@ -200,9 +197,11 @@ export const NAVIGATION: NavGroup[] = [
     ],
   },
   {
-    title: "Operação",
-    icon: Wrench,
+    title: "Gestão",
+    icon: LineChart,
     items: [
+      // O painel de relatórios já lista todos os relatórios disponíveis.
+      { label: "Relatórios", href: ROUTES.REPORTS, icon: BarChart3, module: "REPORTS" },
       {
         label: "Catálogo",
         href: ROUTES.CATALOG,
@@ -217,172 +216,12 @@ export const NAVIGATION: NavGroup[] = [
         permission: "inventory:read",
         module: "INVENTORY",
       },
-    ],
-  },
-  {
-    title: "Análise",
-    icon: LineChart,
-    items: [
-      {
-        label: "Relatórios",
-        href: ROUTES.REPORTS,
-        icon: BarChart3,
-        module: "REPORTS",
-        children: [
-          { label: "Painel de relatórios", href: ROUTES.REPORTS },
-          {
-            label: "Contábil mensal (DRE)",
-            href: `${ROUTES.REPORTS_EXPORT}/monthly-dre`,
-            permission: "finance:read",
-          },
-          {
-            label: "Fluxo de caixa",
-            href: `${ROUTES.REPORTS_EXPORT}/cash-flow`,
-            permission: "finance:read",
-          },
-          {
-            label: "Extrato de lançamentos",
-            href: `${ROUTES.REPORTS_EXPORT}/transactions`,
-            permission: "finance:read",
-          },
-          {
-            label: "Agenda / atendimentos",
-            href: `${ROUTES.REPORTS_EXPORT}/agenda`,
-            permission: "appointment:read",
-          },
-          {
-            label: "Orçamentos",
-            href: `${ROUTES.REPORTS_EXPORT}/budgets`,
-            permission: "contact:read",
-          },
-          {
-            label: "Leads",
-            href: `${ROUTES.REPORTS_EXPORT}/leads`,
-            permission: "lead:read",
-          },
-          {
-            label: "Contatos",
-            href: `${ROUTES.REPORTS_EXPORT}/contacts`,
-            permission: "contact:read",
-          },
-          {
-            label: "Atividades",
-            href: `${ROUTES.REPORTS_EXPORT}/activities`,
-            permission: "activity:read",
-          },
-          {
-            label: "Exames tricológicos",
-            href: `${ROUTES.REPORTS_EXPORT}/trichology-exams`,
-            permission: "trichology:read",
-            module: "TRICHOLOGY",
-          },
-        ],
-      },
       { label: "Arquivos", href: ROUTES.STORAGE, icon: HardDrive, module: "STORAGE" },
     ],
   },
   {
-    title: "Configurações",
-    icon: Settings,
-    items: [
-      {
-        label: "Minha Empresa",
-        href: ROUTES.SETTINGS_COMPANY,
-        icon: Building2,
-        children: [
-          { label: "Dados da empresa", href: ROUTES.SETTINGS_COMPANY },
-          { label: "Preferências", href: `${ROUTES.SETTINGS_COMPANY}/preferences` },
-          {
-            label: "Cadastro de pessoas",
-            href: ROUTES.SETTINGS_PERSON_FIELDS,
-            module: "PEOPLE",
-          },
-          {
-            label: "Migração de dados",
-            href: ROUTES.SETTINGS_IMPORT,
-            module: "DATA_MIGRATION",
-          },
-        ],
-      },
-      {
-        label: "Equipe",
-        href: ROUTES.SETTINGS_COMPANY_USERS,
-        icon: UsersRound,
-        permission: "user:read",
-      },
-      {
-        label: "Agenda",
-        href: ROUTES.SETTINGS_AGENDA,
-        icon: CalendarDays,
-        permission: "scheduling:configure",
-        module: "AGENDA_SETTINGS",
-        children: [
-          { label: "Ajustes gerais", href: ROUTES.SETTINGS_AGENDA },
-          { label: "Disponibilidade", href: `${ROUTES.SETTINGS_AGENDA}/availability` },
-          { label: "Cadeiras", href: `${ROUTES.SETTINGS_AGENDA}/chairs` },
-          { label: "Marcadores", href: `${ROUTES.SETTINGS_AGENDA}/tags` },
-          { label: "Feriados", href: `${ROUTES.SETTINGS_AGENDA}/holidays` },
-          { label: "Notificações", href: `${ROUTES.SETTINGS_AGENDA}/notifications` },
-          { label: "Aniversários", href: `${ROUTES.SETTINGS_AGENDA}/birthday` },
-        ],
-      },
-      {
-        label: "WhatsApp",
-        href: ROUTES.SETTINGS_WHATSAPP,
-        icon: Smartphone,
-        permission: "omnichannel:update",
-        module: "WHATSAPP",
-      },
-      {
-        label: "E-mail",
-        href: ROUTES.SETTINGS_EMAIL,
-        icon: Mail,
-        permission: "company:update",
-        module: "EMAIL_SETTINGS",
-      },
-      {
-        label: "Plano e cobrança",
-        href: ROUTES.SETTINGS_BILLING,
-        icon: CreditCard,
-        permission: "company:update",
-        children: [
-          { label: "Plano e cobrança", href: ROUTES.SETTINGS_BILLING },
-          { label: "Modelos de taxa", href: ROUTES.CARD_FEE_PRESETS, crmAdminOnly: true },
-        ],
-      },
-      {
-        label: "Telegram (Leo)",
-        href: ROUTES.SETTINGS_TELEGRAM,
-        icon: Send,
-        permission: "company:update",
-        module: "TELEGRAM",
-      },
-      {
-        label: "Agente de IA",
-        href: ROUTES.SETTINGS_AGENT_CONFIG,
-        icon: Bot,
-        permission: "ai:agent-config",
-        module: "AI_AGENT",
-      },
-      {
-        label: "Documentos",
-        href: ROUTES.SETTINGS_DOCUMENTS,
-        icon: FileText,
-        module: "DOCUMENTS",
-        children: [
-          { label: "Modelos de documentos", href: ROUTES.SETTINGS_DOCUMENTS },
-          { label: "Modelos de anamnese", href: `${ROUTES.SETTINGS_DOCUMENTS}/anamnesis` },
-          { label: "Receituários", href: `${ROUTES.SETTINGS_DOCUMENTS}/prescriptions` },
-        ],
-      },
-      {
-        label: "Tricologia",
-        href: ROUTES.SETTINGS_TRICHOLOGY,
-        icon: Microscope,
-        permission: "trichology:settings",
-        module: "TRICHOLOGY",
-      },
-    ],
+    // As seções ficam na página de Configurações (SETTINGS_SECTIONS), não no menu.
+    items: [{ label: "Configurações", href: ROUTES.SETTINGS, icon: Settings }],
   },
   {
     title: "Sistema",
@@ -411,3 +250,147 @@ export const NAVIGATION: NavGroup[] = [
     ],
   },
 ];
+
+/** Cores do design system para o cartão (Card accent) e o ícone (gradiente crm). */
+export type SettingsTone = {
+  accent: "primary" | "purple" | "success" | "warning";
+  iconGradient: string;
+};
+
+export interface SettingsSection {
+  label: string;
+  description: string;
+  icon: LucideIcon;
+  tone: SettingsTone;
+  permission?: string;
+  module?: CompanyModuleName;
+  /** Abas da seção; a seção abre na primeira aba visível. */
+  tabs: {
+    label: string;
+    href: string;
+    permission?: string;
+    module?: CompanyModuleName;
+    crmAdminOnly?: boolean;
+  }[];
+}
+
+/** Seções da página de Configurações. Cada uma vira um cartão e, dentro dela, abas. */
+export const SETTINGS_SECTIONS: SettingsSection[] = [
+  {
+    label: "Empresa",
+    description: "Dados, preferências, cadastro de pessoas e migração",
+    icon: Building2,
+    tone: { accent: "primary", iconGradient: "bg-crm-gradient-primary" },
+    tabs: [
+      { label: "Dados da empresa", href: ROUTES.SETTINGS_COMPANY },
+      { label: "Preferências", href: `${ROUTES.SETTINGS_COMPANY}/preferences` },
+      { label: "Cadastro de pessoas", href: ROUTES.SETTINGS_PERSON_FIELDS, module: "PEOPLE" },
+      { label: "Migração de dados", href: ROUTES.SETTINGS_IMPORT, module: "DATA_MIGRATION" },
+    ],
+  },
+  {
+    label: "Equipe",
+    description: "Usuários e convites da empresa",
+    icon: UsersRound,
+    tone: { accent: "purple", iconGradient: "bg-crm-gradient-secondary" },
+    permission: "user:read",
+    tabs: [{ label: "Equipe", href: ROUTES.SETTINGS_COMPANY_USERS }],
+  },
+  {
+    label: "Agenda",
+    description: "Horários, cadeiras, feriados e avisos",
+    icon: CalendarDays,
+    tone: { accent: "success", iconGradient: "bg-crm-gradient-success" },
+    permission: "scheduling:configure",
+    module: "AGENDA_SETTINGS",
+    tabs: [
+      { label: "Ajustes gerais", href: ROUTES.SETTINGS_AGENDA },
+      { label: "Disponibilidade", href: `${ROUTES.SETTINGS_AGENDA}/availability` },
+      { label: "Cadeiras", href: `${ROUTES.SETTINGS_AGENDA}/chairs` },
+      { label: "Marcadores", href: `${ROUTES.SETTINGS_AGENDA}/tags` },
+      { label: "Feriados", href: `${ROUTES.SETTINGS_AGENDA}/holidays` },
+      { label: "Notificações", href: `${ROUTES.SETTINGS_AGENDA}/notifications` },
+      { label: "Aniversários", href: `${ROUTES.SETTINGS_AGENDA}/birthday` },
+    ],
+  },
+  {
+    label: "Canais",
+    description: "WhatsApp, e-mail e Telegram",
+    icon: Smartphone,
+    tone: { accent: "warning", iconGradient: "bg-crm-gradient-cyan" },
+    tabs: [
+      {
+        label: "WhatsApp",
+        href: ROUTES.SETTINGS_WHATSAPP,
+        permission: "omnichannel:update",
+        module: "WHATSAPP",
+      },
+      {
+        label: "E-mail",
+        href: ROUTES.SETTINGS_EMAIL,
+        permission: "company:update",
+        module: "EMAIL_SETTINGS",
+      },
+      {
+        label: "Telegram (Leo)",
+        href: ROUTES.SETTINGS_TELEGRAM,
+        permission: "company:update",
+        module: "TELEGRAM",
+      },
+    ],
+  },
+  {
+    label: "Agente de IA",
+    description: "Como o Léo atende e responde",
+    icon: Bot,
+    tone: { accent: "purple", iconGradient: "bg-crm-gradient-info" },
+    permission: "ai:agent-config",
+    module: "AI_AGENT",
+    tabs: [{ label: "Agente de IA", href: ROUTES.SETTINGS_AGENT_CONFIG }],
+  },
+  {
+    label: "Documentos",
+    description: "Modelos, anamnese e receituários",
+    icon: FileText,
+    tone: { accent: "primary", iconGradient: "bg-crm-gradient-primary" },
+    module: "DOCUMENTS",
+    tabs: [
+      { label: "Modelos de documentos", href: ROUTES.SETTINGS_DOCUMENTS },
+      { label: "Modelos de anamnese", href: `${ROUTES.SETTINGS_DOCUMENTS}/anamnesis` },
+      { label: "Receituários", href: `${ROUTES.SETTINGS_DOCUMENTS}/prescriptions` },
+    ],
+  },
+  {
+    label: "Tricologia",
+    description: "Ajustes das avaliações capilares",
+    icon: Microscope,
+    tone: { accent: "success", iconGradient: "bg-crm-gradient-success" },
+    permission: "trichology:settings",
+    module: "TRICHOLOGY",
+    tabs: [{ label: "Tricologia", href: ROUTES.SETTINGS_TRICHOLOGY }],
+  },
+  {
+    label: "Plano e cobrança",
+    description: "Assinatura do sistema",
+    icon: CreditCard,
+    tone: { accent: "warning", iconGradient: "bg-crm-gradient-warning" },
+    permission: "company:update",
+    tabs: [
+      { label: "Plano e cobrança", href: ROUTES.SETTINGS_BILLING },
+      { label: "Modelos de taxa", href: ROUTES.CARD_FEE_PRESETS, crmAdminOnly: true },
+    ],
+  },
+];
+
+/**
+ * As seções de Configurações no formato de itens de menu, para quem resolve
+ * módulo/atalho por rota (ModuleGate, atalhos recentes).
+ */
+export const SETTINGS_NAV_ITEMS: NavItem[] = SETTINGS_SECTIONS.map((section) => ({
+  label: section.label,
+  href: section.tabs[0].href,
+  icon: section.icon,
+  permission: section.permission,
+  module: section.module,
+  children: section.tabs,
+}));

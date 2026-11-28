@@ -4,7 +4,7 @@ import { type ReactNode } from "react";
 import { usePathname } from "next/navigation";
 import { useActiveCompanyModules } from "@/features/identity/modules/hooks/useCompanyModules";
 import type { CompanyModuleName } from "@/features/identity/modules/types/modules.types";
-import { NAVIGATION } from "./navigation";
+import { NAVIGATION, SETTINGS_NAV_ITEMS } from "./navigation";
 
 const matches = (pathname: string, href: string) =>
   pathname === href || pathname.startsWith(href + "/");
@@ -12,13 +12,13 @@ const matches = (pathname: string, href: string) =>
 /** Módulo exigido pela rota, a partir dos itens do menu (e seus submenus). */
 export function moduleForPath(pathname: string): CompanyModuleName | undefined {
   // Submenu com módulo próprio (ex.: Migração de dados em Minha Empresa) vence o item.
-  for (const group of NAVIGATION) {
+  for (const group of [...NAVIGATION, { items: SETTINGS_NAV_ITEMS }]) {
     for (const item of group.items) {
       const child = item.children?.find((c) => c.module && matches(pathname, c.href));
       if (child?.module) return child.module;
     }
   }
-  for (const group of NAVIGATION) {
+  for (const group of [...NAVIGATION, { items: SETTINGS_NAV_ITEMS }]) {
     for (const item of group.items) {
       if (!item.module) continue;
       const hrefs = [item.href, ...(item.children?.map((child) => child.href) ?? [])];
