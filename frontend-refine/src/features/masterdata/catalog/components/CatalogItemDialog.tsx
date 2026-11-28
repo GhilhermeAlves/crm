@@ -28,6 +28,7 @@ import {
   UNIT_LABELS,
   type StockUnit,
 } from "@/features/masterdata/inventory/types/inventory.types";
+import { OpensAssessmentToggle } from "./OpensAssessmentToggle";
 
 type Props = {
   open: boolean;
@@ -241,6 +242,7 @@ export function CatalogItemDialog({
               />
             </div>
           </div>
+          {item && item.type === "SERVICE" && <OpensAssessmentToggle itemId={item.id} />}
           <div className="flex justify-end gap-2">
             <Button type="button" variant="outline" onClick={() => onOpenChange(false)}>
               Cancelar

@@ -151,6 +151,16 @@ export function useAssessmentMutations(companyId: string, contactId: string, id:
       onSuccess: ok("Resultados lançados"),
       onError: onError({ errorMessage: "Erro ao lançar os resultados" }),
     }),
+    labDocument: useMutation({
+      mutationFn: (file: File) => TrichologyService.labDocument(companyId, contactId, id, file),
+      onSuccess: ok("Exame lido. Confira os valores antes de lançar."),
+      onError: onError({ errorMessage: "Erro ao ler o exame" }),
+    }),
+    labOpinion: useMutation({
+      mutationFn: () => TrichologyService.labOpinion(companyId, contactId, id),
+      onSuccess: ok("Parecer gerado"),
+      onError: onError({ errorMessage: "Erro ao gerar o parecer" }),
+    }),
     draft: useMutation({
       mutationFn: () => TrichologyService.draft(companyId, contactId, id),
       onSuccess: ok("Rascunho do relatório gerado"),

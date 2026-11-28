@@ -152,6 +152,12 @@ export type AssessmentDetail = {
   quizLinkExpiresAt: string | null;
   anamnesisId: string | null;
   anamnesisCompletedAt: string | null;
+  appointmentId: string | null;
+  previousAssessmentId: string | null;
+  previousPublishedAt: string | null;
+  labOpinion: string | null;
+  labOpinionAt: string | null;
+  labDocumentId: string | null;
   clinicalNotes: string | null;
   pullTest: PullTest | null;
   pullTestPositive: boolean;
@@ -292,4 +298,23 @@ export const MEASURE_LABELS: Record<keyof Measures, string> = {
   thinHairPercent: "Fios finos (%)",
   singleHairFollicularUnitsPercent: "UF com fio único (%)",
   meanShaftDiameterMicrons: "Diâmetro médio (µm)",
+};
+
+/** Valor lido pela IA no exame enviado (o profissional confere antes de lançar). */
+export type ExtractedLab = {
+  markerCode: string;
+  label: string;
+  value: number;
+  unit: string | null;
+  sourceLabel: string | null;
+  referenceText: string | null;
+  confidence: number | null;
+};
+
+export type LabExtraction = {
+  documentId: string;
+  collectedOn: string | null;
+  results: ExtractedLab[];
+  unmatched: { sourceLabel: string | null; value: string | null; unit: string | null }[];
+  warning: string | null;
 };

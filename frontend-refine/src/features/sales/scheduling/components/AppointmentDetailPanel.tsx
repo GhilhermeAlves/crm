@@ -30,6 +30,7 @@ import {
   type AppointmentStatus,
 } from "../types/scheduling.types";
 import type { Contact } from "@/features/masterdata/contacts/types/contact.types";
+import { VisitActions } from "./VisitActions";
 
 interface Props {
   appointment: Appointment;
@@ -198,6 +199,8 @@ export function AppointmentDetailPanel({
           )}
         </div>
       )}
+
+      {appointment.contactId && <VisitActions appointmentId={appointment.id} />}
 
       {hostName && (
         <div className="flex items-center gap-2 text-sm text-muted-foreground">
