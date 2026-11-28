@@ -145,6 +145,8 @@ public class LabDocumentService {
         try {
             result = read(companyId, documentId, type, data, sex);
         } catch (RuntimeException e) {
+            log.warn("Leitura do exame {} falhou antes da IA: {} {}", assessmentId, e.getClass().getSimpleName(),
+                    e.getMessage());
             result = new LabExtraction(documentId, null, List.of(), List.of(),
                     "Não foi possível ler o documento. Lance os valores manualmente.", "FAILED");
         }
@@ -166,8 +168,15 @@ public class LabDocumentService {
             return new LabExtraction(documentId, null, List.of(), List.of(),
                     "Leitura automática indisponível. Lance os valores manualmente.");
         }
-        List<Marker> markers = core.inTenant(companyId, () -> catalog.markers(companyId)).stream()
-                .filter(Marker::active).toList();
+        // Sem core.inTenant: no worker assíncrono não há usuário logado para a checagem de acesso
+        // (o acesso já foi conferido no envio); basta o tenant para o RLS.
+        List<Marker> markers;
+        TenantContext.setCompanyId(companyId);
+        try {
+            markers = catalog.markers(companyId).stream().filter(Marker::active).toList();
+        } finally {
+            TenantContext.clear();
+        }
         String json;
         try {
             json = ai.analyzeImageJson(data, type, systemPrompt(markers), userPrompt(), access.visionModel(), 2500)
