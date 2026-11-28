@@ -7,6 +7,7 @@ import type {
   ExamRule,
   Finding,
   ImageQuality,
+  LabExtraction,
   LabResult,
   Measures,
   PullTest,
@@ -38,6 +39,23 @@ export const TrichologyService = {
 
   cancel: async (companyId: string, contactId: string, id: string, reason?: string) =>
     (await api.post<AssessmentDetail>(`${exam(companyId, contactId, id)}/cancel`, { reason })).data,
+
+  labDocument: async (companyId: string, contactId: string, id: string, file: File) => {
+    const form = new FormData();
+    form.append("file", file, file.name);
+    return (
+      await api.post<LabExtraction>(`${exam(companyId, contactId, id)}/labs/document`, form, {
+        headers: { "Content-Type": "multipart/form-data" },
+      })
+    ).data;
+  },
+
+  labOpinion: async (companyId: string, contactId: string, id: string) =>
+    (
+      await api.post<{ opinion: string; generatedAt: string }>(
+        `${exam(companyId, contactId, id)}/labs/opinion`,
+      )
+    ).data,
 
   capture: async (
     companyId: string,

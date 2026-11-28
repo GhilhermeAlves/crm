@@ -120,7 +120,10 @@ public class OpenAiMediaProvider implements AiMediaProvider {
                         Map.of("role", "system", "content", systemPrompt),
                         Map.of("role", "user", "content", List.of(
                                 Map.of("type", "text", "text", userPrompt),
-                                Map.of("type", "image_url", "image_url", Map.of("url", dataUrl, "detail", "high"))))));
+                                mimeType != null && mimeType.startsWith("image/")
+                                        ? Map.of("type", "image_url", "image_url", Map.of("url", dataUrl, "detail", "high"))
+                                        : Map.of("type", "file", "file", Map.of("filename", "documento.pdf",
+                                                "file_data", dataUrl))))));
         Map<?, ?> response = call(() -> restClient.post().uri("/v1/chat/completions")
                 .header("Authorization", "Bearer " + apiKey)
                 .contentType(MediaType.APPLICATION_JSON)

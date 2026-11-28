@@ -48,6 +48,72 @@ public class AssessmentAnamnesisLinks implements AnamnesisCompletionListener {
         }
     }
 
+    // ------------------------------------------------------------ consulta e reavaliação (V164)
+
+    /** Liga o exame ao agendamento que o abriu e ao exame anterior publicado (reavaliação). */
+    public void linkVisit(UUID companyId, UUID assessmentId, UUID appointmentId, UUID previousAssessmentId) {
+        flush();
+        jdbc.update("UPDATE trichology_assessments SET appointment_id = ?, previous_assessment_id = ? "
+                + "WHERE company_id = ? AND id = ?", appointmentId, previousAssessmentId, companyId, assessmentId);
+    }
+
+    /** Exame já aberto por este agendamento (não cancelado). */
+    public Optional<UUID> assessmentOfAppointment(UUID companyId, UUID appointmentId) {
+        List<UUID> ids = jdbc.queryForList("SELECT id FROM trichology_assessments WHERE company_id = ? "
+                + "AND appointment_id = ? AND status <> 'CANCELLED' ORDER BY created_at DESC LIMIT 1",
+                UUID.class, companyId, appointmentId);
+        return ids.isEmpty() ? Optional.empty() : Optional.of(ids.get(0));
+    }
+
+    /** Último exame publicado do paciente (base da reavaliação). */
+    public Optional<UUID> latestPublished(UUID companyId, UUID contactId) {
+        List<UUID> ids = jdbc.queryForList("SELECT id FROM trichology_assessments WHERE company_id = ? "
+                + "AND contact_id = ? AND status = 'PUBLISHED' ORDER BY published_at DESC NULLS LAST LIMIT 1",
+                UUID.class, companyId, contactId);
+        return ids.isEmpty() ? Optional.empty() : Optional.of(ids.get(0));
+    }
+
+    public record VisitInfo(UUID appointmentId, UUID previousAssessmentId, java.time.Instant previousPublishedAt) {
+    }
+
+    public Optional<VisitInfo> visitOf(UUID companyId, UUID assessmentId) {
+        List<VisitInfo> rows = jdbc.query("SELECT a.appointment_id, a.previous_assessment_id, p.published_at "
+                + "FROM trichology_assessments a LEFT JOIN trichology_assessments p ON p.id = a.previous_assessment_id "
+                + "WHERE a.company_id = ? AND a.id = ?", (rs, n) -> new VisitInfo(
+                        rs.getObject("appointment_id", UUID.class),
+                        rs.getObject("previous_assessment_id", UUID.class),
+                        rs.getTimestamp("published_at") == null ? null : rs.getTimestamp("published_at").toInstant()),
+                companyId, assessmentId);
+        return rows.isEmpty() ? Optional.empty() : Optional.of(rows.get(0));
+    }
+
+    // ------------------------------------------------------------ laboratório enviado (V164)
+
+    public record LabOpinion(String text, java.time.Instant at, UUID documentId) {
+    }
+
+    public Optional<LabOpinion> labOpinion(UUID companyId, UUID assessmentId) {
+        List<LabOpinion> rows = jdbc.query("SELECT lab_opinion, lab_opinion_at, lab_document_id "
+                + "FROM trichology_assessments WHERE company_id = ? AND id = ?", (rs, n) -> new LabOpinion(
+                        rs.getString("lab_opinion"),
+                        rs.getTimestamp("lab_opinion_at") == null ? null : rs.getTimestamp("lab_opinion_at").toInstant(),
+                        rs.getObject("lab_document_id", UUID.class)),
+                companyId, assessmentId);
+        return rows.isEmpty() ? Optional.empty() : Optional.of(rows.get(0));
+    }
+
+    public void saveLabDocument(UUID companyId, UUID assessmentId, UUID documentId) {
+        flush();
+        jdbc.update("UPDATE trichology_assessments SET lab_document_id = ? WHERE company_id = ? AND id = ?",
+                documentId, companyId, assessmentId);
+    }
+
+    public void saveLabOpinion(UUID companyId, UUID assessmentId, String opinion) {
+        flush();
+        jdbc.update("UPDATE trichology_assessments SET lab_opinion = ?, lab_opinion_at = now() "
+                + "WHERE company_id = ? AND id = ?", opinion, companyId, assessmentId);
+    }
+
     @Override
     public void onCompleted(UUID companyId, UUID contactId, UUID anamnesisId) {
         flush();

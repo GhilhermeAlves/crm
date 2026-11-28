@@ -86,6 +86,13 @@ export function AssessmentWorkspace({
           {assessment.chiefComplaint}
         </p>
       )}
+      {assessment.previousPublishedAt && (
+        <p className="text-sm">
+          <span className="text-muted-foreground">Reavaliação: </span>
+          compara com o exame publicado em{" "}
+          {format(new Date(assessment.previousPublishedAt), "dd/MM/yyyy")}
+        </p>
+      )}
       <p className="text-sm">
         <span className="text-muted-foreground">Anamnese: </span>
         {assessment.anamnesisCompletedAt ? (

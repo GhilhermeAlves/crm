@@ -29,6 +29,7 @@ import type {
   AssessmentDetail,
   AssessmentImageView,
   CopilotView,
+  LabExtraction,
   PullTestSite,
 } from "../types/trichology.types";
 import { QUALITY_LABELS } from "../types/trichology.types";
@@ -360,6 +361,30 @@ export function LabsStep({
     return v;
   });
   const [collectedOn, setCollectedOn] = useState(assessment.labCollectedOn ?? "");
+  const [extraction, setExtraction] = useState<LabExtraction | null>(null);
+
+  const readDocument = (file: File | undefined) => {
+    if (!file) return;
+    mutations.labDocument.mutate(file, {
+      onSuccess: (result) => {
+        setExtraction(result);
+        if (result.collectedOn) setCollectedOn(result.collectedOn);
+        if (result.results.length > 0) {
+          setValues((cur) => {
+            const next = { ...cur };
+            result.results.forEach((r) => (next[r.markerCode] = String(r.value)));
+            return next;
+          });
+          setRequested((cur) =>
+            cur.length === 0
+              ? cur
+              : Array.from(new Set([...cur, ...result.results.map((r) => r.markerCode)])),
+          );
+        }
+      },
+    });
+  };
+  const readByAi = (code: string) => extraction?.results.find((r) => r.markerCode === code);
 
   const markerOf = (code: string) => markers.find((m) => m.code === code);
   const shown = requested.length > 0 ? requested : codes;
@@ -429,6 +454,48 @@ export function LabsStep({
         )}
       </section>
 
+      {editable && (
+        <section className="space-y-2 rounded-md border p-3">
+          <h3 className="text-sm font-semibold">Exame feito em outro laboratório</h3>
+          <p className="text-xs text-muted-foreground">
+            Envie o PDF ou a foto do exame. A IA lê os valores e preenche os campos abaixo para você
+            conferir. Prefira arquivos sem nome, CPF ou outros dados pessoais (ou com eles
+            cobertos).
+          </p>
+          <Input
+            type="file"
+            accept="application/pdf,image/jpeg,image/png,image/webp"
+            aria-label="Arquivo do exame"
+            disabled={mutations.labDocument.isPending}
+            onChange={(e) => readDocument(e.target.files?.[0])}
+          />
+          {mutations.labDocument.isPending && (
+            <p className="flex items-center gap-2 text-sm text-muted-foreground">
+              <Loader2 className="h-4 w-4 animate-spin" /> Lendo o exame…
+            </p>
+          )}
+          {extraction?.warning && <p className="text-sm text-amber-600">{extraction.warning}</p>}
+          {extraction && extraction.results.length > 0 && (
+            <p className="text-sm">
+              {extraction.results.length} valor(es) lido(s) pela IA. Confira e clique em “Lançar
+              resultados”.
+            </p>
+          )}
+          {extraction && extraction.unmatched.length > 0 && (
+            <div className="text-xs text-muted-foreground">
+              <p className="font-medium">Itens do exame fora do catálogo de marcadores:</p>
+              <ul className="list-disc pl-5">
+                {extraction.unmatched.slice(0, 20).map((u, i) => (
+                  <li key={`${u.sourceLabel}-${i}`}>
+                    {u.sourceLabel ?? "—"}: {u.value ?? "—"} {u.unit ?? ""}
+                  </li>
+                ))}
+              </ul>
+            </div>
+          )}
+        </section>
+      )}
+
       <section className="space-y-2">
         <h3 className="text-sm font-semibold">Resultados</h3>
         <div className="w-48 space-y-1">
@@ -454,6 +521,14 @@ export function LabsStep({
                       ref. {m.referenceMin} a {m.referenceMax}
                     </span>
                   )}
+                  {readByAi(code) && (
+                    <span className="block text-xs text-primary">
+                      lido pela IA
+                      {readByAi(code)?.confidence != null
+                        ? ` (${Math.round((readByAi(code)?.confidence ?? 0) * 100)}%)`
+                        : ""}
+                    </span>
+                  )}
                 </Label>
                 <Input
                   id={`${uid}-${code}`}
@@ -473,6 +548,36 @@ export function LabsStep({
           </Button>
         )}
       </section>
+
+      {(assessment.labResults?.length ?? 0) > 0 && (
+        <section className="space-y-2">
+          <h3 className="text-sm font-semibold">Parecer da IA sobre o laboratório</h3>
+          {assessment.labOpinion ? (
+            <p className="whitespace-pre-line rounded-md border bg-muted/30 p-3 text-sm">
+              {assessment.labOpinion}
+            </p>
+          ) : (
+            <p className="text-sm text-muted-foreground">
+              Gere um parecer a partir dos valores lançados. Ele entra no relatório para você
+              revisar.
+            </p>
+          )}
+          {editable && (
+            <Button
+              type="button"
+              variant="outline"
+              onClick={() => mutations.labOpinion.mutate()}
+              disabled={mutations.labOpinion.isPending}
+            >
+              {mutations.labOpinion.isPending && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
+              {assessment.labOpinion ? "Gerar parecer de novo" : "Gerar parecer"}
+            </Button>
+          )}
+          <p className="text-xs text-muted-foreground">
+            Hipóteses para investigar; não substitui a avaliação do profissional.
+          </p>
+        </section>
+      )}
 
       {assessment.rpsSummary && assessment.rpsSummary.markers.length > 0 && (
         <section className="space-y-2">

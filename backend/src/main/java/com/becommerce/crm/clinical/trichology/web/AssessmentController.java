@@ -50,6 +50,12 @@ public class AssessmentController {
     private final AssessmentService assessments;
     private final ExamCopilotService copilot;
     private final ReportService reports;
+    private com.becommerce.crm.clinical.trichology.application.service.LabDocumentService labDocuments;
+
+    @org.springframework.beans.factory.annotation.Autowired
+    public void setLabDocuments(com.becommerce.crm.clinical.trichology.application.service.LabDocumentService labDocuments) {
+        this.labDocuments = labDocuments;
+    }
 
     public AssessmentController(AssessmentService assessments, ExamCopilotService copilot, ReportService reports) {
         this.assessments = assessments;
@@ -213,5 +219,25 @@ public class AssessmentController {
                 .header(HttpHeaders.CONTENT_DISPOSITION, "inline; filename=\"" + pdf.fileName() + "\"")
                 .contentType(MediaType.APPLICATION_PDF)
                 .body(pdf.content());
+    }
+
+    // ------------------------------------------------------------ exame de sangue enviado (V164)
+
+    @PostMapping(value = "/assessments/{id}/labs/document", consumes = MediaType.MULTIPART_FORM_DATA_VALUE)
+    @PreAuthorize("hasAuthority('trichology:write')")
+    public com.becommerce.crm.clinical.trichology.application.service.LabDocumentService.LabExtraction labDocument(
+            @CurrentCompanyId(OWN_COMPANY) UUID companyId, @PathVariable UUID contactId, @PathVariable UUID id,
+            @org.springframework.web.bind.annotation.RequestParam("file") MultipartFile file,
+            @AuthenticationPrincipal CurrentUser user) throws IOException {
+        return labDocuments.extract(companyId, contactId, id, file.getOriginalFilename(), file.getContentType(),
+                file.getBytes(), user.userId());
+    }
+
+    @PostMapping("/assessments/{id}/labs/opinion")
+    @PreAuthorize("hasAuthority('trichology:write')")
+    public com.becommerce.crm.clinical.trichology.application.service.LabDocumentService.LabOpinionView labOpinion(
+            @CurrentCompanyId(OWN_COMPANY) UUID companyId, @PathVariable UUID contactId, @PathVariable UUID id,
+            @AuthenticationPrincipal CurrentUser user) {
+        return labDocuments.opinion(companyId, contactId, id, user.userId());
     }
 }

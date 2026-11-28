@@ -125,6 +125,15 @@ public class AssessmentService {
                 .flatMap(id -> clinicalView.byId(s.companyId(), s.contactId(), id));
     }
 
+    /** Parecer do laboratório (V164), se gerado. */
+    java.util.Optional<String> labOpinionText(TrichologyAssessment a) {
+        if (anamnesisLinks == null) {
+            return java.util.Optional.empty();
+        }
+        return anamnesisLinks.labOpinion(a.state().companyId(), a.state().id())
+                .map(AssessmentAnamnesisLinks.LabOpinion::text).filter(t -> t != null && !t.isBlank());
+    }
+
     /** Respostas clínicas: da anamnese ligada; exames antigos usam o quiz gravado. */
     public Map<String, Object> clinicalAnswers(TrichologyAssessment a) {
         var linked = linkedAnamnesis(a);
@@ -375,6 +384,10 @@ public class AssessmentService {
     AssessmentDetail detail(TrichologyAssessment a) {
         var s = a.state();
         var anamnesis = linkedAnamnesis(a);
+        var visit = anamnesisLinks == null ? java.util.Optional.<AssessmentAnamnesisLinks.VisitInfo>empty()
+                : anamnesisLinks.visitOf(s.companyId(), s.id());
+        var lab = anamnesisLinks == null ? java.util.Optional.<AssessmentAnamnesisLinks.LabOpinion>empty()
+                : anamnesisLinks.labOpinion(s.companyId(), s.id());
         CaptureProtocol protocol = protocolOf(a);
         BigDecimal min = minConfidence(s.companyId());
         Map<UUID, PatientTrichoscopyImage> photos = new HashMap<>();
@@ -391,7 +404,13 @@ public class AssessmentService {
                 s.requestedExams(), s.labResults(), s.labCollectedOn(), s.rpsSummary(), s.finalReportPayload(),
                 s.verificationCode(), s.professionalName(), s.professionalRegistry(), s.reviewedAt(),
                 s.publishedAt(), s.cancelledAt(), s.cancelReason(), s.createdAt(), s.updatedAt(),
-                anamnesis.map(x -> x.anamnesisId()).orElse(null), anamnesis.map(x -> x.completedAt()).orElse(null));
+                anamnesis.map(x -> x.anamnesisId()).orElse(null), anamnesis.map(x -> x.completedAt()).orElse(null),
+                visit.map(AssessmentAnamnesisLinks.VisitInfo::appointmentId).orElse(null),
+                visit.map(AssessmentAnamnesisLinks.VisitInfo::previousAssessmentId).orElse(null),
+                visit.map(AssessmentAnamnesisLinks.VisitInfo::previousPublishedAt).orElse(null),
+                lab.map(AssessmentAnamnesisLinks.LabOpinion::text).orElse(null),
+                lab.map(AssessmentAnamnesisLinks.LabOpinion::at).orElse(null),
+                lab.map(AssessmentAnamnesisLinks.LabOpinion::documentId).orElse(null));
     }
 
     ImageView view(UUID companyId, AssessmentImage i, CaptureProtocol protocol, BigDecimal minConfidence,

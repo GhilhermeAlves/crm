@@ -108,7 +108,9 @@ public final class TrichologyDtos {
                                    RpsSummary rpsSummary, ReportPayload report, String verificationCode,
                                    String professionalName, String professionalRegistry, Instant reviewedAt,
                                    Instant publishedAt, Instant cancelledAt, String cancelReason, Instant createdAt,
-                                   Instant updatedAt, UUID anamnesisId, java.time.LocalDateTime anamnesisCompletedAt) {
+                                   Instant updatedAt, UUID anamnesisId, java.time.LocalDateTime anamnesisCompletedAt,
+                                   UUID appointmentId, UUID previousAssessmentId, Instant previousPublishedAt,
+                                   String labOpinion, Instant labOpinionAt, UUID labDocumentId) {
     }
 
 
