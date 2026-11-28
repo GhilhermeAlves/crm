@@ -24,6 +24,11 @@ public class PatientDocumentPdfRenderer {
     private static final DateTimeFormatter DATE = DateTimeFormatter.ofPattern("dd/MM/yyyy");
 
     public byte[] render(PatientDocument document, String companyName, String patientName) {
+        return render(document, companyName, patientName, null);
+    }
+
+    /** @param logoUrl logo da empresa (data URL PNG/JPG); sem logo válida, sai só o nome. */
+    public byte[] render(PatientDocument document, String companyName, String patientName, String logoUrl) {
         Document pdf = new Document(PageSize.A4, 50, 50, 50, 50);
         ByteArrayOutputStream out = new ByteArrayOutputStream();
         try {
@@ -34,6 +39,11 @@ public class PatientDocumentPdfRenderer {
             Font titleFont = FontFactory.getFont(FontFactory.HELVETICA_BOLD, 13);
             Font bodyFont = FontFactory.getFont(FontFactory.HELVETICA, 11);
 
+            com.lowagie.text.Image logo = com.becommerce.crm.reports.export.application.service.render.PdfReportLayout.logo(logoUrl);
+            if (logo != null) {
+                logo.setAlignment(Element.ALIGN_CENTER);
+                pdf.add(logo);
+            }
             Paragraph company = new Paragraph(safe(companyName), companyFont);
             company.setAlignment(Element.ALIGN_CENTER);
             pdf.add(company);

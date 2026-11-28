@@ -1,4 +1,9 @@
 spring:
+  servlet:
+    multipart:
+      # Exames de laboratório (até 15 MB) e fotos; o padrão do Spring é 1 MB por arquivo.
+      max-file-size: 16MB
+      max-request-size: 20MB
   application:
     name: crm-backend
 

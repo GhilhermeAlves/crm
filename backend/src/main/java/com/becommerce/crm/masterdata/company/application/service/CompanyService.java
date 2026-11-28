@@ -442,8 +442,8 @@ public class CompanyService implements CompanyUseCase {
         );
     }
 
-    /** Até ~500 KB de imagem embutida (data URL PNG/JPG/SVG) ou um link http(s); vazio remove. */
-    private static final int MAX_LOGO_CHARS = 700_000;
+    /** Até ~2 MB de imagem embutida (data URL PNG/JPG/SVG) ou um link http(s); vazio remove. */
+    private static final int MAX_LOGO_CHARS = 2_900_000;
 
     private static String validLogo(String logoUrl) {
         if (logoUrl.isBlank()) {
@@ -455,7 +455,7 @@ public class CompanyService implements CompanyUseCase {
         boolean link = logoUrl.startsWith("https://") || logoUrl.startsWith("http://");
         if (!(dataImage || link) || logoUrl.length() > MAX_LOGO_CHARS) {
             throw new org.springframework.web.server.ResponseStatusException(
-                    org.springframework.http.HttpStatus.BAD_REQUEST, "Logo inválido: use PNG, JPG ou SVG de até 500 KB");
+                    org.springframework.http.HttpStatus.BAD_REQUEST, "Logo inválido: use PNG, JPG ou SVG de até 2 MB");
         }
         return logoUrl;
     }

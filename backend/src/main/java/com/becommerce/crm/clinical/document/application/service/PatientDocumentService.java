@@ -178,8 +178,9 @@ public class PatientDocumentService implements PatientDocumentUseCase {
             TenantContext.setCompanyId(companyId);
             Contact contact = requireOwnedContact(companyId, contactId);
             PatientDocument document = requireOwned(companyId, contactId, documentId);
-            String companyName = companyRepository.findById(companyId)
-                    .map(Company::getTradingName).orElse("");
+            var company = companyRepository.findById(companyId);
+            String companyName = company.map(Company::getTradingName).orElse("");
+            String logoUrl = company.map(Company::getLogoUrl).orElse(null);
             ReportPdfSource source = reportPdfSource == null ? null : reportPdfSource.getIfAvailable();
             if (document.getType() == DocumentType.TRICHOLOGY_REPORT && source != null) {
                 byte[] stored = source.pdfForDocument(companyId, contactId, documentId);
@@ -188,7 +189,7 @@ public class PatientDocumentService implements PatientDocumentUseCase {
                     return new PatientDocumentPdf(stored, fileName(document, contact));
                 }
             }
-            byte[] content = pdfRenderer.render(document, companyName, fullName(contact));
+            byte[] content = pdfRenderer.render(document, companyName, fullName(contact), logoUrl);
             return new PatientDocumentPdf(content, fileName(document, contact));
         } finally {
             TenantContext.clear();

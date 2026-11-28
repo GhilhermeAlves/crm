@@ -47,7 +47,13 @@ public class TrichologyReportPdfRenderer {
 
     public record Input(String clinicName, String patientName, String professionalName, String professionalRegistry,
                         int reportVersion, Instant issuedAt, List<ReportSection> sections, List<Photo> photos,
-                        RpsSummary rps, String verificationCode, String verificationUrl) {
+                        RpsSummary rps, String verificationCode, String verificationUrl, String logoUrl) {
+        public Input(String clinicName, String patientName, String professionalName, String professionalRegistry,
+                     int reportVersion, Instant issuedAt, List<ReportSection> sections, List<Photo> photos,
+                     RpsSummary rps, String verificationCode, String verificationUrl) {
+            this(clinicName, patientName, professionalName, professionalRegistry, reportVersion, issuedAt, sections,
+                    photos, rps, verificationCode, verificationUrl, null);
+        }
     }
 
     public byte[] render(Input in) {
@@ -62,6 +68,11 @@ public class TrichologyReportPdfRenderer {
             Font body = FontFactory.getFont(FontFactory.HELVETICA, 10);
             Font small = FontFactory.getFont(FontFactory.HELVETICA, 8, Color.DARK_GRAY);
 
+            com.lowagie.text.Image logo = com.becommerce.crm.reports.export.application.service.render.PdfReportLayout.logo(in.logoUrl());
+            if (logo != null) {
+                logo.setAlignment(Element.ALIGN_CENTER);
+                pdf.add(logo);
+            }
             Paragraph p = new Paragraph(safe(in.clinicName()), clinic);
             p.setAlignment(Element.ALIGN_CENTER);
             pdf.add(p);

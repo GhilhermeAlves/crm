@@ -1,5 +1,7 @@
 package com.becommerce.crm.finance.accounting.application.service;
 
+import com.becommerce.crm.masterdata.company.domain.Company;
+
 import com.becommerce.crm.finance.accounting.application.dto.AccountingReportDataset;
 import com.becommerce.crm.finance.accounting.application.dto.AccountingReportRequestDto;
 import com.becommerce.crm.finance.accounting.application.dto.MonthlyAccountingData;
@@ -48,6 +50,14 @@ public class AccountingReportService {
         this.renderer = renderer;
     }
 
+    private com.becommerce.crm.masterdata.company.application.port.output.CompanyRepository companies;
+
+    /** Opcional: logo da empresa no PDF. */
+    @org.springframework.beans.factory.annotation.Autowired(required = false)
+    public void setCompanies(com.becommerce.crm.masterdata.company.application.port.output.CompanyRepository companies) {
+        this.companies = companies;
+    }
+
     @Transactional
     public byte[] generate(UUID companyId, AccountingReportRequestDto request, UUID actor) {
         AccountingReportType type = parseType(request.type());
@@ -60,7 +70,9 @@ public class AccountingReportService {
             String companyName = gateway.companyName(companyId);
             int generatedCount = register.register(companyId, type, format, month, actor);
             AccountingReportDataset dataset = buildDataset(type, companyId, start, end);
-            return renderer.render(type, format, month, companyName, dataset, generatedCount);
+            String logoUrl = companies == null ? null
+                    : companies.findById(companyId).map(Company::getLogoUrl).orElse(null);
+            return renderer.render(type, format, month, companyName, dataset, generatedCount, logoUrl);
         } finally {
             TenantContext.clear();
         }
