@@ -53,6 +53,13 @@ public class AssessmentController {
     private com.becommerce.crm.clinical.trichology.application.service.LabDocumentService labDocuments;
     private com.becommerce.crm.clinical.trichology.application.service.TreatmentPlanService plans;
 
+    private com.becommerce.crm.clinical.trichology.application.service.ScalpExamService scalpExams;
+
+    @org.springframework.beans.factory.annotation.Autowired
+    public void setScalpExams(com.becommerce.crm.clinical.trichology.application.service.ScalpExamService scalpExams) {
+        this.scalpExams = scalpExams;
+    }
+
     @org.springframework.beans.factory.annotation.Autowired
     public void setPlans(com.becommerce.crm.clinical.trichology.application.service.TreatmentPlanService plans) {
         this.plans = plans;
@@ -252,6 +259,23 @@ public class AssessmentController {
             @CurrentCompanyId(OWN_COMPANY) UUID companyId, @PathVariable UUID contactId, @PathVariable UUID id,
             @AuthenticationPrincipal CurrentUser user) {
         return labDocuments.opinion(companyId, contactId, id, user.userId());
+    }
+
+    // ------------------------------------------------------------ exame do couro cabeludo (V167)
+
+    @org.springframework.web.bind.annotation.GetMapping("/assessments/{id}/scalp-exam")
+    @PreAuthorize("hasAuthority('trichology:read')")
+    public com.becommerce.crm.clinical.trichology.application.service.ScalpExamService.ScalpExam scalpExam(
+            @CurrentCompanyId(OWN_COMPANY) UUID companyId, @PathVariable UUID contactId, @PathVariable UUID id) {
+        return scalpExams.get(companyId, contactId, id);
+    }
+
+    @org.springframework.web.bind.annotation.PutMapping("/assessments/{id}/scalp-exam")
+    @PreAuthorize("hasAuthority('trichology:write')")
+    public com.becommerce.crm.clinical.trichology.application.service.ScalpExamService.ScalpExam saveScalpExam(
+            @CurrentCompanyId(OWN_COMPANY) UUID companyId, @PathVariable UUID contactId, @PathVariable UUID id,
+            @RequestBody com.becommerce.crm.clinical.trichology.application.service.ScalpExamService.ScalpExam body) {
+        return scalpExams.save(companyId, contactId, id, body);
     }
 
     // ------------------------------------------------------------ plano de tratamento (V166)

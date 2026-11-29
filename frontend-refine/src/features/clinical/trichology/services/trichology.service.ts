@@ -18,6 +18,7 @@ import type {
   TrichologySettings,
   VerifyView,
   CaptureRegion,
+  ScalpExam,
 } from "../types/trichology.types";
 
 const base = (companyId: string, contactId: string) =>
@@ -80,6 +81,12 @@ export const TrichologyService = {
       notes: string | null;
     },
   ) => (await api.post<AppliedPlan>(`${exam(companyId, contactId, id)}/plan`, body)).data,
+
+  scalpExam: async (companyId: string, contactId: string, id: string) =>
+    (await api.get<ScalpExam | null>(`${exam(companyId, contactId, id)}/scalp-exam`)).data,
+
+  saveScalpExam: async (companyId: string, contactId: string, id: string, body: ScalpExam) =>
+    (await api.put<ScalpExam>(`${exam(companyId, contactId, id)}/scalp-exam`, body)).data,
 
   labOpinion: async (companyId: string, contactId: string, id: string) =>
     (

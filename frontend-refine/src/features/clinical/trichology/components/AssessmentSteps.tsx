@@ -25,6 +25,7 @@ import { Textarea } from "@/components/ui/textarea";
 import { TrichoscopyCamera } from "@/features/clinical/trichoscopy/components/TrichoscopyCamera";
 import type { useAssessmentMutations } from "../hooks/useTrichology";
 import { useTrichologySettings } from "../hooks/useTrichology";
+import { ScalpExamCard } from "./ScalpExamCard";
 import type {
   AssessmentDetail,
   AssessmentImageView,
@@ -224,7 +225,7 @@ export function CaptureStep({ companyId, contactId, assessment, editable, mutati
 
 // ------------------------------------------------------------------ exame clínico
 
-export function ClinicalStep({ assessment, editable, mutations }: StepProps) {
+export function ClinicalStep({ companyId, contactId, assessment, editable, mutations }: StepProps) {
   const uid = useId();
   const [sites, setSites] = useState<PullTestSite[]>(assessment.pullTest?.sites ?? []);
   const [notes, setNotes] = useState(assessment.clinicalNotes ?? "");
@@ -317,6 +318,12 @@ export function ClinicalStep({ assessment, editable, mutations }: StepProps) {
           </Button>
         )}
       </section>
+      <ScalpExamCard
+        companyId={companyId}
+        contactId={contactId}
+        assessmentId={assessment.id}
+        editable={editable}
+      />
       <div className="space-y-1">
         <Label htmlFor={`${uid}-notes`}>Observações do exame presencial</Label>
         <Textarea

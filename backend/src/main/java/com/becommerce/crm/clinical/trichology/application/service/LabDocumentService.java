@@ -307,6 +307,7 @@ public class LabDocumentService {
         input.put("collectedOn", d.labCollectedOn());
         input.put("anamnesis", d.quizAnswers() == null ? Map.of() : d.quizAnswers());
         input.put("chiefComplaint", d.chiefComplaint());
+        input.put("alreadyMeasured", labs.stream().map(LabResult::markerCode).distinct().toList());
         List<UnmatchedLab> others = otherExams(companyId, assessmentId);
         if (!others.isEmpty()) {
             input.put("otherExams", others);
@@ -316,7 +317,8 @@ public class LabDocumentService {
                 laboratoriais fornecidos para o profissional revisar: aponte valores fora da faixa ou no limite
                 e o que podem significar para a queda/afinamento capilar, como hipóteses a investigar.
                 Não afirme diagnóstico, não prescreva medicamentos nem doses. Se faltar exame relevante,
-                diga qual vale pedir. "otherExams" são resultados do mesmo laudo fora do catálogo de tricologia
+                diga qual vale pedir — mas NUNCA sugira pedir um exame que já está em "labs" ou em
+                "alreadyMeasured" (já foi dosado; comente o valor). "otherExams" são resultados do mesmo laudo fora do catálogo de tricologia
                 (sem faixa calculada): comente só os que tiverem relação com a queda capilar, usando a faixa usual
                 do exame. Use só os dados fornecidos. Português do Brasil.
                 Responda apenas JSON: {"opinion":"..."}""";

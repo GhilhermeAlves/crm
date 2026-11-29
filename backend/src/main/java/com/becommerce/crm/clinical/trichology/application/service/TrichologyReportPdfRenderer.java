@@ -41,18 +41,32 @@ public class TrichologyReportPdfRenderer {
     private static final Color GRID = new Color(203, 213, 224);
     private static final Color HEADER = new Color(234, 242, 248);
 
+    /** Medidas médias de uma região (e a densidade do exame anterior, quando houver). */
+    public record MeasureRow(String region, java.math.BigDecimal density, java.math.BigDecimal thinPercent,
+                             java.math.BigDecimal singleUnitPercent, java.math.BigDecimal caliber,
+                             java.math.BigDecimal previousDensity) {
+    }
+
     /** Foto da grade: bytes já baixados do storage. */
     public record Photo(String regionLabel, String magnification, String caption, byte[] data) {
     }
 
     public record Input(String clinicName, String patientName, String professionalName, String professionalRegistry,
                         int reportVersion, Instant issuedAt, List<ReportSection> sections, List<Photo> photos,
-                        RpsSummary rps, String verificationCode, String verificationUrl, String logoUrl) {
+                        RpsSummary rps, String verificationCode, String verificationUrl, String logoUrl,
+                        List<MeasureRow> measures, List<TrichologyChartPdfRenderer.HistoryPoint> history) {
+        public Input(String clinicName, String patientName, String professionalName, String professionalRegistry,
+                     int reportVersion, Instant issuedAt, List<ReportSection> sections, List<Photo> photos,
+                     RpsSummary rps, String verificationCode, String verificationUrl, String logoUrl) {
+            this(clinicName, patientName, professionalName, professionalRegistry, reportVersion, issuedAt, sections,
+                    photos, rps, verificationCode, verificationUrl, logoUrl, List.of(), List.of());
+        }
+
         public Input(String clinicName, String patientName, String professionalName, String professionalRegistry,
                      int reportVersion, Instant issuedAt, List<ReportSection> sections, List<Photo> photos,
                      RpsSummary rps, String verificationCode, String verificationUrl) {
             this(clinicName, patientName, professionalName, professionalRegistry, reportVersion, issuedAt, sections,
-                    photos, rps, verificationCode, verificationUrl, null);
+                    photos, rps, verificationCode, verificationUrl, null, List.of(), List.of());
         }
     }
 
@@ -60,7 +74,7 @@ public class TrichologyReportPdfRenderer {
         ByteArrayOutputStream out = new ByteArrayOutputStream();
         Document pdf = new Document(PageSize.A4, 48, 48, 48, 48);
         try {
-            PdfWriter.getInstance(pdf, out);
+            PdfWriter writer = PdfWriter.getInstance(pdf, out);
             pdf.open();
             Font clinic = FontFactory.getFont(FontFactory.HELVETICA_BOLD, 14);
             Font title = FontFactory.getFont(FontFactory.HELVETICA_BOLD, 13);
@@ -92,12 +106,27 @@ public class TrichologyReportPdfRenderer {
                 pdf.add(h);
                 if ("labs".equals(section.key()) && in.rps() != null && !in.rps().markers().isEmpty()) {
                     pdf.add(rpsTable(in.rps(), body));
+                    chart(pdf, TrichologyChartPdfRenderer.rpsSystems(writer, in.rps().systems(), in.rps().overallScore()));
+                    chart(pdf, TrichologyChartPdfRenderer.markers(writer, in.rps().markers()));
                 }
                 for (String line : safe(section.content()).split("\\R")) {
                     pdf.add(new Paragraph(line, body));
                 }
-                if ("trichoscopy".equals(section.key()) && !in.photos().isEmpty()) {
-                    pdf.add(photoGrid(in.photos(), small));
+                if ("trichoscopy".equals(section.key())) {
+                    if (in.measures() != null && !in.measures().isEmpty()) {
+                        pdf.add(measureTable(in.measures(), body));
+                        chart(pdf, TrichologyChartPdfRenderer.regionBars(writer, "Densidade por região", "fios/cm²",
+                                in.measures().stream().filter(m -> m.density() != null)
+                                        .map(m -> new TrichologyChartPdfRenderer.RegionValue(m.region(), m.density(),
+                                                m.previousDensity())).toList(),
+                                200d, "Faixa normal a partir de 200 fios/cm²"));
+                    }
+                    if (!in.photos().isEmpty()) {
+                        pdf.add(photoGrid(in.photos(), small));
+                    }
+                }
+                if ("evolution".equals(section.key())) {
+                    chart(pdf, TrichologyChartPdfRenderer.history(writer, in.history()));
                 }
             }
 
@@ -120,6 +149,47 @@ public class TrichologyReportPdfRenderer {
             pdf.close();
         }
         return out.toByteArray();
+    }
+
+    /** Gráfico PNG na largura útil da página; sem imagem, não faz nada. */
+    private static void chart(Document pdf, Image image) {
+        if (image == null) {
+            return;
+        }
+        try {
+            image.scaleToFit(PageSize.A4.getWidth() - 96, 300);
+            image.setAlignment(Element.ALIGN_CENTER);
+            image.setSpacingBefore(6);
+            pdf.add(image);
+        } catch (Exception ignored) {
+            // gráfico é complemento: sem ele o laudo continua
+        }
+    }
+
+    private static PdfPTable measureTable(List<MeasureRow> rows, Font font) {
+        PdfPTable table = new PdfPTable(new float[]{2.4f, 1.4f, 1.2f, 1.4f, 1.2f});
+        table.setWidthPercentage(100);
+        table.setSpacingBefore(6);
+        for (String h : new String[]{"Região", "Densidade (fios/cm²)", "Fios finos (%)", "UF de 1 fio (%)",
+                "Calibre (µm)"}) {
+            table.addCell(cell(h, font, HEADER));
+        }
+        for (MeasureRow r : rows) {
+            table.addCell(cell(r.region(), font, null));
+            String density = num(r.density());
+            if (r.previousDensity() != null && r.density() != null) {
+                density += " (antes " + num(r.previousDensity()) + ")";
+            }
+            table.addCell(cell(density, font, null));
+            table.addCell(cell(num(r.thinPercent()), font, null));
+            table.addCell(cell(num(r.singleUnitPercent()), font, null));
+            table.addCell(cell(num(r.caliber()), font, null));
+        }
+        return table;
+    }
+
+    private static String num(java.math.BigDecimal v) {
+        return v == null ? "—" : v.stripTrailingZeros().toPlainString();
     }
 
     private static PdfPTable rpsTable(RpsSummary rps, Font font) {
