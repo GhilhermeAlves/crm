@@ -6,7 +6,8 @@ export type ReportExportType =
   | "BUDGETS"
   | "LEADS"
   | "CONTACTS"
-  | "ACTIVITIES";
+  | "ACTIVITIES"
+  | "TRICHOLOGY_EXAMS";
 export type ExportFormat = "PDF" | "XLSX" | "CSV";
 
 export const FORMAT_LABELS: Record<ExportFormat, string> = {

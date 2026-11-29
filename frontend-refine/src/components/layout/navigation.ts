@@ -270,6 +270,12 @@ export const NAVIGATION: NavGroup[] = [
             href: `${ROUTES.REPORTS_EXPORT}/activities`,
             permission: "activity:read",
           },
+          {
+            label: "Exames tricológicos",
+            href: `${ROUTES.REPORTS_EXPORT}/trichology-exams`,
+            permission: "trichology:read",
+            module: "TRICHOLOGY",
+          },
         ],
       },
       { label: "Arquivos", href: ROUTES.STORAGE, icon: HardDrive, module: "STORAGE" },

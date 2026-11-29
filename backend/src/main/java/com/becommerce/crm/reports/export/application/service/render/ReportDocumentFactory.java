@@ -17,6 +17,8 @@ import com.becommerce.crm.reports.export.application.dto.MonthlyDreDataset;
 import com.becommerce.crm.reports.export.application.dto.MonthlyDreDataset.DreGroup;
 import com.becommerce.crm.reports.export.application.dto.MonthlyDreDataset.DreLine;
 import com.becommerce.crm.reports.export.application.dto.TransactionsDataset;
+import com.becommerce.crm.reports.export.application.dto.TrichologyExamsDataset;
+import com.becommerce.crm.reports.export.application.port.out.ReportDataGateway.TrichologyExamRow;
 import com.becommerce.crm.reports.export.application.port.out.ReportDataGateway.AppointmentRow;
 import com.becommerce.crm.reports.export.application.port.out.ReportDataGateway.BudgetRow;
 import com.becommerce.crm.reports.export.application.port.out.ReportDataGateway.CompanyHeader;
@@ -249,6 +251,81 @@ public final class ReportDocumentFactory {
                 Column.text("Registrado por", 1.8f)), detailRows);
         return new ReportDocument(ReportExportType.ACTIVITIES.label(), range(from, to), company.name(),
                 company.cnpj(), issuedAt, true, List.of(summary, detail));
+    }
+
+    public static ReportDocument trichologyExams(TrichologyExamsDataset data, LocalDate from, LocalDate to,
+                                                 CompanyHeader company, LocalDateTime issuedAt) {
+        List<Row> summaryRows = new ArrayList<>();
+        for (TrichologyExamsDataset.StatusCount s : data.byStatus()) {
+            summaryRows.add(Row.item(trichologyStatusLabel(s.status()), s.count()));
+        }
+        summaryRows.add(Row.total("Total", data.count()));
+        ReportTable summary = new ReportTable("Resumo por situação", List.of(Column.text("Situação", 3f),
+                Column.count("Exames")), summaryRows);
+
+        List<Row> detailRows = new ArrayList<>();
+        long planTotal = 0;
+        for (TrichologyExamRow row : data.rows()) {
+            if (row.planCents() != null) {
+                planTotal += row.planCents();
+            }
+            detailRows.add(Row.item(row.createdOn(), blank(row.patientName()),
+                    row.followUp() ? "Retorno" : "Primeira avaliação", blank(row.professionalName()),
+                    trichologyStatusLabel(row.status()), classification(row.scale(), row.scaleGrade()),
+                    row.rps() == null ? NO_VALUE : row.rps().toString(),
+                    row.planCents() == null ? null : new Money(row.planCents()), reportCode(row)));
+        }
+        detailRows.add(Row.total("Total", null, null, null, null, null, null, new Money(planTotal), null));
+        ReportTable detail = new ReportTable("Exames", List.of(Column.date("Data"),
+                Column.text("Paciente", 2.4f), Column.text("Tipo", 1.4f), Column.text("Profissional", 1.8f),
+                Column.text("Situação", 1.4f),
+                Column.personal("Classificação", 1.4f, ReportFieldMasker.SensitiveField.CLINICAL),
+                Column.personal("RPS", 0.7f, ReportFieldMasker.SensitiveField.CLINICAL),
+                Column.money("Plano"), Column.text("Laudo", 1.3f)), detailRows);
+        return new ReportDocument(ReportExportType.TRICHOLOGY_EXAMS.label(), range(from, to), company.name(),
+                company.cnpj(), issuedAt, true, List.of(summary, detail));
+    }
+
+    private static final String NO_VALUE = ReportFieldMasker.OMITTED;
+
+    static String classification(String scale, String grade) {
+        if (scale == null || scale.isBlank()) {
+            return NO_VALUE;
+        }
+        String name = switch (scale) {
+            case "NORWOOD" -> "Norwood";
+            case "LUDWIG" -> "Ludwig";
+            case "SINCLAIR" -> "Sinclair";
+            default -> scale;
+        };
+        return grade == null || grade.isBlank() ? name : name + " " + grade;
+    }
+
+    /** Código de verificação com a versão (v2 em diante); sem laudo publicado, "—". */
+    static String reportCode(TrichologyExamRow row) {
+        if (row.verificationCode() == null || row.verificationCode().isBlank()) {
+            return NO_VALUE;
+        }
+        return row.reportVersion() > 1 ? row.verificationCode() + " (v" + row.reportVersion() + ")"
+                : row.verificationCode();
+    }
+
+    static String trichologyStatusLabel(String status) {
+        return switch (status) {
+            case "DRAFT" -> "Rascunho";
+            case "QUIZ_COMPLETED" -> "Questionário respondido";
+            case "IMAGING_IN_PROGRESS" -> "Fotos em andamento";
+            case "IMAGING_DONE" -> "Fotos concluídas";
+            case "CLINICAL_DONE" -> "Exame clínico feito";
+            case "EXAMS_REQUESTED" -> "Exames solicitados";
+            case "LABS_LOADED" -> "Exames lançados";
+            case "AI_DRAFT_READY" -> "Rascunho do laudo";
+            case "GUARDRAIL_BLOCKED" -> "Laudo bloqueado";
+            case "REVIEWED" -> "Laudo revisado";
+            case "PUBLISHED" -> "Laudo publicado";
+            case "CANCELLED" -> "Cancelado";
+            default -> status;
+        };
     }
 
     static String activityTypeLabel(String type) {
