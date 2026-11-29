@@ -54,7 +54,7 @@ public class TrichologyReportPdfRenderer {
     public record Input(String clinicName, String patientName, String professionalName, String professionalRegistry,
                         int reportVersion, Instant issuedAt, List<ReportSection> sections, List<Photo> photos,
                         RpsSummary rps, String verificationCode, String verificationUrl, String logoUrl,
-                        List<MeasureRow> measures, List<TrichologyCharts.HistoryPoint> history) {
+                        List<MeasureRow> measures, List<TrichologyChartPdfRenderer.HistoryPoint> history) {
         public Input(String clinicName, String patientName, String professionalName, String professionalRegistry,
                      int reportVersion, Instant issuedAt, List<ReportSection> sections, List<Photo> photos,
                      RpsSummary rps, String verificationCode, String verificationUrl, String logoUrl) {
@@ -106,8 +106,8 @@ public class TrichologyReportPdfRenderer {
                 pdf.add(h);
                 if ("labs".equals(section.key()) && in.rps() != null && !in.rps().markers().isEmpty()) {
                     pdf.add(rpsTable(in.rps(), body));
-                    chart(pdf, TrichologyCharts.rpsSystems(writer, in.rps().systems(), in.rps().overallScore()));
-                    chart(pdf, TrichologyCharts.markers(writer, in.rps().markers()));
+                    chart(pdf, TrichologyChartPdfRenderer.rpsSystems(writer, in.rps().systems(), in.rps().overallScore()));
+                    chart(pdf, TrichologyChartPdfRenderer.markers(writer, in.rps().markers()));
                 }
                 for (String line : safe(section.content()).split("\\R")) {
                     pdf.add(new Paragraph(line, body));
@@ -115,9 +115,9 @@ public class TrichologyReportPdfRenderer {
                 if ("trichoscopy".equals(section.key())) {
                     if (in.measures() != null && !in.measures().isEmpty()) {
                         pdf.add(measureTable(in.measures(), body));
-                        chart(pdf, TrichologyCharts.regionBars(writer, "Densidade por região", "fios/cm²",
+                        chart(pdf, TrichologyChartPdfRenderer.regionBars(writer, "Densidade por região", "fios/cm²",
                                 in.measures().stream().filter(m -> m.density() != null)
-                                        .map(m -> new TrichologyCharts.RegionValue(m.region(), m.density(),
+                                        .map(m -> new TrichologyChartPdfRenderer.RegionValue(m.region(), m.density(),
                                                 m.previousDensity())).toList(),
                                 200d, "Faixa normal a partir de 200 fios/cm²"));
                     }
@@ -126,7 +126,7 @@ public class TrichologyReportPdfRenderer {
                     }
                 }
                 if ("evolution".equals(section.key())) {
-                    chart(pdf, TrichologyCharts.history(writer, in.history()));
+                    chart(pdf, TrichologyChartPdfRenderer.history(writer, in.history()));
                 }
             }
 

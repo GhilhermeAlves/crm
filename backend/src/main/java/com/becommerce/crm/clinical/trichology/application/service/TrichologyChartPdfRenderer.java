@@ -25,7 +25,7 @@ import java.util.stream.Stream;
  * sem java.awt.Graphics nem fontes do sistema. Qualquer falha devolve {@code null}
  * e o laudo sai sem o gráfico.
  */
-public final class TrichologyCharts {
+public final class TrichologyChartPdfRenderer {
 
     static final float W = 500f;
     private static final Color TEXT = new Color(33, 37, 41);
@@ -47,7 +47,7 @@ public final class TrichologyCharts {
     public record HistoryPoint(LocalDate date, Integer rps, BigDecimal density) {
     }
 
-    private TrichologyCharts() {
+    private TrichologyChartPdfRenderer() {
     }
 
     /** Barras por região (ex.: densidade em fios/cm²), com o anterior lado a lado e uma linha de referência. */

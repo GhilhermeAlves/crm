@@ -535,10 +535,10 @@ public class ReportService {
     }
 
     /** Exames publicados do paciente (mais o atual) com RPS geral e densidade média, em ordem de data. */
-    List<TrichologyCharts.HistoryPoint> history(UUID companyId, UUID contactId, TrichologyAssessment current,
+    List<TrichologyChartPdfRenderer.HistoryPoint> history(UUID companyId, UUID contactId, TrichologyAssessment current,
                                                 Instant now) {
         try {
-            List<TrichologyCharts.HistoryPoint> points = new ArrayList<>();
+            List<TrichologyChartPdfRenderer.HistoryPoint> points = new ArrayList<>();
             for (TrichologyAssessment prev : assessments.listByContact(companyId, contactId)) {
                 var ps = prev.state();
                 if (prev.getId().equals(current.getId()) || ps.publishedAt() == null
@@ -548,7 +548,7 @@ public class ReportService {
                 points.add(point(companyId, prev, ps.publishedAt()));
             }
             points.add(point(companyId, current, now));
-            points.sort(java.util.Comparator.comparing(TrichologyCharts.HistoryPoint::date,
+            points.sort(java.util.Comparator.comparing(TrichologyChartPdfRenderer.HistoryPoint::date,
                     java.util.Comparator.nullsFirst(java.util.Comparator.naturalOrder())));
             return points.size() > 8 ? points.subList(points.size() - 8, points.size()) : points;
         } catch (RuntimeException e) {
@@ -556,7 +556,7 @@ public class ReportService {
         }
     }
 
-    private TrichologyCharts.HistoryPoint point(UUID companyId, TrichologyAssessment a, Instant when) {
+    private TrichologyChartPdfRenderer.HistoryPoint point(UUID companyId, TrichologyAssessment a, Instant when) {
         var s = a.state();
         java.math.BigDecimal density = ExamCopilotService.measures(images.listByAssessment(companyId, a.getId()))
                 .stream().filter(m -> DENSITY.equals(m.measure())).map(m -> m.value())
@@ -566,7 +566,7 @@ public class ReportService {
                                 .filter(m -> DENSITY.equals(m.measure())).count())), 1,
                         java.math.RoundingMode.HALF_UP))
                 .orElse(null);
-        return new TrichologyCharts.HistoryPoint(when.atZone(java.time.ZoneId.of("America/Sao_Paulo")).toLocalDate(),
+        return new TrichologyChartPdfRenderer.HistoryPoint(when.atZone(java.time.ZoneId.of("America/Sao_Paulo")).toLocalDate(),
                 s.rpsSummary() == null ? null : s.rpsSummary().overallScore(), density);
     }
 
