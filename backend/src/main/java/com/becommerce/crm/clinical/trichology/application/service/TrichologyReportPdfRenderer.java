@@ -74,7 +74,7 @@ public class TrichologyReportPdfRenderer {
         ByteArrayOutputStream out = new ByteArrayOutputStream();
         Document pdf = new Document(PageSize.A4, 48, 48, 48, 48);
         try {
-            PdfWriter.getInstance(pdf, out);
+            PdfWriter writer = PdfWriter.getInstance(pdf, out);
             pdf.open();
             Font clinic = FontFactory.getFont(FontFactory.HELVETICA_BOLD, 14);
             Font title = FontFactory.getFont(FontFactory.HELVETICA_BOLD, 13);
@@ -106,8 +106,8 @@ public class TrichologyReportPdfRenderer {
                 pdf.add(h);
                 if ("labs".equals(section.key()) && in.rps() != null && !in.rps().markers().isEmpty()) {
                     pdf.add(rpsTable(in.rps(), body));
-                    chart(pdf, TrichologyCharts.rpsSystems(in.rps().systems(), in.rps().overallScore()));
-                    chart(pdf, TrichologyCharts.markers(in.rps().markers()));
+                    chart(pdf, TrichologyCharts.rpsSystems(writer, in.rps().systems(), in.rps().overallScore()));
+                    chart(pdf, TrichologyCharts.markers(writer, in.rps().markers()));
                 }
                 for (String line : safe(section.content()).split("\\R")) {
                     pdf.add(new Paragraph(line, body));
@@ -115,7 +115,7 @@ public class TrichologyReportPdfRenderer {
                 if ("trichoscopy".equals(section.key())) {
                     if (in.measures() != null && !in.measures().isEmpty()) {
                         pdf.add(measureTable(in.measures(), body));
-                        chart(pdf, TrichologyCharts.regionBars("Densidade por região", "fios/cm²",
+                        chart(pdf, TrichologyCharts.regionBars(writer, "Densidade por região", "fios/cm²",
                                 in.measures().stream().filter(m -> m.density() != null)
                                         .map(m -> new TrichologyCharts.RegionValue(m.region(), m.density(),
                                                 m.previousDensity())).toList(),
@@ -126,7 +126,7 @@ public class TrichologyReportPdfRenderer {
                     }
                 }
                 if ("evolution".equals(section.key())) {
-                    chart(pdf, TrichologyCharts.history(in.history()));
+                    chart(pdf, TrichologyCharts.history(writer, in.history()));
                 }
             }
 
@@ -152,12 +152,11 @@ public class TrichologyReportPdfRenderer {
     }
 
     /** Gráfico PNG na largura útil da página; sem imagem, não faz nada. */
-    private static void chart(Document pdf, byte[] png) {
-        if (png == null) {
+    private static void chart(Document pdf, Image image) {
+        if (image == null) {
             return;
         }
         try {
-            Image image = Image.getInstance(png);
             image.scaleToFit(PageSize.A4.getWidth() - 96, 300);
             image.setAlignment(Element.ALIGN_CENTER);
             image.setSpacingBefore(6);
