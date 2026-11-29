@@ -410,11 +410,18 @@ public class ReportService {
         input.put("trichoscopyPerformed", s.trichoscopyPerformed());
         input.putAll(facts);
         input.remove("identificationText");
+        if (s.labResults() != null && !s.labResults().isEmpty()) {
+            input.put("alreadyMeasured", s.labResults().stream()
+                    .map(com.becommerce.crm.clinical.trichology.domain.AssessmentData.LabResult::markerCode)
+                    .distinct().toList());
+        }
         String system = """
                 Você redige seções de um relatório de avaliação tricológica para o profissional revisar.
                 Use SOMENTE os dados fornecidos (achados aceitos pelo profissional, anamnese ou quiz, laboratório e o parecer laboratorial já revisado, quando houver).
                 Não invente achados, números ou exames. Não afirme diagnóstico: fale em hipóteses a investigar.
                 Não prescreva medicamentos nem doses. Se a tricoscopia não foi realizada, não a mencione como feita.
+                Nunca recomende pedir ou dosar um exame que já está em "alreadyMeasured" ou nos exames laboratoriais
+                fornecidos: ele já foi feito; comente o resultado em vez disso.
                 Português do Brasil, frases curtas, tom técnico.
                 Responda apenas com JSON: {"complaint":"...","trichoscopy":"...","analysis":"...",
                 "conduct":"...","evolution":"..."} (use null quando não houver dados para a seção).""";
