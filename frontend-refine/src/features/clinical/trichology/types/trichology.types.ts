@@ -350,3 +350,17 @@ export type AppliedPlan = {
   recallCreated: boolean;
   recallWarning: string | null;
 };
+
+export type ScalpIntensity = "AUSENTE" | "LEVE" | "MODERADO" | "INTENSO";
+
+export type ScalpExam = {
+  erythema: ScalpIntensity | null;
+  scaling: ScalpIntensity | null;
+  oiliness: ScalpIntensity | null;
+  pattern: "NAO_CICATRICIAL" | "CICATRICIAL" | null;
+  ostiaPreserved: boolean | null;
+  tugTest: "NEGATIVO" | "POSITIVO" | null;
+  scale: "NORWOOD" | "LUDWIG" | "SINCLAIR" | null;
+  scaleGrade: string | null;
+  notes: string | null;
+};

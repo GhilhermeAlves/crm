@@ -151,10 +151,19 @@ public class ReportService {
                     (String) facts.get("labsText"), ReportSection.CODE));
             core.labOpinionText(a).ifPresent(op -> sections.add(
                     new ReportSection("labOpinion", "Parecer do laboratório", op, ReportSection.AI)));
+            String scalp = (String) facts.get("scalpExamText");
+            if (scalp != null && !scalp.isBlank()) {
+                sections.add(2, new ReportSection("scalpExam", "Exame do couro cabeludo e classificação", scalp,
+                        ReportSection.CODE));
+            }
             sections.add(textSection("analysis", "Análise integrada e hipóteses", aiText));
             sections.add(textSection("conduct", "Conduta e orientações", aiText));
             if (evolution != null) {
                 sections.add(textSection("evolution", "Evolução", aiText));
+            }
+            String plan = planText(companyId, id);
+            if (!plan.isBlank()) {
+                sections.add(new ReportSection("plan", "Plano de tratamento", plan, ReportSection.CODE));
             }
             List<String> violations = GuardrailValidator.validateReport(sections, s.trichoscopyPerformed());
             a.draftReady(new ReportPayload(sections, facts, violations), !violations.isEmpty(), core.now());
@@ -296,6 +305,11 @@ public class ReportService {
         (s.pullTest() != null ? done : notDone).add("Pull test");
         (s.labResults() != null && !s.labResults().isEmpty() ? done : notDone).add("Exames laboratoriais");
 
+        String scalpText = scalpExams == null ? ""
+                : scalpExams.read(s.companyId(), s.id()).map(ScalpExamService::reportText).orElse("");
+        if (!scalpText.isBlank()) {
+            done.add("Exame do couro cabeludo");
+        }
         StringBuilder id = new StringBuilder();
         id.append("Data do exame: ").append(DATE.format(s.createdAt())).append('\n');
         id.append("Realizado: ").append(done.isEmpty() ? "—" : String.join(", ", done)).append('\n');
@@ -348,6 +362,7 @@ public class ReportService {
 
         Map<String, Object> facts = new LinkedHashMap<>();
         facts.put("identificationText", id.toString());
+        facts.put("scalpExamText", scalpText);
         facts.put("trichoscopyText", tricho.toString().trim());
         facts.put("labsText", labs.toString());
         facts.put("performed", done);
@@ -439,6 +454,54 @@ public class ReportService {
     // ------------------------------------------------------------ apoio
 
     static final String DENSITY = "hairDensityPerCm2";
+
+    private ScalpExamService scalpExams;
+    private org.springframework.jdbc.core.JdbcTemplate jdbc;
+
+    @org.springframework.beans.factory.annotation.Autowired(required = false)
+    public void setExtras(ScalpExamService scalpExams, org.springframework.jdbc.core.JdbcTemplate jdbc) {
+        this.scalpExams = scalpExams;
+        this.jdbc = jdbc;
+    }
+
+    /** Plano confirmado na aba Plano (V166): itens do catálogo, sessões e retorno. */
+    String planText(UUID companyId, UUID assessmentId) {
+        if (jdbc == null) {
+            return "";
+        }
+        try {
+            List<String> rows = jdbc.queryForList("SELECT treatment_plan::text FROM trichology_assessments "
+                    + "WHERE company_id = ? AND id = ? AND treatment_plan IS NOT NULL", String.class,
+                    companyId, assessmentId);
+            if (rows.isEmpty() || rows.get(0) == null) {
+                return "";
+            }
+            com.fasterxml.jackson.databind.JsonNode plan = mapper.readTree(rows.get(0));
+            List<String> lines = new ArrayList<>();
+            for (com.fasterxml.jackson.databind.JsonNode item : plan.path("items")) {
+                String itemId = item.path("catalogItemId").asText(null);
+                if (itemId == null) {
+                    continue;
+                }
+                List<String> names = jdbc.queryForList("SELECT name FROM catalog_items WHERE company_id = ? "
+                        + "AND id = ?", String.class, companyId, UUID.fromString(itemId));
+                int sessions = item.path("sessions").asInt(1);
+                lines.add("• " + (names.isEmpty() ? "Procedimento" : names.get(0)) + " — " + sessions
+                        + (sessions == 1 ? " sessão" : " sessões"));
+            }
+            int months = plan.path("reassessmentMonths").asInt(0);
+            if (months > 0) {
+                lines.add("Reavaliação sugerida em " + months + (months == 1 ? " mês." : " meses."));
+            }
+            String notes = plan.path("notes").asText("");
+            if (!notes.isBlank()) {
+                lines.add(notes.trim());
+            }
+            return String.join("\n", lines);
+        } catch (Exception e) {
+            return "";
+        }
+    }
 
     /** Médias das medidas confirmadas por região, com a densidade do exame anterior para comparação. */
     List<TrichologyReportPdfRenderer.MeasureRow> measureRows(UUID companyId, TrichologyAssessment a) {

@@ -15,6 +15,8 @@ COPY src ./src
 RUN mvn package -DskipTests -B
 
 FROM eclipse-temurin:25-jre
+# fontes para os gráficos do laudo (Java2D)
+RUN apt-get update && \n    apt-get install -y --no-install-recommends fontconfig fonts-dejavu-core && \n    rm -rf /var/lib/apt/lists/*
 WORKDIR /app
 COPY --from=builder /app/target/*.jar app.jar
 EXPOSE 8080
