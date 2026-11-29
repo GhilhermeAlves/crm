@@ -51,6 +51,9 @@ public interface ReportDataGateway {
     /** Atividades com data (horário de Brasília) no período; sem descrição livre. */
     List<ActivityRow> activities(UUID companyId, LocalDate from, LocalDate to);
 
+    /** Exames tricológicos abertos (horário de Brasília) no período; sem textos clínicos livres. */
+    List<TrichologyExamRow> trichologyExams(UUID companyId, LocalDate from, LocalDate to);
+
     /**
      * @param logoUrl logo de Configurações → Empresa: data URL (PNG/JPG embutido)
      *                ou link; só o data URL entra no PDF.
@@ -88,6 +91,14 @@ public interface ReportDataGateway {
     /** Tipo chega como texto do banco (ActivityType); a descrição livre não entra (pode ter dado clínico). */
     record ActivityRow(LocalDate activityOn, String type, String subject, String contactName,
                        String createdByName) {}
+
+    /**
+     * Exame tricológico: retorno quando tem exame anterior ligado; escala/grau vêm do exame do couro
+     * cabeludo e RPS do resumo laboratorial (dados clínicos, mascarados na exportação comum).
+     */
+    record TrichologyExamRow(LocalDate createdOn, String patientName, boolean followUp,
+                             String professionalName, String status, String scale, String scaleGrade,
+                             Integer rps, Long planCents, String verificationCode, int reportVersion) {}
 
     record ContactRow(LocalDate createdOn, String name, String document, String email, String phone,
                       String city, String state, LocalDate birthDate, String source, String tags) {}

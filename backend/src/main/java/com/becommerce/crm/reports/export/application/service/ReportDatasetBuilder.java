@@ -18,6 +18,8 @@ import com.becommerce.crm.reports.export.application.dto.MonthlyDreDataset;
 import com.becommerce.crm.reports.export.application.dto.MonthlyDreDataset.DreGroup;
 import com.becommerce.crm.reports.export.application.dto.MonthlyDreDataset.DreLine;
 import com.becommerce.crm.reports.export.application.dto.TransactionsDataset;
+import com.becommerce.crm.reports.export.application.dto.TrichologyExamsDataset;
+import com.becommerce.crm.reports.export.application.port.out.ReportDataGateway.TrichologyExamRow;
 import com.becommerce.crm.reports.export.application.port.out.ReportDataGateway;
 import com.becommerce.crm.reports.export.application.port.out.ReportDataGateway.AppointmentRow;
 import com.becommerce.crm.reports.export.application.port.out.ReportDataGateway.ActivityRow;
@@ -125,6 +127,33 @@ public class ReportDatasetBuilder {
         List<TypeCount> byType = new ArrayList<>();
         counts.forEach((type, c) -> byType.add(new TypeCount(type, c[0])));
         return new ActivitiesDataset(byType, rows);
+    }
+
+    /** Ordem das situações no resumo (status de trichology_assessments). */
+    static final List<String> TRICHOLOGY_STATUSES = List.of("DRAFT", "QUIZ_COMPLETED", "IMAGING_IN_PROGRESS",
+            "IMAGING_DONE", "CLINICAL_DONE", "EXAMS_REQUESTED", "LABS_LOADED", "AI_DRAFT_READY",
+            "GUARDRAIL_BLOCKED", "REVIEWED", "PUBLISHED", "CANCELLED");
+
+    public TrichologyExamsDataset trichologyExams(UUID companyId, LocalDate from, LocalDate to) {
+        return trichologyExams(limited(gateway.trichologyExams(companyId, from, to)));
+    }
+
+    /** Contagem na ordem do fluxo; só entram as situações que aparecem no período. */
+    public static TrichologyExamsDataset trichologyExams(List<TrichologyExamRow> rows) {
+        Map<String, long[]> counts = new LinkedHashMap<>();
+        for (String status : TRICHOLOGY_STATUSES) {
+            counts.put(status, new long[1]);
+        }
+        for (TrichologyExamRow row : rows) {
+            counts.computeIfAbsent(row.status(), s -> new long[1])[0]++;
+        }
+        List<TrichologyExamsDataset.StatusCount> byStatus = new ArrayList<>();
+        counts.forEach((status, c) -> {
+            if (c[0] > 0) {
+                byStatus.add(new TrichologyExamsDataset.StatusCount(status, c[0]));
+            }
+        });
+        return new TrichologyExamsDataset(byStatus, rows);
     }
 
     /** Falha a exportação quando a consulta passa de {@link ReportDataGateway#MAX_ROWS}. */

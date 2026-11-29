@@ -10,6 +10,7 @@ import com.becommerce.crm.reports.export.application.dto.AgendaDataset;
 import com.becommerce.crm.reports.export.application.dto.BudgetsDataset;
 import com.becommerce.crm.reports.export.application.dto.LeadsDataset;
 import com.becommerce.crm.reports.export.application.dto.ActivitiesDataset;
+import com.becommerce.crm.reports.export.application.dto.TrichologyExamsDataset;
 import com.becommerce.crm.reports.export.application.dto.ContactsDataset;
 import com.becommerce.crm.reports.export.application.dto.CashFlowDataset;
 import com.becommerce.crm.reports.export.application.dto.MonthlyDreDataset;
@@ -241,6 +242,12 @@ public class ReportExportGenerator {
                 ActivitiesDataset data = datasets.activities(companyId, from, to);
                 rows[0] = data.rows().size();
                 yield emptyNotice(ReportDocumentFactory.activities(data, from, to, company, issuedAt),
+                        data.rows().isEmpty());
+            }
+            case TRICHOLOGY_EXAMS -> {
+                TrichologyExamsDataset data = datasets.trichologyExams(companyId, from, to);
+                rows[0] = data.rows().size();
+                yield emptyNotice(ReportDocumentFactory.trichologyExams(data, from, to, company, issuedAt),
                         data.rows().isEmpty());
             }
         };

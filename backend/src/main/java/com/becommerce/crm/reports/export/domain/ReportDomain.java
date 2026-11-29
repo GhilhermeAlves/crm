@@ -4,5 +4,6 @@ package com.becommerce.crm.reports.export.domain;
 public enum ReportDomain {
     FINANCE,
     AGENDA,
-    SALES
+    SALES,
+    CLINICAL
 }

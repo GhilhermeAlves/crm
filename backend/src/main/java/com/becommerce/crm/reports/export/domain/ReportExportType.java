@@ -50,7 +50,13 @@ public enum ReportExportType {
             "Atividades registradas no período com resumo por tipo e a lista com data, tipo, assunto, "
                     + "contato e quem registrou.",
             ReportDomain.SALES, "activity:read", Formats.ALL, ReportPeriodMode.RANGE, Defaults.MAX_MONTHS,
-            "activities", "atividades");
+            "activities", "atividades"),
+    TRICHOLOGY_EXAMS("Exames tricológicos",
+            "Exames de tricologia abertos no período com resumo por situação e a lista com paciente, tipo "
+                    + "(primeira avaliação ou retorno), profissional, situação, classificação, RPS, valor do "
+                    + "plano e código do laudo.",
+            ReportDomain.CLINICAL, "trichology:read", Formats.ALL, ReportPeriodMode.RANGE, Defaults.MAX_MONTHS,
+            "trichology-exams", "exames-tricologicos");
 
     /** Janelas padrão; relatórios de alto volume podem usar {@link #HIGH_VOLUME_MAX_MONTHS}. */
     public static final class Defaults {

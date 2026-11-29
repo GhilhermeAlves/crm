@@ -84,6 +84,19 @@ public class ReportDataGatewayImpl implements ReportDataGateway {
             rs.getString("contact_name"),
             rs.getString("created_by_name"));
 
+    private static final RowMapper<TrichologyExamRow> TRICHOLOGY_EXAM_ROW = (rs, i) -> new TrichologyExamRow(
+            rs.getDate("created_on").toLocalDate(),
+            rs.getString("patient_name"),
+            rs.getBoolean("follow_up"),
+            rs.getString("professional_name"),
+            rs.getString("status"),
+            rs.getString("scale"),
+            rs.getString("scale_grade"),
+            rs.getObject("rps", Integer.class),
+            rs.getObject("plan_cents", Long.class),
+            rs.getString("verification_code"),
+            rs.getInt("report_version"));
+
     private static final RowMapper<ContactRow> CONTACT_ROW = (rs, i) -> new ContactRow(
             rs.getDate("created_on").toLocalDate(),
             rs.getString("name"),
@@ -255,6 +268,29 @@ public class ReportDataGatewayImpl implements ReportDataGateway {
                 + "BETWEEN :from AND :to "
                 + "ORDER BY a.activity_at, a.id LIMIT " + (MAX_ROWS + 1);
         return detailJdbc.query(sql, params(companyId, from, to), ACTIVITY_ROW);
+    }
+
+    @Override
+    public List<TrichologyExamRow> trichologyExams(UUID companyId, LocalDate from, LocalDate to) {
+        // created_at é TIMESTAMPTZ. Textos clínicos livres (queixa, notas, laudo) ficam de fora;
+        // só escala/grau do exame do couro cabeludo e o RPS geral. Plano = total do orçamento ligado.
+        String sql = "SELECT (t.created_at AT TIME ZONE 'America/Sao_Paulo')::date AS created_on, "
+                + "TRIM(COALESCE(c.first_name, '') || ' ' || COALESCE(c.last_name, '')) AS patient_name, "
+                + "(t.previous_assessment_id IS NOT NULL) AS follow_up, "
+                + "COALESCE(u.name, '') AS professional_name, t.status AS status, "
+                + "t.scalp_exam ->> 'scale' AS scale, t.scalp_exam ->> 'scaleGrade' AS scale_grade, "
+                + "(t.rps_summary ->> 'overallScore')::int AS rps, "
+                + "(SELECT COALESCE(SUM(i.price_cents), 0) - COALESCE(b.discount_cents, 0) "
+                + "FROM budgets b LEFT JOIN budget_items i ON i.budget_id = b.id "
+                + "WHERE b.id = t.treatment_budget_id GROUP BY b.id, b.discount_cents) AS plan_cents, "
+                + "t.verification_code AS verification_code, t.report_version AS report_version "
+                + "FROM trichology_assessments t "
+                + "LEFT JOIN contacts c ON c.id = t.contact_id AND c.deleted_at IS NULL "
+                + "LEFT JOIN users u ON u.id = t.professional_id "
+                + "WHERE t.company_id = :companyId "
+                + "AND (t.created_at AT TIME ZONE 'America/Sao_Paulo')::date BETWEEN :from AND :to "
+                + "ORDER BY t.created_at, t.id LIMIT " + (MAX_ROWS + 1);
+        return detailJdbc.query(sql, params(companyId, from, to), TRICHOLOGY_EXAM_ROW);
     }
 
     private static MapSqlParameterSource params(UUID companyId, LocalDate from, LocalDate to) {
