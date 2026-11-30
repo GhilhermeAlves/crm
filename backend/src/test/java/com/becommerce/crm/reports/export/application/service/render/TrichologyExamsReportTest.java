@@ -24,11 +24,11 @@ class TrichologyExamsReportTest {
 
     private static TrichologyExamsDataset dataset() {
         return ReportDatasetBuilder.trichologyExams(List.of(
-                new TrichologyExamRow(FROM, "Ana Souza", false, "Paulo", "PUBLISHED", "LUDWIG", "II", 62,
+                new TrichologyExamRow(FROM, FROM.minusDays(12), "Ana Souza", false, "Paulo", "PUBLISHED", "LUDWIG", "II", 62,
                         150_000L, "T73YABCD", 1),
-                new TrichologyExamRow(FROM.plusDays(3), "Ana Souza", true, "Paulo", "PUBLISHED", "LUDWIG", "II",
+                new TrichologyExamRow(FROM.plusDays(3), null, "Ana Souza", true, "Paulo", "PUBLISHED", "LUDWIG", "II",
                         70, null, "K2PQWXYZ", 2),
-                new TrichologyExamRow(FROM.plusDays(5), "", false, "", "DRAFT", null, null, null, null, null, 1)));
+                new TrichologyExamRow(FROM.plusDays(5), null, "", false, "", "DRAFT", null, null, null, null, null, 1)));
     }
 
     private static ReportDocument document() {
@@ -54,15 +54,17 @@ class TrichologyExamsReportTest {
         assertThat(doc.title()).isEqualTo(ReportExportType.TRICHOLOGY_EXAMS.label());
         ReportTable detail = doc.sections().get(1);
         assertThat(detail.columns()).extracting(ReportDocument.Column::header).containsExactly("Data",
-                "Paciente", "Tipo", "Profissional", "Situação", "Classificação", "RPS", "Plano", "Laudo");
-        assertThat(detail.rows().get(0).cells()).containsExactly(FROM, "Ana Souza", "Primeira avaliação",
-                "Paulo", "Laudo publicado", "Ludwig II", "62", new Money(150_000L), "T73YABCD");
-        assertThat(detail.rows().get(1).cells().get(2)).isEqualTo("Retorno");
-        assertThat(detail.rows().get(1).cells().get(8)).isEqualTo("K2PQWXYZ (v2)");
-        assertThat(detail.rows().get(2).cells()).containsExactly(FROM.plusDays(5), "—", "Primeira avaliação",
+                "Exame de sangue", "Intervalo", "Paciente", "Tipo", "Profissional", "Situação", "Classificação",
+                "RPS", "Plano", "Laudo");
+        assertThat(detail.rows().get(0).cells()).containsExactly(FROM, FROM.minusDays(12), "12 dias antes",
+                "Ana Souza", "Primeira avaliação", "Paulo", "Laudo publicado", "Ludwig II", "62",
+                new Money(150_000L), "T73YABCD");
+        assertThat(detail.rows().get(1).cells().get(4)).isEqualTo("Retorno");
+        assertThat(detail.rows().get(1).cells().get(10)).isEqualTo("K2PQWXYZ (v2)");
+        assertThat(detail.rows().get(2).cells()).containsExactly(FROM.plusDays(5), null, "", "—", "Primeira avaliação",
                 "—", "Rascunho", "—", "—", null, "—");
         Row total = detail.rows().get(detail.rows().size() - 1);
-        assertThat(total.cells().get(7)).isEqualTo(new Money(150_000L));
+        assertThat(total.cells().get(9)).isEqualTo(new Money(150_000L));
     }
 
     @Test
@@ -70,11 +72,11 @@ class TrichologyExamsReportTest {
         ReportDocument masked = ReportFieldMasker.forExport(false).apply(document());
         List<Object> first = masked.sections().get(1).rows().get(0).cells();
 
-        assertThat(first.get(1)).isEqualTo("Ana Souza");
-        assertThat(first.get(5)).isEqualTo("—");
-        assertThat(first.get(6)).isEqualTo("—");
+        assertThat(first.get(3)).isEqualTo("Ana Souza");
+        assertThat(first.get(7)).isEqualTo("—");
+        assertThat(first.get(8)).isEqualTo("—");
 
         ReportDocument open = ReportFieldMasker.forExport(true).apply(document());
-        assertThat(open.sections().get(1).rows().get(0).cells().get(5)).isEqualTo("Ludwig II");
+        assertThat(open.sections().get(1).rows().get(0).cells().get(7)).isEqualTo("Ludwig II");
     }
 }

@@ -165,6 +165,7 @@ public final class ReportDocumentFactory {
         detailRows.add(Row.total("Total", null, null, null, null, null, null,
                 new Money(data.totalCents()), null, null));
         ReportTable detail = new ReportTable("Orçamentos", List.of(Column.date("Data"),
+                Column.date("Exame de sangue"), Column.text("Intervalo", 1.2f),
                 Column.text("Paciente", 2.4f), Column.text("Orçamento", 2.2f), Column.text("Situação", 1.1f),
                 Column.count("Itens"), Column.money("Subtotal"), Column.money("Desconto"), Column.money("Total"),
                 Column.text("Pagamento", 2.2f), Column.date("Aprovado em")), detailRows);
@@ -269,13 +270,14 @@ public final class ReportDocumentFactory {
             if (row.planCents() != null) {
                 planTotal += row.planCents();
             }
-            detailRows.add(Row.item(row.createdOn(), blank(row.patientName()),
+            detailRows.add(Row.item(row.createdOn(), row.labCollectedOn(),
+                    labInterval(row.createdOn(), row.labCollectedOn()), blank(row.patientName()),
                     row.followUp() ? "Retorno" : "Primeira avaliação", blank(row.professionalName()),
                     trichologyStatusLabel(row.status()), classification(row.scale(), row.scaleGrade()),
                     row.rps() == null ? NO_VALUE : row.rps().toString(),
                     row.planCents() == null ? null : new Money(row.planCents()), reportCode(row)));
         }
-        detailRows.add(Row.total("Total", null, null, null, null, null, null, new Money(planTotal), null));
+        detailRows.add(Row.total("Total", null, null, null, null, null, null, null, null, new Money(planTotal), null));
         ReportTable detail = new ReportTable("Exames", List.of(Column.date("Data"),
                 Column.text("Paciente", 2.4f), Column.text("Tipo", 1.4f), Column.text("Profissional", 1.8f),
                 Column.text("Situação", 1.4f),
@@ -287,6 +289,19 @@ public final class ReportDocumentFactory {
     }
 
     private static final String NO_VALUE = ReportFieldMasker.OMITTED;
+
+    /** Tempo entre a coleta do exame de sangue e o exame na clínica, para comparar resultados. */
+    static String labInterval(LocalDate examOn, LocalDate labOn) {
+        if (examOn == null || labOn == null) {
+            return "";
+        }
+        long days = java.time.temporal.ChronoUnit.DAYS.between(labOn, examOn);
+        if (days == 0) {
+            return "mesmo dia";
+        }
+        long abs = Math.abs(days);
+        return abs + (abs == 1 ? " dia " : " dias ") + (days > 0 ? "antes" : "depois");
+    }
 
     static String classification(String scale, String grade) {
         if (scale == null || scale.isBlank()) {
