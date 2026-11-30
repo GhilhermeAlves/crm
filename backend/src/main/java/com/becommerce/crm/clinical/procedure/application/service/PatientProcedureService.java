@@ -447,10 +447,13 @@ public class PatientProcedureService implements PatientProcedureUseCase {
     }
 
     static String describe(PatientProcedure procedure) {
-        String teeth = procedure.getTeeth().isEmpty() ? "boca toda"
-                : "dentes " + procedure.getTeeth().stream().map(t -> String.valueOf(t.tooth()))
-                        .collect(Collectors.joining(", "));
-        return "Procedimento: " + procedure.getNameSnapshot() + " – " + teeth;
+        String name = "Procedimento: " + procedure.getNameSnapshot();
+        // Sem dentes marcados vale para qualquer especialidade (ex.: tricologia): só o nome.
+        if (procedure.getTeeth().isEmpty()) {
+            return name;
+        }
+        return name + " – dentes " + procedure.getTeeth().stream().map(t -> String.valueOf(t.tooth()))
+                .collect(Collectors.joining(", "));
     }
 
     private static boolean sameExceptNotes(PatientProcedure procedure, PatientProcedureRequest request,
