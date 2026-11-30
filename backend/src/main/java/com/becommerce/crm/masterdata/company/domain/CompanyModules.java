@@ -21,6 +21,10 @@ public record CompanyModules(CompanySegment segment, Set<CompanyModule> enabledM
         enabledModules = enabledModules == null || enabledModules.isEmpty()
                 ? EnumSet.noneOf(CompanyModule.class)
                 : EnumSet.copyOf(enabledModules);
+        if (!segment.hasPatients()) {
+            // Fora de Odontologia/Tricologia não há paciente: o módulo nunca vale, mesmo se gravado.
+            enabledModules.remove(CompanyModule.PATIENTS);
+        }
     }
 
     public boolean isEnabled(CompanyModule module) {

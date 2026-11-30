@@ -33,6 +33,11 @@ export type CompanyModuleName =
 
 export type CompanySegment = "GENERIC" | "DENTAL" | "OCCUPATIONAL_SAFETY" | "TRICHOLOGY";
 
+/** Só Odontologia e Tricologia têm pacientes (espelha CompanySegment.hasPatients no backend). */
+export function segmentHasPatients(segment: CompanySegment | string | null | undefined): boolean {
+  return segment === "DENTAL" || segment === "TRICHOLOGY";
+}
+
 export type CompanyModules = {
   companyId: string;
   segment: CompanySegment;
@@ -144,7 +149,6 @@ export const SEGMENT_DEFAULT_MODULES: Record<CompanySegment, CompanyModuleName[]
     "EMPLOYEES",
     "LOCATIONS",
     "CRM",
-    "PATIENTS",
     "AGENDA",
     "FINANCE",
     "CREDIT_SIMULATOR",
@@ -230,7 +234,6 @@ export const SEGMENT_DEFAULT_MODULES: Record<CompanySegment, CompanyModuleName[]
     "SUPPLIERS",
     "EMPLOYEES",
     "LOCATIONS",
-    "PATIENTS",
     "AGENDA",
     "FINANCE",
     "CREDIT_SIMULATOR",

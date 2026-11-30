@@ -17,6 +17,7 @@ import {
   SEGMENT_OPTIONS,
   type CompanyModuleName,
   type CompanySegment,
+  segmentHasPatients,
 } from "@/features/identity/modules/types/modules.types";
 import type { TenantFormData } from "../../schemas/tenant.schema";
 
@@ -77,16 +78,18 @@ export function ModulesFields({ setValue, watch }: ModulesFieldsProps) {
               {group.title}
             </p>
             <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
-              {group.modules.map((module) => (
-                <div key={module} className="flex items-center gap-2">
-                  <Checkbox
-                    id={`tenant-module-${module}`}
-                    checked={modules.includes(module)}
-                    onCheckedChange={(checked) => toggle(module, checked === true)}
-                  />
-                  <Label htmlFor={`tenant-module-${module}`}>{MODULE_LABELS.get(module)}</Label>
-                </div>
-              ))}
+              {group.modules
+                .filter((module) => module !== "PATIENTS" || segmentHasPatients(segment))
+                .map((module) => (
+                  <div key={module} className="flex items-center gap-2">
+                    <Checkbox
+                      id={`tenant-module-${module}`}
+                      checked={modules.includes(module)}
+                      onCheckedChange={(checked) => toggle(module, checked === true)}
+                    />
+                    <Label htmlFor={`tenant-module-${module}`}>{MODULE_LABELS.get(module)}</Label>
+                  </div>
+                ))}
             </div>
           </div>
         ))}

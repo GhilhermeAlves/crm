@@ -5,5 +5,13 @@ public enum CompanySegment {
     GENERIC,
     DENTAL,
     OCCUPATIONAL_SAFETY,
-    TRICHOLOGY
+    TRICHOLOGY;
+
+    /**
+     * Área da saúde com prontuário: só aqui o cliente é paciente (módulo PATIENTS).
+     * Nas demais especialidades o cadastro fica como cliente, sem ficha clínica.
+     */
+    public boolean hasPatients() {
+        return this == DENTAL || this == TRICHOLOGY;
+    }
 }
