@@ -28,6 +28,7 @@ import {
   SEGMENT_OPTIONS,
   type CompanyModuleName,
   type CompanySegment,
+  segmentHasPatients,
 } from "@/features/identity/modules/types/modules.types";
 import {
   tenantPlanDefaults,
@@ -253,18 +254,20 @@ export function CompanyInvitationDialog() {
                     {group.title}
                   </p>
                   <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
-                    {group.modules.map((module) => (
-                      <div key={module} className="flex items-center gap-2">
-                        <Checkbox
-                          id={`company-invite-module-${module}`}
-                          checked={modules.includes(module)}
-                          onCheckedChange={(checked) => toggle(module, checked === true)}
-                        />
-                        <Label htmlFor={`company-invite-module-${module}`}>
-                          {MODULE_LABELS.get(module)}
-                        </Label>
-                      </div>
-                    ))}
+                    {group.modules
+                      .filter((module) => module !== "PATIENTS" || segmentHasPatients(segment))
+                      .map((module) => (
+                        <div key={module} className="flex items-center gap-2">
+                          <Checkbox
+                            id={`company-invite-module-${module}`}
+                            checked={modules.includes(module)}
+                            onCheckedChange={(checked) => toggle(module, checked === true)}
+                          />
+                          <Label htmlFor={`company-invite-module-${module}`}>
+                            {MODULE_LABELS.get(module)}
+                          </Label>
+                        </div>
+                      ))}
                   </div>
                 </div>
               ))}

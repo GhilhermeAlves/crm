@@ -61,12 +61,18 @@ export function SidebarGroup({ group, collapsed, onNavClick }: SidebarGroupProps
       item.children
         ? {
             ...item,
-            children: item.children.filter(
-              (child) =>
-                (!child.crmAdminOnly || isPlatformAdmin) &&
-                hasPermission(child.permission) &&
-                (!child.module || isModuleEnabled(child.module)),
-            ),
+            children: item.children
+              .filter(
+                (child) =>
+                  (!child.crmAdminOnly || isPlatformAdmin) &&
+                  hasPermission(child.permission) &&
+                  (!child.module || isModuleEnabled(child.module)),
+              )
+              .map((child) =>
+                child.patientsLabel && isModuleEnabled("PATIENTS")
+                  ? { ...child, label: child.patientsLabel }
+                  : child,
+              ),
           }
         : item,
     )

@@ -5,6 +5,7 @@ import { toHttpError } from "@/lib/http-error";
 import { useMutationDefaults } from "@/lib/query/mutation-utils";
 import { LocationService, PeopleService } from "../services/people.service";
 import { useCompanyModules } from "@/features/identity/modules/hooks/useCompanyModules";
+import { segmentHasPatients } from "@/features/identity/modules/types/modules.types";
 import type {
   FieldContext,
   FieldSettingChange,
@@ -236,11 +237,14 @@ export function useNeighborhoods(cityId: number | null | undefined, onlyActive =
   });
 }
 
-/** Empresa da área da saúde (segmento diferente de Geral): o cliente é o paciente. */
+/**
+ * Empresa com pacientes (Odontologia ou Tricologia): o cliente é o paciente, com
+ * ficha clínica. Nas demais especialidades o cadastro é só cliente.
+ */
 export function useHealthSegment(): boolean {
   const companyId = useCompanyId();
   const { data } = useCompanyModules(companyId);
-  return !!data && data.segment !== "GENERIC";
+  return !!data && segmentHasPatients(data.segment);
 }
 
 /** Campos obrigatórios efetivos (seção 18) para os contextos informados. */
