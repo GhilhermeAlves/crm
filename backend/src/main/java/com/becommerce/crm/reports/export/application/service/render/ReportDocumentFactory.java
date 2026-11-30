@@ -165,7 +165,6 @@ public final class ReportDocumentFactory {
         detailRows.add(Row.total("Total", null, null, null, null, null, null,
                 new Money(data.totalCents()), null, null));
         ReportTable detail = new ReportTable("Orçamentos", List.of(Column.date("Data"),
-                Column.date("Exame de sangue"), Column.text("Intervalo", 1.2f),
                 Column.text("Paciente", 2.4f), Column.text("Orçamento", 2.2f), Column.text("Situação", 1.1f),
                 Column.count("Itens"), Column.money("Subtotal"), Column.money("Desconto"), Column.money("Total"),
                 Column.text("Pagamento", 2.2f), Column.date("Aprovado em")), detailRows);
@@ -279,6 +278,7 @@ public final class ReportDocumentFactory {
         }
         detailRows.add(Row.total("Total", null, null, null, null, null, null, null, null, new Money(planTotal), null));
         ReportTable detail = new ReportTable("Exames", List.of(Column.date("Data"),
+                Column.date("Exame de sangue"), Column.text("Intervalo", 1.2f),
                 Column.text("Paciente", 2.4f), Column.text("Tipo", 1.4f), Column.text("Profissional", 1.8f),
                 Column.text("Situação", 1.4f),
                 Column.personal("Classificação", 1.4f, ReportFieldMasker.SensitiveField.CLINICAL),
