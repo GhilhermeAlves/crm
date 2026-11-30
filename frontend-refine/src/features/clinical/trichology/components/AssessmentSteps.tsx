@@ -394,6 +394,9 @@ export function LabsStep({
   const readByAi = (code: string) => extraction?.results.find((r) => r.markerCode === code);
 
   const markerOf = (code: string) => markers.find((m) => m.code === code);
+  // Os sugeridos pelo copiloto já aparecem no quadro acima; não repete.
+  const suggestedCodes = new Set(copilot?.suggestedExams.map((s) => s.markerCode) ?? []);
+  const otherCodes = codes.filter((code) => !suggestedCodes.has(code));
   // Tudo o que a IA leu aparece, mesmo fora da lista visível de marcadores.
   const shown = Array.from(
     new Set([
@@ -441,8 +444,11 @@ export function LabsStep({
             </div>
           </div>
         )}
+        {otherCodes.length > 0 && suggestedCodes.size > 0 && (
+          <p className="text-xs text-muted-foreground">Outros exames</p>
+        )}
         <div className="flex flex-wrap gap-2">
-          {codes.map((code) => (
+          {otherCodes.map((code) => (
             <Button
               key={code}
               type="button"
