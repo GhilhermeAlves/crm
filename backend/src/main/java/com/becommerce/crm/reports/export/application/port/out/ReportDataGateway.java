@@ -96,7 +96,7 @@ public interface ReportDataGateway {
      * Exame tricológico: retorno quando tem exame anterior ligado; escala/grau vêm do exame do couro
      * cabeludo e RPS do resumo laboratorial (dados clínicos, mascarados na exportação comum).
      */
-    record TrichologyExamRow(LocalDate createdOn, String patientName, boolean followUp,
+    record TrichologyExamRow(LocalDate createdOn, LocalDate labCollectedOn, String patientName, boolean followUp,
                              String professionalName, String status, String scale, String scaleGrade,
                              Integer rps, Long planCents, String verificationCode, int reportVersion) {}
 

@@ -86,6 +86,7 @@ public class ReportDataGatewayImpl implements ReportDataGateway {
 
     private static final RowMapper<TrichologyExamRow> TRICHOLOGY_EXAM_ROW = (rs, i) -> new TrichologyExamRow(
             rs.getDate("created_on").toLocalDate(),
+            rs.getObject("lab_collected_on", LocalDate.class),
             rs.getString("patient_name"),
             rs.getBoolean("follow_up"),
             rs.getString("professional_name"),
@@ -218,6 +219,7 @@ public class ReportDataGatewayImpl implements ReportDataGateway {
         // Lead não tem exclusão lógica (DELETE físico); o contato sim — JOIN só com contato ativo.
         // created_at é gravado em UTC (LocalDateTime do servidor).
         String sql = "SELECT (l.created_at AT TIME ZONE 'UTC' AT TIME ZONE 'America/Sao_Paulo')::date AS created_on, "
+                + "t.lab_collected_on AS lab_collected_on, "
                 + "TRIM(COALESCE(c.first_name, '') || ' ' || COALESCE(c.last_name, '')) AS name, "
                 + "c.email AS email, c.phone AS phone, l.source AS source, l.status AS status, "
                 + "COALESCE(u.name, '') AS assigned_name, l.score AS score "
