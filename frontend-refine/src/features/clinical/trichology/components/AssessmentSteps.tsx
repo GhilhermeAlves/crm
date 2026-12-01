@@ -358,7 +358,8 @@ export function LabsStep({
   const settings = useTrichologySettings(companyId);
   const sex = assessment.quizAnswers?.sex as string | undefined;
   const markers = (settings.data?.markers ?? []).filter(
-    (m) => m.active && (m.sex === null || !sex || m.sex === sex),
+    // A API omite nulos (non_null): marcador "Ambos" chega sem `sex`.
+    (m) => m.active && (m.sex == null || !sex || m.sex === sex),
   );
   const codes = Array.from(new Set(markers.map((m) => m.code)));
   const [requested, setRequested] = useState<string[]>(assessment.requestedExams ?? []);
@@ -542,7 +543,7 @@ export function LabsStep({
                     : readByAi(code)?.unit
                       ? ` (${readByAi(code)?.unit})`
                       : ""}
-                  {m?.referenceMin !== null && m?.referenceMin !== undefined && (
+                  {m?.referenceMin != null && (
                     <span className="block text-xs text-muted-foreground">
                       ref. {m.referenceMin} a {m.referenceMax}
                     </span>
