@@ -49,7 +49,24 @@ public final class CatalogItems {
                 new String[]{"PERIFOLLICULAR_SCALING", "Descamação perifolicular"},
                 new String[]{"LOSS_OF_FOLLICULAR_OPENINGS", "Perda de óstios foliculares"},
                 new String[]{"HONEYCOMB_PIGMENTATION", "Pigmentação em favo de mel"},
-                new String[]{"ARBORIZING_VESSELS", "Vasos arboriformes"});
+                new String[]{"ARBORIZING_VESSELS", "Vasos arboriformes"},
+                // Ampliação (V170): sinais que a leitura de imagens precisa para as hipóteses.
+                new String[]{"RED_DOTS", "Pontos vermelhos"},
+                new String[]{"GLOMERULAR_VESSELS", "Vasos glomerulares / em alça"},
+                new String[]{"THICK_WHITE_SCALES", "Escamas brancas espessas (prateadas)"},
+                new String[]{"YELLOW_GREASY_SCALES", "Escamas amareladas gordurosas"},
+                new String[]{"WHITE_PATCHES", "Áreas brancas sem óstios (cicatriciais)"},
+                new String[]{"EMPTY_FOLLICLES", "Óstios vazios"},
+                new String[]{"PERIPILAR_CASTS", "Cilindros peripilares"},
+                new String[]{"FOLLICULAR_PUSTULES", "Pústulas foliculares"},
+                new String[]{"TUFTED_HAIRS", "Tufos de fios (politriquia)"},
+                new String[]{"FOLLICULAR_PLUGS", "Tampões foliculares"},
+                new String[]{"BLUE_GRAY_DOTS", "Pontos azul-acinzentados"},
+                new String[]{"COMMA_CORKSCREW_HAIRS", "Pelos em vírgula ou saca-rolhas"},
+                new String[]{"FLAME_HAIRS", "Pelos em chama / coiled"},
+                new String[]{"TRICHORRHEXIS_NODOSA", "Tricorrexe nodosa"},
+                new String[]{"SERUM_CRUSTS", "Crostas / exsudato"},
+                new String[]{"NITS", "Lêndeas"});
     }
 
     /**
