@@ -269,8 +269,8 @@ public class FinanceReportGatewayImpl implements FinanceReportGateway {
             String sql = "SELECT DISTINCT u.id AS id, u.name AS name "
                     + "FROM appointments a JOIN users u ON u.id = a.host_id "
                     + "WHERE a.company_id = :companyId "
-                    + "AND (a.start_at AT TIME ZONE 'UTC')::date >= :from "
-                    + "AND (a.start_at AT TIME ZONE 'UTC')::date <= :to "
+                    + "AND (a.start_at AT TIME ZONE 'America/Sao_Paulo')::date >= :from "
+                    + "AND (a.start_at AT TIME ZONE 'America/Sao_Paulo')::date <= :to "
                     + "ORDER BY u.name";
             return jdbc.query(sql, baseParams(companyId, from, to), USER_ROW);
         }
@@ -290,12 +290,12 @@ public class FinanceReportGatewayImpl implements FinanceReportGateway {
                                                                 List<UUID> professionalUserIds) {
         boolean hasPros = !professionalUserIds.isEmpty();
         String sql = "SELECT date_trunc('" + granularity.trunc()
-                + "', (a.start_at AT TIME ZONE 'UTC')::timestamp)::date AS period, "
+                + "', (a.start_at AT TIME ZONE 'America/Sao_Paulo')::timestamp)::date AS period, "
                 + "a.status AS status, COUNT(*) AS total "
                 + "FROM appointments a "
                 + "WHERE a.company_id = :companyId "
-                + "AND (a.start_at AT TIME ZONE 'UTC')::date >= :from "
-                + "AND (a.start_at AT TIME ZONE 'UTC')::date <= :to "
+                + "AND (a.start_at AT TIME ZONE 'America/Sao_Paulo')::date >= :from "
+                + "AND (a.start_at AT TIME ZONE 'America/Sao_Paulo')::date <= :to "
                 + (hasPros ? "AND a.host_id IN (:professionalUserIds) " : "")
                 + "GROUP BY 1, 2 ORDER BY 1, 2";
         return queryStatusPeriod(companyId, from, to, professionalUserIds, sql);
@@ -310,8 +310,8 @@ public class FinanceReportGatewayImpl implements FinanceReportGateway {
         String sql = "SELECT a.status AS status, COUNT(*) AS total "
                 + "FROM appointments a "
                 + "WHERE a.company_id = :companyId "
-                + "AND (a.start_at AT TIME ZONE 'UTC')::date >= :from "
-                + "AND (a.start_at AT TIME ZONE 'UTC')::date <= :to "
+                + "AND (a.start_at AT TIME ZONE 'America/Sao_Paulo')::date >= :from "
+                + "AND (a.start_at AT TIME ZONE 'America/Sao_Paulo')::date <= :to "
                 + "AND (CAST(:appointmentType AS UUID) IS NULL OR a.appointment_type_id = :appointmentType) "
                 + (hasStatuses ? "AND a.status IN (:statuses) " : "")
                 + (hasPros ? "AND a.host_id IN (:professionalUserIds) " : "")
@@ -361,8 +361,8 @@ public class FinanceReportGatewayImpl implements FinanceReportGateway {
         String sql = "SELECT COUNT(*) AS total "
                 + "FROM appointments a "
                 + "WHERE a.company_id = :companyId AND a.status = 'COMPLETED' "
-                + "AND (a.start_at AT TIME ZONE 'UTC')::date >= :weekStart "
-                + "AND (a.start_at AT TIME ZONE 'UTC')::date <= :weekEnd";
+                + "AND (a.start_at AT TIME ZONE 'America/Sao_Paulo')::date >= :weekStart "
+                + "AND (a.start_at AT TIME ZONE 'America/Sao_Paulo')::date <= :weekEnd";
         MapSqlParameterSource params = baseParams(companyId, weekStart, weekEnd);
         params.addValue("weekStart", weekStart);
         params.addValue("weekEnd", weekEnd);
