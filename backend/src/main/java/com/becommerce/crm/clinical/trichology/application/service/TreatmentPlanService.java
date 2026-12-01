@@ -223,7 +223,10 @@ public class TreatmentPlanService {
 
     private List<CatalogOption> catalog(UUID companyId) {
         return jdbc.query("SELECT id, name, category, price FROM catalog_items WHERE company_id = ? "
-                + "AND item_type = 'SERVICE' AND active ORDER BY category NULLS LAST, name", (rs, n) -> {
+                // Consulta/reavaliação (opens_assessment) não entram no plano: a consulta é a que está
+                // acontecendo e a reavaliação vira retorno (reassessmentMonths).
+                + "AND item_type = 'SERVICE' AND active AND opens_assessment IS NOT TRUE "
+                + "ORDER BY category NULLS LAST, name", (rs, n) -> {
                     BigDecimal price = rs.getBigDecimal("price");
                     return new CatalogOption(rs.getObject("id", UUID.class), rs.getString("name"),
                             rs.getString("category"), price == null ? 0L : price.movePointRight(2).longValue());
