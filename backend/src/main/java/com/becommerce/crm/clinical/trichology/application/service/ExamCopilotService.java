@@ -40,7 +40,7 @@ import java.util.UUID;
 public class ExamCopilotService {
 
     static final String DISCLAIMER = "Hipóteses para investigar, geradas a partir dos achados aceitos e das "
-            + "respostas do quiz. Não substituem a avaliação do profissional.";
+            + "respostas da anamnese. Não substituem a avaliação do profissional.";
 
     private record Rule(String code, String label, Set<String> findings, Map<String, Set<String>> quiz) {
     }
@@ -177,7 +177,7 @@ public class ExamCopilotService {
                 Object answer = quiz.get(entry.getKey());
                 for (String value : values(answer)) {
                     if (entry.getValue().contains(value)) {
-                        support.add(answerLabel + entry.getKey() + " = " + value);
+                        support.add(answerLabel + AnamnesisAnswerLabels.describe(entry.getKey(), value));
                         quizHits++;
                     }
                 }

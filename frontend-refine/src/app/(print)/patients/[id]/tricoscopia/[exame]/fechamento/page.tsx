@@ -14,8 +14,16 @@ import {
   useClinicHeader,
 } from "@/features/clinical/patients/components/print/PrintHeader";
 
-/** Seções do laudo que entram no resumo do fechamento. */
-const SUMMARY_KEYS = ["complaint", "analysis", "conduct", "labs", "evolution"];
+/** Seções do laudo que entram no resumo do fechamento (na ordem do laudo). */
+const SUMMARY_KEYS = [
+  "complaint",
+  "scalpExam",
+  "labs",
+  "labOpinion",
+  "analysis",
+  "conduct",
+  "evolution",
+];
 
 /** Parte 4: fechamento do tratamento — laudo resumido, plano, orçamento e parcelas. */
 export default function TreatmentClosingPrintPage() {
@@ -75,7 +83,8 @@ export default function TreatmentClosingPrintPage() {
             </div>
           ))
         )}
-        {exam.labOpinion && (
+        {/* Laudo antigo, sem a seção do parecer: usa o parecer salvo no exame. */}
+        {exam.labOpinion && !sections.some((s) => s.key === "labOpinion") && (
           <div>
             <p className="font-medium">Parecer do laboratório</p>
             <p className="whitespace-pre-line">{exam.labOpinion}</p>

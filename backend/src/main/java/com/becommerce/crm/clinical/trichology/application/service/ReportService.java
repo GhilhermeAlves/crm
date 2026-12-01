@@ -349,7 +349,7 @@ public class ReportService {
         if (rps == null || rps.markers().isEmpty()) {
             labs.append("Exames laboratoriais não lançados neste exame.");
         } else {
-            labs.append("Coleta: ").append(s.labCollectedOn() == null ? "não informada" : s.labCollectedOn())
+            labs.append("Coleta: ").append(s.labCollectedOn() == null ? "não informada" : DATE.format(s.labCollectedOn()))
                     .append(". RPS geral ").append(rps.overallScore()).append("/100.");
             List<String> off = rps.markers().stream().filter(m -> !"IN_RANGE".equals(m.position())
                             && !"NO_RANGE".equals(m.position()))

@@ -76,6 +76,16 @@ class CompanyModulesServiceTest {
     }
 
     @Test
+    void patientsModuleOnlyExistsForDentalAndTrichology() {
+        for (CompanySegment segment : CompanySegment.values()) {
+            CompanyModules modules = new CompanyModules(segment, EnumSet.of(CompanyModule.PATIENTS, CompanyModule.CRM));
+            boolean expected = segment == CompanySegment.DENTAL || segment == CompanySegment.TRICHOLOGY;
+            assertEquals(expected, modules.isEnabled(CompanyModule.PATIENTS), segment.name());
+            assertTrue(modules.isEnabled(CompanyModule.CRM), segment.name());
+        }
+    }
+
+    @Test
     void csvRoundTripShouldIgnoreBlanksAndUnknowns() {
         assertEquals(EnumSet.of(CompanyModule.CRM, CompanyModule.FINANCE),
                 CompanyModules.parseCsv(" crm, ,FINANCE,foo"));

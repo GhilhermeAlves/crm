@@ -52,6 +52,8 @@ export interface NavItem {
     permission?: string;
     module?: CompanyModuleName;
     crmAdminOnly?: boolean;
+    /** Nome no menu quando a empresa tem pacientes (módulo PATIENTS: Odontologia/Tricologia). */
+    patientsLabel?: string;
   }[];
 }
 
@@ -83,7 +85,7 @@ export const NAVIGATION: NavGroup[] = [
         module: "PEOPLE",
         children: [
           { label: "Pessoas", href: ROUTES.PEOPLE },
-          { label: "Clientes", href: ROUTES.PEOPLE_CUSTOMERS },
+          { label: "Clientes", href: ROUTES.PEOPLE_CUSTOMERS, patientsLabel: "Pacientes" },
           { label: "Fornecedores", href: ROUTES.PEOPLE_SUPPLIERS, module: "SUPPLIERS" },
           { label: "Funcionários", href: ROUTES.PEOPLE_EMPLOYEES, module: "EMPLOYEES" },
           { label: "Localidades", href: ROUTES.PEOPLE_LOCATIONS, module: "LOCATIONS" },

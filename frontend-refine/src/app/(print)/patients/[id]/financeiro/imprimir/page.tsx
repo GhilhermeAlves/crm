@@ -36,13 +36,26 @@ export default function PatientStatementPrintPage() {
     type: "INCOME",
   });
   const { clinic, settled } = useClinicHeader(companyId);
-  const rows = useMemo(
+  // Rascunho de orçamento gera receita prevista (BudgetDraftTransactionSync), com a
+  // descrição "Orçamento: <título>". No extrato ela não é dívida: vai à parte, como previsto.
+  const draftDescriptions = useMemo(
     () =>
-      (transactions ?? [])
-        .filter((t) => t.status !== "CANCELLED")
-        .sort((a, b) => a.dueDate.localeCompare(b.dueDate)),
-    [transactions],
+      new Set(
+        (budgets ?? []).filter((b) => b.status === "DRAFT").map((b) => `Orçamento: ${b.title}`),
+      ),
+    [budgets],
   );
+  const { rows, forecast } = useMemo(() => {
+    const active = (transactions ?? [])
+      .filter((t) => t.status !== "CANCELLED")
+      .sort((a, b) => a.dueDate.localeCompare(b.dueDate));
+    const isForecast = (t: FinancialTransaction) =>
+      t.status === "PENDING" && draftDescriptions.has(t.description);
+    return {
+      rows: active.filter((t) => !isForecast(t)),
+      forecast: active.filter(isForecast),
+    };
+  }, [transactions, draftDescriptions]);
   const summary = useMemo(() => summarizePatientTransactions(rows), [rows]);
   const ready = Boolean(patient && budgets && !isLoading && settled);
 
@@ -131,6 +144,22 @@ export default function PatientStatementPrintPage() {
           </table>
         )}
       </section>
+
+      {forecast.length > 0 && (
+        <section>
+          <h2 className="mb-1 font-semibold">Previsto (orçamentos não aprovados)</h2>
+          <p className="mb-1 text-xs">
+            Valores de orçamentos em aberto. Não são cobrança e não entram nos totais acima.
+          </p>
+          <ul className="list-disc pl-5">
+            {forecast.map((t) => (
+              <li key={t.id}>
+                {t.description.replace(/^Orçamento: /, "")} — {centsToBRL(t.amountCents)}
+              </li>
+            ))}
+          </ul>
+        </section>
+      )}
 
       <p className="pt-8 text-xs">
         Saldo em aberto: {centsToBRL(summary.pendingCents + summary.overdueCents)}

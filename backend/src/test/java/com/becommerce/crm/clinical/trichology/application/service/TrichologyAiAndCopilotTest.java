@@ -78,6 +78,10 @@ class TrichologyAiAndCopilotTest {
         List<Hypothesis> fromQuizOnly = ExamCopilotService.hypotheses(a, List.of(proposedOnly));
         assertThat(fromQuizOnly).extracting(Hypothesis::code).containsExactly("ANDROGENETIC_PATTERN");
         assertThat(fromQuizOnly.get(0).support()).noneMatch(s -> s.startsWith("Achado"));
+        // Respostas com rótulos legíveis, sem códigos como THINNING_TOP.
+        assertThat(fromQuizOnly.get(0).support()).contains(
+                "Quiz: Padrão da queda: Afinamento no topo, entradas ou coroa",
+                "Quiz: Histórico familiar: Sim");
 
         AssessmentImage accepted = proposedOnly.reviewed(List.of(new Finding("MINIATURIZATION", "Miniaturização",
                 "MILD", null, null, Finding.SOURCE_AI)), Map.of("thinHairPercent", new BigDecimal("35")), true, USER,

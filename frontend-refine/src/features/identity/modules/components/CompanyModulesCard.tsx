@@ -22,6 +22,7 @@ import {
   SEGMENT_OPTIONS,
   type CompanyModuleName,
   type CompanySegment,
+  segmentHasPatients,
 } from "../types/modules.types";
 
 /** Especialidade e módulos da empresa — exclusivo do SUPER_ADMIN (dono da plataforma). */
@@ -108,6 +109,7 @@ export function CompanyModulesCard({ companyId }: { companyId: string }) {
                   {group.modules.map((moduleValue) => {
                     const option = moduleByValue.get(moduleValue);
                     if (!option) return null;
+                    if (option.value === "PATIENTS" && !segmentHasPatients(segment)) return null;
                     const checked = modules.includes(option.value);
                     return (
                       <div key={option.value} className="flex items-start gap-3">
