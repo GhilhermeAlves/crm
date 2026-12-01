@@ -54,6 +54,7 @@ vi.mock("@/features/analytics/crm/components/CrmOverview", () => ({
 describe("HomePage", () => {
   beforeEach(() => {
     modulesState.value = [];
+    localStorage.clear();
   });
 
   it("sem o módulo Comercial não mostra os cards de vendas", () => {
@@ -61,14 +62,23 @@ describe("HomePage", () => {
 
     render(<HomePage />);
 
+    // Quem vê o financeiro abre na visão Gestão: receita primeiro, sem atalhos.
     expect(screen.getByText(/Boa (tarde|noite)|Bom dia/)).toBeTruthy();
     expect(screen.getByText("Agenda de hoje")).toBeTruthy();
     expect(screen.getByText("Consulta Ana")).toBeTruthy();
     expect(screen.getByText("Ligar para fornecedor")).toBeTruthy();
     expect(screen.getByText("Receita do mês")).toBeTruthy();
-    expect(screen.getByText("Pessoas")).toBeTruthy();
+    expect(screen.queryByText("Pessoas")).toBeNull();
     expect(screen.queryByText("Painel comercial")).toBeNull();
+    expect(screen.queryByText("Resumo do CRM")).toBeNull();
     expect(screen.queryByText("Pipeline")).toBeNull();
+
+    // Na visão Dia aparecem os atalhos e o próximo horário; a receita sai.
+    fireEvent.click(screen.getByRole("button", { name: "Dia" }));
+    expect(screen.getByText("Pessoas")).toBeTruthy();
+    expect(screen.getByText("Próximo horário")).toBeTruthy();
+    expect(screen.queryByText("Receita do mês")).toBeNull();
+    expect(localStorage.getItem("crm-home-view")).toBe("day");
   });
 
   it("esconde a receita até clicar no olho e mostra só 4 atalhos", () => {
@@ -90,6 +100,9 @@ describe("HomePage", () => {
 
     render(<HomePage />);
 
+    // Sem financeiro a tela fica na visão Dia, com o resumo do CRM recolhido.
+    expect(screen.queryByText("Painel comercial")).toBeNull();
+    fireEvent.click(screen.getByRole("button", { name: /Resumo do CRM/ }));
     expect(screen.getByText("Painel comercial")).toBeTruthy();
     expect(screen.queryByText("Agenda de hoje")).toBeNull();
     expect(screen.queryByText("Receita do mês")).toBeNull();

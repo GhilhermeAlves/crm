@@ -58,7 +58,8 @@ vi.mock("next/navigation", () => ({
 vi.mock("@/features/identity/auth/hooks/useAuth", () => ({
   useAuth: () => ({
     user: { id: "user-1", companyId: "company-1" },
-    permissions: [],
+    // can() nega quando a lista está vazia; a aba precisa ler, criar e atualizar.
+    permissions: ["appointment:read", "appointment:create", "appointment:update"],
     roles: [],
   }),
 }));

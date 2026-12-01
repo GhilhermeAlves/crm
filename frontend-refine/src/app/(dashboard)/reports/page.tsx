@@ -4,6 +4,7 @@ import { useState } from "react";
 
 import { PageTitle } from "@/components/common/PageTitle";
 import { ReportCatalogGrid } from "@/features/reports/components/ReportCatalogGrid";
+import { ReportExportCatalog } from "@/features/reports/components/ReportExportCatalog";
 import { ReportsHeadlineCards } from "@/features/reports/components/ReportsHeadlineCards";
 import { SuggestReportDialog } from "@/features/reports/components/SuggestReportDialog";
 import { useHeadline } from "@/features/finance/hooks/useFinance";
@@ -35,6 +36,8 @@ export default function ReportsPage() {
       />
 
       <ReportCatalogGrid can={can} onSuggest={() => setSuggestOpen(true)} />
+
+      <ReportExportCatalog companyId={companyId} />
 
       <SuggestReportDialog open={suggestOpen} onOpenChange={setSuggestOpen} companyId={companyId} />
     </div>

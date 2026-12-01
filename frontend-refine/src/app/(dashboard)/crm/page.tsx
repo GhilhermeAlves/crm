@@ -8,6 +8,7 @@ import {
   ArrowRight,
   CalendarCheck,
   CalendarDays,
+  ChevronDown,
   CircleDollarSign,
   Eye,
   EyeOff,
@@ -116,7 +117,8 @@ function initials(name: string) {
   );
 }
 
-const SHORTCUT_COUNT = 4;
+const SHORTCUT_COUNT = 6;
+const VIEW_KEY = "crm-home-view";
 
 /**
  * Tela inicial depois do login. Mostra só o que a empresa usa: agenda e tarefas
@@ -145,6 +147,26 @@ export default function HomePage() {
   const [showRevenue, setShowRevenue] = useState(false);
   const [recent, setRecent] = useState<string[]>([]);
   useEffect(() => setRecent(readRecentShortcuts()), []);
+
+  // Layout por perfil: quem vê o financeiro abre na visão de gestão; os demais,
+  // na visão do dia. Quem tem as duas pode alternar (fica salvo no navegador).
+  const canManage = showFinance;
+  const [view, setView] = useState<"day" | "manage">("day");
+  useEffect(() => {
+    let saved: string | null = null;
+    try {
+      saved = localStorage.getItem(VIEW_KEY);
+    } catch {}
+    setView(canManage && saved !== "day" ? "manage" : "day");
+  }, [canManage]);
+  const changeView = (next: "day" | "manage") => {
+    setView(next);
+    try {
+      localStorage.setItem(VIEW_KEY, next);
+    } catch {}
+  };
+  const isManage = view === "manage";
+  const [crmOpen, setCrmOpen] = useState(false);
 
   const greeting = useMemo(() => {
     const hour = today.getHours();
@@ -178,7 +200,10 @@ export default function HomePage() {
       {
         title: "Confirmados",
         value: confirmed.length,
-        description: `de ${todays.length} de hoje`,
+        description:
+          todays.length - confirmed.length > 0
+            ? `${todays.length - confirmed.length} pendentes de confirmar`
+            : `de ${todays.length} de hoje`,
         icon: <UserCheck className="h-5 w-5" />,
         accent: "success",
         iconGradient: "bg-crm-gradient-success",
@@ -197,8 +222,22 @@ export default function HomePage() {
       href: ROUTES.TASKS,
     });
   }
-  if (showFinance) {
+  const nextAppointment = todays.find(
+    (a) => new Date(a.startAt) > today && a.status !== "COMPLETED",
+  );
+  if (showAgenda && !isManage) {
     stats.push({
+      title: "Próximo horário",
+      value: nextAppointment ? format(new Date(nextAppointment.startAt), "HH:mm") : "—",
+      description: nextAppointment ? nextAppointment.title : "sem mais atendimentos hoje",
+      icon: <CalendarCheck className="h-5 w-5" />,
+      accent: "purple",
+      iconGradient: "bg-crm-gradient-secondary",
+      href: ROUTES.AGENDA,
+    });
+  }
+  if (showFinance && isManage) {
+    stats.unshift({
       title: "Receita do mês",
       value: centsToBRL(headline?.revenueThisMonthCents ?? 0),
       description: "recebido neste mês",
@@ -232,23 +271,52 @@ export default function HomePage() {
 
   return (
     <div className="space-y-6">
-      <Card accent="primary">
-        <CardContent className="flex flex-col gap-3 p-5 sm:flex-row sm:items-center sm:justify-between">
-          <div className="space-y-0.5">
-            <PageTitle as="h2" className="text-xl lg:text-2xl">
-              <TypewriterText text={`${greeting}, ${user?.name?.split(" ")[0] || "usuário"}!`} />
-            </PageTitle>
-            <p className="text-sm text-muted-foreground first-letter:uppercase">
-              {format(today, "EEEE, d 'de' MMMM", { locale: ptBR })}
-              {showAgenda && !agendaLoading
-                ? ` · ${
-                    todays.length === 0
-                      ? "nenhum atendimento hoje"
-                      : `${todays.length} ${todays.length === 1 ? "atendimento" : "atendimentos"} hoje`
-                  }`
-                : ""}
-            </p>
-          </div>
+      <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+        <div className="flex min-w-0 flex-wrap items-baseline gap-x-3 gap-y-0.5">
+          <PageTitle as="h2" className="text-xl">
+            <TypewriterText text={`${greeting}, ${user?.name?.split(" ")[0] || "usuário"}!`} />
+          </PageTitle>
+          <p className="text-sm text-muted-foreground first-letter:uppercase">
+            {format(today, "EEEE, d 'de' MMMM", { locale: ptBR })}
+            {showAgenda && !agendaLoading
+              ? ` · ${
+                  todays.length === 0
+                    ? "nenhum atendimento hoje"
+                    : `${todays.length} ${todays.length === 1 ? "atendimento" : "atendimentos"} hoje`
+                }`
+              : ""}
+          </p>
+        </div>
+        <div className="flex shrink-0 items-center gap-2">
+          {canManage && (
+            <div
+              role="group"
+              aria-label="Visão da tela inicial"
+              className="flex rounded-lg border bg-muted/40 p-0.5"
+            >
+              {(
+                [
+                  ["day", "Dia"],
+                  ["manage", "Gestão"],
+                ] as const
+              ).map(([key, label]) => (
+                <button
+                  key={key}
+                  type="button"
+                  aria-pressed={view === key}
+                  onClick={() => changeView(key)}
+                  className={cn(
+                    "rounded-md px-3 py-1 text-xs font-medium transition-colors",
+                    view === key
+                      ? "bg-background text-foreground shadow-crm-sm"
+                      : "text-muted-foreground hover:text-foreground",
+                  )}
+                >
+                  {label}
+                </button>
+              ))}
+            </div>
+          )}
           {showAgenda && (
             <Button asChild size="sm">
               <Link href={ROUTES.AGENDA}>
@@ -257,8 +325,8 @@ export default function HomePage() {
               </Link>
             </Button>
           )}
-        </CardContent>
-      </Card>
+        </div>
+      </div>
 
       {stats.length > 0 && (
         <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-4">
@@ -317,10 +385,17 @@ export default function HomePage() {
         </div>
       )}
 
+      {isManage && showCrm && <CrmOverview data={dashboard} isLoading={dashboardLoading} />}
+
       {(showAgenda || showTasks) && (
-        <div className="grid gap-4 lg:grid-cols-2">
+        <div
+          className={cn(
+            "grid gap-4",
+            isManage || !showAgenda || !showTasks ? "lg:grid-cols-2" : "lg:grid-cols-3",
+          )}
+        >
           {showAgenda && (
-            <Card>
+            <Card className={cn(!isManage && showTasks && "lg:col-span-2")}>
               <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
                 <CardTitle className="text-base">Agenda de hoje</CardTitle>
                 <Button asChild variant="ghost" size="sm">
@@ -429,43 +504,58 @@ export default function HomePage() {
         </div>
       )}
 
-      {shortcuts.length > 0 && (
-        <div className="space-y-3">
-          <PageTitle>Acesso rápido</PageTitle>
-          <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
-            {shortcuts.map((item, index) => {
-              const Icon = item.icon;
-              const color = PALETTE[(index * 3) % PALETTE.length];
-              return (
-                <Link key={item.href} href={item.href}>
-                  <Card
-                    className={cn(
-                      "h-full border-0 transition-transform hover:-translate-y-1 hover:shadow-crm-lg",
-                      color.soft,
-                    )}
-                  >
-                    <CardContent className="flex items-center gap-3 p-4">
-                      <div
-                        className={cn(
-                          "flex h-12 w-12 shrink-0 items-center justify-center rounded-xl text-white shadow-crm-sm",
-                          color.solid,
-                        )}
-                      >
-                        <Icon className="h-6 w-6" />
-                      </div>
-                      <span className={cn("text-base font-semibold", color.text)}>
-                        {item.label}
-                      </span>
-                    </CardContent>
-                  </Card>
-                </Link>
-              );
-            })}
-          </div>
+      {!isManage && shortcuts.length > 0 && (
+        <div className="flex flex-wrap items-center gap-2">
+          <span className="mr-1 text-xs font-medium uppercase tracking-wide text-muted-foreground">
+            Acesso rápido
+          </span>
+          {shortcuts.map((item, index) => {
+            const Icon = item.icon;
+            const color = PALETTE[(index * 3) % PALETTE.length];
+            return (
+              <Link
+                key={item.href}
+                href={item.href}
+                className={cn(
+                  "flex items-center gap-2 rounded-full px-3 py-1.5 text-sm font-medium transition-transform hover:-translate-y-0.5",
+                  color.soft,
+                  color.text,
+                )}
+              >
+                <span
+                  className={cn(
+                    "flex h-6 w-6 items-center justify-center rounded-full text-white",
+                    color.solid,
+                  )}
+                >
+                  <Icon className="h-3.5 w-3.5" />
+                </span>
+                {item.label}
+              </Link>
+            );
+          })}
         </div>
       )}
 
-      {showCrm && <CrmOverview data={dashboard} isLoading={dashboardLoading} />}
+      {!isManage && showCrm && (
+        <div className="space-y-4">
+          <button
+            type="button"
+            aria-expanded={crmOpen}
+            onClick={() => setCrmOpen((v) => !v)}
+            className="flex w-full items-center justify-between rounded-lg border bg-card px-4 py-3 text-left hover:bg-muted/40"
+          >
+            <span className="text-base font-semibold">Resumo do CRM</span>
+            <span className="flex items-center gap-1 text-sm text-muted-foreground">
+              {crmOpen ? "Recolher" : "Ver mais"}
+              <ChevronDown
+                className={cn("h-4 w-4 transition-transform", crmOpen && "rotate-180")}
+              />
+            </span>
+          </button>
+          {crmOpen && <CrmOverview data={dashboard} isLoading={dashboardLoading} />}
+        </div>
+      )}
     </div>
   );
 }
