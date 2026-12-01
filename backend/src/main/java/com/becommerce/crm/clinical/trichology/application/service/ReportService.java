@@ -336,8 +336,25 @@ public class ReportService {
                 tricho.append(" — ").append(measures.entrySet().stream()
                         .map(e -> measureLabel(e.getKey()) + " " + e.getValue()).collect(Collectors.joining(", ")));
             }
+            // Estimativas da IA ainda não confirmadas: entram marcadas como estimativa.
+            Map<String, Object> estimates = aiEstimates(list, measures.keySet());
+            if (!estimates.isEmpty()) {
+                tricho.append(" — estimativa da IA (não confirmada): ").append(estimates.entrySet().stream()
+                        .map(e -> measureLabel(e.getKey()) + " ~" + e.getValue()).collect(Collectors.joining(", ")));
+            }
             tricho.append('\n');
-            regions.add(Map.of("region", regionLabel(protocol, region), "findings", findings, "measures", measures));
+            // Leitura da IA de cada imagem: descrição do couro cabeludo e hipóteses da imagem.
+            List<String> readings = list.stream().map(AssessmentImage::aiNotes)
+                    .filter(n -> n != null && !n.isBlank()).distinct().toList();
+            readings.forEach(r -> tricho.append("  Leitura da imagem (IA): ")
+                    .append(r.replace('\n', ' ')).append('\n'));
+            Map<String, Object> regionFact = new LinkedHashMap<>();
+            regionFact.put("region", regionLabel(protocol, region));
+            regionFact.put("findings", findings);
+            regionFact.put("measures", measures);
+            regionFact.put("estimatedMeasures", estimates);
+            regionFact.put("imageReadings", readings);
+            regions.add(regionFact);
         });
         if (s.skippedRegions() != null) {
             s.skippedRegions().forEach(r -> tricho.append(regionLabel(protocol, r.regionCode()))
@@ -380,6 +397,26 @@ public class ReportService {
         return facts;
     }
 
+    /** Média das estimativas da IA por medida, só para as medidas ainda não confirmadas. */
+    static Map<String, Object> aiEstimates(List<AssessmentImage> list, java.util.Set<String> confirmed) {
+        Map<String, List<java.math.BigDecimal>> grouped = new LinkedHashMap<>();
+        for (AssessmentImage image : list) {
+            if (image.aiEstimates() == null) {
+                continue;
+            }
+            image.aiEstimates().forEach((k, v) -> {
+                if (v != null && !confirmed.contains(k)) {
+                    grouped.computeIfAbsent(k, x -> new ArrayList<>()).add(v);
+                }
+            });
+        }
+        Map<String, Object> out = new LinkedHashMap<>();
+        grouped.forEach((k, values) -> out.put(k, values.stream()
+                .reduce(java.math.BigDecimal.ZERO, java.math.BigDecimal::add)
+                .divide(java.math.BigDecimal.valueOf(values.size()), 0, java.math.RoundingMode.HALF_UP)));
+        return out;
+    }
+
     private Map<String, Object> markerFact(MarkerScore m) {
         return Map.of("label", m.label(), "value", m.value().toPlainString() + " " + safe(m.unit()),
                 "position", m.position(), "quartile", String.valueOf(m.quartile()));
@@ -418,6 +455,9 @@ public class ReportService {
         String system = """
                 Você redige seções de um relatório de avaliação tricológica para o profissional revisar.
                 Use SOMENTE os dados fornecidos (achados aceitos pelo profissional, anamnese ou quiz, laboratório e o parecer laboratorial já revisado, quando houver).
+                Em "regions", "imageReadings" é a leitura da IA de cada imagem (descrição do couro cabeludo e
+                hipóteses da imagem) e "estimatedMeasures" são estimativas não confirmadas: use-as em
+                "trichoscopy" e "analysis" deixando claro que são leitura/estimativa da IA a confirmar.
                 Não invente achados, números ou exames. Não afirme diagnóstico: fale em hipóteses a investigar.
                 Não prescreva medicamentos nem doses. Se a tricoscopia não foi realizada, não a mencione como feita.
                 Nunca recomende pedir ou dosar um exame que já está em "alreadyMeasured" ou nos exames laboratoriais
