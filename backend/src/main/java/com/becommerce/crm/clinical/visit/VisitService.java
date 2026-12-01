@@ -104,7 +104,8 @@ public class VisitService {
 
     /**
      * Sessão: cada procedimento do agendamento usa o "a realizar" do paciente com o mesmo item
-     * (o mais antigo) e marca como realizado; sem ele, cria um já realizado com o preço do catálogo.
+     * (o mais antigo) e marca como realizado; sem ele, cria um já realizado com o preço do catálogo
+     * e o lançamento a receber (ex.: a consulta do dia, que não vem de orçamento).
      */
     @Transactional
     public SessionResult registerSession(UUID companyId, UUID appointmentId, UUID userId, boolean canCreateFinance) {
@@ -137,7 +138,7 @@ public class VisitService {
                 long price = inTenant(companyId, () -> priceCents(companyId, ref.id()));
                 procedures.create(companyId, a.contactId(), new PatientProcedureRequest(ref.id(), ProcedureState.DONE,
                         Dentition.PERMANENT, price, a.hostId(), "Sessão registrada pela agenda.", today, List.of(),
-                        false, null), userId, canCreateFinance);
+                        price > 0 && canCreateFinance, null), userId, canCreateFinance);
                 created.add(ref.name());
             }
         }
