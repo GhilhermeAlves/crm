@@ -26,6 +26,12 @@ const routeLabels: Record<string, string> = {
   settings: "Configurações",
   company: "Minha Empresa",
   roles: "Perfis e Permissões",
+  people: "Pessoas",
+  customers: "Clientes",
+  suppliers: "Fornecedores",
+  employees: "Funcionários",
+  locations: "Localidades",
+  patients: "Pacientes",
 };
 
 /** Caminhos cujo nome no menu difere do nome do segmento. */
