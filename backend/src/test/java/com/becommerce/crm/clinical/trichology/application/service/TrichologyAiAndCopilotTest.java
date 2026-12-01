@@ -60,6 +60,34 @@ class TrichologyAiAndCopilotTest {
     }
 
     @Test
+    void notesDescribeScalpAndKeepOnlyListedHypotheses() {
+        String json = """
+                {"imageQuality":"OK","findings":[],
+                 "scalpDescription":"Eritema difuso com escamas brancas aderidas",
+                 "hypotheses":[{"condition":"Psoríase do couro cabeludo","likelihood":"HIGH","signs":"escamas espessas"},
+                               {"condition":"Doença inventada","likelihood":"HIGH","signs":"x"}],
+                 "notes":"Imagem nítida."}""";
+        ImageAnalysisService.Parsed parsed = analysis.parse(json, CATALOG, LABELS);
+
+        assertThat(parsed.notes())
+                .contains("Couro cabeludo: Eritema difuso com escamas brancas aderidas")
+                .contains("Psoríase do couro cabeludo (compatibilidade alta): escamas espessas")
+                .contains("não é diagnóstico")
+                .contains("Imagem nítida.")
+                .doesNotContain("Doença inventada");
+    }
+
+    @Test
+    void lowQualityImageHasNoHypotheses() {
+        String json = """
+                {"imageQuality":"DARK","scalpDescription":"pouco visível",
+                 "hypotheses":[{"condition":"Alopecia areata","likelihood":"LOW","signs":"?"}]}""";
+        ImageAnalysisService.Parsed parsed = analysis.parse(json, CATALOG, LABELS);
+
+        assertThat(parsed.notes()).contains("pouco visível").doesNotContain("Alopecia areata");
+    }
+
+    @Test
     void invalidJsonIsReportedWithoutFindings() {
         ImageAnalysisService.Parsed parsed = analysis.parse("não é json", CATALOG, LABELS);
         assertThat(parsed.findings()).isEmpty();

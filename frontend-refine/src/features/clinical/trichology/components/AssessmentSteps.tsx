@@ -1,7 +1,7 @@
 "use client";
 
 import { useId, useState } from "react";
-import { Camera, Loader2, Plus, Trash2 } from "lucide-react";
+import { Camera, Loader2, Plus, Trash2, Upload } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import {
@@ -35,6 +35,7 @@ import type {
 } from "../types/trichology.types";
 import { QUALITY_LABELS } from "../types/trichology.types";
 import { ImageReviewDialog } from "./ImageReviewDialog";
+import { ImportImagesDialog } from "./ImportImagesDialog";
 
 type Mutations = ReturnType<typeof useAssessmentMutations>;
 type StepProps = {
@@ -64,6 +65,7 @@ function aiLabel(image: AssessmentImageView): string {
 export function CaptureStep({ companyId, contactId, assessment, editable, mutations }: StepProps) {
   const settings = useTrichologySettings(companyId);
   const [cameraOpen, setCameraOpen] = useState(false);
+  const [importOpen, setImportOpen] = useState(false);
   const [reviewing, setReviewing] = useState<string | null>(null);
   const [finishing, setFinishing] = useState(false);
   const [reasons, setReasons] = useState<Record<string, string>>({});
@@ -99,6 +101,9 @@ export function CaptureStep({ companyId, contactId, assessment, editable, mutati
         <div className="flex flex-wrap gap-2">
           <Button type="button" onClick={() => setCameraOpen(true)}>
             <Camera className="mr-2 h-4 w-4" /> Capturar fotos
+          </Button>
+          <Button type="button" variant="outline" onClick={() => setImportOpen(true)}>
+            <Upload className="mr-2 h-4 w-4" /> Importar imagens
           </Button>
           <Button type="button" variant="outline" onClick={() => setFinishing(true)}>
             Concluir captura
@@ -164,6 +169,17 @@ export function CaptureStep({ companyId, contactId, assessment, editable, mutati
           )}
         </DialogContent>
       </Dialog>
+
+      <ImportImagesDialog
+        open={importOpen}
+        onOpenChange={setImportOpen}
+        regions={regions.map((r) => ({
+          code: r.code,
+          label: r.label,
+          magnifications: r.magnifications,
+        }))}
+        onImport={(input) => mutations.capture.mutateAsync(input)}
+      />
 
       <ImageReviewDialog
         image={image}
