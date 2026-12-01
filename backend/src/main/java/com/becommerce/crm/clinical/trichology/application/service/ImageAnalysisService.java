@@ -55,9 +55,34 @@ import java.util.stream.Collectors;
 @Service
 public class ImageAnalysisService {
 
-    static final String PROMPT_VERSION = "img-1";
+    static final String PROMPT_VERSION = "img-2";
     private static final Logger log = LoggerFactory.getLogger(ImageAnalysisService.class);
-    private static final int MAX_TOKENS = 1200;
+    private static final int MAX_TOKENS = 1800;
+
+    /**
+     * Condições que a IA pode levantar como hipótese a investigar, com os sinais tricoscópicos
+     * típicos. Lista fechada: qualquer outra é descartada. Não é diagnóstico.
+     */
+    static final Map<String, String> HYPOTHESES = hypotheses();
+
+    private static Map<String, String> hypotheses() {
+        Map<String, String> h = new LinkedHashMap<>();
+        h.put("Dermatite seborreica", "escamas amareladas/gordurosas, eritema difuso, vasos arboriformes finos");
+        h.put("Psoríase do couro cabeludo", "escamas brancas/prateadas espessas, pontos e alças vermelhas (glomerulares)");
+        h.put("Alopecia androgenética", "variação de diâmetro > 20%, miniaturização, unidades com fio único, halo peripilar");
+        h.put("Eflúvio telógeno", "fios em recrescimento curtos, densidade reduzida difusa sem miniaturização marcada");
+        h.put("Alopecia areata", "pontos amarelos, pontos pretos, pelos em ponto de exclamação, pelos cadavéricos");
+        h.put("Líquen plano pilar", "descamação perifolicular tubular, eritema perifolicular, perda de óstios");
+        h.put("Alopecia frontal fibrosante", "perda de óstios na linha de implantação, descamação perifolicular discreta");
+        h.put("Lúpus discoide", "áreas cicatriciais, tampões foliculares, vasos arboriformes grossos, pigmentação salpicada");
+        h.put("Foliculite decalvante", "tufos de fios (politriquia), pústulas, crostas, áreas cicatriciais");
+        h.put("Tinea capitis", "pelos em vírgula ou saca-rolhas, fios quebrados, descamação");
+        h.put("Tricotilomania", "fios quebrados em comprimentos diferentes, pelos em chama, pontos pretos");
+        h.put("Alopecia por tração", "perda na margem, sinal da franja, cilindros peripilares");
+        h.put("Dermatite de contato/irritativa", "eritema difuso, descamação fina, sem padrão folicular");
+        h.put("Dano à haste (química/térmica)", "tricorrexe nodosa, pontas partidas, fios quebrados no comprimento");
+        return java.util.Collections.unmodifiableMap(h);
+    }
 
     private final AssessmentRepository assessments;
     private final AssessmentImageRepository images;
@@ -208,16 +233,26 @@ public class ImageAnalysisService {
                 Use SOMENTE os códigos de achado desta lista (qualquer outro será descartado):
                 %s
 
+                Hipóteses a investigar: você pode levantar até 3 condições, SOMENTE desta lista (nome
+                exatamente como está), quando os sinais visíveis combinarem com os sinais típicos.
+                São suposições para o profissional conferir, não diagnóstico:
+                %s
+
                 Responda apenas com um objeto JSON neste formato:
                 {"imageQuality":"OK|BLURRED|DARK|GLARE",
                  "findings":[{"code":"CODIGO","severity":"MILD|MODERATE|SEVERE","confidence":0.0,
                               "evidence":"o que aparece na imagem"}],
                  "estimates":{"hairDensityPerCm2":null,"thinHairPercent":null,
                               "singleHairFollicularUnitsPercent":null,"meanShaftDiameterMicrons":null},
+                 "scalpDescription":"como está o couro cabeludo nesta imagem (pele, fios, óstios, vasos, escamas)",
+                 "hypotheses":[{"condition":"nome da lista","likelihood":"LOW|MEDIUM|HIGH",
+                                "signs":"sinais desta imagem que apoiam"}],
                  "notes":"texto curto em português"}
                 Regras: se a imagem estiver desfocada, escura ou com reflexo, informe a qualidade e
                 devolva findings vazio. Estimativas só quando a magnificação permitir; senão null.
-                confidence de 0 a 1.""".formatted(catalogList);
+                confidence de 0 a 1. Em imagem ruim, hypotheses vazio.""".formatted(catalogList,
+                HYPOTHESES.entrySet().stream().map(e -> "- " + e.getKey() + ": " + e.getValue())
+                        .collect(Collectors.joining("\n")));
     }
 
     private String userPrompt(Context ctx) {
@@ -272,8 +307,48 @@ public class ImageAnalysisService {
                 }
             });
         }
-        return new Parsed(quality, findings, estimates, truncate(root.path("notes").asText(null), 1000),
-                violations);
+        return new Parsed(quality, findings, estimates, composeNotes(root, quality), violations);
+    }
+
+    /**
+     * Texto da IA para o profissional: descrição do couro cabeludo, hipóteses (só da lista
+     * fechada) e observações. Fica em ai_notes, que a revisão da foto já mostra.
+     */
+    String composeNotes(JsonNode root, String quality) {
+        List<String> parts = new ArrayList<>();
+        String description = blankToNull(root.path("scalpDescription").asText(null));
+        if (description != null) {
+            parts.add("Couro cabeludo: " + truncate(description, 800));
+        }
+        if ("OK".equals(quality)) {
+            List<String> hyp = new ArrayList<>();
+            for (JsonNode h : root.path("hypotheses")) {
+                String condition = h.path("condition").asText("");
+                if (!HYPOTHESES.containsKey(condition) || hyp.size() >= 3) {
+                    continue;
+                }
+                String level = switch (h.path("likelihood").asText("")) {
+                    case "HIGH" -> "alta";
+                    case "MEDIUM" -> "média";
+                    default -> "baixa";
+                };
+                String signs = blankToNull(h.path("signs").asText(null));
+                hyp.add(condition + " (compatibilidade " + level + ")"
+                        + (signs == null ? "" : ": " + truncate(signs, 300)));
+            }
+            if (!hyp.isEmpty()) {
+                parts.add("Hipóteses a investigar (não é diagnóstico): " + String.join("; ", hyp) + ".");
+            }
+        }
+        String notes = blankToNull(root.path("notes").asText(null));
+        if (notes != null) {
+            parts.add(truncate(notes, 600));
+        }
+        return parts.isEmpty() ? null : String.join("\n", parts);
+    }
+
+    private static String blankToNull(String value) {
+        return value == null || value.isBlank() || "null".equals(value) ? null : value.trim();
     }
 
     private AiRun run(Context ctx, String sha, VisionJsonResult result, String status, String error, int latency,

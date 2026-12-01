@@ -16,7 +16,6 @@ import org.springframework.web.server.ResponseStatusException;
 
 import java.time.Clock;
 import java.time.LocalDateTime;
-import java.time.ZoneOffset;
 import java.util.Optional;
 import java.util.UUID;
 
@@ -56,12 +55,12 @@ class TelegramLinkServiceTest {
         verify(codes).deleteByCompanyIdAndUserId(CO, USER);
         verify(codes).save(saved.capture());
         assertEquals(TelegramConfigService.sha256(CO + ":" + code), saved.getValue().getCodeHash());
-        assertTrue(saved.getValue().getExpiresAt().isAfter(LocalDateTime.now(ZoneOffset.UTC).plusMinutes(9)));
+        assertTrue(saved.getValue().getExpiresAt().isAfter(LocalDateTime.now().plusMinutes(9)));
     }
 
     @Test
     void linkWithValidCodeCreatesLinkAndBurnsCode() {
-        TelegramLinkCode c = code(LocalDateTime.now(ZoneOffset.UTC).plusMinutes(5), null);
+        TelegramLinkCode c = code(LocalDateTime.now().plusMinutes(5), null);
         when(codes.findById(TelegramConfigService.sha256(CO + ":123456"))).thenReturn(Optional.of(c));
         when(links.findByCompanyIdAndTelegramUserId(CO, 99L)).thenReturn(Optional.empty());
         when(links.findByCompanyIdAndUserId(CO, USER)).thenReturn(Optional.empty());
@@ -73,7 +72,7 @@ class TelegramLinkServiceTest {
 
     @Test
     void concurrentRedemptionLosingTheRaceIsRejected() {
-        TelegramLinkCode c = code(LocalDateTime.now(ZoneOffset.UTC).plusMinutes(5), null);
+        TelegramLinkCode c = code(LocalDateTime.now().plusMinutes(5), null);
         when(codes.findById(TelegramConfigService.sha256(CO + ":123456"))).thenReturn(Optional.of(c));
         when(links.findByCompanyIdAndTelegramUserId(CO, 99L)).thenReturn(Optional.empty());
         when(codes.markUsed(any(), any())).thenReturn(0);
@@ -102,11 +101,11 @@ class TelegramLinkServiceTest {
         when(codes.findById(any())).thenReturn(Optional.empty());
         assertEquals(TelegramLinkService.LinkResult.INVALID_CODE, service.link(CO, "000000", 1, 1, "x"));
 
-        TelegramLinkCode expired = code(LocalDateTime.now(ZoneOffset.UTC).minusMinutes(1), null);
+        TelegramLinkCode expired = code(LocalDateTime.now().minusMinutes(1), null);
         when(codes.findById(TelegramConfigService.sha256(CO + ":111111"))).thenReturn(Optional.of(expired));
         assertEquals(TelegramLinkService.LinkResult.INVALID_CODE, service.link(CO, "111111", 1, 1, "x"));
 
-        TelegramLinkCode used = code(LocalDateTime.now(ZoneOffset.UTC).plusMinutes(5), LocalDateTime.now());
+        TelegramLinkCode used = code(LocalDateTime.now().plusMinutes(5), LocalDateTime.now());
         when(codes.findById(TelegramConfigService.sha256(CO + ":222222"))).thenReturn(Optional.of(used));
         assertEquals(TelegramLinkService.LinkResult.INVALID_CODE, service.link(CO, "222222", 1, 1, "x"));
         verify(links, never()).save(any());
@@ -121,7 +120,7 @@ class TelegramLinkServiceTest {
 
     @Test
     void telegramAlreadyLinkedToOtherUserIsRejected() {
-        TelegramLinkCode c = code(LocalDateTime.now(ZoneOffset.UTC).plusMinutes(5), null);
+        TelegramLinkCode c = code(LocalDateTime.now().plusMinutes(5), null);
         when(codes.findById(any())).thenReturn(Optional.of(c));
         TelegramLink other = new TelegramLink();
         other.setUserId(UUID.randomUUID());

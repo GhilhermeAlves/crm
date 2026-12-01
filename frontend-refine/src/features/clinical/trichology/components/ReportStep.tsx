@@ -7,6 +7,7 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
+import { useAuth } from "@/features/identity/auth/hooks/useAuth";
 import type { useAssessmentMutations } from "../hooks/useTrichology";
 import { TrichologyService } from "../services/trichology.service";
 import type { AssessmentDetail, ReportSection } from "../types/trichology.types";
@@ -44,7 +45,9 @@ export function ReportStep({
   const published = assessment.status === "PUBLISHED";
   const editable = canWrite && !published && assessment.status !== "CANCELLED";
   const [sections, setSections] = useState<ReportSection[]>(assessment.report?.sections ?? []);
-  const [name, setName] = useState(assessment.professionalName ?? "");
+  const { user } = useAuth();
+  // Assinante sugerido: quem está no exame (editável antes de publicar).
+  const [name, setName] = useState(assessment.professionalName ?? user?.name ?? "");
   const [registry, setRegistry] = useState(assessment.professionalRegistry ?? "");
   const [downloading, setDownloading] = useState(false);
 

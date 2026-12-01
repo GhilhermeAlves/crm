@@ -165,7 +165,12 @@ export function ImageReviewDialog({
                       : "Analisada pela IA"}
               </Badge>
             </div>
-            {image.aiNotes && <p className="text-sm text-muted-foreground">IA: {image.aiNotes}</p>}
+            {image.aiNotes && (
+              <div className="rounded-md border bg-muted/40 p-3 text-sm">
+                <p className="mb-1 font-medium">Leitura da IA</p>
+                <p className="whitespace-pre-line text-muted-foreground">{image.aiNotes}</p>
+              </div>
+            )}
             {editable && (image.aiStatus === "FAILED" || image.aiStatus === "DONE") && (
               <Button type="button" variant="outline" size="sm" onClick={onReanalyze}>
                 <RefreshCw className="mr-2 h-4 w-4" /> Analisar de novo

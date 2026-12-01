@@ -34,6 +34,13 @@ type Props = {
   onSubmit: (values: CreateActivityFormValues) => void;
 };
 
+/** Agora no formato do datetime-local, no horário local (toISOString daria UTC). */
+function nowLocalInput(): string {
+  const d = new Date();
+  const pad = (n: number) => String(n).padStart(2, "0");
+  return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}T${pad(d.getHours())}:${pad(d.getMinutes())}`;
+}
+
 export function CreateActivityDialog({
   open,
   onOpenChange,
@@ -48,7 +55,7 @@ export function CreateActivityDialog({
       type: "CALL",
       subject: "",
       description: "",
-      activityAt: new Date().toISOString().slice(0, 16),
+      activityAt: nowLocalInput(),
       contactId,
       opportunityId,
     },

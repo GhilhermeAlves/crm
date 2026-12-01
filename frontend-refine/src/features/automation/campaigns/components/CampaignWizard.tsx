@@ -224,7 +224,9 @@ export function CampaignWizard({ campaign: editing }: CampaignWizardProps) {
         const { CampaignService } =
           await import("@/features/automation/campaigns/services/campaign.service");
         await CampaignService.schedule(companyId as string, campaign.id, {
-          scheduledAt: new Date(state.scheduledAt).toISOString(),
+          // Horário local de Brasília, sem "Z": o backend grava LocalDateTime no fuso do sistema.
+          scheduledAt:
+            state.scheduledAt.length === 16 ? `${state.scheduledAt}:00` : state.scheduledAt,
         });
       } else {
         const { CampaignService } =
