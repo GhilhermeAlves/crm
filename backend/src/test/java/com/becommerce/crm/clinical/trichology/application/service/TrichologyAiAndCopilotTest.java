@@ -78,6 +78,18 @@ class TrichologyAiAndCopilotTest {
     }
 
     @Test
+    void systemPromptBuildsWithCatalogHypothesesAndMeasureRules() {
+        String prompt = ImageAnalysisService.systemPrompt(LABELS);
+
+        assertThat(prompt)
+                .contains("MINIATURIZATION: Miniaturização de fios")
+                .contains("Psoríase do couro cabeludo")
+                .contains("thinHairPercent")
+                .contains("hairDensityPerCm2")
+                .doesNotContain("%s");
+    }
+
+    @Test
     void lowQualityImageHasNoHypotheses() {
         String json = """
                 {"imageQuality":"DARK","scalpDescription":"pouco visível",
