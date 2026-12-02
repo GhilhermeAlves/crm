@@ -145,6 +145,8 @@ app:
     ai:
       enabled: ${TRICHOLOGY_AI_ENABLED:true}
       vision-model: ${TRICHOLOGY_VISION_MODEL:}
+      # Só a leitura das imagens de tricoscopia (vazio = vision-model).
+      image-vision-model: ${TRICHOLOGY_IMAGE_VISION_MODEL:}
       text-model: ${TRICHOLOGY_TEXT_MODEL:}
       min-confidence: ${TRICHOLOGY_AI_MIN_CONFIDENCE:0.6}
       timeout-seconds: ${TRICHOLOGY_AI_TIMEOUT_SECONDS:30}

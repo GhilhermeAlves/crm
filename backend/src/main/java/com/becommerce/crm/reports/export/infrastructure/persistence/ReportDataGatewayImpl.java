@@ -195,19 +195,19 @@ public class ReportDataGatewayImpl implements ReportDataGateway {
     @Override
     public List<BudgetRow> budgets(UUID companyId, LocalDate from, LocalDate to) {
         // created_at/approved_at são gravados em UTC (LocalDateTime do servidor).
-        String sql = "SELECT (b.created_at AT TIME ZONE 'UTC' AT TIME ZONE 'America/Sao_Paulo')::date AS created_on, "
+        String sql = "SELECT (b.created_at)::date AS created_on, "
                 + "COALESCE(TRIM(COALESCE(c.first_name, '') || ' ' || COALESCE(c.last_name, '')), '') "
                 + "AS contact_name, "
                 + "b.title AS title, b.status AS status, "
                 + "COUNT(i.id) AS items, COALESCE(SUM(i.price_cents), 0) AS subtotal, "
                 + "b.discount_cents AS discount_cents, b.payment_method AS payment_method, "
                 + "b.installments AS installments, "
-                + "(b.approved_at AT TIME ZONE 'UTC' AT TIME ZONE 'America/Sao_Paulo')::date AS approved_on "
+                + "(b.approved_at)::date AS approved_on "
                 + "FROM budgets b "
                 + "LEFT JOIN contacts c ON c.id = b.contact_id "
                 + "LEFT JOIN budget_items i ON i.budget_id = b.id "
                 + "WHERE b.company_id = :companyId "
-                + "AND (b.created_at AT TIME ZONE 'UTC' AT TIME ZONE 'America/Sao_Paulo')::date "
+                + "AND (b.created_at)::date "
                 + "BETWEEN :from AND :to "
                 + "GROUP BY b.id, c.first_name, c.last_name "
                 + "ORDER BY b.created_at, b.id LIMIT " + (MAX_ROWS + 1);
@@ -218,7 +218,7 @@ public class ReportDataGatewayImpl implements ReportDataGateway {
     public List<LeadRow> leads(UUID companyId, LocalDate from, LocalDate to) {
         // Lead não tem exclusão lógica (DELETE físico); o contato sim — JOIN só com contato ativo.
         // created_at é gravado em UTC (LocalDateTime do servidor).
-        String sql = "SELECT (l.created_at AT TIME ZONE 'UTC' AT TIME ZONE 'America/Sao_Paulo')::date AS created_on, "
+        String sql = "SELECT (l.created_at)::date AS created_on, "
                 + "t.lab_collected_on AS lab_collected_on, "
                 + "TRIM(COALESCE(c.first_name, '') || ' ' || COALESCE(c.last_name, '')) AS name, "
                 + "c.email AS email, c.phone AS phone, l.source AS source, l.status AS status, "
@@ -227,7 +227,7 @@ public class ReportDataGatewayImpl implements ReportDataGateway {
                 + "JOIN contacts c ON c.id = l.contact_id AND c.deleted_at IS NULL "
                 + "LEFT JOIN users u ON u.id = l.assigned_to "
                 + "WHERE l.company_id = :companyId "
-                + "AND (l.created_at AT TIME ZONE 'UTC' AT TIME ZONE 'America/Sao_Paulo')::date "
+                + "AND (l.created_at)::date "
                 + "BETWEEN :from AND :to "
                 + "ORDER BY l.created_at, l.id LIMIT " + (MAX_ROWS + 1);
         return detailJdbc.query(sql, params(companyId, from, to), LEAD_ROW);
@@ -237,7 +237,7 @@ public class ReportDataGatewayImpl implements ReportDataGateway {
     public List<ContactRow> contacts(UUID companyId, LocalDate from, LocalDate to) {
         // Só colunas em claro de contacts; o cadastro de pessoas (persons, criptografado) não entra.
         // Telefone: celular quando houver, senão o fixo. created_at é gravado em UTC.
-        String sql = "SELECT (c.created_at AT TIME ZONE 'UTC' AT TIME ZONE 'America/Sao_Paulo')::date AS created_on, "
+        String sql = "SELECT (c.created_at)::date AS created_on, "
                 + "TRIM(COALESCE(c.first_name, '') || ' ' || COALESCE(c.last_name, '')) AS name, "
                 + "c.cpf AS document, c.email AS email, "
                 + "COALESCE(NULLIF(TRIM(c.mobile), ''), c.phone) AS phone, "
@@ -247,7 +247,7 @@ public class ReportDataGatewayImpl implements ReportDataGateway {
                 + "JOIN tags t ON t.id = ct.tag_id WHERE ct.contact_id = c.id) AS tags "
                 + "FROM contacts c "
                 + "WHERE c.company_id = :companyId AND c.deleted_at IS NULL "
-                + "AND (c.created_at AT TIME ZONE 'UTC' AT TIME ZONE 'America/Sao_Paulo')::date "
+                + "AND (c.created_at)::date "
                 + "BETWEEN :from AND :to "
                 + "ORDER BY c.created_at, c.id LIMIT " + (MAX_ROWS + 1);
         return detailJdbc.query(sql, params(companyId, from, to), CONTACT_ROW);
@@ -258,7 +258,7 @@ public class ReportDataGatewayImpl implements ReportDataGateway {
         // Activity não tem exclusão lógica; contato excluído (deleted_at) sai sem nome.
         // description fica de fora de propósito (texto livre, pode ter dado clínico).
         // activity_at é LocalDateTime do servidor (UTC), como created_at.
-        String sql = "SELECT (a.activity_at AT TIME ZONE 'UTC' AT TIME ZONE 'America/Sao_Paulo')::date AS activity_on, "
+        String sql = "SELECT (a.activity_at)::date AS activity_on, "
                 + "a.type AS type, a.subject AS subject, "
                 + "TRIM(COALESCE(c.first_name, '') || ' ' || COALESCE(c.last_name, '')) AS contact_name, "
                 + "COALESCE(u.name, '') AS created_by_name "
@@ -266,7 +266,7 @@ public class ReportDataGatewayImpl implements ReportDataGateway {
                 + "LEFT JOIN contacts c ON c.id = a.contact_id AND c.deleted_at IS NULL "
                 + "LEFT JOIN users u ON u.id = a.created_by "
                 + "WHERE a.company_id = :companyId "
-                + "AND (a.activity_at AT TIME ZONE 'UTC' AT TIME ZONE 'America/Sao_Paulo')::date "
+                + "AND (a.activity_at)::date "
                 + "BETWEEN :from AND :to "
                 + "ORDER BY a.activity_at, a.id LIMIT " + (MAX_ROWS + 1);
         return detailJdbc.query(sql, params(companyId, from, to), ACTIVITY_ROW);

@@ -1,6 +1,6 @@
 "use client";
 
-import { useMemo, useState } from "react";
+import { type ReactNode, useMemo, useState } from "react";
 import { useQueries, useQueryClient } from "@tanstack/react-query";
 import { format, parseISO } from "date-fns";
 import { ptBR } from "date-fns/locale";
@@ -28,6 +28,7 @@ import { budgetService } from "@/features/clinical/budgets/services/budget.servi
 import type { BudgetDetail } from "@/features/clinical/budgets/types/budget.types";
 import { useProcedures } from "@/features/clinical/procedures/hooks/useProcedures";
 import { TransactionFormDialog } from "@/features/finance/components/TransactionFormDialog";
+import { TransactionRowActions } from "@/features/finance/components/TransactionRowActions";
 import { useAllTransactions } from "@/features/finance/hooks/useFinance";
 import {
   PAYMENT_METHOD_LABELS,
@@ -110,12 +111,17 @@ function rowAccent(transaction: FinancialTransaction) {
 const byDueDate = (a: FinancialTransaction, b: FinancialTransaction) =>
   a.dueDate.localeCompare(b.dueDate);
 
+/** Ações da linha (marcar como pago, editar...), iguais às do Financeiro. */
+type RenderActions = (t: FinancialTransaction) => ReactNode;
+
 function PaymentsTable({
   transactions,
   extraColumn,
+  renderActions,
 }: {
   transactions: FinancialTransaction[];
   extraColumn?: { header: string; value: (t: FinancialTransaction) => string };
+  renderActions?: RenderActions;
 }) {
   return (
     <div className="overflow-x-auto">
@@ -130,6 +136,7 @@ function PaymentsTable({
             <th className="px-3 py-2 text-left font-medium">Forma de pagto.</th>
             <th className="px-3 py-2 text-right font-medium">Valor</th>
             <th className="px-3 py-2 text-center font-medium">Status</th>
+            {renderActions && <th className="w-10 px-1 py-2" aria-label="Ações" />}
           </tr>
         </thead>
         <tbody>
@@ -152,6 +159,7 @@ function PaymentsTable({
                 {centsToBRL(t.amountCents)}
               </td>
               <td className="px-3 py-2.5 text-center">{statusBadge(t)}</td>
+              {renderActions && <td className="px-1 py-1.5 text-right">{renderActions(t)}</td>}
             </tr>
           ))}
         </tbody>
@@ -164,10 +172,12 @@ function BudgetFinanceCard({
   budget,
   transactions,
   onDetails,
+  renderActions,
 }: {
   budget: BudgetDetail;
   transactions: FinancialTransaction[];
   onDetails: () => void;
+  renderActions?: RenderActions;
 }) {
   const [open, setOpen] = useState(false);
   const active = transactions.filter((t) => t.status !== "CANCELLED");
@@ -235,7 +245,7 @@ function BudgetFinanceCard({
               <p className="py-4 text-sm text-muted-foreground">Nenhum pagamento gerado.</p>
             ) : (
               <div className="mt-3">
-                <PaymentsTable transactions={transactions} />
+                <PaymentsTable transactions={transactions} renderActions={renderActions} />
               </div>
             ))}
         </div>
@@ -249,6 +259,11 @@ export function PatientFinance({ contact }: { contact: Contact }) {
   const companyId = user?.companyId ?? null;
   const can = usePermission();
   const queryClient = useQueryClient();
+  // Parcelas já geradas (orçamento/procedimento) dão baixa aqui mesmo, sem criar outro lançamento.
+  const [editing, setEditing] = useState<FinancialTransaction | null>(null);
+  const renderActions: RenderActions = (t) => (
+    <TransactionRowActions companyId={companyId} transaction={t} onEdit={setEditing} />
+  );
 
   const { data, isLoading } = useAllTransactions(companyId, {
     contactId: contact.id,
@@ -391,7 +406,7 @@ export function PatientFinance({ contact }: { contact: Contact }) {
         {can("finance:manage") && (
           <Button size="sm" className="gap-1.5" onClick={() => setDialogOpen(true)}>
             <Plus className="h-4 w-4" />
-            Registrar pagamento
+            Novo lançamento avulso
           </Button>
         )}
       </div>
@@ -409,6 +424,7 @@ export function PatientFinance({ contact }: { contact: Contact }) {
                 budget={budget}
                 transactions={items}
                 onDetails={() => setViewingBudget(budget.id)}
+                renderActions={renderActions}
               />
             ))}
           </div>
@@ -425,6 +441,7 @@ export function PatientFinance({ contact }: { contact: Contact }) {
                   header: "Procedimento",
                   value: (t) => procedureNames.get(t.id) ?? "—",
                 }}
+                renderActions={renderActions}
               />
             </CardContent>
           </Card>
@@ -434,7 +451,7 @@ export function PatientFinance({ contact }: { contact: Contact }) {
       ) : (
         <Card>
           <CardContent className="p-3">
-            <PaymentsTable transactions={standalone} />
+            <PaymentsTable transactions={standalone} renderActions={renderActions} />
           </CardContent>
         </Card>
       )}
@@ -447,12 +464,16 @@ export function PatientFinance({ contact }: { contact: Contact }) {
       />
 
       <TransactionFormDialog
-        open={dialogOpen}
+        open={dialogOpen || editing !== null}
         onOpenChange={(open) => {
-          setDialogOpen(open);
-          if (!open) queryClient.invalidateQueries({ queryKey: ["finance", companyId] });
+          if (!open) {
+            setDialogOpen(false);
+            setEditing(null);
+            queryClient.invalidateQueries({ queryKey: ["finance", companyId] });
+          }
         }}
         companyId={companyId}
+        transaction={editing}
         defaultType="INCOME"
         lockedContact={{ id: contact.id, name: contactName }}
       />

@@ -37,8 +37,10 @@ import org.springframework.transaction.annotation.Transactional;
 import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.HashMap;
+import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 import java.util.UUID;
 import java.util.function.Function;
 import java.util.stream.Collectors;
@@ -200,8 +202,8 @@ public class BudgetService implements BudgetUseCase {
             if (budget.totalCents() > 0) {
                 List<FinancialTransaction> series = FinancialTransaction.createSeries(companyId,
                         TransactionType.INCOME, "Orçamento: " + budget.getTitle(), TransactionCategory.PROCEDURE,
-                        budget.totalCents(), 0L, request.paymentMethod(), request.firstDueDate(), contactId, null,
-                        null, null, null, request.installments(), actorId);
+                        budget.totalCents(), 0L, request.paymentMethod(), request.firstDueDate(), contactId,
+                        singleProfessional(budget), null, null, null, request.installments(), actorId);
                 transactionRepository.saveAll(series);
                 budget.linkTransactions(series.stream().map(FinancialTransaction::getId).toList());
                 if (Boolean.TRUE.equals(request.chargeViaAsaas()) && events != null) {
@@ -351,6 +353,17 @@ public class BudgetService implements BudgetUseCase {
             throw new BudgetNotFoundException(budgetId);
         }
         return budget;
+    }
+
+    /** Profissional das parcelas: o dos procedimentos do orçamento, quando todos têm o mesmo. */
+    private UUID singleProfessional(Budget budget) {
+        Set<UUID> ids = new HashSet<>();
+        for (BudgetItem item : budget.getItems()) {
+            procedureRepository.findById(item.procedureId())
+                    .map(PatientProcedure::getProfessionalId)
+                    .ifPresent(ids::add);
+        }
+        return ids.size() == 1 ? ids.iterator().next() : null;
     }
 
     private BudgetResponse toResponse(Budget b) {

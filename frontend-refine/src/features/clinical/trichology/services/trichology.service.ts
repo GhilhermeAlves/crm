@@ -99,10 +99,16 @@ export const TrichologyService = {
     companyId: string,
     contactId: string,
     id: string,
-    input: { file: Blob; regionCode: string; magnification?: string; qualityStatus: ImageQuality },
+    input: {
+      file: Blob;
+      fileName?: string;
+      regionCode: string;
+      magnification?: string;
+      qualityStatus: ImageQuality;
+    },
   ) => {
     const form = new FormData();
-    form.append("file", input.file, "tricoscopia.jpg");
+    form.append("file", input.file, input.fileName ?? "tricoscopia.jpg");
     form.append("regionCode", input.regionCode);
     if (input.magnification) form.append("magnification", input.magnification);
     form.append("qualityStatus", input.qualityStatus);

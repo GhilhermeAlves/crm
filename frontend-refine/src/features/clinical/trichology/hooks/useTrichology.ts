@@ -102,6 +102,7 @@ export function useAssessmentMutations(companyId: string, contactId: string, id:
     capture: useMutation({
       mutationFn: (input: {
         file: Blob;
+        fileName?: string;
         regionCode: string;
         magnification?: string;
         qualityStatus: ImageQuality;

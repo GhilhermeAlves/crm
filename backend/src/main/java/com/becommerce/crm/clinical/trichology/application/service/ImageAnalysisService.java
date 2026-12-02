@@ -55,9 +55,52 @@ import java.util.stream.Collectors;
 @Service
 public class ImageAnalysisService {
 
-    static final String PROMPT_VERSION = "img-1";
+    static final String PROMPT_VERSION = "img-3";
     private static final Logger log = LoggerFactory.getLogger(ImageAnalysisService.class);
-    private static final int MAX_TOKENS = 1200;
+    private static final int MAX_TOKENS = 1800;
+
+    /**
+     * Condições que a IA pode levantar como hipótese a investigar, com os sinais tricoscópicos
+     * típicos. Lista fechada: qualquer outra é descartada. Não é diagnóstico.
+     */
+    static final Map<String, String> HYPOTHESES = hypotheses();
+
+    private static Map<String, String> hypotheses() {
+        Map<String, String> h = new LinkedHashMap<>();
+        h.put("Alopecia androgenética", "variação de diâmetro > 20%, miniaturização, unidades com fio único, halo peripilar, pontos amarelos no topo");
+        h.put("Eflúvio telógeno", "fios em recrescimento curtos, óstios vazios, densidade difusamente reduzida sem variação de diâmetro marcada");
+        h.put("Eflúvio anágeno", "fios quebrados e afilados, pontos pretos, queda abrupta e difusa");
+        h.put("Alopecia areata", "pontos amarelos, pontos pretos, pelos em ponto de exclamação, pelos cadavéricos, pelos velus em recrescimento");
+        h.put("Tricotilomania", "fios quebrados em comprimentos diferentes, pelos em chama, pelos enrolados, pontos pretos, sem pontos amarelos");
+        h.put("Alopecia por tração", "perda na margem frontal/temporal, sinal da franja, cilindros peripilares, fios quebrados");
+        h.put("Tinea capitis", "pelos em vírgula ou saca-rolhas, fios quebrados e distróficos, descamação, pústulas");
+        h.put("Alopecia sifilítica", "áreas em 'roído de traça' com fios quebrados e pontos pretos, eritema discreto");
+        h.put("Síndrome do anágeno frouxo", "fios de calibre normal facilmente destacáveis, pontas irregulares, densidade baixa difusa");
+        h.put("Alopecia triangular temporal", "pelos velus na área temporal, óstios preservados, sem inflamação");
+        h.put("Líquen plano pilar", "descamação perifolicular tubular, eritema perifolicular, perda de óstios, áreas brancas");
+        h.put("Alopecia frontal fibrosante", "perda de óstios na linha de implantação, descamação perifolicular discreta, fios terminais isolados");
+        h.put("Alopecia fibrosante de padrão", "sinais de alopecia androgenética com descamação e eritema perifolicular, perda de óstios");
+        h.put("Lúpus discoide", "áreas brancas cicatriciais, tampões foliculares, vasos arboriformes grossos, pontos azul-acinzentados, pontos vermelhos");
+        h.put("Alopecia cicatricial centrífuga central", "halo peripilar branco-acinzentado no vértice, perda de óstios, fios isolados");
+        h.put("Pseudopelada de Brocq", "áreas brancas lisas sem óstios e sem inflamação");
+        h.put("Foliculite decalvante", "tufos de fios (politriquia), pústulas foliculares, crostas, eritema, áreas cicatriciais");
+        h.put("Celulite dissecante", "pontos amarelos grandes com fios, nódulos/flutuação, pústulas, áreas sem óstios");
+        h.put("Acne queloidiana da nuca", "pápulas e pústulas foliculares na nuca, tufos de fios, áreas fibróticas");
+        h.put("Dermatose pustular erosiva", "erosões, crostas, ausência de óstios, pele atrófica com vasos");
+        h.put("Dermatite seborreica", "escamas amareladas gordurosas, eritema difuso, vasos arboriformes finos");
+        h.put("Psoríase do couro cabeludo", "escamas brancas/prateadas espessas, pontos vermelhos, vasos glomerulares ou em alça");
+        h.put("Pitiríase amiantácea", "escamas espessas aderidas que envolvem os fios em blocos");
+        h.put("Dermatite atópica", "eritema, descamação fina, escoriações, sem padrão folicular");
+        h.put("Dermatite de contato/irritativa", "eritema difuso, descamação fina, crostas/exsudato, sem padrão folicular");
+        h.put("Foliculite bacteriana", "pústulas foliculares centradas no fio, eritema perifolicular");
+        h.put("Pediculose", "lêndeas aderidas aos fios, escoriações");
+        h.put("Tricorrexe nodosa", "nódulos claros ao longo da haste com pontas em 'pincel'");
+        h.put("Dano à haste (química/térmica)", "fios quebrados no comprimento, pontas partidas, tricorrexe nodosa");
+        h.put("Moniletrix", "haste com estreitamentos regulares (contas de colar)");
+        h.put("Pili torti", "haste torcida sobre o próprio eixo, fios quebrados curtos");
+        h.put("Lesão a investigar (ceratose actínica/neoplasia)", "área pigmentada atípica, pontos azul-acinzentados, vasos irregulares, ulceração — encaminhar");
+        return java.util.Collections.unmodifiableMap(h);
+    }
 
     private final AssessmentRepository assessments;
     private final AssessmentImageRepository images;
@@ -115,7 +158,7 @@ public class ImageAnalysisService {
         for (int attempt = 0; attempt <= access.maxRetries() && result == null; attempt++) {
             try {
                 result = ai.analyzeImageJson(ctx.image().data(), ctx.image().contentType(), systemPrompt(ctx),
-                        userPrompt(ctx), access.visionModel(), MAX_TOKENS);
+                        userPrompt(ctx), access.imageVisionModel(), MAX_TOKENS);
             } catch (RuntimeException e) {
                 failure = e;
             }
@@ -200,12 +243,22 @@ public class ImageAnalysisService {
     }
 
     private String systemPrompt(Context ctx) {
-        String catalogList = ctx.labels().entrySet().stream()
+        return systemPrompt(ctx.labels());
+    }
+
+    /** Prompt do modelo de visão; separado para o teste garantir que monta sem erro de formatação. */
+    static String systemPrompt(Map<String, String> labels) {
+        String catalogList = labels.entrySet().stream()
                 .map(e -> "- " + e.getKey() + ": " + e.getValue()).collect(Collectors.joining("\n"));
         return """
                 Você apoia um profissional de tricologia na leitura de uma imagem de tricoscopia.
                 Descreva apenas o que é visível na imagem. Não dê diagnóstico, não sugira tratamento.
                 Use SOMENTE os códigos de achado desta lista (qualquer outro será descartado):
+                %s
+
+                Hipóteses a investigar: você pode levantar até 3 condições, SOMENTE desta lista (nome
+                exatamente como está), quando os sinais visíveis combinarem com os sinais típicos.
+                São suposições para o profissional conferir, não diagnóstico:
                 %s
 
                 Responda apenas com um objeto JSON neste formato:
@@ -214,10 +267,23 @@ public class ImageAnalysisService {
                               "evidence":"o que aparece na imagem"}],
                  "estimates":{"hairDensityPerCm2":null,"thinHairPercent":null,
                               "singleHairFollicularUnitsPercent":null,"meanShaftDiameterMicrons":null},
+                 "scalpDescription":"como está o couro cabeludo nesta imagem (pele, fios, óstios, vasos, escamas)",
+                 "hypotheses":[{"condition":"nome da lista","likelihood":"LOW|MEDIUM|HIGH",
+                                "signs":"sinais desta imagem que apoiam"}],
                  "notes":"texto curto em português"}
                 Regras: se a imagem estiver desfocada, escura ou com reflexo, informe a qualidade e
-                devolva findings vazio. Estimativas só quando a magnificação permitir; senão null.
-                confidence de 0 a 1.""".formatted(catalogList);
+                devolva findings vazio.
+                Medidas (estimativas para o profissional conferir; não invente quando não der para ver):
+                - thinHairPercent: percentual de fios finos (< 30 µm, visivelmente mais finos) entre os fios do campo.
+                - singleHairFollicularUnitsPercent: percentual de óstios com um único fio entre os óstios com fio.
+                  Essas duas são proporções e não dependem da escala: estime sempre que os fios forem visíveis.
+                - hairDensityPerCm2: conte os fios do campo e divida pela área do campo conforme o aumento
+                  (10x ≈ 1,0 cm²; 20x ≈ 0,25 cm²; 50x ≈ 0,04 cm²; 70x ≈ 0,02 cm²). Sem aumento informado,
+                  use 20x e diga em notes que a densidade assume 20x.
+                - meanShaftDiameterMicrons: só com aumento informado de 50x ou mais; senão null.
+                confidence de 0 a 1. Em imagem ruim, hypotheses vazio.""".formatted(catalogList,
+                HYPOTHESES.entrySet().stream().map(e -> "- " + e.getKey() + ": " + e.getValue())
+                        .collect(Collectors.joining("\n")));
     }
 
     private String userPrompt(Context ctx) {
@@ -272,14 +338,54 @@ public class ImageAnalysisService {
                 }
             });
         }
-        return new Parsed(quality, findings, estimates, truncate(root.path("notes").asText(null), 1000),
-                violations);
+        return new Parsed(quality, findings, estimates, composeNotes(root, quality), violations);
+    }
+
+    /**
+     * Texto da IA para o profissional: descrição do couro cabeludo, hipóteses (só da lista
+     * fechada) e observações. Fica em ai_notes, que a revisão da foto já mostra.
+     */
+    String composeNotes(JsonNode root, String quality) {
+        List<String> parts = new ArrayList<>();
+        String description = blankToNull(root.path("scalpDescription").asText(null));
+        if (description != null) {
+            parts.add("Couro cabeludo: " + truncate(description, 800));
+        }
+        if ("OK".equals(quality)) {
+            List<String> hyp = new ArrayList<>();
+            for (JsonNode h : root.path("hypotheses")) {
+                String condition = h.path("condition").asText("");
+                if (!HYPOTHESES.containsKey(condition) || hyp.size() >= 3) {
+                    continue;
+                }
+                String level = switch (h.path("likelihood").asText("")) {
+                    case "HIGH" -> "alta";
+                    case "MEDIUM" -> "média";
+                    default -> "baixa";
+                };
+                String signs = blankToNull(h.path("signs").asText(null));
+                hyp.add(condition + " (compatibilidade " + level + ")"
+                        + (signs == null ? "" : ": " + truncate(signs, 300)));
+            }
+            if (!hyp.isEmpty()) {
+                parts.add("Hipóteses a investigar (não é diagnóstico): " + String.join("; ", hyp) + ".");
+            }
+        }
+        String notes = blankToNull(root.path("notes").asText(null));
+        if (notes != null) {
+            parts.add(truncate(notes, 600));
+        }
+        return parts.isEmpty() ? null : String.join("\n", parts);
+    }
+
+    private static String blankToNull(String value) {
+        return value == null || value.isBlank() || "null".equals(value) ? null : value.trim();
     }
 
     private AiRun run(Context ctx, String sha, VisionJsonResult result, String status, String error, int latency,
                       UUID userId, Instant now) {
         return new AiRun(UUID.randomUUID(), ctx.companyId(), ctx.assessmentId(), ctx.assessmentImageId(),
-                "IMAGE_ANALYSIS", result == null ? access.visionModel() : result.model(), PROMPT_VERSION, sha,
+                "IMAGE_ANALYSIS", result == null ? access.imageVisionModel() : result.model(), PROMPT_VERSION, sha,
                 result == null ? null : result.inputTokens(), result == null ? null : result.outputTokens(), status,
                 error, latency, userId, now);
     }

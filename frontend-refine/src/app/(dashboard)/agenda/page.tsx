@@ -180,10 +180,15 @@ export default function AgendaPage() {
     [tags],
   );
 
-  const memberOptions = useMemo(
-    () => members.map((m) => ({ id: m.userId, name: m.name })),
-    [members],
-  );
+  const memberOptions = useMemo(() => {
+    // Duas contas com o mesmo nome (ex.: e-mail pessoal e da clínica): mostra o e-mail para distinguir.
+    const count = new Map<string, number>();
+    members.forEach((m) => count.set(m.name, (count.get(m.name) ?? 0) + 1));
+    return members.map((m) => ({
+      id: m.userId,
+      name: (count.get(m.name) ?? 0) > 1 && m.email ? `${m.name} (${m.email})` : m.name,
+    }));
+  }, [members]);
 
   const effectiveSelectedIds = useMemo(() => {
     if (selectedMemberIds !== null) return selectedMemberIds;

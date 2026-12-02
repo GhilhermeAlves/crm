@@ -7,6 +7,7 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
+import { useAuth } from "@/features/identity/auth/hooks/useAuth";
 import type { useAssessmentMutations } from "../hooks/useTrichology";
 import { TrichologyService } from "../services/trichology.service";
 import type { AssessmentDetail, ReportSection } from "../types/trichology.types";
@@ -44,7 +45,9 @@ export function ReportStep({
   const published = assessment.status === "PUBLISHED";
   const editable = canWrite && !published && assessment.status !== "CANCELLED";
   const [sections, setSections] = useState<ReportSection[]>(assessment.report?.sections ?? []);
-  const [name, setName] = useState(assessment.professionalName ?? "");
+  const { user } = useAuth();
+  // Assinante sugerido: quem está no exame (editável antes de publicar).
+  const [name, setName] = useState(assessment.professionalName ?? user?.name ?? "");
   const [registry, setRegistry] = useState(assessment.professionalRegistry ?? "");
   const [downloading, setDownloading] = useState(false);
 
@@ -77,8 +80,10 @@ export function ReportStep({
     return (
       <div className="space-y-3">
         <p className="text-sm text-muted-foreground">
-          O rascunho usa só os achados aceitos, as medidas confirmadas, a anamnese e o laboratório.
-          Números e quadros são montados pelo sistema; a IA redige o texto para você revisar.
+          O rascunho usa os achados aceitos, as medidas confirmadas, a leitura da IA de cada imagem
+          (descrição do couro cabeludo e hipóteses), as estimativas ainda não confirmadas (marcadas
+          como estimativa), a anamnese e o laboratório. Números e quadros são montados pelo sistema;
+          a IA redige o texto para você revisar.
         </p>
         {editable && (
           <Button

@@ -47,7 +47,7 @@ import org.springframework.transaction.annotation.Transactional;
 import java.math.BigDecimal;
 import java.time.Clock;
 import java.time.Instant;
-import java.time.ZoneOffset;
+import java.time.ZoneId;
 import java.time.temporal.ChronoUnit;
 import java.util.ArrayList;
 import java.util.HashMap;
@@ -352,7 +352,7 @@ public class AssessmentService {
         return inTenant(companyId, () -> {
             TrichologyAssessment a = require(companyId, contactId, id);
             List<LabResult> results = request.results() == null ? List.of() : request.results();
-            if (request.collectedOn() != null && request.collectedOn().isAfter(now().atZone(ZoneOffset.UTC)
+            if (request.collectedOn() != null && request.collectedOn().isAfter(now().atZone(ZoneId.systemDefault())
                     .toLocalDate().plusDays(1))) {
                 throw new TrichologyValidationException("A data da coleta não pode ser futura.");
             }
@@ -428,7 +428,7 @@ public class AssessmentService {
         return new ImageView(i.id(), i.imageId(), i.regionCode(), label, i.magnification(), i.qualityStatus(),
                 i.aiStatus(), i.aiImageQuality(), ai, i.aiEstimates(), i.aiNotes(), i.acceptedFindings(),
                 i.confirmedMeasures(), i.includeInReport(), i.reviewedAt(),
-                photo == null ? null : photo.getTakenAt().toInstant(ZoneOffset.UTC), url);
+                photo == null ? null : photo.getTakenAt().atZone(ZoneId.systemDefault()).toInstant(), url);
     }
 
     Set<String> catalogCodes(UUID companyId) {
