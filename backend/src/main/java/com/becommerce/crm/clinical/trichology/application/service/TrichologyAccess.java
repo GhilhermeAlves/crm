@@ -86,6 +86,19 @@ public class TrichologyAccess {
 
     public boolean aiEnabled() { return aiEnabled; }
     public String visionModel() { return visionModel; }
+
+    /**
+     * Modelo só da leitura das imagens de tricoscopia (TRICHOLOGY_IMAGE_VISION_MODEL). Vazio usa o
+     * mesmo de {@link #visionModel()}; a leitura de exames de laboratório continua no modelo geral.
+     */
+    private String imageVisionModel;
+
+    @org.springframework.beans.factory.annotation.Autowired
+    void setImageVisionModel(@Value("${app.trichology.ai.image-vision-model:}") String model) {
+        this.imageVisionModel = blankToNull(model);
+    }
+
+    public String imageVisionModel() { return imageVisionModel != null ? imageVisionModel : visionModel; }
     public String textModel() { return textModel; }
     public BigDecimal defaultMinConfidence() { return defaultMinConfidence; }
     public int timeoutSeconds() { return timeoutSeconds; }

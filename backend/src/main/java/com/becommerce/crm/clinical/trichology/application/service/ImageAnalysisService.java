@@ -158,7 +158,7 @@ public class ImageAnalysisService {
         for (int attempt = 0; attempt <= access.maxRetries() && result == null; attempt++) {
             try {
                 result = ai.analyzeImageJson(ctx.image().data(), ctx.image().contentType(), systemPrompt(ctx),
-                        userPrompt(ctx), access.visionModel(), MAX_TOKENS);
+                        userPrompt(ctx), access.imageVisionModel(), MAX_TOKENS);
             } catch (RuntimeException e) {
                 failure = e;
             }
@@ -380,7 +380,7 @@ public class ImageAnalysisService {
     private AiRun run(Context ctx, String sha, VisionJsonResult result, String status, String error, int latency,
                       UUID userId, Instant now) {
         return new AiRun(UUID.randomUUID(), ctx.companyId(), ctx.assessmentId(), ctx.assessmentImageId(),
-                "IMAGE_ANALYSIS", result == null ? access.visionModel() : result.model(), PROMPT_VERSION, sha,
+                "IMAGE_ANALYSIS", result == null ? access.imageVisionModel() : result.model(), PROMPT_VERSION, sha,
                 result == null ? null : result.inputTokens(), result == null ? null : result.outputTokens(), status,
                 error, latency, userId, now);
     }
