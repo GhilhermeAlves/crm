@@ -357,8 +357,10 @@ public class ReportService {
             regions.add(regionFact);
         });
         if (s.skippedRegions() != null) {
-            s.skippedRegions().forEach(r -> tricho.append(regionLabel(protocol, r.regionCode()))
-                    .append(": não fotografada (").append(r.reason()).append(")\n"));
+            // Região com foto não é "não fotografada": o motivo só explica o mínimo não atingido.
+            s.skippedRegions().stream().filter(r -> !byRegion.containsKey(r.regionCode()))
+                    .forEach(r -> tricho.append(regionLabel(protocol, r.regionCode()))
+                            .append(": não fotografada (").append(r.reason()).append(")\n"));
         }
 
         StringBuilder labs = new StringBuilder();

@@ -1,10 +1,20 @@
 "use client";
 
 import { format } from "date-fns";
-import { Lightbulb, ListChecks, TrendingUp } from "lucide-react";
+import { Lightbulb, ListChecks, Ruler, TrendingUp } from "lucide-react";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import type { CopilotView } from "../types/trichology.types";
 import { MEASURE_LABELS, type Measures } from "../types/trichology.types";
+
+const REGION_LABELS: Record<string, string> = {
+  FRONTAL: "Frontal",
+  VERTEX: "Vértice",
+  OCCIPITAL: "Occipital",
+  TEMPORAL_LEFT: "Temporal esquerda",
+  TEMPORAL_RIGHT: "Temporal direita",
+  HAIRLINE: "Linha de implantação",
+  COMPLAINT_AREA: "Área da queixa",
+};
 
 /** Copiloto do exame: pendências, hipóteses para investigar e evolução (doc v1.2, seção 3.3). */
 export function CopilotPanel({
@@ -57,6 +67,20 @@ export function CopilotPanel({
             ))
           )}
         </section>
+
+        {(copilot.measures?.length ?? 0) > 0 && (
+          <section className="space-y-1">
+            <h4 className="flex items-center gap-1 font-medium">
+              <Ruler className="h-4 w-4" /> Medidas do exame
+            </h4>
+            {copilot.measures!.map((m) => (
+              <p key={`${m.regionCode}-${m.measure}`}>
+                {REGION_LABELS[m.regionCode] ?? m.regionCode} ·{" "}
+                {MEASURE_LABELS[m.measure as keyof Measures] ?? m.measure}: {m.value}
+              </p>
+            ))}
+          </section>
+        )}
 
         {copilot.evolution && (
           <section className="space-y-1">
