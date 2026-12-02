@@ -15,6 +15,7 @@ import {
   DialogTitle,
 } from "@/components/ui/dialog";
 import { ErrorCard } from "@/components/common/ErrorCard";
+import { usePageEntityName } from "@/components/navigation/usePageEntityName";
 import { ROUTES } from "@/lib/constants";
 import { useActiveCompanyModules } from "@/features/identity/modules/hooks/useCompanyModules";
 import { Pill, SectionCard } from "@/features/masterdata/people/components/FormBits";
@@ -116,6 +117,7 @@ export default function PersonPage() {
   const [tab, setTab] = useState("data");
   const [deleting, setDeleting] = useState(false);
   const [reason, setReason] = useState("");
+  usePageEntityName(id, person?.name);
 
   const status = usePeopleMutation<boolean>(
     (c, active) => PeopleService.setStatus(c, id, active),

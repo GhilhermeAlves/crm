@@ -41,6 +41,10 @@ export function ListPagination({
   const pages = Math.max(totalPages, 1);
   const from = page * pageSize + 1;
   const to = Math.min((page + 1) * pageSize, totalElements);
+  // Telas com tamanho fora da lista padrão (ex.: 25) ainda mostram o valor atual.
+  const sizeOptions = (PAGE_SIZE_OPTIONS as readonly number[]).includes(pageSize)
+    ? PAGE_SIZE_OPTIONS
+    : [...PAGE_SIZE_OPTIONS, pageSize].sort((a, b) => a - b);
 
   return (
     <div className="flex flex-col gap-3 text-sm text-muted-foreground sm:flex-row sm:items-center sm:justify-between">
@@ -61,7 +65,7 @@ export function ListPagination({
               <SelectValue />
             </SelectTrigger>
             <SelectContent>
-              {PAGE_SIZE_OPTIONS.map((option) => (
+              {sizeOptions.map((option) => (
                 <SelectItem key={option} value={String(option)}>
                   {option}
                 </SelectItem>
