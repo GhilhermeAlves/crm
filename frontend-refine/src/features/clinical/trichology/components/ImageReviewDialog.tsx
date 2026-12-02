@@ -83,8 +83,11 @@ export function ImageReviewDialog({
     setAccepted(rows);
     const m: Record<string, string> = {};
     MEASURES.forEach((k) => {
-      const v = image.confirmedMeasures[k];
-      if (v !== undefined) m[k] = String(v);
+      // Antes da revisão, os campos já vêm com a estimativa da IA (editável).
+      const v = image.reviewedAt
+        ? image.confirmedMeasures[k]
+        : (image.confirmedMeasures[k] ?? image.aiEstimates[k]);
+      if (v !== undefined && v !== null) m[k] = String(v);
     });
     setMeasures(m);
     setInclude(image.includeInReport);
