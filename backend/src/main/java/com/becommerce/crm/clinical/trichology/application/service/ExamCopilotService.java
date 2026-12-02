@@ -62,6 +62,12 @@ public class ExamCopilotService {
                             "LOSS_OF_FOLLICULAR_OPENINGS", "ARBORIZING_VESSELS"),
                     Map.of("scalp_symptoms", Set.of("ITCH", "BURNING", "PAIN", "FLAKING"),
                             "pattern", Set.of("SCALP_SYMPTOMS"))),
+            new Rule("PSORIASIFORM_PATTERN", "Padrão psoriasiforme (psoríase do couro cabeludo)",
+                    Set.of("THICK_WHITE_SCALES", "RED_DOTS", "GLOMERULAR_VESSELS"),
+                    Map.of("scalp_symptoms", Set.of("ITCH", "FLAKING"))),
+            new Rule("SEBORRHEIC_PATTERN", "Padrão seborreico (dermatite seborreica)",
+                    Set.of("YELLOW_GREASY_SCALES", "ARBORIZING_VESSELS", "PERIFOLLICULAR_ERYTHEMA"),
+                    Map.of("scalp_symptoms", Set.of("ITCH", "FLAKING"))),
             new Rule("PATCHY_LOSS_PATTERN", "Perda em placas",
                     Set.of("EXCLAMATION_MARK_HAIRS", "BLACK_DOTS", "YELLOW_DOTS"),
                     Map.of("pattern", Set.of("PATCHES"))),
@@ -93,7 +99,7 @@ public class ExamCopilotService {
                     ? hypotheses(a, linked, assessmentService.clinicalAnswers(a), "Anamnese: ")
                     : hypotheses(a, linked);
             return new CopilotView(pending(a, linked), hypotheses, suggestedExams(companyId, a, hypotheses),
-                    evolution(companyId, a, linked), DISCLAIMER);
+                    evolution(companyId, a, linked), DISCLAIMER, measures(linked));
         });
     }
 

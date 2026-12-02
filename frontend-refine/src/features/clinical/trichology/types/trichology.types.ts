@@ -212,6 +212,8 @@ export type CopilotView = {
     currentRps: number | null;
   } | null;
   disclaimer: string;
+  /** Medidas confirmadas do exame atual (média por região). */
+  measures?: { regionCode: string; measure: string; value: number }[];
 };
 
 export type FindingCatalogItem = {

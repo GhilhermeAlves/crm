@@ -2,6 +2,7 @@ package com.becommerce.crm.clinical.trichology.application.dto;
 
 import com.becommerce.crm.clinical.trichology.domain.AssessmentData.LabResult;
 import com.becommerce.crm.clinical.trichology.domain.AssessmentData.PullTest;
+import com.becommerce.crm.clinical.trichology.domain.AssessmentData.RegionMeasure;
 import com.becommerce.crm.clinical.trichology.domain.AssessmentData.ReportPayload;
 import com.becommerce.crm.clinical.trichology.domain.AssessmentData.ReportSection;
 import com.becommerce.crm.clinical.trichology.domain.AssessmentData.RpsSummary;
@@ -130,7 +131,7 @@ public final class TrichologyDtos {
     }
 
     public record CopilotView(List<String> pending, List<Hypothesis> hypotheses, List<SuggestedExam> suggestedExams,
-                              Evolution evolution, String disclaimer) {
+                              Evolution evolution, String disclaimer, List<RegionMeasure> measures) {
     }
 
     public record SettingsView(BigDecimal minConfidence, List<Integer> reportHorizonsMonths, List<ExamRule> examRules,

@@ -142,6 +142,21 @@ class TrichologyAiAndCopilotTest {
     }
 
     @Test
+    void psoriasisFindingsRaisePsoriasiformHypothesis() {
+        TrichologyAssessment a = TrichologyAssessment.open(COMPANY, UUID.randomUUID(), USER, UUID.randomUUID(),
+                true, null, USER, NOW);
+        AssessmentImage image = AssessmentImage.link(COMPANY, a.getId(), UUID.randomUUID(), "VERTEX", "50x",
+                "OK", true, NOW).reviewed(List.of(
+                        new Finding("THICK_WHITE_SCALES", "Escamas brancas espessas", "MODERATE", null, null,
+                                Finding.SOURCE_AI),
+                        new Finding("RED_DOTS", "Pontos vermelhos", "MILD", null, null, Finding.SOURCE_AI)),
+                Map.of(), true, USER, NOW);
+
+        assertThat(ExamCopilotService.hypotheses(a, List.of(image))).extracting(Hypothesis::code)
+                .contains("PSORIASIFORM_PATTERN");
+    }
+
+    @Test
     void measuresAverageByRegion() {
         AssessmentImage one = AssessmentImage.link(COMPANY, UUID.randomUUID(), UUID.randomUUID(), "VERTEX", null,
                 "OK", false, NOW).reviewed(List.of(), Map.of("thinHairPercent", new BigDecimal("30")), true, USER,
