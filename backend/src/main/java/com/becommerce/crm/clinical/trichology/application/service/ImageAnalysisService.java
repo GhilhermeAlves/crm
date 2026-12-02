@@ -243,7 +243,12 @@ public class ImageAnalysisService {
     }
 
     private String systemPrompt(Context ctx) {
-        String catalogList = ctx.labels().entrySet().stream()
+        return systemPrompt(ctx.labels());
+    }
+
+    /** Prompt do modelo de visão; separado para o teste garantir que monta sem erro de formatação. */
+    static String systemPrompt(Map<String, String> labels) {
+        String catalogList = labels.entrySet().stream()
                 .map(e -> "- " + e.getKey() + ": " + e.getValue()).collect(Collectors.joining("\n"));
         return """
                 Você apoia um profissional de tricologia na leitura de uma imagem de tricoscopia.
@@ -269,8 +274,8 @@ public class ImageAnalysisService {
                 Regras: se a imagem estiver desfocada, escura ou com reflexo, informe a qualidade e
                 devolva findings vazio.
                 Medidas (estimativas para o profissional conferir; não invente quando não der para ver):
-                - thinHairPercent: % de fios finos (< 30 µm, visivelmente mais finos) entre os fios do campo.
-                - singleHairFollicularUnitsPercent: % de óstios com um único fio entre os óstios com fio.
+                - thinHairPercent: percentual de fios finos (< 30 µm, visivelmente mais finos) entre os fios do campo.
+                - singleHairFollicularUnitsPercent: percentual de óstios com um único fio entre os óstios com fio.
                   Essas duas são proporções e não dependem da escala: estime sempre que os fios forem visíveis.
                 - hairDensityPerCm2: conte os fios do campo e divida pela área do campo conforme o aumento
                   (10x ≈ 1,0 cm²; 20x ≈ 0,25 cm²; 50x ≈ 0,04 cm²; 70x ≈ 0,02 cm²). Sem aumento informado,
