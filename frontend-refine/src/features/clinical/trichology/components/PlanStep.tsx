@@ -190,9 +190,11 @@ export function PlanStep({
                   <Input
                     inputMode="decimal"
                     value={(r.priceCents / 100).toFixed(2).replace(".", ",")}
+                    aria-label="Valor por sessão"
                     onChange={(e) => {
-                      const n = Number(e.target.value.replace(/\./g, "").replace(",", "."));
-                      if (!Number.isNaN(n)) patch(r.key, { priceCents: Math.round(n * 100) });
+                      // Máscara de centavos: só dígitos, preenchendo da direita (1500 → 15,00).
+                      const digits = e.target.value.replace(/\D/g, "").slice(0, 9);
+                      patch(r.key, { priceCents: digits ? Number(digits) : 0 });
                     }}
                   />
                 </div>
