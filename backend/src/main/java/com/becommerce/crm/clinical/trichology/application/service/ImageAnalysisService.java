@@ -55,7 +55,7 @@ import java.util.stream.Collectors;
 @Service
 public class ImageAnalysisService {
 
-    static final String PROMPT_VERSION = "img-2";
+    static final String PROMPT_VERSION = "img-3";
     private static final Logger log = LoggerFactory.getLogger(ImageAnalysisService.class);
     private static final int MAX_TOKENS = 1800;
 
@@ -67,20 +67,38 @@ public class ImageAnalysisService {
 
     private static Map<String, String> hypotheses() {
         Map<String, String> h = new LinkedHashMap<>();
-        h.put("Dermatite seborreica", "escamas amareladas/gordurosas, eritema difuso, vasos arboriformes finos");
-        h.put("Psoríase do couro cabeludo", "escamas brancas/prateadas espessas, pontos e alças vermelhas (glomerulares)");
-        h.put("Alopecia androgenética", "variação de diâmetro > 20%, miniaturização, unidades com fio único, halo peripilar");
-        h.put("Eflúvio telógeno", "fios em recrescimento curtos, densidade reduzida difusa sem miniaturização marcada");
-        h.put("Alopecia areata", "pontos amarelos, pontos pretos, pelos em ponto de exclamação, pelos cadavéricos");
-        h.put("Líquen plano pilar", "descamação perifolicular tubular, eritema perifolicular, perda de óstios");
-        h.put("Alopecia frontal fibrosante", "perda de óstios na linha de implantação, descamação perifolicular discreta");
-        h.put("Lúpus discoide", "áreas cicatriciais, tampões foliculares, vasos arboriformes grossos, pigmentação salpicada");
-        h.put("Foliculite decalvante", "tufos de fios (politriquia), pústulas, crostas, áreas cicatriciais");
-        h.put("Tinea capitis", "pelos em vírgula ou saca-rolhas, fios quebrados, descamação");
-        h.put("Tricotilomania", "fios quebrados em comprimentos diferentes, pelos em chama, pontos pretos");
-        h.put("Alopecia por tração", "perda na margem, sinal da franja, cilindros peripilares");
-        h.put("Dermatite de contato/irritativa", "eritema difuso, descamação fina, sem padrão folicular");
-        h.put("Dano à haste (química/térmica)", "tricorrexe nodosa, pontas partidas, fios quebrados no comprimento");
+        h.put("Alopecia androgenética", "variação de diâmetro > 20%, miniaturização, unidades com fio único, halo peripilar, pontos amarelos no topo");
+        h.put("Eflúvio telógeno", "fios em recrescimento curtos, óstios vazios, densidade difusamente reduzida sem variação de diâmetro marcada");
+        h.put("Eflúvio anágeno", "fios quebrados e afilados, pontos pretos, queda abrupta e difusa");
+        h.put("Alopecia areata", "pontos amarelos, pontos pretos, pelos em ponto de exclamação, pelos cadavéricos, pelos velus em recrescimento");
+        h.put("Tricotilomania", "fios quebrados em comprimentos diferentes, pelos em chama, pelos enrolados, pontos pretos, sem pontos amarelos");
+        h.put("Alopecia por tração", "perda na margem frontal/temporal, sinal da franja, cilindros peripilares, fios quebrados");
+        h.put("Tinea capitis", "pelos em vírgula ou saca-rolhas, fios quebrados e distróficos, descamação, pústulas");
+        h.put("Alopecia sifilítica", "áreas em 'roído de traça' com fios quebrados e pontos pretos, eritema discreto");
+        h.put("Síndrome do anágeno frouxo", "fios de calibre normal facilmente destacáveis, pontas irregulares, densidade baixa difusa");
+        h.put("Alopecia triangular temporal", "pelos velus na área temporal, óstios preservados, sem inflamação");
+        h.put("Líquen plano pilar", "descamação perifolicular tubular, eritema perifolicular, perda de óstios, áreas brancas");
+        h.put("Alopecia frontal fibrosante", "perda de óstios na linha de implantação, descamação perifolicular discreta, fios terminais isolados");
+        h.put("Alopecia fibrosante de padrão", "sinais de alopecia androgenética com descamação e eritema perifolicular, perda de óstios");
+        h.put("Lúpus discoide", "áreas brancas cicatriciais, tampões foliculares, vasos arboriformes grossos, pontos azul-acinzentados, pontos vermelhos");
+        h.put("Alopecia cicatricial centrífuga central", "halo peripilar branco-acinzentado no vértice, perda de óstios, fios isolados");
+        h.put("Pseudopelada de Brocq", "áreas brancas lisas sem óstios e sem inflamação");
+        h.put("Foliculite decalvante", "tufos de fios (politriquia), pústulas foliculares, crostas, eritema, áreas cicatriciais");
+        h.put("Celulite dissecante", "pontos amarelos grandes com fios, nódulos/flutuação, pústulas, áreas sem óstios");
+        h.put("Acne queloidiana da nuca", "pápulas e pústulas foliculares na nuca, tufos de fios, áreas fibróticas");
+        h.put("Dermatose pustular erosiva", "erosões, crostas, ausência de óstios, pele atrófica com vasos");
+        h.put("Dermatite seborreica", "escamas amareladas gordurosas, eritema difuso, vasos arboriformes finos");
+        h.put("Psoríase do couro cabeludo", "escamas brancas/prateadas espessas, pontos vermelhos, vasos glomerulares ou em alça");
+        h.put("Pitiríase amiantácea", "escamas espessas aderidas que envolvem os fios em blocos");
+        h.put("Dermatite atópica", "eritema, descamação fina, escoriações, sem padrão folicular");
+        h.put("Dermatite de contato/irritativa", "eritema difuso, descamação fina, crostas/exsudato, sem padrão folicular");
+        h.put("Foliculite bacteriana", "pústulas foliculares centradas no fio, eritema perifolicular");
+        h.put("Pediculose", "lêndeas aderidas aos fios, escoriações");
+        h.put("Tricorrexe nodosa", "nódulos claros ao longo da haste com pontas em 'pincel'");
+        h.put("Dano à haste (química/térmica)", "fios quebrados no comprimento, pontas partidas, tricorrexe nodosa");
+        h.put("Moniletrix", "haste com estreitamentos regulares (contas de colar)");
+        h.put("Pili torti", "haste torcida sobre o próprio eixo, fios quebrados curtos");
+        h.put("Lesão a investigar (ceratose actínica/neoplasia)", "área pigmentada atípica, pontos azul-acinzentados, vasos irregulares, ulceração — encaminhar");
         return java.util.Collections.unmodifiableMap(h);
     }
 
@@ -140,7 +158,7 @@ public class ImageAnalysisService {
         for (int attempt = 0; attempt <= access.maxRetries() && result == null; attempt++) {
             try {
                 result = ai.analyzeImageJson(ctx.image().data(), ctx.image().contentType(), systemPrompt(ctx),
-                        userPrompt(ctx), access.visionModel(), MAX_TOKENS);
+                        userPrompt(ctx), access.imageVisionModel(), MAX_TOKENS);
             } catch (RuntimeException e) {
                 failure = e;
             }
@@ -249,7 +267,15 @@ public class ImageAnalysisService {
                                 "signs":"sinais desta imagem que apoiam"}],
                  "notes":"texto curto em português"}
                 Regras: se a imagem estiver desfocada, escura ou com reflexo, informe a qualidade e
-                devolva findings vazio. Estimativas só quando a magnificação permitir; senão null.
+                devolva findings vazio.
+                Medidas (estimativas para o profissional conferir; não invente quando não der para ver):
+                - thinHairPercent: % de fios finos (< 30 µm, visivelmente mais finos) entre os fios do campo.
+                - singleHairFollicularUnitsPercent: % de óstios com um único fio entre os óstios com fio.
+                  Essas duas são proporções e não dependem da escala: estime sempre que os fios forem visíveis.
+                - hairDensityPerCm2: conte os fios do campo e divida pela área do campo conforme o aumento
+                  (10x ≈ 1,0 cm²; 20x ≈ 0,25 cm²; 50x ≈ 0,04 cm²; 70x ≈ 0,02 cm²). Sem aumento informado,
+                  use 20x e diga em notes que a densidade assume 20x.
+                - meanShaftDiameterMicrons: só com aumento informado de 50x ou mais; senão null.
                 confidence de 0 a 1. Em imagem ruim, hypotheses vazio.""".formatted(catalogList,
                 HYPOTHESES.entrySet().stream().map(e -> "- " + e.getKey() + ": " + e.getValue())
                         .collect(Collectors.joining("\n")));
@@ -354,7 +380,7 @@ public class ImageAnalysisService {
     private AiRun run(Context ctx, String sha, VisionJsonResult result, String status, String error, int latency,
                       UUID userId, Instant now) {
         return new AiRun(UUID.randomUUID(), ctx.companyId(), ctx.assessmentId(), ctx.assessmentImageId(),
-                "IMAGE_ANALYSIS", result == null ? access.visionModel() : result.model(), PROMPT_VERSION, sha,
+                "IMAGE_ANALYSIS", result == null ? access.imageVisionModel() : result.model(), PROMPT_VERSION, sha,
                 result == null ? null : result.inputTokens(), result == null ? null : result.outputTokens(), status,
                 error, latency, userId, now);
     }

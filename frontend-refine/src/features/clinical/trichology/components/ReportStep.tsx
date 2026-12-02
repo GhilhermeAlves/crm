@@ -80,8 +80,10 @@ export function ReportStep({
     return (
       <div className="space-y-3">
         <p className="text-sm text-muted-foreground">
-          O rascunho usa só os achados aceitos, as medidas confirmadas, a anamnese e o laboratório.
-          Números e quadros são montados pelo sistema; a IA redige o texto para você revisar.
+          O rascunho usa os achados aceitos, as medidas confirmadas, a leitura da IA de cada imagem
+          (descrição do couro cabeludo e hipóteses), as estimativas ainda não confirmadas (marcadas
+          como estimativa), a anamnese e o laboratório. Números e quadros são montados pelo sistema;
+          a IA redige o texto para você revisar.
         </p>
         {editable && (
           <Button
