@@ -33,6 +33,9 @@ export const PUBLIC_PATHS = [
   "/marketing",
   // Logo da marca usada nos e-mails (o leitor de e-mail baixa sem sessão).
   "/brand",
+  // Arquivos lidos pelos buscadores (Google Search Console).
+  "/robots.txt",
+  "/sitemap.xml",
 ] as const;
 
 /** Link legado de convite, redirecionado para /convite/{token}. */

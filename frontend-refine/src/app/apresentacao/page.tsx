@@ -27,6 +27,28 @@ export const metadata: Metadata = {
   title: "CRM Omnichannel — atendimento, agenda e vendas com IA",
   description:
     "WhatsApp, pacientes, funil de vendas, agenda e financeiro num só lugar, com um agente de IA que atende e marca horários por você.",
+  metadataBase: new URL("https://clin3dpro.cloud"),
+  alternates: { canonical: "/" },
+  keywords: [
+    "CRM para clínicas",
+    "software para clínica",
+    "agenda online",
+    "WhatsApp",
+    "anamnese digital",
+    "prontuário",
+    "agente de IA",
+  ],
+  openGraph: {
+    type: "website",
+    locale: "pt_BR",
+    url: "/",
+    siteName: "CRM Omnichannel",
+    title: "CRM Omnichannel — atendimento, agenda e vendas com IA",
+    description:
+      "WhatsApp, pacientes, funil de vendas, agenda e financeiro num só lugar, com um agente de IA que atende e marca horários por você.",
+    images: [{ url: "/marketing/dashboard.jpg" }],
+  },
+  robots: { index: true, follow: true },
 };
 
 /** Prints do sistema ficam em public/marketing (capturados do CRM com dados de demonstração). */
