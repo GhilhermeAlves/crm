@@ -32,6 +32,14 @@ describe("AgendaSettingsForm", () => {
     expect(onSave).toHaveBeenCalledWith({ ...DEFAULT_AGENDA_SETTINGS, workHoursStart: "07:00" });
   });
 
+  it("liga o atendimento em feriados", () => {
+    const { onSave, saveButton } = renderForm();
+    fireEvent.click(screen.getByLabelText("Atende em feriados"));
+    fireEvent.click(saveButton());
+
+    expect(onSave).toHaveBeenCalledWith({ ...DEFAULT_AGENDA_SETTINGS, openOnHolidays: true });
+  });
+
   it("bloqueia expediente com início depois do fim", () => {
     const { saveButton } = renderForm();
     fireEvent.change(screen.getByLabelText("Fim do expediente"), { target: { value: "07:00" } });

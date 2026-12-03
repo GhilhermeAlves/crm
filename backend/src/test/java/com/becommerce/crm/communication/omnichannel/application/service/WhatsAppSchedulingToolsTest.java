@@ -11,6 +11,7 @@ import com.becommerce.crm.sales.scheduling.application.dto.SlotResponse;
 import com.becommerce.crm.sales.scheduling.application.dto.RescheduleRequest;
 import com.becommerce.crm.sales.scheduling.application.port.in.AppointmentUseCase;
 import com.becommerce.crm.sales.scheduling.application.port.out.AppointmentTypeRepository;
+import com.becommerce.crm.sales.scheduling.application.service.HolidayPolicy;
 import com.becommerce.crm.sales.scheduling.application.service.SlotService;
 import com.becommerce.crm.sales.scheduling.domain.AppointmentSource;
 import com.becommerce.crm.sales.scheduling.domain.AppointmentStatus;
@@ -55,8 +56,9 @@ class WhatsAppSchedulingToolsTest {
     private final ContactRepository contactRepository = mock(ContactRepository.class);
     private final NotificationUseCase notificationUseCase = mock(NotificationUseCase.class);
     private final UserRepository userRepository = mock(UserRepository.class);
+    private final HolidayPolicy holidayPolicy = mock(HolidayPolicy.class);
     private final WhatsAppSchedulingTools tools = new WhatsAppSchedulingTools(typeRepository, slotService,
-            appointmentUseCase, contactRepository, notificationUseCase, userRepository);
+            appointmentUseCase, contactRepository, notificationUseCase, userRepository, holidayPolicy);
 
     private final UUID companyId = UUID.randomUUID();
     private final UUID hostA = UUID.randomUUID();

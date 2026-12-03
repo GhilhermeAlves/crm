@@ -49,6 +49,7 @@ public class AgendaSettingsService implements AgendaSettingsUseCase {
             entity.setNotify1hBefore(request.notify1hBefore());
             entity.setNotifyOnCancel(request.notifyOnCancel());
             entity.setNotifyOnReschedule(request.notifyOnReschedule());
+            entity.setOpenOnHolidays(request.openOnHolidays());
             entity.setUpdatedAt(Instant.now());
             repository.save(entity);
             return toDto(entity);
@@ -60,6 +61,7 @@ public class AgendaSettingsService implements AgendaSettingsUseCase {
     private static AgendaSettingsDto toDto(AgendaSettingsJpaEntity e) {
         return new AgendaSettingsDto(e.getDefaultDurationMinutes(), e.getWorkHoursStart(),
                 e.getWorkHoursEnd(), e.isNotifyOnBooking(), e.isNotify24hBefore(),
-                e.isNotify1hBefore(), e.isNotifyOnCancel(), e.isNotifyOnReschedule());
+                e.isNotify1hBefore(), e.isNotifyOnCancel(), e.isNotifyOnReschedule(),
+                e.isOpenOnHolidays());
     }
 }

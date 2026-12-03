@@ -179,6 +179,8 @@ export interface AgendaSettings {
   notify1hBefore: boolean;
   notifyOnCancel: boolean;
   notifyOnReschedule: boolean;
+  /** Atende em feriados nacionais: a agenda não fecha nesses dias. */
+  openOnHolidays: boolean;
 }
 
 /** Mesmos valores padrão do backend (V099), usados enquanto os ajustes carregam. */
@@ -191,6 +193,7 @@ export const DEFAULT_AGENDA_SETTINGS: AgendaSettings = {
   notify1hBefore: false,
   notifyOnCancel: true,
   notifyOnReschedule: true,
+  openOnHolidays: false,
 };
 
 /** O backend devolve LocalTime como "08:00:00"; a tela trabalha com "08:00". */

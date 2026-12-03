@@ -25,17 +25,20 @@ public class SlotService {
     private final AppointmentRepository appointmentRepository;
     private final ScheduleBlockRepository blockRepository;
     private final HolidayRepository holidayRepository;
+    private final HolidayPolicy holidayPolicy;
 
     public SlotService(AppointmentTypeRepository typeRepository,
                        AvailabilityRepository availabilityRepository,
                        AppointmentRepository appointmentRepository,
                        ScheduleBlockRepository blockRepository,
-                       HolidayRepository holidayRepository) {
+                       HolidayRepository holidayRepository,
+                       HolidayPolicy holidayPolicy) {
         this.typeRepository = typeRepository;
         this.availabilityRepository = availabilityRepository;
         this.appointmentRepository = appointmentRepository;
         this.blockRepository = blockRepository;
         this.holidayRepository = holidayRepository;
+        this.holidayPolicy = holidayPolicy;
     }
 
     @Transactional(readOnly = true)
@@ -57,6 +60,7 @@ public class SlotService {
                 return List.of();
             }
 
+            boolean openOnHolidays = holidayPolicy.openOnHolidays(companyId);
             Set<Interval> allSlots = new TreeSet<>(Comparator.comparing(Interval::start));
 
             Set<LocalDate> blockedHolidays = holidayRepository.findByCompanyIdAndDateRange(companyId, from, to).stream()
@@ -70,7 +74,8 @@ public class SlotService {
                 List<AvailabilityWindow> windows = availabilityRepository.findWindowsByUserId(companyId, hostId);
                 List<AvailabilityOverride> overrides = availabilityRepository
                         .findOverridesByUserIdAndDateRange(companyId, hostId, from, to);
-                WeeklyAvailability availability = new WeeklyAvailability(windows, overrides, hostZone);
+                WeeklyAvailability availability = new WeeklyAvailability(windows, overrides, hostZone,
+                        openOnHolidays);
 
                 Instant rangeStart = from.atStartOfDay(hostZone).toInstant();
                 Instant rangeEnd = to.plusDays(1).atStartOfDay(hostZone).toInstant();

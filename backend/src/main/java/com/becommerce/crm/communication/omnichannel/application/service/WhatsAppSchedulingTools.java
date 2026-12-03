@@ -14,6 +14,7 @@ import com.becommerce.crm.sales.scheduling.application.dto.RescheduleRequest;
 import com.becommerce.crm.sales.scheduling.application.dto.SlotResponse;
 import com.becommerce.crm.sales.scheduling.application.port.in.AppointmentUseCase;
 import com.becommerce.crm.sales.scheduling.application.port.out.AppointmentTypeRepository;
+import com.becommerce.crm.sales.scheduling.application.service.HolidayPolicy;
 import com.becommerce.crm.sales.scheduling.application.service.SlotService;
 import com.becommerce.crm.sales.scheduling.domain.AppointmentSource;
 import com.becommerce.crm.sales.scheduling.domain.AppointmentStatus;
@@ -79,16 +80,19 @@ public class WhatsAppSchedulingTools {
     private final ContactRepository contactRepository;
     private final NotificationUseCase notificationUseCase;
     private final UserRepository userRepository;
+    private final HolidayPolicy holidayPolicy;
 
     public WhatsAppSchedulingTools(AppointmentTypeRepository typeRepository, SlotService slotService,
                                    AppointmentUseCase appointmentUseCase, ContactRepository contactRepository,
-                                   NotificationUseCase notificationUseCase, UserRepository userRepository) {
+                                   NotificationUseCase notificationUseCase, UserRepository userRepository,
+                                   HolidayPolicy holidayPolicy) {
         this.typeRepository = typeRepository;
         this.slotService = slotService;
         this.appointmentUseCase = appointmentUseCase;
         this.contactRepository = contactRepository;
         this.notificationUseCase = notificationUseCase;
         this.userRepository = userRepository;
+        this.holidayPolicy = holidayPolicy;
     }
 
     /** Tipos ativos com profissional responsável (sem eles a agenda não é oferecida à IA). */
@@ -214,7 +218,7 @@ public class WhatsAppSchedulingTools {
                 .map(s -> LocalDateTime.ofInstant(s.start(), ZONE))
                 .filter(start -> inPeriod(start, period))
                 .toList();
-        String holidays = holidayNote(from, to);
+        String holidays = holidayPolicy.openOnHolidays(ctx.companyId()) ? "" : holidayNote(from, to);
         if (slots.isEmpty()) {
             return "Sem horários livres para " + type.get().getName() + " entre " + br(from) + " e " + br(to)
                     + (period.equals("qualquer") ? "" : " no período da " + period)

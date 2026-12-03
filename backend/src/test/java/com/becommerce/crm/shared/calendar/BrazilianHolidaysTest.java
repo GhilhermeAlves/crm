@@ -50,5 +50,8 @@ class BrazilianHolidaysTest {
         List<TimeRange> opened = List.of(new TimeRange(LocalTime.of(8, 0), LocalTime.of(10, 0)));
         AvailabilityOverride override = new AvailabilityOverride(UUID.randomUUID(), company, user, aparecida, opened);
         assertEquals(opened, new WeeklyAvailability(mondays, List.of(override), ZONE).getWindowsForDate(aparecida));
+        assertEquals(List.of(new TimeRange(LocalTime.of(9, 0), LocalTime.of(12, 0))),
+                new WeeklyAvailability(mondays, List.of(), ZONE, true).getWindowsForDate(aparecida),
+                "empresa que atende em feriados não fecha a agenda");
     }
 }
