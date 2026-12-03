@@ -74,6 +74,9 @@ class CompanyServiceTest {
     private com.becommerce.crm.masterdata.catalog.application.service.CatalogTemplateSeeder catalogTemplateSeeder;
 
     @Mock
+    private com.becommerce.crm.sales.scheduling.application.service.SchedulingTemplateSeeder schedulingTemplateSeeder;
+
+    @Mock
     private TenantContext tenantContext;
 
     @InjectMocks

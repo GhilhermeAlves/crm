@@ -32,6 +32,7 @@ public class AgentToolbox {
         for (AgentToolProvider provider : providers) {
             try {
                 if (!provider.isAvailable(agent, session)) {
+                    provider.unavailableGuidance(agent, session).ifPresent(guidance::add);
                     continue;
                 }
                 active.add(provider);

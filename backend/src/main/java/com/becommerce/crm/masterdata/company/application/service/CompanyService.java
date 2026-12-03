@@ -12,6 +12,7 @@ import com.becommerce.crm.identity.application.port.output.UserRoleRepository;
 import com.becommerce.crm.identity.membership.application.port.output.MembershipRepository;
 import com.becommerce.crm.automation.workflow.application.service.WorkflowTemplateSeeder;
 import com.becommerce.crm.masterdata.catalog.application.service.CatalogTemplateSeeder;
+import com.becommerce.crm.sales.scheduling.application.service.SchedulingTemplateSeeder;
 import com.becommerce.crm.masterdata.company.domain.*;
 import com.becommerce.crm.masterdata.company.domain.event.CompanyCreatedEvent;
 import com.becommerce.crm.masterdata.company.domain.event.CompanyDeletedEvent;
@@ -48,6 +49,7 @@ public class CompanyService implements CompanyUseCase {
     private final WorkflowTemplateSeeder workflowTemplateSeeder;
     private final CompanyModulesRepository companyModulesRepository;
     private final CatalogTemplateSeeder catalogTemplateSeeder;
+    private final SchedulingTemplateSeeder schedulingTemplateSeeder;
 
     public CompanyService(CompanyRepository companyRepository,
                           CompanySettingsRepository companySettingsRepository,
@@ -60,7 +62,8 @@ public class CompanyService implements CompanyUseCase {
                           CompanyQuotaService quotaService,
                           WorkflowTemplateSeeder workflowTemplateSeeder,
                           CompanyModulesRepository companyModulesRepository,
-                          CatalogTemplateSeeder catalogTemplateSeeder) {
+                          CatalogTemplateSeeder catalogTemplateSeeder,
+                          SchedulingTemplateSeeder schedulingTemplateSeeder) {
         this.companyRepository = companyRepository;
         this.companySettingsRepository = companySettingsRepository;
         this.eventPublisher = eventPublisher;
@@ -73,6 +76,7 @@ public class CompanyService implements CompanyUseCase {
         this.workflowTemplateSeeder = workflowTemplateSeeder;
         this.companyModulesRepository = companyModulesRepository;
         this.catalogTemplateSeeder = catalogTemplateSeeder;
+        this.schedulingTemplateSeeder = schedulingTemplateSeeder;
     }
 
     @Override
@@ -216,6 +220,10 @@ public class CompanyService implements CompanyUseCase {
             if (!userRoleRepository.existsByUserIdAndRoleId(creator.getId(), admin.getId())) {
                 userRoleRepository.save(UserRole.assign(creator.getId(), admin.getId(), companyId));
             }
+
+            // 3b. Agenda inicial (tipo "Avaliação" + horário do criador): sem ela o
+            //     agente do WhatsApp não consegue marcar horários.
+            schedulingTemplateSeeder.seedDefaults(companyId, creator.getId());
 
             // 4. Concede acesso ao CRM (idempotente) para o criador.
             creator.grantCrmAccess();

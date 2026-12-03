@@ -5,7 +5,7 @@ import AgentConfigPage from "@/app/(dashboard)/settings/agent-config/page";
 import type { AgentConfig } from "@/features/automation/ai/types/ai.types";
 
 const { state, mutateMock } = vi.hoisted(() => ({
-  state: { config: null as unknown },
+  state: { config: null as unknown, types: [] as Array<{ active: boolean; hostIds: string[] }> },
   mutateMock: vi.fn(),
 }));
 
@@ -13,6 +13,20 @@ vi.mock("@/features/automation/ai/hooks/useAi", () => ({
   useAiPermissions: () => ({ canManageAgentConfig: true }),
   useAgentConfig: () => ({ data: state.config, isLoading: false }),
   useUpdateAgentConfig: () => ({ mutate: mutateMock, isPending: false }),
+}));
+
+vi.mock("@/features/identity/auth/hooks/useAuth", () => ({
+  useAuth: () => ({ user: { companyId: "c1" } }),
+}));
+
+vi.mock("@/features/sales/scheduling/hooks/useScheduling", () => ({
+  useAppointmentTypes: () => ({ data: state.types, isSuccess: true }),
+}));
+
+vi.mock("next/link", () => ({
+  default: ({ href, children }: { href: string; children: React.ReactNode }) => (
+    <a href={href}>{children}</a>
+  ),
 }));
 
 vi.mock("@/components/common/PageTitle", () => ({
@@ -47,6 +61,22 @@ describe("Configuração do agente — nova arquitetura", () => {
   beforeEach(() => {
     mutateMock.mockReset();
     state.config = legacy;
+    state.types = [];
+  });
+
+  it("avisa que o agente não agenda quando não há tipo de consulta com profissional", () => {
+    state.types = [{ active: true, hostIds: [] }];
+    render(<AgentConfigPage />);
+    expect(screen.getByRole("alert").textContent).toMatch(/não consegue marcar horários/);
+    expect(screen.getByRole("link", { name: "Configurar agenda" }).getAttribute("href")).toBe(
+      "/settings/agenda",
+    );
+  });
+
+  it("não mostra o aviso quando a agenda está configurada", () => {
+    state.types = [{ active: true, hostIds: ["u1"] }];
+    render(<AgentConfigPage />);
+    expect(screen.queryByRole("alert")).toBeNull();
   });
 
   it("mostra as seções da arquitetura do agente", () => {

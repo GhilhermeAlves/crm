@@ -26,6 +26,14 @@ public interface AgentToolProvider {
         return Optional.empty();
     }
 
+    /**
+     * Orientação quando o grupo NÃO está disponível (ex.: avisar o modelo de que
+     * não tem acesso à agenda, para não inventar horários); vazio quando não há.
+     */
+    default Optional<String> unavailableGuidance(AgentConfig agent, AgentToolSession session) {
+        return Optional.empty();
+    }
+
     default boolean handles(String toolName) {
         return definitions().stream().anyMatch(d -> d.name().equals(toolName));
     }
