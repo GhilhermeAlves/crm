@@ -58,7 +58,7 @@ public final class AgentContextRenderer {
         List<AiProvider.ChatMessage> messages = new ArrayList<>();
         messages.add(system(agentConfiguration(ctx.agent())));
         messages.add(system(dynamicContext(ctx)));
-        if (!ctx.tools().isEmpty() && !ctx.tools().guidance().isEmpty()) {
+        if (!ctx.tools().guidance().isEmpty()) {
             messages.add(system(String.join("\n\n", ctx.tools().guidance())));
         }
         if (ctx.history().humanHandled()) {

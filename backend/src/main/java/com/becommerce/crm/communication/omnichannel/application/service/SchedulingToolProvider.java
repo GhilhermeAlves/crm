@@ -46,6 +46,17 @@ public class SchedulingToolProvider implements AgentToolProvider {
         return types.isEmpty() ? Optional.empty() : Optional.of(schedulingTools.guidance(types));
     }
 
+    /** Sem tipo de consulta com profissional não há agenda: o modelo não pode citar horários. */
+    static final String NO_AGENDA_GUIDANCE = "AGENDA: você NÃO tem acesso à agenda nesta conversa. "
+            + "Nunca cite, sugira nem negue horários ou datas disponíveis e nunca diga que algo está marcado. "
+            + "Se o paciente quiser agendar, pergunte o motivo e o dia/período de preferência e diga que "
+            + "a equipe vai confirmar o horário com ele em breve.";
+
+    @Override
+    public Optional<String> unavailableGuidance(AgentConfig agent, AgentToolSession session) {
+        return Optional.of(NO_AGENDA_GUIDANCE);
+    }
+
     @Override
     public String execute(AgentToolSession session, AiProvider.ToolCall call) {
         return schedulingTools.execute(new WhatsAppSchedulingTools.Context(session.companyId(),
