@@ -17,6 +17,7 @@ import {
 
 import { HorizonBackground } from "@/components/brand/HorizonBackground";
 import { ROUTES } from "@/lib/constants";
+import { SPECIALTIES } from "@/lib/marketing/specialties";
 import {
   tenantPlanDefaults,
   tenantPlanLabels,
@@ -27,6 +28,28 @@ export const metadata: Metadata = {
   title: "CRM Omnichannel — atendimento, agenda e vendas com IA",
   description:
     "WhatsApp, pacientes, funil de vendas, agenda e financeiro num só lugar, com um agente de IA que atende e marca horários por você.",
+  metadataBase: new URL("https://clin3dpro.cloud"),
+  alternates: { canonical: "/" },
+  keywords: [
+    "CRM para clínicas",
+    "software para clínica",
+    "agenda online",
+    "WhatsApp",
+    "anamnese digital",
+    "prontuário",
+    "agente de IA",
+  ],
+  openGraph: {
+    type: "website",
+    locale: "pt_BR",
+    url: "/",
+    siteName: "CRM Omnichannel",
+    title: "CRM Omnichannel — atendimento, agenda e vendas com IA",
+    description:
+      "WhatsApp, pacientes, funil de vendas, agenda e financeiro num só lugar, com um agente de IA que atende e marca horários por você.",
+    images: [{ url: "/marketing/dashboard.jpg" }],
+  },
+  robots: { index: true, follow: true },
 };
 
 /** Prints do sistema ficam em public/marketing (capturados do CRM com dados de demonstração). */
@@ -540,6 +563,13 @@ export default function PresentationPage() {
       </section>
 
       <footer className="border-t border-white/10 py-8 text-center text-xs text-white/40">
+        <nav className="mb-3 flex flex-wrap justify-center gap-4">
+          {SPECIALTIES.map((sp) => (
+            <Link key={sp.slug} href={`/para/${sp.slug}`} className="hover:text-white">
+              CRM para {sp.name}
+            </Link>
+          ))}
+        </nav>
         © {new Date().getFullYear()} CRM Omnichannel
       </footer>
     </main>
