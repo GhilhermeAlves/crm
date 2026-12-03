@@ -107,6 +107,9 @@ public final class AgentContextRenderer {
         sb.append("- Agora: ").append(now(clinic.now())).append(" (").append(clinic.zone().getId()).append(").\n");
         List<BrazilianHolidays.Holiday> holidays = BrazilianHolidays.between(clinic.now().toLocalDate(),
                 clinic.now().toLocalDate().plusDays(HOLIDAY_LOOKAHEAD_DAYS));
+        if (clinic.openOnHolidays()) {
+            holidays = List.of();
+        }
         if (!holidays.isEmpty()) {
             sb.append("- Feriados nacionais próximos (sem atendimento): ").append(String.join(", ", holidays.stream()
                     .map(h -> h.date().getDayOfWeek().getDisplayName(TextStyle.FULL, PT_BR) + " "

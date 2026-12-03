@@ -38,6 +38,9 @@ public class AgendaSettingsJpaEntity {
     @Column(name = "notify_on_reschedule")
     private boolean notifyOnReschedule;
 
+    @Column(name = "open_on_holidays")
+    private boolean openOnHolidays;
+
     @Column(name = "updated_at")
     private Instant updatedAt;
 
@@ -61,4 +64,12 @@ public class AgendaSettingsJpaEntity {
     public void setNotifyOnReschedule(boolean v) { this.notifyOnReschedule = v; }
     public Instant getUpdatedAt() { return updatedAt; }
     public void setUpdatedAt(Instant updatedAt) { this.updatedAt = updatedAt; }
+
+    public boolean isOpenOnHolidays() {
+        return openOnHolidays;
+    }
+
+    public void setOpenOnHolidays(boolean openOnHolidays) {
+        this.openOnHolidays = openOnHolidays;
+    }
 }

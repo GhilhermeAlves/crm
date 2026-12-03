@@ -15,12 +15,13 @@ public record AgendaSettingsDto(
         boolean notify24hBefore,
         boolean notify1hBefore,
         boolean notifyOnCancel,
-        boolean notifyOnReschedule
+        boolean notifyOnReschedule,
+        boolean openOnHolidays
 ) {
     /** Valores usados enquanto a empresa não salvou ajustes (iguais aos defaults da V099). */
     public static AgendaSettingsDto defaults() {
         return new AgendaSettingsDto(30, LocalTime.of(8, 0), LocalTime.of(18, 0),
-                true, true, false, true, true);
+                true, true, false, true, true, false);
     }
 
     @AssertTrue(message = "O início do horário de trabalho deve ser antes do fim.")

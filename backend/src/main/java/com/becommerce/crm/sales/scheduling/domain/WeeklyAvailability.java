@@ -15,13 +15,22 @@ public class WeeklyAvailability {
     private final List<AvailabilityWindow> windows;
     private final List<AvailabilityOverride> overrides;
     private final ZoneId timezone;
+    private final boolean openOnHolidays;
 
     public WeeklyAvailability(List<AvailabilityWindow> windows,
                               List<AvailabilityOverride> overrides,
                               ZoneId timezone) {
+        this(windows, overrides, timezone, false);
+    }
+
+    /** {@code openOnHolidays}: a empresa atende em feriados nacionais (não fecha a agenda). */
+    public WeeklyAvailability(List<AvailabilityWindow> windows,
+                              List<AvailabilityOverride> overrides,
+                              ZoneId timezone, boolean openOnHolidays) {
         this.windows = windows;
         this.overrides = overrides;
         this.timezone = timezone;
+        this.openOnHolidays = openOnHolidays;
     }
 
     public List<TimeRange> getWindowsForDate(LocalDate date) {
@@ -30,8 +39,9 @@ public class WeeklyAvailability {
                 return override.isUnavailable() ? List.of() : override.windows();
             }
         }
-        // Feriado nacional fecha a agenda; para atender, cadastre uma exceção na data.
-        if (BrazilianHolidays.isHoliday(date)) {
+        // Feriado nacional fecha a agenda (salvo empresa que atende em feriados ou
+        // exceção cadastrada na data).
+        if (!openOnHolidays && BrazilianHolidays.isHoliday(date)) {
             return List.of();
         }
         DayOfWeek dow = date.getDayOfWeek();

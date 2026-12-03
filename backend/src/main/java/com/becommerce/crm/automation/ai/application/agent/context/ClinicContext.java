@@ -8,5 +8,10 @@ import java.time.ZonedDateTime;
  * no prompt). {@code now} já está no fuso da empresa.
  */
 public record ClinicContext(String name, String phone, String address, String businessHours,
-                            ZoneId zone, ZonedDateTime now) {
+                            ZoneId zone, ZonedDateTime now, boolean openOnHolidays) {
+
+    public ClinicContext(String name, String phone, String address, String businessHours,
+                         ZoneId zone, ZonedDateTime now) {
+        this(name, phone, address, businessHours, zone, now, false);
+    }
 }

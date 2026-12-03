@@ -1,5 +1,6 @@
 package com.becommerce.crm.automation.ai.application.agent.context;
 
+import com.becommerce.crm.sales.scheduling.application.service.HolidayPolicy;
 import com.becommerce.crm.masterdata.company.application.port.output.CompanyRepository;
 import com.becommerce.crm.masterdata.company.application.port.output.CompanySettingsRepository;
 import com.becommerce.crm.masterdata.company.domain.Company;
@@ -34,6 +35,7 @@ public class ClinicContextProvider {
     private final CompanyRepository companyRepository;
     private final CompanySettingsRepository settingsRepository;
     private final Clock clock;
+    private HolidayPolicy holidayPolicy;
 
     @org.springframework.beans.factory.annotation.Autowired
     public ClinicContextProvider(CompanyRepository companyRepository, CompanySettingsRepository settingsRepository) {
@@ -45,6 +47,12 @@ public class ClinicContextProvider {
         this.companyRepository = companyRepository;
         this.settingsRepository = settingsRepository;
         this.clock = clock;
+    }
+
+    /** Opcional: empresa que atende em feriados não recebe o aviso de "sem atendimento". */
+    @org.springframework.beans.factory.annotation.Autowired(required = false)
+    void setHolidayPolicy(HolidayPolicy holidayPolicy) {
+        this.holidayPolicy = holidayPolicy;
     }
 
     /** Sem CRM (fallback/testes): só data/hora no fuso padrão. */
@@ -66,7 +74,8 @@ public class ClinicContextProvider {
                 company.map(c -> firstNonBlank(c.getTradingName(), c.getLegalName())).orElse(null),
                 company.map(Company::getPhone).filter(p -> !p.isBlank()).orElse(null),
                 company.map(ClinicContextProvider::address).orElse(null),
-                hours, zone, ZonedDateTime.now(clock.withZone(zone)));
+                hours, zone, ZonedDateTime.now(clock.withZone(zone)),
+                holidayPolicy != null && holidayPolicy.openOnHolidays(companyId));
     }
 
     private static String address(Company c) {

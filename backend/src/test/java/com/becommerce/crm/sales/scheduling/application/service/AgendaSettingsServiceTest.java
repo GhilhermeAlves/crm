@@ -43,7 +43,7 @@ class AgendaSettingsServiceTest {
     void save_createsRowForCompany() {
         when(repository.findById(companyId)).thenReturn(Optional.empty());
         AgendaSettingsDto request = new AgendaSettingsDto(45, LocalTime.of(7, 30), LocalTime.of(19, 0),
-                false, true, true, true, false);
+                false, true, true, true, false, true);
 
         AgendaSettingsDto result = service.save(companyId, request);
 
@@ -51,6 +51,7 @@ class AgendaSettingsServiceTest {
         verify(repository).save(saved.capture());
         assertEquals(companyId, saved.getValue().getCompanyId());
         assertEquals(45, saved.getValue().getDefaultDurationMinutes());
+        assertTrue(saved.getValue().isOpenOnHolidays());
         assertNotNull(saved.getValue().getUpdatedAt());
         assertEquals(request, result);
     }
@@ -59,9 +60,9 @@ class AgendaSettingsServiceTest {
     void validation_rejectsInvertedWorkHoursAndOutOfRangeDuration() {
         Validator validator = Validation.buildDefaultValidatorFactory().getValidator();
         AgendaSettingsDto inverted = new AgendaSettingsDto(30, LocalTime.of(18, 0), LocalTime.of(8, 0),
-                true, true, false, true, true);
+                true, true, false, true, true, false);
         AgendaSettingsDto tooShort = new AgendaSettingsDto(2, LocalTime.of(8, 0), LocalTime.of(18, 0),
-                true, true, false, true, true);
+                true, true, false, true, true, false);
 
         assertFalse(validator.validate(inverted).isEmpty());
         assertFalse(validator.validate(tooShort).isEmpty());

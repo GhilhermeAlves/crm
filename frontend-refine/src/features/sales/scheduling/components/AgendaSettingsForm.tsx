@@ -4,6 +4,7 @@ import { useState } from "react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
+import { Switch } from "@/components/ui/switch";
 import {
   Select,
   SelectContent,
@@ -26,7 +27,7 @@ interface Props {
 export function AgendaSettingsForm({ settings, canConfigure, isSaving, onSave }: Props) {
   const [draft, setDraft] = useState<Pick<
     AgendaSettings,
-    "defaultDurationMinutes" | "workHoursStart" | "workHoursEnd"
+    "defaultDurationMinutes" | "workHoursStart" | "workHoursEnd" | "openOnHolidays"
   > | null>(null);
   const values = draft ?? settings;
   const invalidHours = values.workHoursStart >= values.workHoursEnd;
@@ -86,6 +87,22 @@ export function AgendaSettingsForm({ settings, canConfigure, isSaving, onSave }:
             disabled={!canConfigure}
           />
         </div>
+      </div>
+
+      <div className="flex items-center justify-between gap-4">
+        <div>
+          <Label htmlFor="open-on-holidays">Atende em feriados</Label>
+          <p className="text-xs text-muted-foreground">
+            Desligado, a agenda fecha nos feriados nacionais e o agente avisa que não há
+            atendimento.
+          </p>
+        </div>
+        <Switch
+          id="open-on-holidays"
+          checked={values.openOnHolidays ?? false}
+          onCheckedChange={(checked) => update({ openOnHolidays: checked })}
+          disabled={!canConfigure}
+        />
       </div>
 
       {invalidHours && (
