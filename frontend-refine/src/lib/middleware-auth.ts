@@ -34,6 +34,8 @@ export const PUBLIC_PATHS = [
   // Logo da marca usada nos e-mails (o leitor de e-mail baixa sem sessão).
   "/brand",
   // Arquivos lidos pelos buscadores (Google Search Console).
+  // Páginas de marketing por especialidade (SEO).
+  "/para",
   "/robots.txt",
   "/sitemap.xml",
 ] as const;

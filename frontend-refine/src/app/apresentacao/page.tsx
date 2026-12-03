@@ -17,6 +17,7 @@ import {
 
 import { HorizonBackground } from "@/components/brand/HorizonBackground";
 import { ROUTES } from "@/lib/constants";
+import { SPECIALTIES } from "@/lib/marketing/specialties";
 import {
   tenantPlanDefaults,
   tenantPlanLabels,
@@ -562,6 +563,13 @@ export default function PresentationPage() {
       </section>
 
       <footer className="border-t border-white/10 py-8 text-center text-xs text-white/40">
+        <nav className="mb-3 flex flex-wrap justify-center gap-4">
+          {SPECIALTIES.map((sp) => (
+            <Link key={sp.slug} href={`/para/${sp.slug}`} className="hover:text-white">
+              CRM para {sp.name}
+            </Link>
+          ))}
+        </nav>
         © {new Date().getFullYear()} CRM Omnichannel
       </footer>
     </main>
