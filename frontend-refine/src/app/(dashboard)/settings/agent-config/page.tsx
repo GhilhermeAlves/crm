@@ -1,7 +1,10 @@
 "use client";
 
 import { useEffect, useMemo, useState, type ReactNode } from "react";
-import { Save, Loader2, ArrowDownToLine } from "lucide-react";
+import Link from "next/link";
+import { Save, Loader2, ArrowDownToLine, AlertTriangle } from "lucide-react";
+import { useAuth } from "@/features/identity/auth/hooks/useAuth";
+import { useAppointmentTypes } from "@/features/sales/scheduling/hooks/useScheduling";
 import {
   useAgentConfig,
   useUpdateAgentConfig,
@@ -174,6 +177,9 @@ export default function AgentConfigPage() {
   const { canManageAgentConfig } = useAiPermissions();
   const configQuery = useAgentConfig(canManageAgentConfig);
   const updateConfig = useUpdateAgentConfig();
+  const { user } = useAuth();
+  const typesQuery = useAppointmentTypes(user?.companyId ?? null);
+  const agendaReady = (typesQuery.data ?? []).some((t) => t.active && t.hostIds.length > 0);
 
   const config = configQuery.data;
   const initial = useMemo(() => (config ? toDraft(config) : null), [config]);
@@ -375,6 +381,21 @@ export default function AgentConfigPage() {
             Consultar horários livres e agendar. Fica disponível automaticamente quando há tipos de
             consulta ativos com profissional responsável.
           </p>
+          {typesQuery.isSuccess && !agendaReady && (
+            <div
+              role="alert"
+              className="mt-2 flex gap-2 rounded-md border border-amber-300 bg-amber-50 p-3 text-sm text-amber-900 dark:border-amber-700 dark:bg-amber-950 dark:text-amber-200"
+            >
+              <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0" aria-hidden />
+              <p>
+                O agente não consegue marcar horários: cadastre um tipo de consulta ativo com
+                profissional responsável e o horário de trabalho dele.{" "}
+                <Link href="/settings/agenda" className="font-medium underline">
+                  Configurar agenda
+                </Link>
+              </p>
+            </div>
+          )}
         </div>
         <ToggleRow
           id="humanTransferEnabled"
