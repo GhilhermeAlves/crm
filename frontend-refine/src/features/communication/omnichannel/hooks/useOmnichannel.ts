@@ -199,6 +199,76 @@ export function useResolveConversation() {
   });
 }
 
+export function useMoveToQueue() {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: ({ conversationId, queueId }: { conversationId: string; queueId: string | null }) =>
+      OmnichannelService.moveToQueue(conversationId, queueId),
+    onSuccess: (_, { conversationId }) => {
+      invalidateConversationScope(queryClient, conversationId);
+      queryClient.invalidateQueries({ queryKey: QUEUES_KEY });
+      toast.success("Conversa movida de fila.");
+    },
+    onError: (error: Error) => {
+      toast.error(error.message || "Erro ao mover a conversa de fila");
+    },
+  });
+}
+
+// Filas (setores) ------------------------------------------------------------
+
+const QUEUES_KEY = ["omnichannel", "queues"];
+
+export function useQueues() {
+  return useQuery({
+    queryKey: QUEUES_KEY,
+    queryFn: () => OmnichannelService.listQueues(),
+  });
+}
+
+function useQueueMutation<TVars>(
+  mutationFn: (vars: TVars) => Promise<unknown>,
+  successMessage: string,
+  errorMessage: string,
+) {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn,
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: QUEUES_KEY });
+      queryClient.invalidateQueries({ queryKey: ["omnichannel", "conversations"] });
+      toast.success(successMessage);
+    },
+    onError: (error: Error) => {
+      toast.error(error.message || errorMessage);
+    },
+  });
+}
+
+export function useCreateQueue() {
+  return useQueueMutation(
+    (name: string) => OmnichannelService.createQueue(name),
+    "Fila criada.",
+    "Erro ao criar a fila",
+  );
+}
+
+export function useRenameQueue() {
+  return useQueueMutation(
+    ({ id, name }: { id: string; name: string }) => OmnichannelService.renameQueue(id, name),
+    "Fila renomeada.",
+    "Erro ao renomear a fila",
+  );
+}
+
+export function useDeleteQueue() {
+  return useQueueMutation(
+    (id: string) => OmnichannelService.deleteQueue(id),
+    "Fila removida. As conversas dela voltaram para Geral.",
+    "Erro ao remover a fila",
+  );
+}
+
 export function useSnoozeConversation() {
   const queryClient = useQueryClient();
   return useMutation({
@@ -223,6 +293,8 @@ export function useOmnichannelPermissions() {
     canUpdate: can("omnichannel:update"),
     canDelete: can("omnichannel:delete"),
     canTakeover: can("omnichannel:takeover"),
+    /** Aba Todos e cadastro de filas: quem gerencia o Inbox (CRM_ADMIN passa sempre). */
+    canSeeAll: can("omnichannel:update"),
     canFollowUpRead: can("omnichannel:followup:read"),
     canFollowUpManage: can("omnichannel:followup"),
   };

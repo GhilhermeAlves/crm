@@ -24,6 +24,7 @@ function conv(id: string, over: Partial<Conversation> = {}): Conversation {
     contactName: null,
     contactAvatarUrl: null,
     channelName: "suporte",
+    queueId: null,
     queueName: null,
     assigneeId: "me",
     assigneeName: "Eu",
@@ -35,7 +36,10 @@ function conv(id: string, over: Partial<Conversation> = {}): Conversation {
   };
 }
 
-const { useConversationsMock } = vi.hoisted(() => ({ useConversationsMock: vi.fn() }));
+const { useConversationsMock, canSeeAllMock } = vi.hoisted(() => ({
+  useConversationsMock: vi.fn(),
+  canSeeAllMock: vi.fn(() => false),
+}));
 
 vi.mock("@/features/communication/omnichannel/hooks/useOmnichannel", () => ({
   useConversations: (filter: InboxFilter) => useConversationsMock(filter),
@@ -53,6 +57,7 @@ vi.mock("@/features/communication/omnichannel/hooks/useOmnichannel", () => ({
     canSend: true,
     canUpdate: true,
     canTakeover: true,
+    canSeeAll: canSeeAllMock(),
     canFollowUpRead: false,
     canFollowUpManage: false,
   }),
@@ -60,6 +65,8 @@ vi.mock("@/features/communication/omnichannel/hooks/useOmnichannel", () => ({
   useReleaseConversation: () => ({ mutate: vi.fn(), isPending: false }),
   useAcceptConversation: () => ({ mutate: vi.fn(), isPending: false }),
   useResolveConversation: () => ({ mutate: vi.fn(), isPending: false }),
+  useMoveToQueue: () => ({ mutate: vi.fn(), isPending: false }),
+  useQueues: () => ({ data: [{ id: "q-1", name: "Comercial", openConversations: 1 }] }),
   useConversationFollowUps: () => ({ data: undefined }),
   useCreateFollowUp: () => ({ mutate: vi.fn(), isPending: false }),
   useCancelFollowUp: () => ({ mutate: vi.fn(), isPending: false }),
@@ -78,6 +85,7 @@ const lastFilter = (): InboxFilter => useConversationsMock.mock.calls.at(-1)?.[0
 describe("Inbox (layout ClickMassa, servidor)", () => {
   beforeEach(() => {
     useConversationsMock.mockReset();
+    canSeeAllMock.mockReturnValue(false);
     useConversationsMock.mockReturnValue({
       data: {
         content: [conv("01", { contactName: "Maria Souza" }), conv("02")],
@@ -140,6 +148,27 @@ describe("Inbox (layout ClickMassa, servidor)", () => {
 
     fireEvent.click(screen.getByRole("button", { name: "Mais recentes primeiro" }));
     expect(lastFilter().sort).toBe("OLDEST");
+  });
+
+  it("filtra por fila no servidor", () => {
+    render(<InboxPage />);
+
+    fireEvent.change(screen.getByLabelText("Filtrar por fila"), { target: { value: "q-1" } });
+    expect(lastFilter().queueId).toBe("q-1");
+
+    fireEvent.change(screen.getByLabelText("Filtrar por fila"), { target: { value: "" } });
+    expect(lastFilter().queueId).toBeUndefined();
+  });
+
+  it("mostra a aba Todos só para quem gerencia o Inbox", () => {
+    const { unmount } = render(<InboxPage />);
+    expect(screen.queryByRole("tab", { name: /Todos/ })).toBeNull();
+    unmount();
+
+    canSeeAllMock.mockReturnValue(true);
+    render(<InboxPage />);
+    fireEvent.mouseDown(screen.getByRole("tab", { name: /Todos/ }));
+    expect(lastFilter().tab).toBe("ALL");
   });
 
   it("mostra o estado vazio da aba", () => {

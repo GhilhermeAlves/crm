@@ -20,7 +20,9 @@ const {
   cancelFollowUpMutateMock,
   acceptMutateMock,
   resolveMutateMock,
+  moveQueueMutateMock,
 } = vi.hoisted(() => ({
+  moveQueueMutateMock: vi.fn(),
   acceptMutateMock: vi.fn(),
   resolveMutateMock: vi.fn(),
   canSuggestMock: vi.fn(() => true),
@@ -58,6 +60,13 @@ vi.mock("@/features/communication/omnichannel/hooks/useOmnichannel", () => ({
   useCancelFollowUp: () => ({ mutate: cancelFollowUpMutateMock, isPending: false }),
   useAcceptConversation: () => ({ mutate: acceptMutateMock, isPending: false }),
   useResolveConversation: () => ({ mutate: resolveMutateMock, isPending: false }),
+  useMoveToQueue: () => ({ mutate: moveQueueMutateMock, isPending: false }),
+  useQueues: () => ({
+    data: [
+      { id: "q-1", name: "Comercial", openConversations: 2 },
+      { id: "q-2", name: "Suporte", openConversations: 0 },
+    ],
+  }),
 }));
 
 function detail(
@@ -69,6 +78,7 @@ function detail(
     contactName: null,
     contactAvatarUrl: null,
     channelName: null,
+    queueId: null,
     queueName: null,
     assigneeId: "user-1",
     assigneeName: "Ana Lima",
@@ -539,5 +549,35 @@ describe("ChatThread (layout ClickMassa - Fase 2)", () => {
     expect(screen.getAllByText(/^Atendimento · /)).toHaveLength(2);
     expect(screen.getByText("Follow-up")).toBeTruthy();
     expect(screen.getByText("Bruno")).toBeTruthy();
+  });
+});
+
+describe("ChatThread (filas)", () => {
+  const props = { isLoading: false, canSend: true, onSend: vi.fn(), sending: false };
+
+  beforeEach(() => {
+    moveQueueMutateMock.mockReset();
+    canFollowUpReadMock.mockReturnValue(false);
+    canFollowUpManageMock.mockReturnValue(false);
+  });
+
+  it("transfere a conversa de fila e volta para Geral", () => {
+    render(
+      <ChatThread
+        {...props}
+        detail={detail("HUMAN", { queueId: "q-1", queueName: "Comercial" })}
+      />,
+    );
+    const select = screen.getByLabelText("Fila da conversa") as HTMLSelectElement;
+    expect(select.value).toBe("q-1");
+
+    fireEvent.change(select, { target: { value: "q-2" } });
+    expect(moveQueueMutateMock).toHaveBeenCalledWith({ conversationId: "conv-1", queueId: "q-2" });
+
+    fireEvent.change(select, { target: { value: "" } });
+    expect(moveQueueMutateMock).toHaveBeenLastCalledWith({
+      conversationId: "conv-1",
+      queueId: null,
+    });
   });
 });

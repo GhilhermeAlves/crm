@@ -54,7 +54,8 @@ export type ConversationInboxFields = {
   contactName: string | null;
   contactAvatarUrl: string | null;
   channelName: string | null;
-  /** Setor/fila; sem ele a UI mostra "Geral". */
+  /** Setor/fila; sem ela a UI mostra "Geral". */
+  queueId: string | null;
   queueName: string | null;
   /** Dono da conversa; null = "Sem dono". */
   assigneeId: string | null;
@@ -110,7 +111,15 @@ export type ChannelRequest = {
 };
 
 /** Abas do Inbox (layout ClickMassa). */
-export type ConversationQueueState = "MINE" | "PENDING" | "AI" | "SNOOZED" | "RESOLVED";
+export type ConversationQueueState = "MINE" | "PENDING" | "AI" | "SNOOZED" | "RESOLVED" | "ALL";
+
+/** Fila (setor) de atendimento. */
+export type InboxQueue = {
+  id: string;
+  name: string;
+  /** Conversas abertas nesta fila. */
+  openConversations: number;
+};
 
 /** Quem gerou a mensagem. */
 export type MessageOrigin = "CONTACT" | "AGENT" | "AI" | "FLOW" | "SYSTEM";
@@ -125,6 +134,7 @@ export type InboxFilter = {
   q?: string;
   channelId?: string;
   channelType?: ChannelType;
+  queueId?: string;
   sort?: InboxSort;
 };
 
@@ -166,6 +176,7 @@ export const INBOX_TAB_LABELS: Record<ConversationQueueState, string> = {
   AI: "Com a IA",
   SNOOZED: "Adiadas",
   RESOLVED: "Resolvidos",
+  ALL: "Todos",
 };
 
 export const MESSAGE_ORIGIN_LABELS: Record<MessageOrigin, string> = {

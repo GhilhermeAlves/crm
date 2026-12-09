@@ -2,7 +2,12 @@ import { ArrowLeft, Bot, CheckCircle2, Loader2, Timer, User, UserCheck, UserX } 
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
-import { CONVERSATION_MODE_LABELS, type ConversationMode } from "../../types/omnichannel.types";
+import {
+  CONVERSATION_MODE_LABELS,
+  type ConversationMode,
+  type InboxQueue,
+} from "../../types/omnichannel.types";
+import { QueueSelect } from "../inbox/QueueSelect";
 import { formatWait, initials } from "../../utils/inbox";
 
 type Props = {
@@ -12,6 +17,10 @@ type Props = {
   avatarUrl?: string | null;
   channelName?: string | null;
   queueName?: string | null;
+  /** Com filas e onMoveQueue, a fila vira um seletor para transferir a conversa. */
+  queues?: InboxQueue[];
+  queueId?: string | null;
+  onMoveQueue?: (queueId: string | null) => void;
   contactLinked: boolean;
   mode: ConversationMode;
   unreadCount: number;
@@ -38,6 +47,9 @@ export function ThreadHeader({
   avatarUrl,
   channelName,
   queueName,
+  queues = [],
+  queueId,
+  onMoveQueue,
   contactLinked,
   mode,
   unreadCount,
@@ -53,9 +65,10 @@ export function ThreadHeader({
   onBack,
 }: Props) {
   const humanMode = mode === "HUMAN";
+  const queuePicker = !!onMoveQueue && queues.length > 0;
   const details = [
     channelName,
-    queueName,
+    queuePicker ? null : queueName,
     title !== phone ? phone : null,
     contactLinked ? "Contato vinculado" : "Contato não vinculado",
   ].filter(Boolean);
@@ -87,6 +100,15 @@ export function ThreadHeader({
         </div>
       </div>
       <div className="flex flex-wrap items-center gap-2">
+        {queuePicker && (
+          <QueueSelect
+            queues={queues}
+            value={queueId ?? ""}
+            onChange={(id) => onMoveQueue(id || null)}
+            ariaLabel="Fila da conversa"
+            className="h-8 text-xs"
+          />
+        )}
         {firstResponseMinutes !== undefined && (
           <Badge variant="outline" className="gap-1 font-normal">
             <Timer className="h-3 w-3" aria-hidden />

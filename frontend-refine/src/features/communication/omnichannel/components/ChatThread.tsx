@@ -18,6 +18,8 @@ import {
   useCancelFollowUp,
   useAcceptConversation,
   useResolveConversation,
+  useMoveToQueue,
+  useQueues,
 } from "../hooks/useOmnichannel";
 import {
   FOLLOW_UP_STATUS_LABELS,
@@ -74,6 +76,8 @@ export function ChatThread({
     useOmnichannelPermissions();
   const accept = useAcceptConversation();
   const resolve = useResolveConversation();
+  const moveToQueue = useMoveToQueue();
+  const { data: queues = [] } = useQueues();
   const takeover = useTakeoverConversation();
   const release = useReleaseConversation();
   const followUps = useConversationFollowUps(detail ? detail.id : null);
@@ -128,6 +132,13 @@ export function ChatThread({
         avatarUrl={detail.contactAvatarUrl}
         channelName={channelName ?? detail.channelName}
         queueName={detail.queueName}
+        queues={queues}
+        queueId={detail.queueId}
+        onMoveQueue={
+          canSend || canUpdate
+            ? (queueId) => moveToQueue.mutate({ conversationId: detail.id, queueId })
+            : undefined
+        }
         contactLinked={!!detail.contactId}
         mode={detail.mode}
         unreadCount={detail.unreadCount}

@@ -9,7 +9,7 @@ describe("InboxTabs", () => {
     render(
       <InboxTabs
         value="AI"
-        counts={{ MINE: 2, PENDING: 1, AI: 4, SNOOZED: 0, RESOLVED: 7 }}
+        counts={{ MINE: 2, PENDING: 1, AI: 4, SNOOZED: 0, RESOLVED: 7, ALL: 14 }}
         onChange={onChange}
       />,
     );
@@ -24,6 +24,25 @@ describe("InboxTabs", () => {
     // Radix troca a aba no mousedown.
     fireEvent.mouseDown(screen.getByRole("tab", { name: /Resolvidos/ }));
     expect(onChange).toHaveBeenCalledWith("RESOLVED");
+  });
+});
+
+describe("InboxTabs (Todos)", () => {
+  it("mostra a aba Todos só quando ela vem na lista", () => {
+    const counts = { MINE: 2, PENDING: 1, AI: 4, SNOOZED: 0, RESOLVED: 7, ALL: 14 };
+    const { unmount } = render(<InboxTabs value="MINE" counts={counts} onChange={vi.fn()} />);
+    expect(screen.queryByRole("tab", { name: /Todos/ })).toBeNull();
+    unmount();
+
+    render(
+      <InboxTabs
+        value="MINE"
+        counts={counts}
+        onChange={vi.fn()}
+        tabs={["MINE", "PENDING", "AI", "SNOOZED", "RESOLVED", "ALL"]}
+      />,
+    );
+    expect(screen.getByRole("tab", { name: /Todos/ }).textContent).toBe("Todos14");
   });
 });
 

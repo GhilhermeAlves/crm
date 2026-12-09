@@ -7,6 +7,7 @@ import type {
   ConversationDetail,
   InboxFilter,
   InboxListResponse,
+  InboxQueue,
   FollowUp,
   FollowUpRequest,
   IgnoredContact,
@@ -56,6 +57,7 @@ export const OmnichannelService = {
     if (filter.q?.trim()) params.q = filter.q.trim();
     if (filter.channelId) params.channelId = filter.channelId;
     if (filter.channelType) params.channelType = filter.channelType;
+    if (filter.queueId) params.queueId = filter.queueId;
     if (filter.sort) params.sort = filter.sort;
     const response = await api.get<InboxListResponse>(`${BASE}/inbox`, { params });
     return response.data;
@@ -88,6 +90,32 @@ export const OmnichannelService = {
   },
 
   /** Restabelece o atendimento automático (Sprint 3-B). */
+  async moveToQueue(conversationId: string, queueId: string | null): Promise<Conversation> {
+    const response = await api.post<Conversation>(`${BASE}/inbox/${conversationId}/queue`, {
+      queueId,
+    });
+    return response.data;
+  },
+
+  async listQueues(): Promise<InboxQueue[]> {
+    const response = await api.get<InboxQueue[]>(`${BASE}/queues`);
+    return response.data;
+  },
+
+  async createQueue(name: string): Promise<InboxQueue> {
+    const response = await api.post<InboxQueue>(`${BASE}/queues`, { name });
+    return response.data;
+  },
+
+  async renameQueue(id: string, name: string): Promise<InboxQueue> {
+    const response = await api.put<InboxQueue>(`${BASE}/queues/${id}`, { name });
+    return response.data;
+  },
+
+  async deleteQueue(id: string): Promise<void> {
+    await api.delete(`${BASE}/queues/${id}`);
+  },
+
   async accept(conversationId: string): Promise<Conversation> {
     const response = await api.post<Conversation>(`${BASE}/inbox/${conversationId}/accept`);
     return response.data;

@@ -30,6 +30,7 @@ export function normalizeCounts(counts?: Partial<InboxTabCounts>): InboxTabCount
     AI: counts?.AI ?? 0,
     SNOOZED: counts?.SNOOZED ?? 0,
     RESOLVED: counts?.RESOLVED ?? 0,
+    ALL: counts?.ALL ?? 0,
   };
 }
 

@@ -20,6 +20,7 @@ describe("apresentação do Inbox", () => {
       AI: 0,
       SNOOZED: 0,
       RESOLVED: 0,
+      ALL: 0,
     });
     expect(normalizeCounts(undefined).AI).toBe(0);
   });

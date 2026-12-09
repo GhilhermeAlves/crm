@@ -16,6 +16,7 @@ import {
   useAcceptConversation,
   useConversations,
   useMarkRead,
+  useQueues,
   useOmnichannelPermissions,
   useSendMessage,
 } from "@/features/communication/omnichannel/hooks/useOmnichannel";
@@ -26,7 +27,7 @@ import {
   type ConversationQueueState,
   type InboxSort,
 } from "@/features/communication/omnichannel/types/omnichannel.types";
-import { normalizeCounts } from "@/features/communication/omnichannel/utils/inbox";
+import { INBOX_TABS, normalizeCounts } from "@/features/communication/omnichannel/utils/inbox";
 
 const CHANNEL_LABEL: Record<ChannelType, string> = { WHATSAPP: "WhatsApp", INSTAGRAM: "Instagram" };
 const CHANNEL_TYPES: ChannelType[] = ["WHATSAPP", "INSTAGRAM"];
@@ -37,6 +38,7 @@ const EMPTY_TEXT: Record<ConversationQueueState, string> = {
   AI: "Nenhuma conversa sendo atendida pela IA.",
   SNOOZED: "Nenhuma conversa adiada.",
   RESOLVED: "Nenhuma conversa resolvida.",
+  ALL: "Nenhuma conversa.",
 };
 
 /** Espera o usuário parar de digitar antes de buscar no servidor. */
@@ -56,15 +58,24 @@ export default function InboxPage() {
   const [tab, setTab] = useState<ConversationQueueState>("MINE");
   const [query, setQuery] = useState("");
   const [sort, setSort] = useState<InboxSort>("RECENT");
+  const [queueId, setQueueId] = useState("");
   const q = useDebounced(query);
   // Abas, busca, ordenação e contatos ignorados são aplicados no servidor.
-  const { data: page } = useConversations({ tab, q, channelType: channelFilter, sort });
+  const { data: page } = useConversations({
+    tab,
+    q,
+    channelType: channelFilter,
+    sort,
+    ...(queueId ? { queueId } : {}),
+  });
+  const { data: queues = [] } = useQueues();
   const { data: channels = [] } = useChannels();
 
   const conversation = useConversation(selected?.id ?? null);
   const sendMessage = useSendMessage();
   const markRead = useMarkRead();
-  const { canSend, canUpdate, canTakeover } = useOmnichannelPermissions();
+  const { canSend, canUpdate, canTakeover, canSeeAll } = useOmnichannelPermissions();
+  const tabs = canSeeAll ? [...INBOX_TABS, "ALL" as const] : INBOX_TABS;
   const accept = useAcceptConversation();
   const addIgnored = useAddIgnoredContact();
 
@@ -141,8 +152,11 @@ export default function InboxPage() {
               onQueryChange={setQuery}
               sort={sort}
               onSortChange={setSort}
+              queues={queues}
+              queueId={queueId}
+              onQueueChange={setQueueId}
             />
-            <InboxTabs value={tab} counts={counts} onChange={setTab} />
+            <InboxTabs value={tab} counts={counts} onChange={setTab} tabs={tabs} />
             <div className="min-h-0 flex-1">
               <ConversationList
                 conversations={conversations}

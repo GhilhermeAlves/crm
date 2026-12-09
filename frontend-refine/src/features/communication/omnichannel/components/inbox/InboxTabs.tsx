@@ -11,13 +11,15 @@ type Props = {
   value: ConversationQueueState;
   counts: InboxTabCounts;
   onChange: (tab: ConversationQueueState) => void;
+  /** Abas visíveis (Todos só para quem gerencia o Inbox). */
+  tabs?: ConversationQueueState[];
 };
 
-export function InboxTabs({ value, counts, onChange }: Props) {
+export function InboxTabs({ value, counts, onChange, tabs = INBOX_TABS }: Props) {
   return (
     <Tabs value={value} onValueChange={(v) => onChange(v as ConversationQueueState)}>
       <TabsList className="flex h-auto w-full justify-start gap-1 overflow-x-auto rounded-none border-b bg-transparent p-0 px-2">
-        {INBOX_TABS.map((tab) => (
+        {tabs.map((tab) => (
           <TabsTrigger
             key={tab}
             value={tab}

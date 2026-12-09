@@ -18,6 +18,7 @@ function conv(over: Partial<Conversation> = {}): Conversation {
     contactName: null,
     contactAvatarUrl: null,
     channelName: "suporte",
+    queueId: null,
     queueName: null,
     assigneeId: null,
     assigneeName: null,

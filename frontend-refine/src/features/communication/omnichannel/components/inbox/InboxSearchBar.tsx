@@ -1,16 +1,29 @@
 import { ArrowDownWideNarrow, ArrowUpNarrowWide, Search, X } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
-import type { InboxSort } from "../../types/omnichannel.types";
+import type { InboxQueue, InboxSort } from "../../types/omnichannel.types";
+import { QueueSelect } from "./QueueSelect";
 
 type Props = {
   query: string;
   onQueryChange: (query: string) => void;
   sort: InboxSort;
   onSortChange: (sort: InboxSort) => void;
+  /** Filtro por fila; some quando não há filas cadastradas. */
+  queues?: InboxQueue[];
+  queueId?: string;
+  onQueueChange?: (queueId: string) => void;
 };
 
-export function InboxSearchBar({ query, onQueryChange, sort, onSortChange }: Props) {
+export function InboxSearchBar({
+  query,
+  onQueryChange,
+  sort,
+  onSortChange,
+  queues = [],
+  queueId = "",
+  onQueueChange,
+}: Props) {
   const recent = sort === "RECENT";
   return (
     <div className="flex items-center gap-2 px-3 pb-2">
@@ -34,6 +47,16 @@ export function InboxSearchBar({ query, onQueryChange, sort, onSortChange }: Pro
           </button>
         )}
       </div>
+      {onQueueChange && queues.length > 0 && (
+        <QueueSelect
+          queues={queues}
+          value={queueId}
+          onChange={onQueueChange}
+          emptyLabel="Todas as filas"
+          ariaLabel="Filtrar por fila"
+          className="w-28 shrink-0"
+        />
+      )}
       <Button
         type="button"
         variant="outline"
