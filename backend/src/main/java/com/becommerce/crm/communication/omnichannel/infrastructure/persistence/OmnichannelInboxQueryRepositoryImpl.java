@@ -37,13 +37,15 @@ public class OmnichannelInboxQueryRepositoryImpl implements OmnichannelInboxQuer
             InboxTab.SNOOZED, OPEN + " AND " + SNOOZED,
             InboxTab.AI, OPEN + " AND NOT " + SNOOZED + " AND NOT " + HUMAN,
             InboxTab.PENDING, OPEN + " AND NOT " + SNOOZED + " AND " + HUMAN + " AND c.assignee_id IS NULL",
-            InboxTab.MINE, OPEN + " AND NOT " + SNOOZED + " AND " + HUMAN + " AND c.assignee_id = :userId");
+            InboxTab.MINE, OPEN + " AND NOT " + SNOOZED + " AND " + HUMAN + " AND c.assignee_id = :userId",
+            InboxTab.ALL, "TRUE");
 
     private static final String FROM = """
             FROM omnichannel_conversations c
             JOIN omnichannel_channels ch ON ch.id = c.channel_id
             LEFT JOIN contacts ct ON ct.id = c.contact_id AND ct.deleted_at IS NULL
             LEFT JOIN users u ON u.id = c.assignee_id
+            LEFT JOIN omnichannel_queues q ON q.id = c.queue_id
             WHERE c.company_id = :companyId
               AND NOT EXISTS (SELECT 1 FROM omnichannel_ignored_contacts ig
                                WHERE ig.company_id = c.company_id
@@ -58,7 +60,7 @@ public class OmnichannelInboxQueryRepositoryImpl implements OmnichannelInboxQuer
                      WHERE m.conversation_id = c.id ORDER BY m.created_at DESC LIMIT 1) AS last_message,
                    NULLIF(TRIM(CONCAT_WS(' ', ct.first_name, ct.last_name)), '') AS contact_name,
                    ct.avatar_url AS contact_avatar_url,
-                   ch.name AS channel_name, c.queue_name, c.assignee_id,
+                   ch.name AS channel_name, c.queue_id, q.name AS queue_name, c.assignee_id,
                    NULLIF(TRIM(CONCAT_WS(' ', u.first_name, u.last_name)), '') AS assignee_name,
                    c.waiting_since, c.first_response_at, c.snoozed_until, c.is_group
             """.formatted(HUMAN);
@@ -118,6 +120,7 @@ public class OmnichannelInboxQueryRepositoryImpl implements OmnichannelInboxQuer
                 JOIN omnichannel_channels ch ON ch.id = c.channel_id
                 LEFT JOIN contacts ct ON ct.id = c.contact_id AND ct.deleted_at IS NULL
                 LEFT JOIN users u ON u.id = c.assignee_id
+                LEFT JOIN omnichannel_queues q ON q.id = c.queue_id
                 WHERE c.company_id = :companyId AND c.id = :id
                 """;
         return jdbc.query(sql, params, MAPPER).stream().findFirst();
@@ -139,6 +142,10 @@ public class OmnichannelInboxQueryRepositoryImpl implements OmnichannelInboxQuer
         if (filter.channelType() != null) {
             sql.append(" AND ch.type = :channelType");
             params.addValue("channelType", filter.channelType().name());
+        }
+        if (filter.queueId() != null) {
+            sql.append(" AND c.queue_id = :queueId");
+            params.addValue("queueId", filter.queueId());
         }
         String q = filter.q() == null ? "" : filter.q().trim();
         if (!q.isEmpty()) {
@@ -173,6 +180,7 @@ public class OmnichannelInboxQueryRepositoryImpl implements OmnichannelInboxQuer
                 rs.getString("contact_name"),
                 rs.getString("contact_avatar_url"),
                 rs.getString("channel_name"),
+                rs.getObject("queue_id", UUID.class),
                 rs.getString("queue_name"),
                 rs.getObject("assignee_id", UUID.class),
                 rs.getString("assignee_name"),

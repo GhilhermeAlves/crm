@@ -31,6 +31,8 @@ import java.util.List;
 import java.util.Map;
 import java.util.UUID;
 
+import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.verify;
@@ -79,7 +81,7 @@ class OmnichannelInboxControllerTest {
     private ConversationResponse response(UUID conversationId, ConversationMode mode) {
         return new ConversationResponse(conversationId, UUID.randomUUID(), UUID.randomUUID(),
                 "+5511999998888", ConversationStatus.OPEN, mode, LocalDateTime.now(),
-                "Bom dia!", 1, LocalDateTime.now(), "Maria Souza", null, "suporte", null,
+                "Bom dia!", 1, LocalDateTime.now(), "Maria Souza", null, "suporte", null, null,
                 mode == ConversationMode.HUMAN ? USER_ID : null, null, null, null, null, false);
     }
 
@@ -104,7 +106,7 @@ class OmnichannelInboxControllerTest {
     void shouldPassTabSearchAndChannelFilters() throws Exception {
         login(List.of("omnichannel:read"));
         UUID channelId = UUID.randomUUID();
-        InboxFilter filter = new InboxFilter(InboxTab.PENDING, "maria", channelId, ChannelType.WHATSAPP, true);
+        InboxFilter filter = new InboxFilter(InboxTab.PENDING, "maria", channelId, ChannelType.WHATSAPP, null, true);
         when(inboxUseCase.listConversations(COMPANY_ID, USER_ID, filter, 0, 50))
                 .thenReturn(new InboxListResponse(List.of(), 0, 50, 0, 0, Map.of()));
 
@@ -124,7 +126,7 @@ class OmnichannelInboxControllerTest {
                 .thenReturn(new ConversationDetailResponse(convId, UUID.randomUUID(), UUID.randomUUID(),
                         "+5511999998888", ConversationStatus.OPEN, ConversationMode.AUTOMATIC,
                         LocalDateTime.now(), 1, PageResponse.of(List.of(), 0, 20, 0), null, null, "suporte",
-                        null, null, null, null, null, null, false, LocalDateTime.now()));
+                        null, null, null, null, null, null, null, false, LocalDateTime.now()));
 
         mockMvc.perform(get("/api/v1/omnichannel/inbox/" + convId))
                 .andExpect(status().isOk())
@@ -151,6 +153,46 @@ class OmnichannelInboxControllerTest {
         mockMvc.perform(post("/api/v1/omnichannel/inbox/" + convId + "/release"))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.mode").value("AUTOMATIC"));
+    }
+
+    @Test
+    void allTab_shouldBeAllowedForWhoManagesTheInbox() throws Exception {
+        login(List.of("omnichannel:read", "omnichannel:update"));
+        UUID queueId = UUID.randomUUID();
+        InboxFilter filter = new InboxFilter(InboxTab.ALL, null, null, null, queueId, false);
+        when(inboxUseCase.listConversations(COMPANY_ID, USER_ID, filter, 0, 20))
+                .thenReturn(new InboxListResponse(List.of(), 0, 20, 0, 0, Map.of()));
+
+        mockMvc.perform(get("/api/v1/omnichannel/inbox")
+                        .param("tab", "ALL").param("queueId", queueId.toString()))
+                .andExpect(status().isOk());
+    }
+
+    @Test
+    void allTab_shouldBeForbiddenForAgents() throws Exception {
+        CurrentUser agent = new CurrentUser(USER_ID, "agente@empresa.com", COMPANY_ID, COMPANY_ID,
+                List.of("AGENT"), List.of("omnichannel:read", "omnichannel:send"),
+                "keycloak-sub", null, "keycloak", "Agente", "MEMBER");
+        assertFalse(OmnichannelInboxController.canSeeAll(agent));
+
+        CurrentUser crmAdmin = new CurrentUser(USER_ID, "admin@empresa.com", COMPANY_ID, COMPANY_ID,
+                List.of("CRM_ADMIN"), List.of(), "keycloak-sub", null, "keycloak", "Admin", "ADMIN");
+        assertTrue(OmnichannelInboxController.canSeeAll(crmAdmin));
+    }
+
+    @Test
+    void shouldMoveConversationToQueue() throws Exception {
+        login(List.of("omnichannel:send"));
+        UUID convId = UUID.randomUUID();
+        UUID queueId = UUID.randomUUID();
+        when(inboxUseCase.moveToQueue(COMPANY_ID, convId, queueId))
+                .thenReturn(response(convId, ConversationMode.AUTOMATIC));
+
+        mockMvc.perform(post("/api/v1/omnichannel/inbox/" + convId + "/queue")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"queueId\":\"" + queueId + "\"}"))
+                .andExpect(status().isOk());
+        verify(inboxUseCase).moveToQueue(COMPANY_ID, convId, queueId);
     }
 
     @Test

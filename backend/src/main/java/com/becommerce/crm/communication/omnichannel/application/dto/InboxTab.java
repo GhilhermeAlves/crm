@@ -11,5 +11,7 @@ public enum InboxTab {
     /** Adiadas até uma data. */
     SNOOZED,
     /** Encerradas. */
-    RESOLVED
+    RESOLVED,
+    /** Todas as conversas, de qualquer dono e estado (só para quem gerencia o Inbox). */
+    ALL
 }

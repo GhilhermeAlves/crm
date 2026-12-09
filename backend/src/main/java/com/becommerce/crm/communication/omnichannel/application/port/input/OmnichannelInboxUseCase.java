@@ -38,6 +38,9 @@ public interface OmnichannelInboxUseCase {
     /** Encerrar o atendimento: a conversa vai para Resolvidos. */
     ConversationResponse resolve(UUID companyId, UUID conversationId);
 
+    /** Mover a conversa para outra fila; {@code queueId} nulo = Geral. */
+    ConversationResponse moveToQueue(UUID companyId, UUID conversationId, UUID queueId);
+
     /** Adiar a conversa até {@code until}. */
     ConversationResponse snooze(UUID companyId, UUID conversationId, LocalDateTime until);
 }

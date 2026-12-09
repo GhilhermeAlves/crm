@@ -20,7 +20,7 @@ public class Conversation {
     private final java.time.LocalDateTime createdAt;
     private java.time.LocalDateTime updatedAt;
     private java.util.UUID assigneeId;
-    private String queueName;
+    private java.util.UUID queueId;
     private java.time.LocalDateTime waitingSince;
     private java.time.LocalDateTime firstResponseAt;
     private java.time.LocalDateTime snoozedUntil;
@@ -75,11 +75,11 @@ public class Conversation {
     }
 
     /** Restaura os campos do Inbox (usado só pelo repositório). */
-    public void restoreInbox(java.util.UUID assigneeId, String queueName,
+    public void restoreInbox(java.util.UUID assigneeId, java.util.UUID queueId,
                              java.time.LocalDateTime waitingSince, java.time.LocalDateTime firstResponseAt,
                              java.time.LocalDateTime snoozedUntil, boolean group) {
         this.assigneeId = assigneeId;
-        this.queueName = queueName;
+        this.queueId = queueId;
         this.waitingSince = waitingSince;
         this.firstResponseAt = firstResponseAt;
         this.snoozedUntil = snoozedUntil;
@@ -95,6 +95,12 @@ public class Conversation {
         this.assigneeId = userId;
         this.status = ConversationStatus.OPEN;
         this.snoozedUntil = null;
+    }
+
+    /** Move a conversa para uma fila (setor); {@code null} = Geral. */
+    public void moveToQueue(java.util.UUID queueId) {
+        this.queueId = queueId;
+        this.updatedAt = java.time.LocalDateTime.now();
     }
 
     /** Encerra o atendimento: vai para Resolvidos. */
@@ -206,7 +212,7 @@ public class Conversation {
     public java.time.LocalDateTime getCreatedAt() { return createdAt; }
     public java.time.LocalDateTime getUpdatedAt() { return updatedAt; }
     public java.util.UUID getAssigneeId() { return assigneeId; }
-    public String getQueueName() { return queueName; }
+    public java.util.UUID getQueueId() { return queueId; }
     public java.time.LocalDateTime getWaitingSince() { return waitingSince; }
     public java.time.LocalDateTime getFirstResponseAt() { return firstResponseAt; }
     public java.time.LocalDateTime getSnoozedUntil() { return snoozedUntil; }

@@ -10,6 +10,8 @@ import com.becommerce.crm.communication.omnichannel.application.dto.InboxListRes
 import com.becommerce.crm.communication.omnichannel.application.dto.InboxTab;
 import com.becommerce.crm.communication.omnichannel.application.dto.MessageResponse;
 import com.becommerce.crm.communication.omnichannel.application.port.output.OmnichannelInboxQueryRepository;
+import com.becommerce.crm.communication.omnichannel.application.port.output.OmnichannelQueueRepository;
+import com.becommerce.crm.communication.omnichannel.domain.InboxQueue;
 import com.becommerce.crm.communication.omnichannel.domain.ConversationStatus;
 import com.becommerce.crm.communication.omnichannel.domain.MessageOrigin;
 import com.becommerce.crm.communication.omnichannel.application.port.output.OmnichannelChannelRepository;
@@ -59,6 +61,7 @@ class OmnichannelInboxServiceTest {
     @Mock OmnichannelMessagePersister messagePersister;
     @Mock TenantAuditRecorder auditor;
     @Mock OmnichannelInboxQueryRepository inboxQuery;
+    @Mock OmnichannelQueueRepository queueRepository;
     private final UUID userId = UUID.randomUUID();
 
     @InjectMocks OmnichannelInboxService service;
@@ -135,7 +138,7 @@ class OmnichannelInboxServiceTest {
     @Test
     void listConversations_shouldReturnPageWithTabCounts() {
         ConversationResponse row = response(UUID.randomUUID());
-        InboxFilter filter = new InboxFilter(InboxTab.MINE, "maria", null, ChannelType.WHATSAPP, false);
+        InboxFilter filter = new InboxFilter(InboxTab.MINE, "maria", null, ChannelType.WHATSAPP, null, false);
         when(inboxQuery.search(eq(companyId), eq(userId), eq(filter), any(), eq(0), eq(20)))
                 .thenReturn(PageResponse.of(List.of(row), 0, 20, 1));
         Map<InboxTab, Long> counts = new EnumMap<>(InboxTab.class);
@@ -253,10 +256,48 @@ class OmnichannelInboxServiceTest {
         verify(conversationRepository, never()).save(any());
     }
 
+    @Test
+    void moveToQueue_shouldSetQueueAndReturnItsName() {
+        Conversation c = conversation();
+        UUID queueId = UUID.randomUUID();
+        when(queueRepository.findById(companyId, queueId))
+                .thenReturn(Optional.of(new InboxQueue(queueId, companyId, "Comercial", LocalDateTime.now())));
+        when(conversationRepository.findById(c.getId())).thenReturn(Optional.of(c));
+        when(conversationRepository.save(any(Conversation.class))).thenAnswer(inv -> inv.getArgument(0));
+
+        ConversationResponse response = service.moveToQueue(companyId, c.getId(), queueId);
+
+        assertEquals(queueId, c.getQueueId());
+        assertEquals("Comercial", response.queueName());
+    }
+
+    @Test
+    void moveToQueue_whenQueueFromOtherCompany_shouldThrow() {
+        UUID queueId = UUID.randomUUID();
+        when(queueRepository.findById(companyId, queueId)).thenReturn(Optional.empty());
+
+        assertThrows(OmnichannelNotFoundException.class,
+                () -> service.moveToQueue(companyId, UUID.randomUUID(), queueId));
+        verify(conversationRepository, never()).save(any());
+    }
+
+    @Test
+    void moveToQueue_withNull_shouldGoBackToGeral() {
+        Conversation c = conversation();
+        c.moveToQueue(UUID.randomUUID());
+        when(conversationRepository.findById(c.getId())).thenReturn(Optional.of(c));
+        when(conversationRepository.save(any(Conversation.class))).thenAnswer(inv -> inv.getArgument(0));
+
+        ConversationResponse response = service.moveToQueue(companyId, c.getId(), null);
+
+        assertNull(c.getQueueId());
+        assertNull(response.queueName());
+    }
+
     private ConversationResponse response(UUID id) {
         return new ConversationResponse(id, channelId, contactId, "+5511999998888", ConversationStatus.OPEN,
                 ConversationMode.AUTOMATIC, null, "Oi", 0, LocalDateTime.now(), "Maria Souza", null, "suporte",
-                null, null, null, null, null, null, false);
+                null, null, null, null, null, null, null, false);
     }
 
     @Test

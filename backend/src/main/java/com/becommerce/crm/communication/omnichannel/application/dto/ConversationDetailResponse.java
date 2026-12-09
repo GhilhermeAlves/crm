@@ -21,6 +21,7 @@ public record ConversationDetailResponse(
         String contactName,
         String contactAvatarUrl,
         String channelName,
+        UUID queueId,
         String queueName,
         UUID assigneeId,
         String assigneeName,
@@ -35,7 +36,7 @@ public record ConversationDetailResponse(
     public static ConversationDetailResponse of(ConversationResponse c, PageResponse<MessageResponse> messages) {
         return new ConversationDetailResponse(c.id(), c.channelId(), c.contactId(), c.externalPhone(), c.status(),
                 c.mode(), c.lastMessageAt(), c.unreadCount(), messages, c.contactName(), c.contactAvatarUrl(),
-                c.channelName(), c.queueName(), c.assigneeId(), c.assigneeName(), c.waitingSince(),
+                c.channelName(), c.queueId(), c.queueName(), c.assigneeId(), c.assigneeName(), c.waitingSince(),
                 c.firstResponseAt(), c.snoozedUntil(), c.isGroup(), c.createdAt());
     }
 }

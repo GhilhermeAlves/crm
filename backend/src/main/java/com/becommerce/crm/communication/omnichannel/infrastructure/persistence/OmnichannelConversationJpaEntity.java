@@ -51,8 +51,8 @@ public class OmnichannelConversationJpaEntity {
     @Column(name = "assignee_id")
     private UUID assigneeId;
 
-    @Column(name = "queue_name")
-    private String queueName;
+    @Column(name = "queue_id")
+    private UUID queueId;
 
     @Column(name = "waiting_since")
     private LocalDateTime waitingSince;
@@ -92,8 +92,8 @@ public class OmnichannelConversationJpaEntity {
     public void setUpdatedAt(LocalDateTime updatedAt) { this.updatedAt = updatedAt; }
     public UUID getAssigneeId() { return assigneeId; }
     public void setAssigneeId(UUID assigneeId) { this.assigneeId = assigneeId; }
-    public String getQueueName() { return queueName; }
-    public void setQueueName(String queueName) { this.queueName = queueName; }
+    public UUID getQueueId() { return queueId; }
+    public void setQueueId(UUID queueId) { this.queueId = queueId; }
     public LocalDateTime getWaitingSince() { return waitingSince; }
     public void setWaitingSince(LocalDateTime waitingSince) { this.waitingSince = waitingSince; }
     public LocalDateTime getFirstResponseAt() { return firstResponseAt; }

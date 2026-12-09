@@ -9,6 +9,7 @@ import com.becommerce.crm.communication.omnichannel.application.dto.InboxListRes
 import com.becommerce.crm.communication.omnichannel.application.dto.InboxTab;
 import com.becommerce.crm.communication.omnichannel.application.dto.MessageResponse;
 import com.becommerce.crm.communication.omnichannel.application.port.output.OmnichannelInboxQueryRepository;
+import com.becommerce.crm.communication.omnichannel.application.port.output.OmnichannelQueueRepository;
 import com.becommerce.crm.communication.omnichannel.application.port.input.OmnichannelInboxUseCase;
 import com.becommerce.crm.communication.omnichannel.application.port.output.OmnichannelChannelRepository;
 import com.becommerce.crm.communication.omnichannel.application.port.output.OmnichannelConversationRepository;
@@ -47,6 +48,7 @@ public class OmnichannelInboxService implements OmnichannelInboxUseCase {
     private final OmnichannelMessagePersister messagePersister;
     private final TenantAuditRecorder auditor;
     private final OmnichannelInboxQueryRepository inboxQuery;
+    private final OmnichannelQueueRepository queueRepository;
 
     public OmnichannelInboxService(OmnichannelConversationRepository conversationRepository,
                                    OmnichannelMessageRepository messageRepository,
@@ -54,7 +56,8 @@ public class OmnichannelInboxService implements OmnichannelInboxUseCase {
                                    WhatsAppProvider whatsAppProvider,
                                    OmnichannelMessagePersister messagePersister,
                                    TenantAuditRecorder auditor,
-                                   OmnichannelInboxQueryRepository inboxQuery) {
+                                   OmnichannelInboxQueryRepository inboxQuery,
+                                   OmnichannelQueueRepository queueRepository) {
         this.conversationRepository = conversationRepository;
         this.messageRepository = messageRepository;
         this.channelRepository = channelRepository;
@@ -62,6 +65,7 @@ public class OmnichannelInboxService implements OmnichannelInboxUseCase {
         this.messagePersister = messagePersister;
         this.auditor = auditor;
         this.inboxQuery = inboxQuery;
+        this.queueRepository = queueRepository;
     }
 
     @Override
@@ -178,6 +182,25 @@ public class OmnichannelInboxService implements OmnichannelInboxUseCase {
         return change(companyId, conversationId, c -> c.snooze(until), "Conversa adiada até " + until);
     }
 
+    @Override
+    @Transactional
+    public ConversationResponse moveToQueue(UUID companyId, UUID conversationId, UUID queueId) {
+        String queueName;
+        try {
+            TenantContext.setCompanyId(companyId);
+            queueName = queueId == null ? null : queueRepository.findById(companyId, queueId)
+                    .orElseThrow(() -> new OmnichannelNotFoundException(queueId, "Fila")).name();
+        } finally {
+            TenantContext.clear();
+        }
+        ConversationResponse r = change(companyId, conversationId, c -> c.moveToQueue(queueId),
+                "Conversa movida para a fila " + (queueName != null ? queueName : "Geral"));
+        return new ConversationResponse(r.id(), r.channelId(), r.contactId(), r.externalPhone(), r.status(),
+                r.mode(), r.lastMessageAt(), r.lastMessage(), r.unreadCount(), r.createdAt(), r.contactName(),
+                r.contactAvatarUrl(), r.channelName(), queueId, queueName, r.assigneeId(), r.assigneeName(),
+                r.waitingSince(), r.firstResponseAt(), r.snoozedUntil(), r.isGroup());
+    }
+
     private ConversationResponse change(UUID companyId, UUID conversationId, Consumer<Conversation> action,
                                         String description) {
         try {
@@ -209,7 +232,7 @@ public class OmnichannelInboxService implements OmnichannelInboxUseCase {
                 .orElseGet(() -> new ConversationResponse(c.getId(), c.getChannelId(), c.getContactId(),
                         c.getExternalPhone(), c.getStatus(), c.getMode(), c.getLastMessageAt(),
                         messageRepository.findLastBodyByConversation(c.getId()).orElse(null),
-                        c.getUnreadCount(), c.getCreatedAt(), null, null, null, c.getQueueName(),
+                        c.getUnreadCount(), c.getCreatedAt(), null, null, null, c.getQueueId(), null,
                         c.getAssigneeId(), null, c.getWaitingSince(), c.getFirstResponseAt(),
                         c.getSnoozedUntil(), c.isGroup()));
     }
@@ -218,7 +241,8 @@ public class OmnichannelInboxService implements OmnichannelInboxUseCase {
     private static ConversationResponse withDomainState(ConversationResponse row, Conversation c) {
         return new ConversationResponse(c.getId(), c.getChannelId(), c.getContactId(), c.getExternalPhone(),
                 c.getStatus(), c.getMode(), c.getLastMessageAt(), row.lastMessage(), c.getUnreadCount(),
-                c.getCreatedAt(), row.contactName(), row.contactAvatarUrl(), row.channelName(), c.getQueueName(),
+                c.getCreatedAt(), row.contactName(), row.contactAvatarUrl(), row.channelName(), c.getQueueId(),
+                java.util.Objects.equals(row.queueId(), c.getQueueId()) ? row.queueName() : null,
                 c.getAssigneeId(), java.util.Objects.equals(row.assigneeId(), c.getAssigneeId()) ? row.assigneeName() : null,
                 c.getWaitingSince(), c.getFirstResponseAt(), c.getSnoozedUntil(), c.isGroup());
     }

@@ -21,6 +21,7 @@ public record ConversationResponse(
         String contactName,
         String contactAvatarUrl,
         String channelName,
+        UUID queueId,
         String queueName,
         UUID assigneeId,
         String assigneeName,
