@@ -1,38 +1,44 @@
-import { describe, it, expect, vi } from "vitest";
-import { render, screen, fireEvent, within } from "@testing-library/react";
-import type { Conversation } from "@/features/communication/omnichannel/types/omnichannel.types";
+import { describe, it, expect, vi, beforeEach, afterEach } from "vitest";
+import { render, screen, fireEvent, within, act } from "@testing-library/react";
+import type {
+  Conversation,
+  InboxFilter,
+} from "@/features/communication/omnichannel/types/omnichannel.types";
 
 if (!Element.prototype.scrollIntoView) {
   Element.prototype.scrollIntoView = vi.fn();
 }
 
-function conv(id: string, over: Partial<Conversation>): Conversation {
+function conv(id: string, over: Partial<Conversation> = {}): Conversation {
   return {
     id,
     channelId: "ch-wa",
     contactId: null,
     externalPhone: `55119999900${id}`,
     status: "OPEN",
-    mode: "AUTOMATIC",
+    mode: "HUMAN",
     lastMessageAt: "2026-12-09T12:00:00Z",
     lastMessage: `mensagem ${id}`,
     unreadCount: 0,
     createdAt: "2026-12-09T11:00:00Z",
+    contactName: null,
+    contactAvatarUrl: null,
+    channelName: "suporte",
+    queueName: null,
+    assigneeId: "me",
+    assigneeName: "Eu",
+    waitingSince: null,
+    firstResponseAt: null,
+    snoozedUntil: null,
+    isGroup: false,
     ...over,
   };
 }
 
-const conversations = [
-  conv("01", { mode: "HUMAN", contactName: "Maria Souza" }),
-  conv("02", { mode: "HUMAN", unreadCount: 2 }),
-  conv("03", { mode: "AUTOMATIC" }),
-  conv("04", { status: "CLOSED" }),
-  conv("05", { channelId: "ch-ig", mode: "HUMAN" }),
-  conv("06", { mode: "HUMAN", externalPhone: "5511888887777" }),
-];
+const { useConversationsMock } = vi.hoisted(() => ({ useConversationsMock: vi.fn() }));
 
 vi.mock("@/features/communication/omnichannel/hooks/useOmnichannel", () => ({
-  useConversations: () => ({ data: { content: conversations } }),
+  useConversations: (filter: InboxFilter) => useConversationsMock(filter),
   useConversation: () => ({ data: undefined, isLoading: false }),
   useChannels: () => ({
     data: [
@@ -40,7 +46,6 @@ vi.mock("@/features/communication/omnichannel/hooks/useOmnichannel", () => ({
       { id: "ch-ig", type: "INSTAGRAM", name: "insta" },
     ],
   }),
-  useIgnoredContacts: () => ({ data: [{ phone: "+55 11 88888-7777" }] }),
   useAddIgnoredContact: () => ({ mutate: vi.fn(), isPending: false }),
   useMarkRead: () => ({ mutate: vi.fn() }),
   useSendMessage: () => ({ mutate: vi.fn(), isPending: false }),
@@ -53,6 +58,8 @@ vi.mock("@/features/communication/omnichannel/hooks/useOmnichannel", () => ({
   }),
   useTakeoverConversation: () => ({ mutate: vi.fn(), isPending: false }),
   useReleaseConversation: () => ({ mutate: vi.fn(), isPending: false }),
+  useAcceptConversation: () => ({ mutate: vi.fn(), isPending: false }),
+  useResolveConversation: () => ({ mutate: vi.fn(), isPending: false }),
   useConversationFollowUps: () => ({ data: undefined }),
   useCreateFollowUp: () => ({ mutate: vi.fn(), isPending: false }),
   useCancelFollowUp: () => ({ mutate: vi.fn(), isPending: false }),
@@ -66,49 +73,62 @@ vi.mock("@/features/automation/ai/hooks/useAi", () => ({
 
 import InboxPage from "@/app/(dashboard)/inbox/page";
 
-const listed = () => screen.queryAllByText(/^mensagem \d+$/).map((el) => el.textContent);
+const lastFilter = (): InboxFilter => useConversationsMock.mock.calls.at(-1)?.[0];
 
-describe("Inbox (layout ClickMassa)", () => {
-  it("resume e conta as abas sem ignorados nem outro canal", () => {
+describe("Inbox (layout ClickMassa, servidor)", () => {
+  beforeEach(() => {
+    useConversationsMock.mockReset();
+    useConversationsMock.mockReturnValue({
+      data: {
+        content: [conv("01", { contactName: "Maria Souza" }), conv("02")],
+        page: 0,
+        pageSize: 50,
+        totalElements: 2,
+        totalPages: 1,
+        counts: { MINE: 2, PENDING: 3, AI: 4, RESOLVED: 1 },
+      },
+    });
+  });
+
+  afterEach(() => vi.useRealTimers());
+
+  it("mostra o resumo e os contadores vindos do servidor", () => {
     render(<InboxPage />);
 
     expect(screen.getByTestId("inbox-summary").textContent).toBe(
-      "2 com você · 1 na fila · 1 com a IA",
+      "2 com você · 3 na fila · 4 com a IA",
     );
-    expect(screen.getByRole("tab", { name: /Meus/ }).textContent).toBe("Meus2");
-    expect(screen.getByRole("tab", { name: /Resolvidos/ }).textContent).toBe("Resolvidos1");
-    expect(listed()).toEqual(["mensagem 01", "mensagem 02"]);
+    expect(screen.getByRole("tab", { name: /Adiadas/ }).textContent).toBe("Adiadas0");
+    expect(screen.getByText("Maria Souza")).toBeTruthy();
+    expect(lastFilter()).toEqual({ tab: "MINE", q: "", channelType: "WHATSAPP", sort: "RECENT" });
   });
 
-  it("filtra pelas abas", () => {
+  it("pede ao servidor a aba escolhida", () => {
     render(<InboxPage />);
 
     fireEvent.mouseDown(screen.getByRole("tab", { name: /Pendentes/ }));
-    expect(listed()).toEqual(["mensagem 02"]);
+    expect(lastFilter().tab).toBe("PENDING");
 
-    fireEvent.mouseDown(screen.getByRole("tab", { name: /Com a IA/ }));
-    expect(listed()).toEqual(["mensagem 03"]);
-
-    fireEvent.mouseDown(screen.getByRole("tab", { name: /Adiadas/ }));
-    expect(listed()).toEqual([]);
-    expect(screen.getByText("Tudo limpo por aqui")).toBeTruthy();
+    fireEvent.mouseDown(screen.getByRole("tab", { name: /Resolvidos/ }));
+    expect(lastFilter().tab).toBe("RESOLVED");
   });
 
-  it("busca por nome e por telefone", () => {
+  it("busca no servidor depois de parar de digitar", () => {
+    vi.useFakeTimers();
     render(<InboxPage />);
-    const search = screen.getByLabelText("Buscar conversas por nome ou telefone");
 
-    fireEvent.change(search, { target: { value: "maria" } });
-    expect(listed()).toEqual(["mensagem 01"]);
+    fireEvent.change(screen.getByLabelText("Buscar conversas por nome ou telefone"), {
+      target: { value: "maria" },
+    });
+    expect(lastFilter().q).toBe("");
 
-    fireEvent.change(search, { target: { value: "9999 0002" } });
-    expect(listed()).toEqual(["mensagem 02"]);
-
-    fireEvent.change(search, { target: { value: "zzz" } });
-    expect(screen.getByText("Nenhuma conversa encontrada")).toBeTruthy();
+    act(() => {
+      vi.advanceTimersByTime(300);
+    });
+    expect(lastFilter().q).toBe("maria");
   });
 
-  it("troca para o Instagram", () => {
+  it("troca o canal e a ordenação", () => {
     render(<InboxPage />);
 
     fireEvent.click(
@@ -116,6 +136,19 @@ describe("Inbox (layout ClickMassa)", () => {
         name: "Instagram",
       }),
     );
-    expect(listed()).toEqual(["mensagem 05"]);
+    expect(lastFilter().channelType).toBe("INSTAGRAM");
+
+    fireEvent.click(screen.getByRole("button", { name: "Mais recentes primeiro" }));
+    expect(lastFilter().sort).toBe("OLDEST");
+  });
+
+  it("mostra o estado vazio da aba", () => {
+    useConversationsMock.mockReturnValue({
+      data: { content: [], page: 0, pageSize: 50, totalElements: 0, totalPages: 0, counts: {} },
+    });
+    render(<InboxPage />);
+
+    expect(screen.getByText("Tudo limpo por aqui")).toBeTruthy();
+    expect(screen.getByText("Nenhuma conversa com você. Aceite uma em Pendentes.")).toBeTruthy();
   });
 });

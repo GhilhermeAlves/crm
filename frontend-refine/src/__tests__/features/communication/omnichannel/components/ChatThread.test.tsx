@@ -18,7 +18,11 @@ const {
   followUpsDataMock,
   createFollowUpMutateMock,
   cancelFollowUpMutateMock,
+  acceptMutateMock,
+  resolveMutateMock,
 } = vi.hoisted(() => ({
+  acceptMutateMock: vi.fn(),
+  resolveMutateMock: vi.fn(),
   canSuggestMock: vi.fn(() => true),
   canTakeoverMock: vi.fn(() => true),
   canFollowUpReadMock: vi.fn(() => true),
@@ -52,10 +56,26 @@ vi.mock("@/features/communication/omnichannel/hooks/useOmnichannel", () => ({
   useConversationFollowUps: () => ({ data: followUpsDataMock() }),
   useCreateFollowUp: () => ({ mutate: createFollowUpMutateMock, isPending: false }),
   useCancelFollowUp: () => ({ mutate: cancelFollowUpMutateMock, isPending: false }),
+  useAcceptConversation: () => ({ mutate: acceptMutateMock, isPending: false }),
+  useResolveConversation: () => ({ mutate: resolveMutateMock, isPending: false }),
 }));
 
-function detail(mode: ConversationDetail["mode"]): ConversationDetail {
+function detail(
+  mode: ConversationDetail["mode"],
+  over: Partial<ConversationDetail> = {},
+): ConversationDetail {
   return {
+    createdAt: "2026-09-05T09:55:00",
+    contactName: null,
+    contactAvatarUrl: null,
+    channelName: null,
+    queueName: null,
+    assigneeId: "user-1",
+    assigneeName: "Ana Lima",
+    waitingSince: null,
+    firstResponseAt: null,
+    snoozedUntil: null,
+    isGroup: false,
     id: "conv-1",
     channelId: "ch-1",
     contactId: "ct-1",
@@ -79,6 +99,8 @@ function detail(mode: ConversationDetail["mode"]): ConversationDetail {
           providerError: null,
           sentAt: "2026-09-05T10:00:00",
           createdAt: "2026-09-05T10:00:00",
+          origin: "CONTACT",
+          senderName: null,
         },
       ],
       page: 0,
@@ -86,6 +108,7 @@ function detail(mode: ConversationDetail["mode"]): ConversationDetail {
       totalElements: 1,
       totalPages: 1,
     },
+    ...over,
   };
 }
 
@@ -417,5 +440,104 @@ describe("ChatThread (Sprint 4 - Follow-ups)", () => {
       content: "Seguir com o contato",
       executeAt: "2030-01-01T10:00",
     });
+  });
+});
+
+describe("ChatThread (layout ClickMassa - Fase 2)", () => {
+  const props = { isLoading: false, canSend: true, onSend: vi.fn(), sending: false };
+
+  beforeEach(() => {
+    acceptMutateMock.mockReset();
+    resolveMutateMock.mockReset();
+    canTakeoverMock.mockReturnValue(true);
+    canSuggestMock.mockReturnValue(true);
+    canFollowUpReadMock.mockReturnValue(false);
+    canFollowUpManageMock.mockReturnValue(false);
+    followUpsDataMock.mockReturnValue(undefined);
+  });
+
+  it("sem dono troca o campo de digitação pela barra Aceitar", () => {
+    render(<ChatThread {...props} detail={detail("AUTOMATIC", { assigneeId: null })} />);
+
+    expect(screen.getByText("Conversa aguardando atendimento")).toBeTruthy();
+    expect(screen.queryByPlaceholderText("Digite sua mensagem…")).toBeNull();
+    expect(screen.getByText("Sem dono")).toBeTruthy();
+
+    fireEvent.click(screen.getByRole("button", { name: "Aceitar" }));
+    expect(acceptMutateMock).toHaveBeenCalledWith("conv-1");
+  });
+
+  it("com dono libera o campo e mostra o atendente", () => {
+    render(<ChatThread {...props} detail={detail("HUMAN")} />);
+
+    expect(screen.getByPlaceholderText("Digite sua mensagem…")).toBeTruthy();
+    expect(screen.queryByText("Conversa aguardando atendimento")).toBeNull();
+    expect(screen.getByText("Ana Lima")).toBeTruthy();
+  });
+
+  it("Resolver chama o servidor e some quando já resolvida", () => {
+    const { unmount } = render(<ChatThread {...props} detail={detail("HUMAN")} />);
+    fireEvent.click(screen.getByRole("button", { name: /Resolver/ }));
+    expect(resolveMutateMock).toHaveBeenCalledWith("conv-1");
+    unmount();
+
+    render(<ChatThread {...props} detail={detail("HUMAN", { status: "CLOSED" })} />);
+    expect(screen.queryByRole("button", { name: /Resolver/ })).toBeNull();
+  });
+
+  it("mostra o chip de 1ª resposta", () => {
+    render(
+      <ChatThread
+        {...props}
+        detail={detail("HUMAN", { firstResponseAt: "2026-09-05T10:02:00" })}
+      />,
+    );
+    expect(screen.getByText("1ª resposta 7 min")).toBeTruthy();
+  });
+
+  it("marca mensagens da IA e do fluxo e mostra o nome do atendente", () => {
+    const base = detail("AUTOMATIC").messages.content[0];
+    const messages = [
+      base,
+      { ...base, id: "m-2", direction: "OUTBOUND" as const, origin: "AI" as const, body: "Olá!" },
+      {
+        ...base,
+        id: "m-3",
+        direction: "OUTBOUND" as const,
+        origin: "AI" as const,
+        body: "Posso ajudar?",
+      },
+      {
+        ...base,
+        id: "m-4",
+        direction: "OUTBOUND" as const,
+        origin: "FLOW" as const,
+        senderName: "Follow-up",
+        body: "Lembrete",
+      },
+      {
+        ...base,
+        id: "m-5",
+        direction: "OUTBOUND" as const,
+        origin: "AGENT" as const,
+        senderName: "Bruno",
+        body: "Oi, aqui é o Bruno",
+      },
+    ];
+    render(
+      <ChatThread
+        {...props}
+        detail={detail("AUTOMATIC", {
+          messages: { content: messages, page: 0, pageSize: 30, totalElements: 5, totalPages: 1 },
+        })}
+      />,
+    );
+
+    // Etiqueta em cada bolha automática + um marcador por bloco (IA e fluxo).
+    expect(screen.getAllByText("IA")).toHaveLength(3);
+    expect(screen.getAllByText("Fluxo")).toHaveLength(2);
+    expect(screen.getAllByText(/^Atendimento · /)).toHaveLength(2);
+    expect(screen.getByText("Follow-up")).toBeTruthy();
+    expect(screen.getByText("Bruno")).toBeTruthy();
   });
 });

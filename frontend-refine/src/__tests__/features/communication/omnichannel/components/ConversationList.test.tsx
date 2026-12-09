@@ -15,6 +15,16 @@ function conv(over: Partial<Conversation> = {}): Conversation {
     lastMessage: "Oi",
     unreadCount: 0,
     createdAt: "2026-12-09T11:00:00Z",
+    contactName: null,
+    contactAvatarUrl: null,
+    channelName: "suporte",
+    queueName: null,
+    assigneeId: null,
+    assigneeName: null,
+    waitingSince: null,
+    firstResponseAt: null,
+    snoozedUntil: null,
+    isGroup: false,
     ...over,
   };
 }
@@ -65,6 +75,7 @@ describe("ConversationList", () => {
       contactName: "Maria Souza",
       lastMessage: "Quero agendar",
       lastMessageAt: "2026-12-09T12:07:00Z",
+      waitingSince: "2026-12-09T12:07:00Z",
       unreadCount: 2,
     });
     render(
@@ -87,10 +98,10 @@ describe("ConversationList", () => {
     expect(onSelect).toHaveBeenCalledWith(conversation);
   });
 
-  it("usa o telefone sem nome e não mostra cronômetro sem não lidas", () => {
+  it("usa o telefone sem nome e não mostra cronômetro quando já respondida", () => {
     render(
       <ConversationList
-        conversations={[conv({ lastMessageAt: "2026-12-09T11:00:00Z" })]}
+        conversations={[conv({ lastMessageAt: "2026-12-09T11:00:00Z", unreadCount: 1 })]}
         isLoading={false}
         activeId={null}
         onSelect={vi.fn()}
@@ -99,6 +110,37 @@ describe("ConversationList", () => {
 
     expect(screen.getByText("5511999990001")).toBeTruthy();
     expect(screen.queryByTitle(/Aguardando há/)).toBeNull();
+  });
+
+  it("mostra canal e fila no rodapé, com Geral quando não há fila", () => {
+    render(
+      <ConversationList
+        conversations={[
+          conv({ id: "a", lastMessage: "A" }),
+          conv({ id: "b", lastMessage: "B", queueName: "Comercial" }),
+        ]}
+        isLoading={false}
+        activeId={null}
+        onSelect={vi.fn()}
+      />,
+    );
+
+    expect(screen.getByText("suporte · Geral")).toBeTruthy();
+    expect(screen.getByText("suporte · Comercial")).toBeTruthy();
+  });
+
+  it("fica laranja depois de 5 minutos de espera e mostra ícone de grupo", () => {
+    render(
+      <ConversationList
+        conversations={[conv({ waitingSince: "2026-12-09T12:00:00Z", isGroup: true })]}
+        isLoading={false}
+        activeId={null}
+        onSelect={vi.fn()}
+      />,
+    );
+
+    expect(screen.getByText("10 min").dataset.late).toBe("true");
+    expect(screen.getByLabelText("Grupo")).toBeTruthy();
   });
 
   it("mostra o estado vazio da aba", () => {
