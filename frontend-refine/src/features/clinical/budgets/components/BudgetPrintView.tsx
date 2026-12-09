@@ -2,6 +2,7 @@ import { format } from "date-fns";
 import { formatTeeth } from "@/features/clinical/procedures/utils/teeth";
 import { PAYMENT_METHOD_LABELS } from "@/features/finance/types/finance.types";
 import { centsToBRL } from "@/features/finance/utils/money";
+import { formatCpf } from "@/lib/format";
 import type { BudgetDetail } from "../types/budget.types";
 import type { BudgetBlock } from "../utils/blocks";
 
@@ -81,7 +82,7 @@ export function BudgetPrintView({ budget, blocks, patient, company, showTeeth = 
         />
         <Field label="Sexo" value={patient.gender} />
         <Field label="Celular" value={patient.mobile} />
-        <Field label="CPF" value={patient.cpf} />
+        <Field label="CPF" value={patient.cpf ? formatCpf(patient.cpf) : patient.cpf} />
         <Field label="Email" value={patient.email} />
       </section>
 

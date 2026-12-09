@@ -68,3 +68,57 @@ export function measureCanvas(source: HTMLCanvasElement): QualityReport | null {
   }
   return measureGray(gray, width, height);
 }
+
+/**
+ * Mede um quadro do vídeo ao vivo: só a parte visível com o zoom (centro), reduzida a ~320 px
+ * para caber em poucos milissegundos a cada leitura.
+ */
+export function measureVideoFrame(
+  video: HTMLVideoElement,
+  zoom: number,
+  scratch: HTMLCanvasElement,
+): QualityReport | null {
+  const vw = video.videoWidth;
+  const vh = video.videoHeight;
+  if (!vw || !vh || video.readyState < 2) return null;
+  const z = Math.max(1, zoom || 1);
+  const sw = vw / z;
+  const sh = vh / z;
+  const width = Math.max(3, Math.round(Math.min(320, sw)));
+  const height = Math.max(3, Math.round((width * sh) / sw));
+  scratch.width = width;
+  scratch.height = height;
+  const ctx = scratch.getContext("2d", { willReadFrequently: true });
+  if (!ctx) return null;
+  ctx.drawImage(video, (vw - sw) / 2, (vh - sh) / 2, sw, sh, 0, 0, width, height);
+  const { data } = ctx.getImageData(0, 0, width, height);
+  const gray = new Uint8ClampedArray(width * height);
+  for (let i = 0, p = 0; i < data.length; i += 4, p++) {
+    gray[p] = 0.299 * data[i] + 0.587 * data[i + 1] + 0.114 * data[i + 2];
+  }
+  return measureGray(gray, width, height);
+}
+
+/** Orientação mostrada sobre a câmera enquanto o profissional enquadra. */
+export const LIVE_HINTS: Record<Exclude<ImageQuality, "UNCHECKED">, string> = {
+  OK: "Foco e luz bons: pode capturar",
+  BLURRED: "Fora de foco: ajuste o foco ou encoste o aparelho",
+  DARK: "Escuro: aumente a luz do aparelho",
+  GLARE: "Reflexo: incline um pouco ou reduza a luz",
+};
+
+/**
+ * Estabiliza a leitura ao vivo: o status só muda depois de `confirmations` leituras iguais
+ * seguidas, para o selo não piscar a cada tremida da mão.
+ */
+export function stabilize(
+  current: ImageQuality | null,
+  pending: { status: ImageQuality; count: number } | null,
+  next: ImageQuality,
+  confirmations = 2,
+): { shown: ImageQuality | null; pending: { status: ImageQuality; count: number } | null } {
+  if (next === current) return { shown: current, pending: null };
+  const count = pending && pending.status === next ? pending.count + 1 : 1;
+  if (count >= confirmations) return { shown: next, pending: null };
+  return { shown: current, pending: { status: next, count } };
+}

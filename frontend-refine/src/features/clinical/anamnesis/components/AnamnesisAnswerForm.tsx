@@ -24,7 +24,7 @@ export function AnamnesisAnswerForm({
 }) {
   const saveMutation = useSavePatientAnamnesis(companyId, contactId);
   const [answers, setAnswers] = useState<PatientAnamnesisAnswers>(() =>
-    withPrefill(anamnesis.answers, anamnesis.prefill),
+    withPrefill(anamnesis.answers, anamnesis.prefill, anamnesis.snapshot),
   );
 
   const submit = (finish: boolean) => {

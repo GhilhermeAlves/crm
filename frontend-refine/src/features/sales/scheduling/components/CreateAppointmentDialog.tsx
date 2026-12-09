@@ -229,6 +229,21 @@ interface Props {
 const NO_CHAIR = "__none__";
 
 /** Strings "HH:mm" comparam bem em ordem lexicográfica. */
+/** Ao mudar o "De", o "Até" acompanha mantendo a duração (fallback de 30 min). */
+function followEnd(prevFrom: string, prevTo: string, nextFrom: string): string {
+  const toMin = (s: string) => {
+    const m = /^(\d{1,2}):(\d{2})/.exec(s ?? "");
+    return m ? Number(m[1]) * 60 + Number(m[2]) : null;
+  };
+  const from = toMin(prevFrom);
+  const to = toMin(prevTo);
+  const next = toMin(nextFrom);
+  if (next === null) return prevTo;
+  const duration = from !== null && to !== null && to > from ? to - from : 30;
+  const end = Math.min(next + duration, 23 * 60 + 59);
+  return `${String(Math.floor(end / 60)).padStart(2, "0")}:${String(end % 60).padStart(2, "0")}`;
+}
+
 export function isOutsideWorkHours(
   from: string,
   to: string,
@@ -668,7 +683,13 @@ export function CreateAppointmentDialog({
               <div className="flex items-end gap-4">
                 <div className="space-y-2">
                   <Label>De</Label>
-                  <TimeSelect value={timeFrom} onChange={setTimeFrom} />
+                  <TimeSelect
+                    value={timeFrom}
+                    onChange={(v) => {
+                      setTimeTo(followEnd(timeFrom, timeTo, v));
+                      setTimeFrom(v);
+                    }}
+                  />
                 </div>
                 <div className="space-y-2">
                   <Label>Até</Label>
@@ -770,7 +791,13 @@ export function CreateAppointmentDialog({
             <div className="flex items-end gap-4">
               <div className="space-y-2">
                 <Label>De</Label>
-                <TimeSelect value={blockTimeFrom} onChange={setBlockTimeFrom} />
+                <TimeSelect
+                  value={blockTimeFrom}
+                  onChange={(v) => {
+                    setBlockTimeTo(followEnd(blockTimeFrom, blockTimeTo, v));
+                    setBlockTimeFrom(v);
+                  }}
+                />
               </div>
               <div className="space-y-2">
                 <Label>Até</Label>

@@ -12,11 +12,22 @@ import type { InviteMemberRequest, MemberStatus } from "../types/member.types";
  *
  * `staleTime: 0` + `refetchOnWindowFocus` vencem o padrão global do projeto
  * (5min / sem refetch) para refletir alterações feitas em outra janela.
+ *
+ * O CRM_ADMIN (conta da plataforma) não é profissional da clínica: fica fora das listas
+ * (agenda, procedimentos, financeiro...). Só a gestão de usuários pede `includeCrmAdmin`.
  */
-export function useMembers(companyId: string | null, status?: MemberStatus) {
+export function useMembers(
+  companyId: string | null,
+  status?: MemberStatus,
+  options?: { includeCrmAdmin?: boolean },
+) {
+  const includeCrmAdmin = options?.includeCrmAdmin ?? false;
   return useQuery({
     queryKey: ["members", companyId, status ?? "ACTIVE"],
     queryFn: () => MemberService.listMembers(companyId as string, status),
+    select: includeCrmAdmin
+      ? undefined
+      : (members) => members.filter((m) => m.role !== "CRM_ADMIN"),
     enabled: !!companyId,
     staleTime: 0,
     refetchOnWindowFocus: true,

@@ -215,6 +215,11 @@ public class LabDocumentService {
                 Relacione cada resultado a um dos marcadores abaixo pelo código quando for o mesmo exame
                 (sinônimos e abreviações contam, ex.: "25-OH vitamina D" = vitamina D); use code null quando
                 não houver correspondência. Converta vírgula decimal em ponto.
+                Leia o valor na coluna/linha do RESULTADO do paciente, nunca da faixa de referência, de
+                resultados anteriores ou da unidade. Copie os dígitos exatamente como estão (não troque a
+                ordem, não arredonde). Antes de responder, confira cada valor de novo no documento.
+                confidence é a sua certeza de ter lido o número certo: use abaixo de 0.8 quando o texto
+                estiver pequeno, borrado, em tabela confusa ou quando houver mais de um número na linha.
                 Responda apenas JSON: {"collectedOn":"AAAA-MM-DD ou null","results":[{"code":"...|null",
                 "sourceLabel":"nome no laudo","value":"número","unit":"unidade","reference":"faixa do laboratório",
                 "confidence":0.0-1.0}]}

@@ -31,7 +31,10 @@ export function AnamnesisAnswerView({ anamnesis }: { anamnesis: PatientAnamnesis
                   .join(", ");
               } else if (value === "YES") display = "Sim";
               else if (value === "NO") display = "Não";
-              else if (typeof value === "string" && question.options?.length) {
+              else if (typeof value === "string" && /^\d{4}-\d{2}-\d{2}$/.test(value)) {
+                const [y, m, d] = value.split("-");
+                display = `${d}/${m}/${y}`;
+              } else if (typeof value === "string" && question.options?.length) {
                 const opt = question.options.find((o) => o.value === value);
                 if (opt) display = opt.label;
               }

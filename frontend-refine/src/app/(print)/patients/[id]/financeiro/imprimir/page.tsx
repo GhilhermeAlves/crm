@@ -13,6 +13,7 @@ import {
 } from "@/features/finance/types/finance.types";
 import { summarizePatientTransactions } from "@/features/finance/utils/patient-summary";
 import { centsToBRL } from "@/features/finance/utils/money";
+import { formatCpf } from "@/lib/format";
 import {
   PrintHeader,
   useClinicHeader,
@@ -81,7 +82,7 @@ export default function PatientStatementPrintPage() {
         </p>
         {patient.cpf && (
           <p>
-            <strong>CPF:</strong> {patient.cpf}
+            <strong>CPF:</strong> {formatCpf(patient.cpf)}
           </p>
         )}
       </section>

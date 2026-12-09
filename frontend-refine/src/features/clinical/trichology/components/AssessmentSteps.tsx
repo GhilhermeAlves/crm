@@ -564,14 +564,19 @@ export function LabsStep({
                       ref. {m.referenceMin} a {m.referenceMax}
                     </span>
                   )}
-                  {readByAi(code) && (
-                    <span className="block text-xs text-primary">
-                      lido pela IA
-                      {readByAi(code)?.confidence != null
-                        ? ` (${Math.round((readByAi(code)?.confidence ?? 0) * 100)}%)`
-                        : ""}
-                    </span>
-                  )}
+                  {readByAi(code) &&
+                    (Number(values[code]) === readByAi(code)?.value ? (
+                      <span className="block text-xs text-primary">
+                        lido pela IA — confira
+                        {readByAi(code)?.confidence != null
+                          ? ` (${Math.round((readByAi(code)?.confidence ?? 0) * 100)}%)`
+                          : ""}
+                      </span>
+                    ) : (
+                      <span className="block text-xs text-muted-foreground">
+                        corrigido manualmente (IA leu {String(readByAi(code)?.value)})
+                      </span>
+                    ))}
                 </Label>
                 <Input
                   id={`${uid}-${code}`}
