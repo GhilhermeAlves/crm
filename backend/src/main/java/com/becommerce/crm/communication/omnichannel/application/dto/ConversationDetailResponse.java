@@ -17,6 +17,24 @@ public record ConversationDetailResponse(
         ConversationMode mode,
         LocalDateTime lastMessageAt,
         int unreadCount,
-        PageResponse<MessageResponse> messages
+        PageResponse<MessageResponse> messages,
+        String contactName,
+        String contactAvatarUrl,
+        String channelName,
+        String queueName,
+        UUID assigneeId,
+        String assigneeName,
+        LocalDateTime waitingSince,
+        LocalDateTime firstResponseAt,
+        LocalDateTime snoozedUntil,
+        boolean isGroup
 ) {
+
+    /** Monta o detalhe a partir da linha da lista e das mensagens. */
+    public static ConversationDetailResponse of(ConversationResponse c, PageResponse<MessageResponse> messages) {
+        return new ConversationDetailResponse(c.id(), c.channelId(), c.contactId(), c.externalPhone(), c.status(),
+                c.mode(), c.lastMessageAt(), c.unreadCount(), messages, c.contactName(), c.contactAvatarUrl(),
+                c.channelName(), c.queueName(), c.assigneeId(), c.assigneeName(), c.waitingSince(),
+                c.firstResponseAt(), c.snoozedUntil(), c.isGroup());
+    }
 }

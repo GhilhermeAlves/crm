@@ -1,26 +1,43 @@
 package com.becommerce.crm.communication.omnichannel.application.port.input;
 
-import com.becommerce.crm.shared.application.dto.PageResponse;
 import com.becommerce.crm.communication.omnichannel.application.dto.ConversationDetailResponse;
 import com.becommerce.crm.communication.omnichannel.application.dto.ConversationResponse;
+import com.becommerce.crm.communication.omnichannel.application.dto.InboxFilter;
+import com.becommerce.crm.communication.omnichannel.application.dto.InboxListResponse;
 import com.becommerce.crm.communication.omnichannel.application.dto.MessageResponse;
 
+import java.time.LocalDateTime;
 import java.util.UUID;
 
-/** Inbox omnichannel: conversas, mensagens e envio (FASE 7/8/9/11). */
+/** Inbox omnichannel: conversas, mensagens e envio (FASE 7/8/9/11; layout ClickMassa). */
 public interface OmnichannelInboxUseCase {
 
-    PageResponse<ConversationResponse> listConversations(UUID companyId, int page, int pageSize);
+    /** Lista com filtros (aba, busca, canal) e as contagens por aba. */
+    InboxListResponse listConversations(UUID companyId, UUID userId, InboxFilter filter, int page, int pageSize);
 
     ConversationDetailResponse getConversation(UUID companyId, UUID conversationId, int page, int pageSize);
 
-    MessageResponse send(UUID companyId, UUID conversationId, String body);
+    /** Envio pela equipe; {@code senderName} é o nome do atendente mostrado na bolha. */
+    MessageResponse send(UUID companyId, UUID conversationId, String body, String senderName);
+
+    default MessageResponse send(UUID companyId, UUID conversationId, String body) {
+        return send(companyId, conversationId, body, null);
+    }
 
     void markRead(UUID companyId, UUID conversationId);
 
-    /** Um humano assume a conversa: a IA autônoma fica suspensa (Sprint 3). */
-    ConversationResponse takeover(UUID companyId, UUID conversationId);
+    /** Um humano assume a conversa: vira dono dela e a IA autônoma fica suspensa (Sprint 3). */
+    ConversationResponse takeover(UUID companyId, UUID conversationId, UUID userId);
 
-    /** Restabelece o atendimento automático (Sprint 3). */
+    /** Restabelece o atendimento automático (Sprint 3); a conversa fica sem dono. */
     ConversationResponse release(UUID companyId, UUID conversationId);
+
+    /** Aceitar a conversa da fila: o usuário vira dono e o modo passa a humano. */
+    ConversationResponse accept(UUID companyId, UUID conversationId, UUID userId);
+
+    /** Encerrar o atendimento: a conversa vai para Resolvidos. */
+    ConversationResponse resolve(UUID companyId, UUID conversationId);
+
+    /** Adiar a conversa até {@code until}. */
+    ConversationResponse snooze(UUID companyId, UUID conversationId, LocalDateTime until);
 }

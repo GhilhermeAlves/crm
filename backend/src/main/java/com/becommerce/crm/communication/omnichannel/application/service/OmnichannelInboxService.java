@@ -4,7 +4,11 @@ import com.becommerce.crm.shared.application.dto.PageResponse;
 import com.becommerce.crm.analytics.audit.application.service.TenantAuditRecorder;
 import com.becommerce.crm.communication.omnichannel.application.dto.ConversationDetailResponse;
 import com.becommerce.crm.communication.omnichannel.application.dto.ConversationResponse;
+import com.becommerce.crm.communication.omnichannel.application.dto.InboxFilter;
+import com.becommerce.crm.communication.omnichannel.application.dto.InboxListResponse;
+import com.becommerce.crm.communication.omnichannel.application.dto.InboxTab;
 import com.becommerce.crm.communication.omnichannel.application.dto.MessageResponse;
+import com.becommerce.crm.communication.omnichannel.application.port.output.OmnichannelInboxQueryRepository;
 import com.becommerce.crm.communication.omnichannel.application.port.input.OmnichannelInboxUseCase;
 import com.becommerce.crm.communication.omnichannel.application.port.output.OmnichannelChannelRepository;
 import com.becommerce.crm.communication.omnichannel.application.port.output.OmnichannelConversationRepository;
@@ -16,6 +20,7 @@ import com.becommerce.crm.communication.omnichannel.domain.Channel;
 import com.becommerce.crm.communication.omnichannel.domain.Conversation;
 import com.becommerce.crm.communication.omnichannel.domain.Message;
 import com.becommerce.crm.communication.omnichannel.domain.MessageAuthor;
+import com.becommerce.crm.communication.omnichannel.domain.MessageOrigin;
 import com.becommerce.crm.communication.omnichannel.domain.OmnichannelNotFoundException;
 import com.becommerce.crm.communication.omnichannel.domain.OmnichannelProviderException;
 import com.becommerce.crm.shared.tenant.context.TenantContext;
@@ -24,8 +29,10 @@ import org.slf4j.LoggerFactory;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
-import java.util.List;
+import java.time.LocalDateTime;
+import java.util.Map;
 import java.util.UUID;
+import java.util.function.Consumer;
 
 /** Inbox omnichannel: listar conversas, detalhar, enviar e marcar como lida (Sprint 16). */
 @Service
@@ -39,31 +46,36 @@ public class OmnichannelInboxService implements OmnichannelInboxUseCase {
     private final WhatsAppProvider whatsAppProvider;
     private final OmnichannelMessagePersister messagePersister;
     private final TenantAuditRecorder auditor;
+    private final OmnichannelInboxQueryRepository inboxQuery;
 
     public OmnichannelInboxService(OmnichannelConversationRepository conversationRepository,
                                    OmnichannelMessageRepository messageRepository,
                                    OmnichannelChannelRepository channelRepository,
                                    WhatsAppProvider whatsAppProvider,
                                    OmnichannelMessagePersister messagePersister,
-                                   TenantAuditRecorder auditor) {
+                                   TenantAuditRecorder auditor,
+                                   OmnichannelInboxQueryRepository inboxQuery) {
         this.conversationRepository = conversationRepository;
         this.messageRepository = messageRepository;
         this.channelRepository = channelRepository;
         this.whatsAppProvider = whatsAppProvider;
         this.messagePersister = messagePersister;
         this.auditor = auditor;
+        this.inboxQuery = inboxQuery;
     }
 
     @Override
     @Transactional(readOnly = true)
-    public PageResponse<ConversationResponse> listConversations(UUID companyId, int page, int pageSize) {
+    public InboxListResponse listConversations(UUID companyId, UUID userId, InboxFilter filter,
+                                               int page, int pageSize) {
         try {
             TenantContext.setCompanyId(companyId);
-            PageResponse<Conversation> pageResult = conversationRepository.findByCompany(companyId, page, pageSize);
-            List<ConversationResponse> content = pageResult.content().stream()
-                    .map(this::toConversationResponse)
-                    .toList();
-            return PageResponse.of(content, page, pageSize, pageResult.totalElements());
+            InboxFilter f = filter != null ? filter : InboxFilter.none();
+            LocalDateTime now = LocalDateTime.now();
+            PageResponse<ConversationResponse> result = inboxQuery.search(companyId, userId, f, now, page, pageSize);
+            Map<InboxTab, Long> counts = inboxQuery.countByTab(companyId, userId, f, now);
+            return new InboxListResponse(result.content(), result.page(), result.pageSize(),
+                    result.totalElements(), result.totalPages(), counts);
         } finally {
             TenantContext.clear();
         }
@@ -79,8 +91,7 @@ public class OmnichannelInboxService implements OmnichannelInboxUseCase {
             PageResponse<MessageResponse> messageContent = PageResponse.of(
                     messages.content().stream().map(OmnichannelInboxService::toMessageResponse).toList(),
                     page, pageSize, messages.totalElements());
-            return new ConversationDetailResponse(c.getId(), c.getChannelId(), c.getContactId(),
-                    c.getExternalPhone(), c.getStatus(), c.getMode(), c.getLastMessageAt(), c.getUnreadCount(), messageContent);
+            return ConversationDetailResponse.of(toConversationResponse(c), messageContent);
         } finally {
             TenantContext.clear();
         }
@@ -88,7 +99,7 @@ public class OmnichannelInboxService implements OmnichannelInboxUseCase {
 
     @Override
     @Transactional(readOnly = true)
-    public MessageResponse send(UUID companyId, UUID conversationId, String body) {
+    public MessageResponse send(UUID companyId, UUID conversationId, String body, String senderName) {
         try {
             TenantContext.setCompanyId(companyId);
             Conversation conversation = requireOwned(companyId, conversationId);
@@ -98,6 +109,7 @@ public class OmnichannelInboxService implements OmnichannelInboxUseCase {
             Message message = Message.createOutbound(companyId, conversationId, channel.getId(),
                     channel.getExternalId(), conversation.getExternalPhone(), body, UUID.randomUUID());
             message.markSentBy(MessageAuthor.HUMAN);
+            message.markOrigin(MessageOrigin.AGENT, senderName);
             Message persisted = messagePersister.persistPending(message);
 
             try {
@@ -135,28 +147,45 @@ public class OmnichannelInboxService implements OmnichannelInboxUseCase {
 
     @Override
     @Transactional
-    public ConversationResponse takeover(UUID companyId, UUID conversationId) {
-        try {
-            TenantContext.setCompanyId(companyId);
-            Conversation conversation = requireOwned(companyId, conversationId);
-            conversation.takeover();
-            conversationRepository.save(conversation);
-            audit(companyId, conversationId, "Conversa assumida por atendimento humano (IA autônoma suspensa)");
-            return toConversationResponse(conversation);
-        } finally {
-            TenantContext.clear();
-        }
+    public ConversationResponse takeover(UUID companyId, UUID conversationId, UUID userId) {
+        return change(companyId, conversationId, c -> c.accept(userId),
+                "Conversa assumida por atendimento humano (IA autônoma suspensa)");
     }
 
     @Override
     @Transactional
     public ConversationResponse release(UUID companyId, UUID conversationId) {
+        return change(companyId, conversationId, Conversation::releaseAutomation,
+                "Atendimento automático (IA) restabelecido na conversa");
+    }
+
+    @Override
+    @Transactional
+    public ConversationResponse accept(UUID companyId, UUID conversationId, UUID userId) {
+        return change(companyId, conversationId, c -> c.accept(userId),
+                "Conversa aceita por atendente (IA autônoma suspensa)");
+    }
+
+    @Override
+    @Transactional
+    public ConversationResponse resolve(UUID companyId, UUID conversationId) {
+        return change(companyId, conversationId, Conversation::resolve, "Conversa resolvida");
+    }
+
+    @Override
+    @Transactional
+    public ConversationResponse snooze(UUID companyId, UUID conversationId, LocalDateTime until) {
+        return change(companyId, conversationId, c -> c.snooze(until), "Conversa adiada até " + until);
+    }
+
+    private ConversationResponse change(UUID companyId, UUID conversationId, Consumer<Conversation> action,
+                                        String description) {
         try {
             TenantContext.setCompanyId(companyId);
             Conversation conversation = requireOwned(companyId, conversationId);
-            conversation.releaseAutomation();
+            action.accept(conversation);
             conversationRepository.save(conversation);
-            audit(companyId, conversationId, "Atendimento automático (IA) restabelecido na conversa");
+            audit(companyId, conversationId, description);
             return toConversationResponse(conversation);
         } finally {
             TenantContext.clear();
@@ -173,11 +202,25 @@ public class OmnichannelInboxService implements OmnichannelInboxUseCase {
         }
     }
 
+    /** Resposta enriquecida (contato, canal, atendente); cai nos dados do domínio se a consulta falhar. */
     private ConversationResponse toConversationResponse(Conversation c) {
-        return new ConversationResponse(c.getId(), c.getChannelId(), c.getContactId(),
-                c.getExternalPhone(), c.getStatus(), c.getMode(), c.getLastMessageAt(),
-                messageRepository.findLastBodyByConversation(c.getId()).orElse(null),
-                c.getUnreadCount(), c.getCreatedAt());
+        return inboxQuery.findById(c.getCompanyId(), c.getId(), LocalDateTime.now())
+                .map(row -> withDomainState(row, c))
+                .orElseGet(() -> new ConversationResponse(c.getId(), c.getChannelId(), c.getContactId(),
+                        c.getExternalPhone(), c.getStatus(), c.getMode(), c.getLastMessageAt(),
+                        messageRepository.findLastBodyByConversation(c.getId()).orElse(null),
+                        c.getUnreadCount(), c.getCreatedAt(), null, null, null, c.getQueueName(),
+                        c.getAssigneeId(), null, c.getWaitingSince(), c.getFirstResponseAt(),
+                        c.getSnoozedUntil(), c.isGroup()));
+    }
+
+    /** O estado vem do domínio (pode ainda não ter sido gravado); só os nomes vêm da consulta. */
+    private static ConversationResponse withDomainState(ConversationResponse row, Conversation c) {
+        return new ConversationResponse(c.getId(), c.getChannelId(), c.getContactId(), c.getExternalPhone(),
+                c.getStatus(), c.getMode(), c.getLastMessageAt(), row.lastMessage(), c.getUnreadCount(),
+                c.getCreatedAt(), row.contactName(), row.contactAvatarUrl(), row.channelName(), c.getQueueName(),
+                c.getAssigneeId(), java.util.Objects.equals(row.assigneeId(), c.getAssigneeId()) ? row.assigneeName() : null,
+                c.getWaitingSince(), c.getFirstResponseAt(), c.getSnoozedUntil(), c.isGroup());
     }
 
     private Conversation requireOwned(UUID companyId, UUID conversationId) {
@@ -192,6 +235,7 @@ public class OmnichannelInboxService implements OmnichannelInboxUseCase {
     private static MessageResponse toMessageResponse(Message m) {
         return new MessageResponse(m.getId(), m.getConversationId(), m.getDirection(),
                 m.getSenderPhone(), m.getRecipientPhone(), m.getType(), m.getBody(),
-                m.getStatus(), m.getExternalMessageId(), m.getProviderError(), m.getSentAt(), m.getCreatedAt());
+                m.getStatus(), m.getExternalMessageId(), m.getProviderError(), m.getSentAt(), m.getCreatedAt(),
+                m.getOrigin(), m.getSenderName());
     }
 }

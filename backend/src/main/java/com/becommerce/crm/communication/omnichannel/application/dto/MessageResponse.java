@@ -1,6 +1,7 @@
 package com.becommerce.crm.communication.omnichannel.application.dto;
 
 import com.becommerce.crm.communication.omnichannel.domain.MessageDirection;
+import com.becommerce.crm.communication.omnichannel.domain.MessageOrigin;
 import com.becommerce.crm.communication.omnichannel.domain.MessageStatus;
 import com.becommerce.crm.communication.omnichannel.domain.MessageType;
 
@@ -20,6 +21,8 @@ public record MessageResponse(
         String externalMessageId,
         String providerError,
         LocalDateTime sentAt,
-        LocalDateTime createdAt
+        LocalDateTime createdAt,
+        MessageOrigin origin,
+        String senderName
 ) {
 }

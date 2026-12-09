@@ -1,9 +1,13 @@
 package com.becommerce.crm.communication.omnichannel.web;
 
-import com.becommerce.crm.shared.application.dto.PageResponse;
 import com.becommerce.crm.communication.omnichannel.application.dto.ConversationDetailResponse;
 import com.becommerce.crm.communication.omnichannel.application.dto.ConversationResponse;
+import com.becommerce.crm.communication.omnichannel.application.dto.InboxFilter;
+import com.becommerce.crm.communication.omnichannel.application.dto.InboxListResponse;
+import com.becommerce.crm.communication.omnichannel.application.dto.InboxTab;
 import com.becommerce.crm.communication.omnichannel.application.dto.MessageResponse;
+import com.becommerce.crm.communication.omnichannel.application.dto.SnoozeRequest;
+import com.becommerce.crm.communication.omnichannel.domain.ChannelType;
 import com.becommerce.crm.communication.omnichannel.application.dto.SendMessageRequest;
 import com.becommerce.crm.communication.omnichannel.application.port.input.OmnichannelInboxUseCase;
 import com.becommerce.crm.shared.security.filter.CurrentUser;
@@ -29,11 +33,18 @@ public class OmnichannelInboxController {
 
     @GetMapping
     @PreAuthorize("hasAuthority('omnichannel:read')")
-    public ResponseEntity<PageResponse<ConversationResponse>> listConversations(
+    public ResponseEntity<InboxListResponse> listConversations(
             @RequestParam(defaultValue = "0") int page,
             @RequestParam(defaultValue = "20") int pageSize,
+            @RequestParam(required = false) InboxTab tab,
+            @RequestParam(required = false) String q,
+            @RequestParam(required = false) UUID channelId,
+            @RequestParam(required = false) ChannelType channelType,
+            @RequestParam(defaultValue = "RECENT") String sort,
             @AuthenticationPrincipal CurrentUser principal) {
-        return ResponseEntity.ok(inboxUseCase.listConversations(principal.companyId(), page, pageSize));
+        InboxFilter filter = new InboxFilter(tab, q, channelId, channelType, "OLDEST".equalsIgnoreCase(sort));
+        return ResponseEntity.ok(inboxUseCase.listConversations(principal.companyId(), principal.userId(),
+                filter, page, Math.min(Math.max(pageSize, 1), 100)));
     }
 
     @GetMapping("/{conversationId}")
@@ -51,7 +62,8 @@ public class OmnichannelInboxController {
     public ResponseEntity<MessageResponse> send(@PathVariable UUID conversationId,
                                                 @Valid @RequestBody SendMessageRequest request,
                                                 @AuthenticationPrincipal CurrentUser principal) {
-        MessageResponse response = inboxUseCase.send(principal.companyId(), conversationId, request.body());
+        MessageResponse response = inboxUseCase.send(principal.companyId(), conversationId, request.body(),
+                principal.displayName());
         return ResponseEntity.status(HttpStatus.CREATED).body(response);
     }
 
@@ -67,7 +79,7 @@ public class OmnichannelInboxController {
     @PreAuthorize("hasAuthority('omnichannel:takeover')")
     public ResponseEntity<ConversationResponse> takeover(@PathVariable UUID conversationId,
                                                          @AuthenticationPrincipal CurrentUser principal) {
-        return ResponseEntity.ok(inboxUseCase.takeover(principal.companyId(), conversationId));
+        return ResponseEntity.ok(inboxUseCase.takeover(principal.companyId(), conversationId, principal.userId()));
     }
 
     @PostMapping("/{conversationId}/release")
@@ -75,5 +87,27 @@ public class OmnichannelInboxController {
     public ResponseEntity<ConversationResponse> release(@PathVariable UUID conversationId,
                                                         @AuthenticationPrincipal CurrentUser principal) {
         return ResponseEntity.ok(inboxUseCase.release(principal.companyId(), conversationId));
+    }
+
+    @PostMapping("/{conversationId}/accept")
+    @PreAuthorize("hasAnyAuthority('omnichannel:takeover', 'omnichannel:send')")
+    public ResponseEntity<ConversationResponse> accept(@PathVariable UUID conversationId,
+                                                       @AuthenticationPrincipal CurrentUser principal) {
+        return ResponseEntity.ok(inboxUseCase.accept(principal.companyId(), conversationId, principal.userId()));
+    }
+
+    @PostMapping("/{conversationId}/resolve")
+    @PreAuthorize("hasAuthority('omnichannel:update')")
+    public ResponseEntity<ConversationResponse> resolve(@PathVariable UUID conversationId,
+                                                        @AuthenticationPrincipal CurrentUser principal) {
+        return ResponseEntity.ok(inboxUseCase.resolve(principal.companyId(), conversationId));
+    }
+
+    @PostMapping("/{conversationId}/snooze")
+    @PreAuthorize("hasAuthority('omnichannel:update')")
+    public ResponseEntity<ConversationResponse> snooze(@PathVariable UUID conversationId,
+                                                       @Valid @RequestBody SnoozeRequest request,
+                                                       @AuthenticationPrincipal CurrentUser principal) {
+        return ResponseEntity.ok(inboxUseCase.snooze(principal.companyId(), conversationId, request.until()));
     }
 }

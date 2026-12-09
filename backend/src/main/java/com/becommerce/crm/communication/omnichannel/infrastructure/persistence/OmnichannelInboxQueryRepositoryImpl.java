@@ -1,0 +1,188 @@
+package com.becommerce.crm.communication.omnichannel.infrastructure.persistence;
+
+import com.becommerce.crm.communication.omnichannel.application.dto.ConversationResponse;
+import com.becommerce.crm.communication.omnichannel.application.dto.InboxFilter;
+import com.becommerce.crm.communication.omnichannel.application.dto.InboxTab;
+import com.becommerce.crm.communication.omnichannel.application.port.output.OmnichannelInboxQueryRepository;
+import com.becommerce.crm.communication.omnichannel.domain.ConversationMode;
+import com.becommerce.crm.communication.omnichannel.domain.ConversationStatus;
+import com.becommerce.crm.shared.application.dto.PageResponse;
+import org.springframework.jdbc.core.RowMapper;
+import org.springframework.jdbc.core.namedparam.MapSqlParameterSource;
+import org.springframework.jdbc.core.namedparam.NamedParameterJdbcTemplate;
+import org.springframework.stereotype.Repository;
+
+import java.sql.ResultSet;
+import java.sql.SQLException;
+import java.sql.Timestamp;
+import java.time.LocalDateTime;
+import java.util.EnumMap;
+import java.util.List;
+import java.util.Map;
+import java.util.Optional;
+import java.util.UUID;
+
+/** Consultas do Inbox em SQL nativo (RLS aplicado pela conexão do tenant). */
+@Repository
+public class OmnichannelInboxQueryRepositoryImpl implements OmnichannelInboxQueryRepository {
+
+    /** Modo efetivo: pausa humana com prazo vencido já conta como IA. */
+    private static final String HUMAN =
+            "(c.handoff_mode = 'HUMAN' AND (c.human_until IS NULL OR c.human_until > :now))";
+    private static final String OPEN = "(c.status = 'OPEN')";
+    private static final String SNOOZED = "(c.snoozed_until IS NOT NULL AND c.snoozed_until > :now)";
+
+    private static final Map<InboxTab, String> TAB_PREDICATES = Map.of(
+            InboxTab.RESOLVED, "c.status = 'CLOSED'",
+            InboxTab.SNOOZED, OPEN + " AND " + SNOOZED,
+            InboxTab.AI, OPEN + " AND NOT " + SNOOZED + " AND NOT " + HUMAN,
+            InboxTab.PENDING, OPEN + " AND NOT " + SNOOZED + " AND " + HUMAN + " AND c.assignee_id IS NULL",
+            InboxTab.MINE, OPEN + " AND NOT " + SNOOZED + " AND " + HUMAN + " AND c.assignee_id = :userId");
+
+    private static final String FROM = """
+            FROM omnichannel_conversations c
+            JOIN omnichannel_channels ch ON ch.id = c.channel_id
+            LEFT JOIN contacts ct ON ct.id = c.contact_id AND ct.deleted_at IS NULL
+            LEFT JOIN users u ON u.id = c.assignee_id
+            WHERE c.company_id = :companyId
+              AND NOT EXISTS (SELECT 1 FROM omnichannel_ignored_contacts ig
+                               WHERE ig.company_id = c.company_id
+                                 AND ig.phone = regexp_replace(c.external_phone, '\\D', '', 'g'))
+            """;
+
+    private static final String SELECT = """
+            SELECT c.id, c.channel_id, c.contact_id, c.external_phone, c.status,
+                   CASE WHEN %s THEN 'HUMAN' ELSE 'AUTOMATIC' END AS mode,
+                   c.last_message_at, c.unread_count, c.created_at,
+                   (SELECT m.body FROM omnichannel_messages m
+                     WHERE m.conversation_id = c.id ORDER BY m.created_at DESC LIMIT 1) AS last_message,
+                   NULLIF(TRIM(CONCAT_WS(' ', ct.first_name, ct.last_name)), '') AS contact_name,
+                   ct.avatar_url AS contact_avatar_url,
+                   ch.name AS channel_name, c.queue_name, c.assignee_id,
+                   NULLIF(TRIM(CONCAT_WS(' ', u.first_name, u.last_name)), '') AS assignee_name,
+                   c.waiting_since, c.first_response_at, c.snoozed_until, c.is_group
+            """.formatted(HUMAN);
+
+    private static final RowMapper<ConversationResponse> MAPPER = OmnichannelInboxQueryRepositoryImpl::map;
+
+    private final NamedParameterJdbcTemplate jdbc;
+
+    public OmnichannelInboxQueryRepositoryImpl(NamedParameterJdbcTemplate jdbc) {
+        this.jdbc = jdbc;
+    }
+
+    @Override
+    public PageResponse<ConversationResponse> search(UUID companyId, UUID userId, InboxFilter filter,
+                                                     LocalDateTime now, int page, int pageSize) {
+        MapSqlParameterSource params = params(companyId, userId, now);
+        StringBuilder where = new StringBuilder(FROM).append(filterSql(filter, params));
+        if (filter.tab() != null) {
+            where.append(" AND ").append(TAB_PREDICATES.get(filter.tab()));
+        }
+        Long total = jdbc.queryForObject("SELECT COUNT(*) " + where, params, Long.class);
+        params.addValue("limit", pageSize).addValue("offset", (long) page * pageSize);
+        String order = filter.oldestFirst()
+                ? " ORDER BY c.last_message_at ASC NULLS LAST, c.id"
+                : " ORDER BY c.last_message_at DESC NULLS LAST, c.id";
+        List<ConversationResponse> rows = jdbc.query(
+                SELECT + where + order + " LIMIT :limit OFFSET :offset", params, MAPPER);
+        return PageResponse.of(rows, page, pageSize, total == null ? 0 : total);
+    }
+
+    @Override
+    public Map<InboxTab, Long> countByTab(UUID companyId, UUID userId, InboxFilter filter, LocalDateTime now) {
+        MapSqlParameterSource params = params(companyId, userId, now);
+        StringBuilder sql = new StringBuilder("SELECT ");
+        InboxTab[] tabs = InboxTab.values();
+        for (int i = 0; i < tabs.length; i++) {
+            if (i > 0) sql.append(", ");
+            sql.append("COUNT(*) FILTER (WHERE ").append(TAB_PREDICATES.get(tabs[i])).append(") AS ")
+                    .append(tabs[i].name().toLowerCase());
+        }
+        sql.append(' ').append(FROM).append(filterSql(filter, params));
+        return jdbc.queryForObject(sql.toString(), params, (rs, n) -> {
+            Map<InboxTab, Long> counts = new EnumMap<>(InboxTab.class);
+            for (InboxTab tab : tabs) {
+                counts.put(tab, rs.getLong(tab.name().toLowerCase()));
+            }
+            return counts;
+        });
+    }
+
+    @Override
+    public Optional<ConversationResponse> findById(UUID companyId, UUID conversationId, LocalDateTime now) {
+        MapSqlParameterSource params = params(companyId, null, now).addValue("id", conversationId);
+        // Sem o filtro de ignorados: o detalhe de uma conversa aberta continua acessível.
+        String sql = SELECT + """
+                FROM omnichannel_conversations c
+                JOIN omnichannel_channels ch ON ch.id = c.channel_id
+                LEFT JOIN contacts ct ON ct.id = c.contact_id AND ct.deleted_at IS NULL
+                LEFT JOIN users u ON u.id = c.assignee_id
+                WHERE c.company_id = :companyId AND c.id = :id
+                """;
+        return jdbc.query(sql, params, MAPPER).stream().findFirst();
+    }
+
+    private static MapSqlParameterSource params(UUID companyId, UUID userId, LocalDateTime now) {
+        return new MapSqlParameterSource()
+                .addValue("companyId", companyId)
+                .addValue("userId", userId)
+                .addValue("now", Timestamp.valueOf(now));
+    }
+
+    private static String filterSql(InboxFilter filter, MapSqlParameterSource params) {
+        StringBuilder sql = new StringBuilder();
+        if (filter.channelId() != null) {
+            sql.append(" AND c.channel_id = :channelId");
+            params.addValue("channelId", filter.channelId());
+        }
+        if (filter.channelType() != null) {
+            sql.append(" AND ch.type = :channelType");
+            params.addValue("channelType", filter.channelType().name());
+        }
+        String q = filter.q() == null ? "" : filter.q().trim();
+        if (!q.isEmpty()) {
+            String digits = q.replaceAll("\\D", "");
+            sql.append(" AND (CONCAT_WS(' ', ct.first_name, ct.last_name) ILIKE :qName");
+            params.addValue("qName", "%" + escapeLike(q) + "%");
+            if (!digits.isEmpty()) {
+                sql.append(" OR regexp_replace(c.external_phone, '\\D', '', 'g') LIKE :qDigits");
+                params.addValue("qDigits", "%" + digits + "%");
+            }
+            sql.append(')');
+        }
+        return sql.toString();
+    }
+
+    private static String escapeLike(String value) {
+        return value.replace("\\", "\\\\").replace("%", "\\%").replace("_", "\\_");
+    }
+
+    private static ConversationResponse map(ResultSet rs, int rowNum) throws SQLException {
+        return new ConversationResponse(
+                rs.getObject("id", UUID.class),
+                rs.getObject("channel_id", UUID.class),
+                rs.getObject("contact_id", UUID.class),
+                rs.getString("external_phone"),
+                ConversationStatus.valueOf(rs.getString("status")),
+                ConversationMode.valueOf(rs.getString("mode")),
+                toLocal(rs.getTimestamp("last_message_at")),
+                rs.getString("last_message"),
+                rs.getInt("unread_count"),
+                toLocal(rs.getTimestamp("created_at")),
+                rs.getString("contact_name"),
+                rs.getString("contact_avatar_url"),
+                rs.getString("channel_name"),
+                rs.getString("queue_name"),
+                rs.getObject("assignee_id", UUID.class),
+                rs.getString("assignee_name"),
+                toLocal(rs.getTimestamp("waiting_since")),
+                toLocal(rs.getTimestamp("first_response_at")),
+                toLocal(rs.getTimestamp("snoozed_until")),
+                rs.getBoolean("is_group"));
+    }
+
+    private static LocalDateTime toLocal(Timestamp ts) {
+        return ts == null ? null : ts.toLocalDateTime();
+    }
+}
