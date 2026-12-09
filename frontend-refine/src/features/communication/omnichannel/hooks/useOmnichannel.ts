@@ -1,3 +1,4 @@
+import { useEffect, useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { toast } from "sonner";
 import { useAuthorization } from "@/features/identity/auth/hooks/useAuthorization";
@@ -274,4 +275,16 @@ export function useRemoveIgnoredContact() {
       toast.error(error.message || "Erro ao remover contato");
     },
   });
+}
+
+// Relógio do Inbox ----------------------------------------------------------
+
+/** Hora atual que se atualiza sozinha (cronômetro de espera e horário relativo). */
+export function useNow(intervalMs = 30_000): Date {
+  const [now, setNow] = useState(() => new Date());
+  useEffect(() => {
+    const id = setInterval(() => setNow(new Date()), intervalMs);
+    return () => clearInterval(id);
+  }, [intervalMs]);
+  return now;
 }

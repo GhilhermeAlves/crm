@@ -46,6 +46,8 @@ export type Conversation = {
   lastMessage: string | null;
   unreadCount: number;
   createdAt: string;
+  /** Nome do contato vinculado. Ainda não vem da API (Fase 2); a UI cai no telefone. */
+  contactName?: string | null;
 };
 
 export type Message = {
@@ -87,6 +89,14 @@ export type ChannelRequest = {
   status?: ChannelStatus;
 };
 
+/** Abas do Inbox (layout ClickMassa). */
+export type ConversationQueueState = "MINE" | "PENDING" | "AI" | "SNOOZED" | "RESOLVED";
+
+/** Quem gerou a mensagem. Chega da API na Fase 2. */
+export type MessageOrigin = "CONTACT" | "AGENT" | "AI" | "FLOW" | "SYSTEM";
+
+export type InboxTabCounts = Record<ConversationQueueState, number>;
+
 // ---------------------------------------------------------------------------
 // Rótulos (UI em pt-BR)
 // ---------------------------------------------------------------------------
@@ -112,6 +122,22 @@ export const CONVERSATION_STATUS_LABELS: Record<ConversationStatus, string> = {
 export const CONVERSATION_MODE_LABELS: Record<ConversationMode, string> = {
   AUTOMATIC: "IA autônoma",
   HUMAN: "Atendimento humano",
+};
+
+export const INBOX_TAB_LABELS: Record<ConversationQueueState, string> = {
+  MINE: "Meus",
+  PENDING: "Pendentes",
+  AI: "Com a IA",
+  SNOOZED: "Adiadas",
+  RESOLVED: "Resolvidos",
+};
+
+export const MESSAGE_ORIGIN_LABELS: Record<MessageOrigin, string> = {
+  CONTACT: "Contato",
+  AGENT: "Atendente",
+  AI: "IA",
+  FLOW: "Fluxo",
+  SYSTEM: "Sistema",
 };
 
 export const MESSAGE_STATUS_LABELS: Record<MessageStatus, string> = {
