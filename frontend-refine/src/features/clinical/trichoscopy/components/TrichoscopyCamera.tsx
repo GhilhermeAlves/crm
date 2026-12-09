@@ -20,6 +20,7 @@ import { Label } from "@/components/ui/label";
 import type { ImageQuality } from "@/features/clinical/trichology/types/trichology.types";
 import { QUALITY_LABELS } from "@/features/clinical/trichology/types/trichology.types";
 import {
+  LIVE_HINTS,
   measureCanvas,
   type QualityReport,
 } from "@/features/clinical/trichology/utils/imageQuality";
@@ -34,6 +35,7 @@ import { Textarea } from "@/components/ui/textarea";
 import { cn } from "@/lib/utils";
 import { useCaptureTrichoscopy } from "../hooks/useTrichoscopy";
 import { LiveViewPanel } from "./LiveViewPanel";
+import { useLiveQuality } from "../hooks/useLiveQuality";
 
 /**
  * Modo exame tricológico (doc v1.2, seção 3.1): a região vem do protocolo, a
@@ -193,6 +195,7 @@ export function TrichoscopyCamera({ companyId, contactId, onSaved, exam }: Props
   const [elapsed, setElapsed] = useState(0);
   const [saveTarget, setSaveTarget] = useState<SaveTarget>("system");
   const [captureKey, setCaptureKey] = useState<string | null>(null);
+  const liveQuality = useLiveQuality(videoRef, streaming && !preview && !recording, zoom);
 
   useEffect(() => {
     setMirror(readMirror());
@@ -614,6 +617,18 @@ export function TrichoscopyCamera({ companyId, contactId, onSaved, exam }: Props
         {recording && (
           <div className="absolute left-3 top-3 flex items-center gap-1.5 rounded bg-black/60 px-2 py-1 text-xs font-medium text-white">
             <span className="h-2 w-2 animate-pulse rounded-full bg-red-500" /> REC {formatElapsed}
+          </div>
+        )}
+        {liveQuality && liveQuality !== "UNCHECKED" && !preview && !recording && (
+          <div
+            role="status"
+            aria-live="polite"
+            className={`absolute left-3 top-3 flex items-center gap-1.5 rounded px-2 py-1 text-xs font-medium text-white ${
+              liveQuality === "OK" ? "bg-emerald-600/85" : "bg-amber-600/90"
+            }`}
+          >
+            <span className="h-2 w-2 rounded-full bg-white" />
+            {LIVE_HINTS[liveQuality]}
           </div>
         )}
         {resolution && !preview && (
