@@ -68,6 +68,8 @@ export function ImageReviewDialog({
   const [measures, setMeasures] = useState<Record<string, string>>({});
   const [include, setInclude] = useState(true);
   const [manual, setManual] = useState("");
+  const [baseline, setBaseline] = useState("");
+  const [confirmClose, setConfirmClose] = useState(false);
 
   useEffect(() => {
     if (!image) return;
@@ -92,6 +94,8 @@ export function ImageReviewDialog({
     setMeasures(m);
     setInclude(image.includeInReport);
     setManual("");
+    setBaseline(snapshot(rows, m, image.includeInReport));
+    setConfirmClose(false);
   }, [image]);
 
   if (!image) return null;
@@ -127,11 +131,18 @@ export function ImageReviewDialog({
     });
   };
 
+  const dirty = editable && baseline !== snapshot(accepted, measures, include);
+  // Fechar sem salvar descartaria os achados aceitos: pergunta antes.
+  const requestClose = () => {
+    if (dirty && !saving) setConfirmClose(true);
+    else onClose();
+  };
+
   const proposals = image.aiFindings.filter((f) => !accepted[f.code]);
   const sorted = [...proposals].sort((a, b) => Number(a.possible) - Number(b.possible));
 
   return (
-    <Dialog open onOpenChange={(open) => !open && onClose()}>
+    <Dialog open onOpenChange={(open) => !open && requestClose()}>
       <DialogContent className="max-h-[94dvh] overflow-y-auto sm:max-w-5xl">
         <DialogHeader>
           <DialogTitle>
@@ -142,6 +153,22 @@ export function ImageReviewDialog({
             Sugestões da IA aparecem como propostas. Só o que você aceitar entra no relatório.
           </DialogDescription>
         </DialogHeader>
+        {confirmClose && (
+          <div
+            role="alert"
+            className="flex flex-wrap items-center gap-2 rounded-md border border-amber-300 bg-amber-50 p-3 text-sm text-amber-900 dark:border-amber-700 dark:bg-amber-950 dark:text-amber-200"
+          >
+            <span className="mr-auto">
+              Há alterações não salvas nesta foto (achados ou medidas).
+            </span>
+            <Button type="button" size="sm" variant="ghost" onClick={onClose}>
+              Descartar
+            </Button>
+            <Button type="button" size="sm" onClick={save} disabled={saving}>
+              Salvar revisão
+            </Button>
+          </div>
+        )}
 
         <div className="grid gap-4 md:grid-cols-[minmax(0,1fr)_minmax(0,1fr)]">
           <div className="space-y-2">
@@ -356,7 +383,7 @@ export function ImageReviewDialog({
         </div>
 
         <DialogFooter>
-          <Button type="button" variant="outline" onClick={onClose}>
+          <Button type="button" variant="outline" onClick={requestClose}>
             Fechar
           </Button>
           {editable && (
@@ -368,4 +395,15 @@ export function ImageReviewDialog({
       </DialogContent>
     </Dialog>
   );
+}
+
+/** Estado comparável da revisão, para saber se há algo não salvo. */
+function snapshot(rows: Record<string, Row>, measures: Record<string, string>, include: boolean) {
+  const findings = Object.values(rows)
+    .map((r) => `${r.code}:${r.severity ?? ""}`)
+    .sort();
+  const m = Object.keys(measures)
+    .sort()
+    .map((k) => `${k}=${measures[k]}`);
+  return JSON.stringify({ findings, m, include });
 }

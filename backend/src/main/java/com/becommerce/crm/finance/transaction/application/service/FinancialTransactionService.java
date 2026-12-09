@@ -191,7 +191,7 @@ public class FinancialTransactionService {
         try {
             TenantContext.setCompanyId(companyId);
             FinancialTransaction transaction = requireOwned(companyId, transactionId);
-            transaction.pay(request.paidAt());
+            transaction.pay(request.paidAt(), request.paymentMethod());
             FinancialTransaction saved = repository.save(transaction);
             note(companyId, saved, "Pagamento registrado", actor);
             auditor.record(companyId, AuditAction.UPDATE, AuditModule.FINANCE, ENTITY, saved.getId().toString(),

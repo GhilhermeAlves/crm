@@ -12,6 +12,7 @@ import type {
   ListTransactionsFilters,
   OverviewResponse,
   PageResponse,
+  PaymentMethod,
   ReportGranularity,
   RevenueDistributionResponse,
   SummaryResponse,
@@ -77,10 +78,11 @@ export const FinanceService = {
     companyId: string,
     id: string,
     paidAt: string,
+    paymentMethod?: PaymentMethod,
   ): Promise<FinancialTransaction> {
     const response = await api.post<FinancialTransaction>(
       `${base(companyId)}/transactions/${id}/pay`,
-      { paidAt },
+      { paidAt, paymentMethod },
     );
     return response.data;
   },

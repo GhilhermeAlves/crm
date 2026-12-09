@@ -118,6 +118,9 @@ public class ContactJpaEntity {
     @Column(name = "deleted_at")
     private LocalDateTime deletedAt;
 
+    @Column(name = "photo_storage_id")
+    private UUID photoStorageId;
+
     public UUID getId() { return id; }
     public void setId(UUID id) { this.id = id; }
     public UUID getCompanyId() { return companyId; }
@@ -182,6 +185,8 @@ public class ContactJpaEntity {
     public void setCreatedAt(LocalDateTime createdAt) { this.createdAt = createdAt; }
     public LocalDateTime getUpdatedAt() { return updatedAt; }
     public void setUpdatedAt(LocalDateTime updatedAt) { this.updatedAt = updatedAt; }
+    public UUID getPhotoStorageId() { return photoStorageId; }
+    public void setPhotoStorageId(UUID photoStorageId) { this.photoStorageId = photoStorageId; }
     public LocalDateTime getDeletedAt() { return deletedAt; }
     public void setDeletedAt(LocalDateTime deletedAt) { this.deletedAt = deletedAt; }
     public boolean isPatient() { return patient; }

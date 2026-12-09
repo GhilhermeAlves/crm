@@ -6,6 +6,7 @@ import type {
   CreateFinancialTransactionRequest,
   FinancialTransaction,
   ListTransactionsFilters,
+  PaymentMethod,
   ReportGranularity,
   TransactionFilters,
   UpdateFinancialTransactionRequest,
@@ -167,8 +168,15 @@ export function useUpdateTransaction(companyId: string | null) {
 export function usePayTransaction(companyId: string | null) {
   const invalidate = useInvalidateFinance(companyId);
   return useMutation({
-    mutationFn: ({ id, paidAt }: { id: string; paidAt: string }) =>
-      FinanceService.payTransaction(companyId as string, id, paidAt),
+    mutationFn: ({
+      id,
+      paidAt,
+      paymentMethod,
+    }: {
+      id: string;
+      paidAt: string;
+      paymentMethod?: PaymentMethod;
+    }) => FinanceService.payTransaction(companyId as string, id, paidAt, paymentMethod),
     onSuccess: () => invalidate(),
     onError: (error: Error) => toast.error(error.message || "Erro ao registrar pagamento"),
   });

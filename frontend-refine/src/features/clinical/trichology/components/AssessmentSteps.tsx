@@ -566,8 +566,16 @@ export function LabsStep({
                   )}
                   {readByAi(code) &&
                     (Number(values[code]) === readByAi(code)?.value ? (
-                      <span className="block text-xs text-primary">
-                        lido pela IA — confira
+                      <span
+                        className={
+                          (readByAi(code)?.confidence ?? 0) < 0.8
+                            ? "block text-xs font-medium text-amber-700 dark:text-amber-400"
+                            : "block text-xs text-primary"
+                        }
+                      >
+                        {(readByAi(code)?.confidence ?? 0) < 0.8
+                          ? "leitura incerta — confira no documento"
+                          : "lido pela IA — confira"}
                         {readByAi(code)?.confidence != null
                           ? ` (${Math.round((readByAi(code)?.confidence ?? 0) * 100)}%)`
                           : ""}

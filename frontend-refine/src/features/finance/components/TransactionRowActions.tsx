@@ -35,7 +35,11 @@ import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover
 import { usePermission } from "@/features/identity/auth/hooks/useAuthorization";
 
 import { useCancelTransaction, useDeleteTransaction, usePayTransaction } from "../hooks/useFinance";
-import type { FinancialTransaction } from "../types/finance.types";
+import {
+  PAYMENT_METHOD_LABELS,
+  type FinancialTransaction,
+  type PaymentMethod,
+} from "../types/finance.types";
 
 type TransactionRowActionsProps = {
   companyId: string | null;
@@ -128,6 +132,10 @@ export function TransactionActionDialogs({
   onDone,
 }: TransactionActionDialogsProps) {
   const [paidAt, setPaidAt] = useState(() => format(new Date(), "yyyy-MM-dd"));
+  // Lançado sozinho com "Outro" (ex.: consulta): pede a forma real na baixa.
+  const initialMethod = (): PaymentMethod | "" =>
+    transaction.paymentMethod === "OTHER" ? "" : transaction.paymentMethod;
+  const [method, setMethod] = useState<PaymentMethod | "">(initialMethod);
   const payTransaction = usePayTransaction(companyId);
   const cancelTransaction = useCancelTransaction(companyId);
   const deleteTransaction = useDeleteTransaction(companyId);
@@ -140,7 +148,11 @@ export function TransactionActionDialogs({
   };
 
   useEffect(() => {
-    if (payOpen) setPaidAt(format(new Date(), "yyyy-MM-dd"));
+    if (payOpen) {
+      setPaidAt(format(new Date(), "yyyy-MM-dd"));
+      setMethod(initialMethod());
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [payOpen]);
 
   return (
@@ -172,6 +184,24 @@ export function TransactionActionDialogs({
                 />
               </PopoverContent>
             </Popover>
+            <label htmlFor="pay-method" className="block pt-2 text-sm font-medium">
+              Forma de pagamento
+            </label>
+            <select
+              id="pay-method"
+              value={method}
+              onChange={(e) => setMethod(e.target.value as PaymentMethod | "")}
+              className="h-9 w-full rounded-md border border-input bg-background px-3 text-sm"
+            >
+              <option value="" disabled>
+                Selecione…
+              </option>
+              {(Object.keys(PAYMENT_METHOD_LABELS) as PaymentMethod[]).map((m) => (
+                <option key={m} value={m}>
+                  {PAYMENT_METHOD_LABELS[m]}
+                </option>
+              ))}
+            </select>
           </div>
           <DialogFooter>
             <Button type="button" variant="outline" onClick={() => onActionChange(null)}>
@@ -179,10 +209,10 @@ export function TransactionActionDialogs({
             </Button>
             <Button
               type="button"
-              disabled={payTransaction.isPending}
+              disabled={payTransaction.isPending || !method}
               onClick={() =>
                 payTransaction.mutate(
-                  { id: transaction.id, paidAt },
+                  { id: transaction.id, paidAt, paymentMethod: method || undefined },
                   {
                     onSuccess: () => {
                       toast.success("Lançamento salvo");
