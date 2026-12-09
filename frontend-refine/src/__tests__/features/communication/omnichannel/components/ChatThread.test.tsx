@@ -193,6 +193,88 @@ describe("ChatThread (Sprint 3 - Human Takeover / Sprint 4 - Follow-ups)", () =>
   });
 });
 
+describe("ChatThread (layout ClickMassa - cabeçalho)", () => {
+  beforeEach(() => {
+    canTakeoverMock.mockReturnValue(true);
+    canFollowUpReadMock.mockReturnValue(true);
+    canFollowUpManageMock.mockReturnValue(true);
+    followUpsDataMock.mockReturnValue(undefined);
+  });
+
+  it("mostra iniciais, telefone, canal e o modo Com a IA", () => {
+    render(
+      <ChatThread
+        detail={detail("AUTOMATIC")}
+        isLoading={false}
+        canSend={true}
+        onSend={vi.fn()}
+        sending={false}
+        channelName="suporte"
+      />,
+    );
+
+    expect(screen.getByText("+5511999998888")).toBeTruthy();
+    expect(screen.getByText("suporte · Contato vinculado")).toBeTruthy();
+    expect(screen.getByText("Com a IA")).toBeTruthy();
+    expect(screen.getByText("88")).toBeTruthy();
+  });
+
+  it("usa o nome do contato no título e o telefone embaixo", () => {
+    render(
+      <ChatThread
+        detail={{ ...detail("HUMAN"), contactName: "Maria Souza" }}
+        isLoading={false}
+        canSend={true}
+        onSend={vi.fn()}
+        sending={false}
+        channelName="suporte"
+      />,
+    );
+
+    expect(screen.getByText("Maria Souza")).toBeTruthy();
+    expect(screen.getByText("MS")).toBeTruthy();
+    expect(screen.getByText("suporte · +5511999998888 · Contato vinculado")).toBeTruthy();
+  });
+
+  it("volta para a lista pelo botão do celular", () => {
+    const onBack = vi.fn();
+    render(
+      <ChatThread
+        detail={detail("AUTOMATIC")}
+        isLoading={false}
+        canSend={true}
+        onSend={vi.fn()}
+        sending={false}
+        onBack={onBack}
+      />,
+    );
+
+    fireEvent.click(screen.getByRole("button", { name: "Voltar para a lista" }));
+    expect(onBack).toHaveBeenCalled();
+  });
+
+  it("mantém a sugestão de resposta com IA no campo", () => {
+    suggestMutateMock.mockImplementation((_id, opts) =>
+      opts.onSuccess({ suggestion: "Atendemos das 8h às 18h." }),
+    );
+    canSuggestMock.mockReturnValue(true);
+    render(
+      <ChatThread
+        detail={detail("HUMAN")}
+        isLoading={false}
+        canSend={true}
+        onSend={vi.fn()}
+        sending={false}
+      />,
+    );
+
+    fireEvent.click(screen.getByRole("button", { name: "Sugerir resposta com IA" }));
+    expect((screen.getByPlaceholderText("Digite sua mensagem…") as HTMLInputElement).value).toBe(
+      "Atendemos das 8h às 18h.",
+    );
+  });
+});
+
 describe("ChatThread (Sprint 4 - Follow-ups)", () => {
   beforeEach(() => {
     canFollowUpReadMock.mockReset();

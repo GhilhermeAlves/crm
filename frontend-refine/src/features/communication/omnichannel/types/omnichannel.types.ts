@@ -75,6 +75,8 @@ export type ConversationDetail = {
   lastMessageAt: string | null;
   unreadCount: number;
   messages: Page<Message>;
+  /** Nome do contato vinculado (Fase 2). */
+  contactName?: string | null;
 };
 
 export type Page<T> = PageResponse<T>;

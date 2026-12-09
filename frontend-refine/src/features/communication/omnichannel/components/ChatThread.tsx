@@ -1,7 +1,7 @@
 "use client";
 
 import { Fragment, useEffect, useRef, useState, type FormEvent } from "react";
-import { Bot, CalendarClock, Loader2, Send, Sparkles, UserCheck, UserX } from "lucide-react";
+import { CalendarClock, Loader2, Send, Sparkles } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -18,12 +18,13 @@ import {
   useCancelFollowUp,
 } from "../hooks/useOmnichannel";
 import {
-  CONVERSATION_MODE_LABELS,
   FOLLOW_UP_STATUS_LABELS,
   MESSAGE_STATUS_LABELS,
   type ConversationDetail,
 } from "../types/omnichannel.types";
 import { FollowUpDialog } from "./FollowUpDialog";
+import { ThreadHeader } from "./thread/ThreadHeader";
+import { conversationTitle } from "../utils/inbox";
 import { formatDaySeparator, formatMessageTime, messageDayKey } from "../utils/messageDates";
 
 function formatFollowUpDate(value: string): string {
@@ -44,9 +45,22 @@ type Props = {
   sending: boolean;
   /** Sem ele, a opção de ignorar não aparece (usuário sem permissão). */
   onIgnore?: () => void;
+  /** Nome do canal mostrado no cabeçalho. */
+  channelName?: string | null;
+  /** No celular, volta para a lista. */
+  onBack?: () => void;
 };
 
-export function ChatThread({ detail, isLoading, canSend, onSend, sending, onIgnore }: Props) {
+export function ChatThread({
+  detail,
+  isLoading,
+  canSend,
+  onSend,
+  sending,
+  onIgnore,
+  channelName,
+  onBack,
+}: Props) {
   const [body, setBody] = useState("");
   const [followUpDialogOpen, setFollowUpDialogOpen] = useState(false);
   const bottomRef = useRef<HTMLDivElement>(null);
@@ -98,52 +112,22 @@ export function ChatThread({ detail, isLoading, canSend, onSend, sending, onIgno
 
   return (
     <div className="flex h-full flex-col">
-      <div className="flex items-center justify-between gap-2 border-b px-4 py-3">
-        <div>
-          <p className="font-semibold">{detail.externalPhone}</p>
-          <div className="flex items-center gap-2">
-            <p className="text-xs text-muted-foreground">
-              {detail.contactId ? "Contato vinculado" : "Contato não vinculado"}
-            </p>
-            {humanMode && <Badge variant="destructive">{CONVERSATION_MODE_LABELS.HUMAN}</Badge>}
-          </div>
-        </div>
-        <div className="flex items-center gap-2">
-          <Badge variant="secondary">
-            {detail.unreadCount > 0 ? `${detail.unreadCount} não lida(s)` : "Em dia"}
-          </Badge>
-          {canTakeover && (
-            <Button
-              type="button"
-              variant={humanMode ? "outline" : "default"}
-              size="sm"
-              disabled={handoffPending}
-              onClick={() => {
-                if (humanMode) {
-                  release.mutate(detail.id);
-                } else {
-                  takeover.mutate(detail.id);
-                }
-              }}
-            >
-              {handoffPending ? (
-                <Loader2 className="h-4 w-4 animate-spin" />
-              ) : humanMode ? (
-                <Bot className="h-4 w-4" />
-              ) : (
-                <UserCheck className="h-4 w-4" />
-              )}
-              {humanMode ? "Retomar IA" : "Assumir manualmente"}
-            </Button>
-          )}
-          {onIgnore && (
-            <Button type="button" variant="outline" size="sm" onClick={onIgnore}>
-              <UserX className="h-4 w-4" />
-              Ignorar contato
-            </Button>
-          )}
-        </div>
-      </div>
+      <ThreadHeader
+        title={conversationTitle(detail)}
+        phone={detail.externalPhone}
+        channelName={channelName}
+        contactLinked={!!detail.contactId}
+        mode={detail.mode}
+        unreadCount={detail.unreadCount}
+        modePending={handoffPending}
+        onToggleMode={
+          canTakeover
+            ? () => (humanMode ? release.mutate(detail.id) : takeover.mutate(detail.id))
+            : undefined
+        }
+        onIgnore={onIgnore}
+        onBack={onBack}
+      />
 
       {showFollowUps && (
         <div className="flex flex-wrap items-center justify-between gap-2 border-b px-4 py-2">
