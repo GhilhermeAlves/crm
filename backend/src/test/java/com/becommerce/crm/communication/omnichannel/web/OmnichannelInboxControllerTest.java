@@ -124,7 +124,7 @@ class OmnichannelInboxControllerTest {
                 .thenReturn(new ConversationDetailResponse(convId, UUID.randomUUID(), UUID.randomUUID(),
                         "+5511999998888", ConversationStatus.OPEN, ConversationMode.AUTOMATIC,
                         LocalDateTime.now(), 1, PageResponse.of(List.of(), 0, 20, 0), null, null, "suporte",
-                        null, null, null, null, null, null, false));
+                        null, null, null, null, null, null, false, LocalDateTime.now()));
 
         mockMvc.perform(get("/api/v1/omnichannel/inbox/" + convId))
                 .andExpect(status().isOk())
