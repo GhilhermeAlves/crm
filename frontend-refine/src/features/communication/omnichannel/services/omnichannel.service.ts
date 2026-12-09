@@ -5,6 +5,8 @@ import type {
   ChannelRequest,
   Conversation,
   ConversationDetail,
+  InboxFilter,
+  InboxListResponse,
   FollowUp,
   FollowUpRequest,
   IgnoredContact,
@@ -44,11 +46,19 @@ export const OmnichannelService = {
   },
 
   // Inbox
-  async listConversations(page = 0, pageSize = 20): Promise<Page<Conversation>> {
-    const response = await api.get<Page<Conversation>>(`${BASE}/inbox`, {
-      params: { page, pageSize },
-    });
-    return normalizePage(response.data);
+  async listConversations(
+    filter: InboxFilter = {},
+    page = 0,
+    pageSize = 50,
+  ): Promise<InboxListResponse> {
+    const params: Record<string, string | number> = { page, pageSize };
+    if (filter.tab) params.tab = filter.tab;
+    if (filter.q?.trim()) params.q = filter.q.trim();
+    if (filter.channelId) params.channelId = filter.channelId;
+    if (filter.channelType) params.channelType = filter.channelType;
+    if (filter.sort) params.sort = filter.sort;
+    const response = await api.get<InboxListResponse>(`${BASE}/inbox`, { params });
+    return response.data;
   },
 
   async getConversation(
@@ -78,6 +88,23 @@ export const OmnichannelService = {
   },
 
   /** Restabelece o atendimento automático (Sprint 3-B). */
+  async accept(conversationId: string): Promise<Conversation> {
+    const response = await api.post<Conversation>(`${BASE}/inbox/${conversationId}/accept`);
+    return response.data;
+  },
+
+  async resolve(conversationId: string): Promise<Conversation> {
+    const response = await api.post<Conversation>(`${BASE}/inbox/${conversationId}/resolve`);
+    return response.data;
+  },
+
+  async snooze(conversationId: string, until: string): Promise<Conversation> {
+    const response = await api.post<Conversation>(`${BASE}/inbox/${conversationId}/snooze`, {
+      until,
+    });
+    return response.data;
+  },
+
   async release(conversationId: string): Promise<Conversation> {
     const response = await api.post<Conversation>(`${BASE}/inbox/${conversationId}/release`);
     return response.data;

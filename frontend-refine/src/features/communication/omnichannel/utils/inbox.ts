@@ -1,9 +1,10 @@
-// Regras do Inbox no layout ClickMassa (Fase 1): abas, busca e tempos
-// derivados só dos campos que a API já devolve.
+// Apresentação do Inbox no layout ClickMassa. Abas, busca e ordenação são do
+// servidor; aqui ficam nomes, iniciais e tempos.
 import type {
   Conversation,
   ConversationQueueState,
   InboxTabCounts,
+  MessageOrigin,
 } from "../types/omnichannel.types";
 import { formatConversationTimestamp, parseServerDate } from "./messageDates";
 
@@ -18,34 +19,18 @@ export const INBOX_TABS: ConversationQueueState[] = [
 /** Até este tempo de espera o cronômetro fica verde; depois, laranja. */
 export const WAIT_WARNING_MINUTES = 5;
 
-/**
- * A conversa entra na aba? "Pendentes" é um recorte de "Meus" (humano com
- * mensagem não lida); "Adiadas" fica vazia até existir o adiamento (Fase 3).
- */
-export function isInTab(c: Conversation, tab: ConversationQueueState): boolean {
-  const open = c.status !== "CLOSED";
-  switch (tab) {
-    case "RESOLVED":
-      return !open;
-    case "AI":
-      return open && c.mode === "AUTOMATIC";
-    case "MINE":
-      return open && c.mode === "HUMAN";
-    case "PENDING":
-      return open && c.mode === "HUMAN" && c.unreadCount > 0;
-    case "SNOOZED":
-      return false;
-  }
-}
+/** Setor padrão quando a conversa não tem fila. */
+export const DEFAULT_QUEUE_NAME = "Geral";
 
-export function countByTab(conversations: Conversation[]): InboxTabCounts {
-  const counts: InboxTabCounts = { MINE: 0, PENDING: 0, AI: 0, SNOOZED: 0, RESOLVED: 0 };
-  for (const c of conversations) {
-    for (const tab of INBOX_TABS) {
-      if (isInTab(c, tab)) counts[tab] += 1;
-    }
-  }
-  return counts;
+/** Contagens completas (o servidor pode omitir abas zeradas). */
+export function normalizeCounts(counts?: Partial<InboxTabCounts>): InboxTabCounts {
+  return {
+    MINE: counts?.MINE ?? 0,
+    PENDING: counts?.PENDING ?? 0,
+    AI: counts?.AI ?? 0,
+    SNOOZED: counts?.SNOOZED ?? 0,
+    RESOLVED: counts?.RESOLVED ?? 0,
+  };
 }
 
 /** Nome do contato, quando existir; senão o telefone. */
@@ -54,27 +39,6 @@ export function conversationTitle(c: Pick<Conversation, "contactName" | "externa
 }
 
 const digitsOnly = (value: string) => value.replace(/\D/g, "");
-
-const normalize = (value: string) => value.normalize("NFD").replace(/[̀-ͯ]/g, "").toLowerCase();
-
-/** Busca local por telefone (só dígitos) ou nome (sem acento e caixa). */
-export function matchesSearch(c: Conversation, query: string): boolean {
-  const q = query.trim();
-  if (!q) return true;
-  const qDigits = digitsOnly(q);
-  if (qDigits && digitsOnly(c.externalPhone).includes(qDigits)) return true;
-  return !!c.contactName && normalize(c.contactName).includes(normalize(q));
-}
-
-export type InboxSort = "RECENT" | "OLDEST";
-
-export function sortConversations(conversations: Conversation[], sort: InboxSort): Conversation[] {
-  const time = (c: Conversation) =>
-    c.lastMessageAt ? parseServerDate(c.lastMessageAt).getTime() : 0;
-  return [...conversations].sort((a, b) =>
-    sort === "RECENT" ? time(b) - time(a) : time(a) - time(b),
-  );
-}
 
 /** Iniciais para o avatar: "Maria Souza" → "MS"; telefone → últimos 2 dígitos. */
 export function initials(name: string): string {
@@ -88,7 +52,7 @@ export function initials(name: string): string {
   return (first + last).toUpperCase();
 }
 
-/** Minutos inteiros desde a data (nunca negativo). */
+/** Minutos inteiros entre duas datas do servidor (ou até agora), nunca negativo. */
 export function minutesSince(value: string, now: Date = new Date()): number {
   return Math.max(0, Math.floor((now.getTime() - parseServerDate(value).getTime()) / 60_000));
 }
@@ -111,10 +75,21 @@ export function formatWait(minutes: number): string {
   return `${Math.floor(minutes / (24 * 60))}d`;
 }
 
-/**
- * Está esperando resposta? Na Fase 1 não há `waitingSince`: conta a partir da
- * última mensagem quando a conversa está aberta e tem mensagens não lidas.
- */
-export function isWaiting(c: Conversation): boolean {
-  return c.status !== "CLOSED" && c.unreadCount > 0 && !!c.lastMessageAt;
+/** Desde quando o contato espera resposta (só conversas abertas). */
+export function waitingSince(c: Pick<Conversation, "status" | "waitingSince">): string | null {
+  return c.status !== "CLOSED" ? c.waitingSince : null;
+}
+
+/** Minutos até a 1ª resposta da conversa; null se ainda não respondida. */
+export function firstResponseMinutes(
+  createdAt: string,
+  firstResponseAt: string | null,
+): number | null {
+  if (!firstResponseAt) return null;
+  return minutesSince(createdAt, parseServerDate(firstResponseAt));
+}
+
+/** Mensagens geradas automaticamente ganham etiqueta na bolha. */
+export function isAutomaticOrigin(origin: MessageOrigin | undefined): origin is "AI" | "FLOW" {
+  return origin === "AI" || origin === "FLOW";
 }

@@ -4,7 +4,7 @@ import { CheckCheck, Loader2 } from "lucide-react";
 import { ScrollArea } from "@/components/ui/scroll-area";
 import { EmptyState } from "@/components/common/EmptyState";
 import { useNow } from "../hooks/useOmnichannel";
-import type { Conversation } from "../types/omnichannel.types";
+import type { ChannelType, Conversation } from "../types/omnichannel.types";
 import { ConversationItem } from "./inbox/ConversationItem";
 
 type Props = {
@@ -17,6 +17,8 @@ type Props = {
   /** Texto do estado vazio (muda por aba e busca). */
   emptyTitle?: string;
   emptyDescription?: string;
+  /** Tipo do canal listado (ícone no rodapé do item). */
+  channelType?: ChannelType;
 };
 
 export function ConversationList({
@@ -27,6 +29,7 @@ export function ConversationList({
   onIgnore,
   emptyTitle = "Tudo limpo por aqui",
   emptyDescription = "Quando um cliente enviar mensagem, a conversa aparecerá aqui.",
+  channelType,
 }: Props) {
   const now = useNow();
 
@@ -57,6 +60,7 @@ export function ConversationList({
             conversation={c}
             active={activeId === c.id}
             now={now}
+            channelType={channelType}
             onSelect={onSelect}
             onIgnore={onIgnore}
           />

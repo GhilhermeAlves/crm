@@ -1,23 +1,40 @@
-import { UserX } from "lucide-react";
+import { Instagram, MessageCircle, Users, UserX } from "lucide-react";
 import { cn } from "@/lib/utils";
-import { Avatar, AvatarFallback } from "@/components/ui/avatar";
+import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
 import { Button } from "@/components/ui/button";
-import type { Conversation } from "../../types/omnichannel.types";
-import { conversationTitle, formatRelativeTime, initials, isWaiting } from "../../utils/inbox";
+import type { ChannelType, Conversation } from "../../types/omnichannel.types";
+import {
+  conversationTitle,
+  DEFAULT_QUEUE_NAME,
+  formatRelativeTime,
+  initials,
+  waitingSince,
+} from "../../utils/inbox";
 import { WaitTimer } from "./WaitTimer";
 
 type Props = {
   conversation: Conversation;
   active: boolean;
   now: Date;
+  /** Tipo do canal da conversa (ícone do rodapé). */
+  channelType?: ChannelType;
   onSelect: (conversation: Conversation) => void;
   /** Sem ele, a opção de ignorar não aparece (usuário sem permissão). */
   onIgnore?: (conversation: Conversation) => void;
 };
 
-export function ConversationItem({ conversation: c, active, now, onSelect, onIgnore }: Props) {
+export function ConversationItem({
+  conversation: c,
+  active,
+  now,
+  channelType,
+  onSelect,
+  onIgnore,
+}: Props) {
   const title = conversationTitle(c);
   const unread = c.unreadCount > 0;
+  const since = waitingSince(c);
+  const ChannelIcon = channelType === "INSTAGRAM" ? Instagram : MessageCircle;
   return (
     <div className="group relative">
       <button
@@ -30,8 +47,9 @@ export function ConversationItem({ conversation: c, active, now, onSelect, onIgn
         )}
       >
         <Avatar className="h-10 w-10 shrink-0">
+          {c.contactAvatarUrl && <AvatarImage src={c.contactAvatarUrl} alt="" />}
           <AvatarFallback className="bg-primary/10 text-sm font-semibold text-primary">
-            {initials(title)}
+            {c.isGroup ? <Users className="h-4 w-4" aria-label="Grupo" /> : initials(title)}
           </AvatarFallback>
         </Avatar>
         <div className="min-w-0 flex-1">
@@ -55,7 +73,7 @@ export function ConversationItem({ conversation: c, active, now, onSelect, onIgn
             <p className="min-w-0 flex-1 truncate text-sm text-muted-foreground">
               {c.lastMessage ?? "Sem mensagens"}
             </p>
-            {isWaiting(c) && c.lastMessageAt && <WaitTimer since={c.lastMessageAt} now={now} />}
+            {since && <WaitTimer since={since} now={now} />}
             {unread && (
               <span
                 className="shrink-0 rounded-full bg-primary px-1.5 py-0.5 text-[11px] font-semibold leading-none text-primary-foreground"
@@ -64,6 +82,12 @@ export function ConversationItem({ conversation: c, active, now, onSelect, onIgn
                 {c.unreadCount}
               </span>
             )}
+          </div>
+          <div className="mt-1 flex items-center gap-1 text-[11px] text-muted-foreground">
+            <ChannelIcon className="h-3 w-3 shrink-0" aria-hidden />
+            <span className="truncate">
+              {[c.channelName, c.queueName || DEFAULT_QUEUE_NAME].filter(Boolean).join(" · ")}
+            </span>
           </div>
         </div>
       </button>

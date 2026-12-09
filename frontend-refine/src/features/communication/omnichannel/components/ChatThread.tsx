@@ -16,6 +16,8 @@ import {
   useConversationFollowUps,
   useCreateFollowUp,
   useCancelFollowUp,
+  useAcceptConversation,
+  useResolveConversation,
 } from "../hooks/useOmnichannel";
 import {
   FOLLOW_UP_STATUS_LABELS,
@@ -24,7 +26,9 @@ import {
 } from "../types/omnichannel.types";
 import { FollowUpDialog } from "./FollowUpDialog";
 import { ThreadHeader } from "./thread/ThreadHeader";
-import { conversationTitle } from "../utils/inbox";
+import { AcceptBar } from "./thread/AcceptBar";
+import { OriginMarker, OriginTag } from "./thread/OriginMarker";
+import { conversationTitle, firstResponseMinutes, isAutomaticOrigin } from "../utils/inbox";
 import { formatDaySeparator, formatMessageTime, messageDayKey } from "../utils/messageDates";
 
 function formatFollowUpDate(value: string): string {
@@ -66,7 +70,10 @@ export function ChatThread({
   const bottomRef = useRef<HTMLDivElement>(null);
   const suggestReply = useSuggestReply();
   const { canSuggest } = useAiPermissions();
-  const { canTakeover, canFollowUpRead, canFollowUpManage } = useOmnichannelPermissions();
+  const { canTakeover, canUpdate, canFollowUpRead, canFollowUpManage } =
+    useOmnichannelPermissions();
+  const accept = useAcceptConversation();
+  const resolve = useResolveConversation();
   const takeover = useTakeoverConversation();
   const release = useReleaseConversation();
   const followUps = useConversationFollowUps(detail ? detail.id : null);
@@ -109,16 +116,27 @@ export function ChatThread({
   const handoffPending = takeover.isPending || release.isPending;
   const showFollowUps = canFollowUpRead || canFollowUpManage;
   const nextFollowUp = followUps.data?.content.find((f) => f.status === "PENDING");
+  const resolved = detail.status === "CLOSED";
+  // Sem dono, quem pode responder precisa aceitar antes (layout ClickMassa).
+  const awaitingAccept = !detail.assigneeId && (canSend || canTakeover);
 
   return (
     <div className="flex h-full flex-col">
       <ThreadHeader
         title={conversationTitle(detail)}
         phone={detail.externalPhone}
-        channelName={channelName}
+        avatarUrl={detail.contactAvatarUrl}
+        channelName={channelName ?? detail.channelName}
+        queueName={detail.queueName}
         contactLinked={!!detail.contactId}
         mode={detail.mode}
         unreadCount={detail.unreadCount}
+        firstResponseMinutes={firstResponseMinutes(detail.createdAt, detail.firstResponseAt)}
+        showOwner
+        hasAssignee={!!detail.assigneeId}
+        assigneeName={detail.assigneeName}
+        onResolve={canUpdate && !resolved ? () => resolve.mutate(detail.id) : undefined}
+        resolvePending={resolve.isPending}
         modePending={handoffPending}
         onToggleMode={
           canTakeover
@@ -188,6 +206,9 @@ export function ChatThread({
             const outbound = m.direction === "OUTBOUND";
             const newDay =
               i === 0 || messageDayKey(all[i - 1].createdAt) !== messageDayKey(m.createdAt);
+            const automatic = isAutomaticOrigin(m.origin) ? m.origin : null;
+            // Marcador no início de cada bloco de mensagens automáticas da mesma origem.
+            const startsBlock = !!automatic && (newDay || all[i - 1]?.origin !== automatic);
             return (
               <Fragment key={m.id}>
                 {newDay && (
@@ -197,6 +218,7 @@ export function ChatThread({
                     </span>
                   </div>
                 )}
+                {automatic && startsBlock && <OriginMarker origin={automatic} at={m.createdAt} />}
                 <div className={cn("flex", outbound ? "justify-end" : "justify-start")}>
                   <div
                     className={cn(
@@ -204,6 +226,21 @@ export function ChatThread({
                       outbound ? "bg-primary text-primary-foreground" : "bg-muted",
                     )}
                   >
+                    {(automatic || (m.origin === "AGENT" && m.senderName)) && (
+                      <div className="mb-1 flex items-center gap-1.5">
+                        {automatic && <OriginTag origin={automatic} />}
+                        {m.senderName && (
+                          <span
+                            className={cn(
+                              "text-[11px] font-medium",
+                              outbound ? "text-primary-foreground/80" : "text-muted-foreground",
+                            )}
+                          >
+                            {m.senderName}
+                          </span>
+                        )}
+                      </div>
+                    )}
                     <p className="whitespace-pre-wrap break-words">{m.body}</p>
                     <div
                       className={cn(
@@ -224,39 +261,43 @@ export function ChatThread({
         </div>
       </ScrollArea>
 
-      <form onSubmit={handleSubmit} className="flex items-center gap-2 border-t p-3">
-        {canSuggest && (
-          <Button
-            type="button"
-            variant="outline"
-            size="icon"
-            className="shrink-0"
-            aria-label="Sugerir resposta com IA"
-            title="Sugerir resposta com IA"
-            disabled={suggestReply.isPending || !detail}
-            onClick={() => {
-              suggestReply.mutate(detail.id, {
-                onSuccess: (res) => setBody(res.suggestion),
-              });
-            }}
-          >
-            {suggestReply.isPending ? (
-              <Loader2 className="h-4 w-4 animate-spin" />
-            ) : (
-              <Sparkles className="h-4 w-4" />
-            )}
+      {awaitingAccept ? (
+        <AcceptBar onAccept={() => accept.mutate(detail.id)} pending={accept.isPending} />
+      ) : (
+        <form onSubmit={handleSubmit} className="flex items-center gap-2 border-t p-3">
+          {canSuggest && (
+            <Button
+              type="button"
+              variant="outline"
+              size="icon"
+              className="shrink-0"
+              aria-label="Sugerir resposta com IA"
+              title="Sugerir resposta com IA"
+              disabled={suggestReply.isPending || !detail}
+              onClick={() => {
+                suggestReply.mutate(detail.id, {
+                  onSuccess: (res) => setBody(res.suggestion),
+                });
+              }}
+            >
+              {suggestReply.isPending ? (
+                <Loader2 className="h-4 w-4 animate-spin" />
+              ) : (
+                <Sparkles className="h-4 w-4" />
+              )}
+            </Button>
+          )}
+          <Input
+            value={body}
+            onChange={(e) => setBody(e.target.value)}
+            placeholder="Digite sua mensagem…"
+            disabled={!canSend || sending}
+          />
+          <Button type="submit" size="icon" disabled={!canSend || sending || !body.trim()}>
+            <Send className="h-4 w-4" />
           </Button>
-        )}
-        <Input
-          value={body}
-          onChange={(e) => setBody(e.target.value)}
-          placeholder="Digite sua mensagem…"
-          disabled={!canSend || sending}
-        />
-        <Button type="submit" size="icon" disabled={!canSend || sending || !body.trim()}>
-          <Send className="h-4 w-4" />
-        </Button>
-      </form>
+        </form>
+      )}
 
       <FollowUpDialog
         open={followUpDialogOpen}

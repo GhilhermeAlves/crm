@@ -1,7 +1,7 @@
 import { ArrowDownWideNarrow, ArrowUpNarrowWide, Search, X } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
-import type { InboxSort } from "../../utils/inbox";
+import type { InboxSort } from "../../types/omnichannel.types";
 
 type Props = {
   query: string;

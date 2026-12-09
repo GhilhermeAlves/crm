@@ -1,21 +1,32 @@
-import { ArrowLeft, Bot, Loader2, UserCheck, UserX } from "lucide-react";
-import { Avatar, AvatarFallback } from "@/components/ui/avatar";
+import { ArrowLeft, Bot, CheckCircle2, Loader2, Timer, User, UserCheck, UserX } from "lucide-react";
+import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { CONVERSATION_MODE_LABELS, type ConversationMode } from "../../types/omnichannel.types";
-import { initials } from "../../utils/inbox";
+import { formatWait, initials } from "../../utils/inbox";
 
 type Props = {
   title: string;
   /** Telefone, mostrado embaixo quando o título é o nome. */
   phone: string;
+  avatarUrl?: string | null;
   channelName?: string | null;
+  queueName?: string | null;
   contactLinked: boolean;
   mode: ConversationMode;
   unreadCount: number;
+  /** Minutos até a 1ª resposta; null = ainda sem resposta; undefined = não mostra. */
+  firstResponseMinutes?: number | null;
+  /** Mostra o chip de dono ("Sem dono" ou o nome). */
+  showOwner?: boolean;
+  assigneeName?: string | null;
+  hasAssignee?: boolean;
   /** Sem ele, os botões de assumir/retomar não aparecem (sem permissão). */
   onToggleMode?: () => void;
   modePending?: boolean;
+  /** Sem ele, o botão Resolver não aparece (sem permissão ou já resolvida). */
+  onResolve?: () => void;
+  resolvePending?: boolean;
   onIgnore?: () => void;
   /** No celular, volta para a lista. */
   onBack?: () => void;
@@ -24,18 +35,27 @@ type Props = {
 export function ThreadHeader({
   title,
   phone,
+  avatarUrl,
   channelName,
+  queueName,
   contactLinked,
   mode,
   unreadCount,
+  firstResponseMinutes,
+  showOwner = false,
+  assigneeName,
+  hasAssignee = false,
   onToggleMode,
   modePending = false,
+  onResolve,
+  resolvePending = false,
   onIgnore,
   onBack,
 }: Props) {
   const humanMode = mode === "HUMAN";
   const details = [
     channelName,
+    queueName,
     title !== phone ? phone : null,
     contactLinked ? "Contato vinculado" : "Contato não vinculado",
   ].filter(Boolean);
@@ -56,6 +76,7 @@ export function ThreadHeader({
           </Button>
         )}
         <Avatar className="h-10 w-10 shrink-0">
+          {avatarUrl && <AvatarImage src={avatarUrl} alt="" />}
           <AvatarFallback className="bg-primary/10 text-sm font-semibold text-primary">
             {initials(title)}
           </AvatarFallback>
@@ -66,6 +87,23 @@ export function ThreadHeader({
         </div>
       </div>
       <div className="flex flex-wrap items-center gap-2">
+        {firstResponseMinutes !== undefined && (
+          <Badge variant="outline" className="gap-1 font-normal">
+            <Timer className="h-3 w-3" aria-hidden />
+            {firstResponseMinutes === null
+              ? "Sem resposta"
+              : `1ª resposta ${formatWait(firstResponseMinutes)}`}
+          </Badge>
+        )}
+        {showOwner && (
+          <Badge
+            variant={hasAssignee ? "secondary" : "outline"}
+            className={hasAssignee ? "gap-1" : "gap-1 border-orange-300 text-orange-700"}
+          >
+            <User className="h-3 w-3" aria-hidden />
+            {hasAssignee ? assigneeName || "Atendente" : "Sem dono"}
+          </Badge>
+        )}
         {humanMode ? (
           <Badge variant="destructive">{CONVERSATION_MODE_LABELS.HUMAN}</Badge>
         ) : (
@@ -93,6 +131,22 @@ export function ThreadHeader({
               <UserCheck className="h-4 w-4" />
             )}
             {humanMode ? "Retomar IA" : "Assumir manualmente"}
+          </Button>
+        )}
+        {onResolve && (
+          <Button
+            type="button"
+            variant="outline"
+            size="sm"
+            disabled={resolvePending}
+            onClick={onResolve}
+          >
+            {resolvePending ? (
+              <Loader2 className="h-4 w-4 animate-spin" />
+            ) : (
+              <CheckCircle2 className="h-4 w-4" />
+            )}
+            Resolver
           </Button>
         )}
         {onIgnore && (

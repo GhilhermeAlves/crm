@@ -1,6 +1,6 @@
 "use client";
 
-import { useMemo, useState } from "react";
+import { useEffect, useState } from "react";
 import { cn } from "@/lib/utils";
 import { Card } from "@/components/ui/card";
 import { ConfirmDialog } from "@/components/common/ConfirmDialog";
@@ -14,7 +14,6 @@ import {
   useChannels,
   useConversation,
   useConversations,
-  useIgnoredContacts,
   useMarkRead,
   useOmnichannelPermissions,
   useSendMessage,
@@ -24,66 +23,51 @@ import {
   type ChannelType,
   type Conversation,
   type ConversationQueueState,
-} from "@/features/communication/omnichannel/types/omnichannel.types";
-import {
-  countByTab,
-  isInTab,
-  matchesSearch,
-  sortConversations,
   type InboxSort,
-} from "@/features/communication/omnichannel/utils/inbox";
+} from "@/features/communication/omnichannel/types/omnichannel.types";
+import { normalizeCounts } from "@/features/communication/omnichannel/utils/inbox";
 
 const CHANNEL_LABEL: Record<ChannelType, string> = { WHATSAPP: "WhatsApp", INSTAGRAM: "Instagram" };
 const CHANNEL_TYPES: ChannelType[] = ["WHATSAPP", "INSTAGRAM"];
 
 const EMPTY_TEXT: Record<ConversationQueueState, string> = {
-  MINE: "Nenhuma conversa em atendimento humano.",
-  PENDING: "Nenhuma conversa aguardando resposta.",
+  MINE: "Nenhuma conversa com você. Aceite uma em Pendentes.",
+  PENDING: "Nenhuma conversa aguardando atendimento.",
   AI: "Nenhuma conversa sendo atendida pela IA.",
-  SNOOZED: "O adiamento de conversas chega em breve.",
+  SNOOZED: "Nenhuma conversa adiada.",
   RESOLVED: "Nenhuma conversa resolvida.",
 };
 
-const digits = (phone: string) => phone.replace(/\D/g, "");
+/** Espera o usuário parar de digitar antes de buscar no servidor. */
+function useDebounced<T>(value: T, delayMs = 300): T {
+  const [debounced, setDebounced] = useState(value);
+  useEffect(() => {
+    const id = setTimeout(() => setDebounced(value), delayMs);
+    return () => clearTimeout(id);
+  }, [value, delayMs]);
+  return debounced;
+}
 
 export default function InboxPage() {
-  const { data: page } = useConversations();
   const [selected, setSelected] = useState<Conversation | null>(null);
   const [toIgnore, setToIgnore] = useState<Conversation | null>(null);
   const [channelFilter, setChannelFilter] = useState<ChannelType>("WHATSAPP");
   const [tab, setTab] = useState<ConversationQueueState>("MINE");
   const [query, setQuery] = useState("");
   const [sort, setSort] = useState<InboxSort>("RECENT");
+  const q = useDebounced(query);
+  // Abas, busca, ordenação e contatos ignorados são aplicados no servidor.
+  const { data: page } = useConversations({ tab, q, channelType: channelFilter, sort });
   const { data: channels = [] } = useChannels();
 
   const conversation = useConversation(selected?.id ?? null);
   const sendMessage = useSendMessage();
   const markRead = useMarkRead();
   const { canSend, canUpdate } = useOmnichannelPermissions();
-  const { data: ignored = [] } = useIgnoredContacts();
   const addIgnored = useAddIgnoredContact();
 
-  // Contatos ignorados saem da lista; voltam ao remover em Canais → Contatos ignorados.
-  const conversations = useMemo(() => {
-    const ignoredPhones = new Set(ignored.map((c) => digits(c.phone)));
-    const typeByChannel = new Map(channels.map((ch) => [ch.id, ch.type]));
-    return (page?.content ?? []).filter(
-      (c) =>
-        !ignoredPhones.has(digits(c.externalPhone)) &&
-        typeByChannel.get(c.channelId) === channelFilter,
-    );
-  }, [page, ignored, channels, channelFilter]);
-
-  const counts = useMemo(() => countByTab(conversations), [conversations]);
-
-  const visible = useMemo(
-    () =>
-      sortConversations(
-        conversations.filter((c) => isInTab(c, tab) && matchesSearch(c, query)),
-        sort,
-      ),
-    [conversations, tab, query, sort],
-  );
+  const conversations = page?.content ?? [];
+  const counts = normalizeCounts(page?.counts);
 
   const channelName = selected
     ? (channels.find((ch) => ch.id === selected.channelId)?.name ?? null)
@@ -159,7 +143,8 @@ export default function InboxPage() {
             <InboxTabs value={tab} counts={counts} onChange={setTab} />
             <div className="min-h-0 flex-1">
               <ConversationList
-                conversations={visible}
+                conversations={conversations}
+                channelType={channelFilter}
                 isLoading={!page}
                 activeId={selected?.id ?? null}
                 onSelect={handleSelect}

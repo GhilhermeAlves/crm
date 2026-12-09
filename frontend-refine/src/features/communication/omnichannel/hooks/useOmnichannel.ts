@@ -1,11 +1,12 @@
 import { useEffect, useState } from "react";
-import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { keepPreviousData, useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { toast } from "sonner";
 import { useAuthorization } from "@/features/identity/auth/hooks/useAuthorization";
 import { OmnichannelService } from "../services/omnichannel.service";
 import type {
   ChannelRequest,
   FollowUpRequest,
+  InboxFilter,
   IgnoredContactRequest,
 } from "../types/omnichannel.types";
 
@@ -82,11 +83,12 @@ export function useDeleteChannel() {
 // re-busca periodicamente (só com a aba visível) para refletir a conversa.
 const INBOX_POLL_INTERVAL_MS = 5_000;
 
-export function useConversations() {
+export function useConversations(filter: InboxFilter = {}) {
   return useQuery({
-    queryKey: ["omnichannel", "conversations"],
-    queryFn: () => OmnichannelService.listConversations(0, 50),
+    queryKey: ["omnichannel", "conversations", filter],
+    queryFn: () => OmnichannelService.listConversations(filter, 0, 50),
     refetchInterval: INBOX_POLL_INTERVAL_MS,
+    placeholderData: keepPreviousData,
   });
 }
 
@@ -169,6 +171,49 @@ export function useReleaseConversation() {
   });
 }
 
+export function useAcceptConversation() {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: (conversationId: string) => OmnichannelService.accept(conversationId),
+    onSuccess: (_, conversationId) => {
+      invalidateConversationScope(queryClient, conversationId);
+      toast.success("Conversa aceita. Ela está em Meus.");
+    },
+    onError: (error: Error) => {
+      toast.error(error.message || "Erro ao aceitar a conversa");
+    },
+  });
+}
+
+export function useResolveConversation() {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: (conversationId: string) => OmnichannelService.resolve(conversationId),
+    onSuccess: (_, conversationId) => {
+      invalidateConversationScope(queryClient, conversationId);
+      toast.success("Conversa resolvida.");
+    },
+    onError: (error: Error) => {
+      toast.error(error.message || "Erro ao resolver a conversa");
+    },
+  });
+}
+
+export function useSnoozeConversation() {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: ({ conversationId, until }: { conversationId: string; until: string }) =>
+      OmnichannelService.snooze(conversationId, until),
+    onSuccess: (_, { conversationId }) => {
+      invalidateConversationScope(queryClient, conversationId);
+      toast.success("Conversa adiada.");
+    },
+    onError: (error: Error) => {
+      toast.error(error.message || "Erro ao adiar a conversa");
+    },
+  });
+}
+
 export function useOmnichannelPermissions() {
   const { can } = useAuthorization();
   return {
@@ -240,6 +285,8 @@ export function useAddIgnoredContact() {
     mutationFn: (data: IgnoredContactRequest) => OmnichannelService.addIgnoredContact(data),
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ["omnichannel", "ignored-contacts"] });
+      // O servidor tira os ignorados da lista e das contagens.
+      queryClient.invalidateQueries({ queryKey: ["omnichannel", "conversations"] });
       toast.success("Contato adicionado à lista de ignorados");
     },
     onError: (error: Error) => {
@@ -255,6 +302,8 @@ export function useUpdateIgnoredContact() {
       OmnichannelService.updateIgnoredContact(id, data),
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ["omnichannel", "ignored-contacts"] });
+      // O servidor tira os ignorados da lista e das contagens.
+      queryClient.invalidateQueries({ queryKey: ["omnichannel", "conversations"] });
       toast.success("Contato atualizado");
     },
     onError: (error: Error) => {
@@ -269,6 +318,8 @@ export function useRemoveIgnoredContact() {
     mutationFn: (id: string) => OmnichannelService.removeIgnoredContact(id),
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ["omnichannel", "ignored-contacts"] });
+      // O servidor tira os ignorados da lista e das contagens.
+      queryClient.invalidateQueries({ queryKey: ["omnichannel", "conversations"] });
       toast.success("Contato removido da lista");
     },
     onError: (error: Error) => {

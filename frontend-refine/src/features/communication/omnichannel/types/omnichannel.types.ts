@@ -46,8 +46,24 @@ export type Conversation = {
   lastMessage: string | null;
   unreadCount: number;
   createdAt: string;
-  /** Nome do contato vinculado. Ainda não vem da API (Fase 2); a UI cai no telefone. */
-  contactName?: string | null;
+} & ConversationInboxFields;
+
+/** Campos do Inbox (layout ClickMassa) comuns à lista e ao detalhe. */
+export type ConversationInboxFields = {
+  /** Nome do contato vinculado; sem ele a UI usa o telefone. */
+  contactName: string | null;
+  contactAvatarUrl: string | null;
+  channelName: string | null;
+  /** Setor/fila; sem ele a UI mostra "Geral". */
+  queueName: string | null;
+  /** Dono da conversa; null = "Sem dono". */
+  assigneeId: string | null;
+  assigneeName: string | null;
+  /** Desde quando o contato espera resposta; null = respondido. */
+  waitingSince: string | null;
+  firstResponseAt: string | null;
+  snoozedUntil: string | null;
+  isGroup: boolean;
 };
 
 export type Message = {
@@ -63,6 +79,9 @@ export type Message = {
   providerError: string | null;
   sentAt: string | null;
   createdAt: string;
+  origin: MessageOrigin;
+  /** Nome do atendente ou do fluxo que enviou. */
+  senderName: string | null;
 };
 
 export type ConversationDetail = {
@@ -75,9 +94,8 @@ export type ConversationDetail = {
   lastMessageAt: string | null;
   unreadCount: number;
   messages: Page<Message>;
-  /** Nome do contato vinculado (Fase 2). */
-  contactName?: string | null;
-};
+  createdAt: string;
+} & ConversationInboxFields;
 
 export type Page<T> = PageResponse<T>;
 
@@ -94,10 +112,26 @@ export type ChannelRequest = {
 /** Abas do Inbox (layout ClickMassa). */
 export type ConversationQueueState = "MINE" | "PENDING" | "AI" | "SNOOZED" | "RESOLVED";
 
-/** Quem gerou a mensagem. Chega da API na Fase 2. */
+/** Quem gerou a mensagem. */
 export type MessageOrigin = "CONTACT" | "AGENT" | "AI" | "FLOW" | "SYSTEM";
 
 export type InboxTabCounts = Record<ConversationQueueState, number>;
+
+export type InboxSort = "RECENT" | "OLDEST";
+
+/** Filtros da lista do Inbox (aplicados no servidor). */
+export type InboxFilter = {
+  tab?: ConversationQueueState;
+  q?: string;
+  channelId?: string;
+  channelType?: ChannelType;
+  sort?: InboxSort;
+};
+
+/** Página do Inbox com a contagem de cada aba (mesmos filtros, sem a aba). */
+export type InboxListResponse = Page<Conversation> & {
+  counts: Partial<InboxTabCounts>;
+};
 
 // ---------------------------------------------------------------------------
 // Rótulos (UI em pt-BR)
