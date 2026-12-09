@@ -5,6 +5,13 @@ import com.becommerce.crm.analytics.audit.application.service.TenantAuditRecorde
 import com.becommerce.crm.analytics.audit.domain.AuditAction;
 import com.becommerce.crm.analytics.audit.domain.AuditModule;
 import com.becommerce.crm.communication.omnichannel.application.dto.ConversationResponse;
+import com.becommerce.crm.communication.omnichannel.application.dto.InboxFilter;
+import com.becommerce.crm.communication.omnichannel.application.dto.InboxListResponse;
+import com.becommerce.crm.communication.omnichannel.application.dto.InboxTab;
+import com.becommerce.crm.communication.omnichannel.application.dto.MessageResponse;
+import com.becommerce.crm.communication.omnichannel.application.port.output.OmnichannelInboxQueryRepository;
+import com.becommerce.crm.communication.omnichannel.domain.ConversationStatus;
+import com.becommerce.crm.communication.omnichannel.domain.MessageOrigin;
 import com.becommerce.crm.communication.omnichannel.application.port.output.OmnichannelChannelRepository;
 import com.becommerce.crm.communication.omnichannel.application.port.output.OmnichannelConversationRepository;
 import com.becommerce.crm.communication.omnichannel.application.port.output.OmnichannelMessageRepository;
@@ -27,7 +34,10 @@ import org.mockito.InjectMocks;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 
+import java.time.LocalDateTime;
+import java.util.EnumMap;
 import java.util.List;
+import java.util.Map;
 import java.util.Optional;
 import java.util.UUID;
 
@@ -48,6 +58,8 @@ class OmnichannelInboxServiceTest {
     @Mock WhatsAppProvider whatsAppProvider;
     @Mock OmnichannelMessagePersister messagePersister;
     @Mock TenantAuditRecorder auditor;
+    @Mock OmnichannelInboxQueryRepository inboxQuery;
+    private final UUID userId = UUID.randomUUID();
 
     @InjectMocks OmnichannelInboxService service;
 
@@ -121,17 +133,130 @@ class OmnichannelInboxServiceTest {
     }
 
     @Test
-    void listConversations_shouldReturnPagedWithLastBodyAndUnread() {
-        Conversation c = conversation();
-        PageResponse<Conversation> page = PageResponse.of(List.of(c), 0, 20, 1);
-        when(conversationRepository.findByCompany(companyId, 0, 20)).thenReturn(page);
-        when(messageRepository.findLastBodyByConversation(c.getId())).thenReturn(Optional.of("Bom dia!"));
+    void listConversations_shouldReturnPageWithTabCounts() {
+        ConversationResponse row = response(UUID.randomUUID());
+        InboxFilter filter = new InboxFilter(InboxTab.MINE, "maria", null, ChannelType.WHATSAPP, false);
+        when(inboxQuery.search(eq(companyId), eq(userId), eq(filter), any(), eq(0), eq(20)))
+                .thenReturn(PageResponse.of(List.of(row), 0, 20, 1));
+        Map<InboxTab, Long> counts = new EnumMap<>(InboxTab.class);
+        counts.put(InboxTab.MINE, 1L);
+        counts.put(InboxTab.PENDING, 2L);
+        when(inboxQuery.countByTab(eq(companyId), eq(userId), eq(filter), any())).thenReturn(counts);
 
-        PageResponse<ConversationResponse> result = service.listConversations(companyId, 0, 20);
+        InboxListResponse result = service.listConversations(companyId, userId, filter, 0, 20);
 
         assertEquals(1, result.totalElements());
-        assertEquals("Bom dia!", result.content().get(0).lastMessage());
-        assertEquals(c.getExternalPhone(), result.content().get(0).externalPhone());
+        assertEquals("Maria Souza", result.content().get(0).contactName());
+        assertEquals(2L, result.counts().get(InboxTab.PENDING));
+    }
+
+    @Test
+    void listConversations_withoutFilter_shouldUseNone() {
+        when(inboxQuery.search(eq(companyId), eq(userId), eq(InboxFilter.none()), any(), eq(0), eq(20)))
+                .thenReturn(PageResponse.of(List.of(), 0, 20, 0));
+        when(inboxQuery.countByTab(eq(companyId), eq(userId), eq(InboxFilter.none()), any()))
+                .thenReturn(Map.of());
+
+        InboxListResponse result = service.listConversations(companyId, userId, null, 0, 20);
+
+        assertEquals(0, result.totalElements());
+    }
+
+    @Test
+    void send_shouldRecordAgentOriginAndName() {
+        Conversation c = conversation();
+        when(conversationRepository.findById(c.getId())).thenReturn(Optional.of(c));
+        when(channelRepository.findById(channelId)).thenReturn(Optional.of(channel()));
+        when(whatsAppProvider.send(any(WhatsAppProvider.SendRequest.class)))
+                .thenReturn(new WhatsAppProvider.SendResult("wamid-1"));
+        when(messagePersister.persistPending(any(Message.class))).thenAnswer(inv -> inv.getArgument(0));
+
+        MessageResponse response = service.send(companyId, c.getId(), "Bom dia!", "Ana Lima");
+
+        assertEquals(MessageOrigin.AGENT, response.origin());
+        assertEquals("Ana Lima", response.senderName());
+    }
+
+    @Test
+    void accept_shouldAssignCurrentUserAndSwitchToHuman() {
+        Conversation c = conversation();
+        when(conversationRepository.findById(c.getId())).thenReturn(Optional.of(c));
+        when(conversationRepository.save(any(Conversation.class))).thenAnswer(inv -> inv.getArgument(0));
+        ConversationResponse row = response(c.getId());
+        when(inboxQuery.findById(eq(companyId), eq(c.getId()), any())).thenReturn(Optional.of(row));
+
+        ConversationResponse response = service.accept(companyId, c.getId(), userId);
+
+        assertEquals(userId, c.getAssigneeId());
+        assertEquals(ConversationMode.HUMAN, response.mode());
+        assertEquals(userId, response.assigneeId());
+        assertEquals("Maria Souza", response.contactName());
+        verify(conversationRepository).save(c);
+    }
+
+    @Test
+    void takeover_shouldAlsoAssignCurrentUser() {
+        Conversation c = conversation();
+        when(conversationRepository.findById(c.getId())).thenReturn(Optional.of(c));
+        when(conversationRepository.save(any(Conversation.class))).thenAnswer(inv -> inv.getArgument(0));
+
+        ConversationResponse response = service.takeover(companyId, c.getId(), userId);
+
+        assertEquals(userId, response.assigneeId());
+    }
+
+    @Test
+    void release_shouldClearAssignee() {
+        Conversation c = conversation();
+        c.accept(userId);
+        when(conversationRepository.findById(c.getId())).thenReturn(Optional.of(c));
+        when(conversationRepository.save(any(Conversation.class))).thenAnswer(inv -> inv.getArgument(0));
+
+        ConversationResponse response = service.release(companyId, c.getId());
+
+        assertNull(response.assigneeId());
+    }
+
+    @Test
+    void resolve_shouldCloseConversation() {
+        Conversation c = conversation();
+        when(conversationRepository.findById(c.getId())).thenReturn(Optional.of(c));
+        when(conversationRepository.save(any(Conversation.class))).thenAnswer(inv -> inv.getArgument(0));
+
+        ConversationResponse response = service.resolve(companyId, c.getId());
+
+        assertEquals(ConversationStatus.CLOSED, response.status());
+        verify(auditor).record(eq(companyId), eq(AuditAction.UPDATE), eq(AuditModule.OMNICHANNEL),
+                eq("Conversation"), eq(c.getId().toString()), eq("Conversa resolvida"), isNull(), isNull());
+    }
+
+    @Test
+    void snooze_shouldStoreDeadline() {
+        Conversation c = conversation();
+        LocalDateTime until = LocalDateTime.now().plusHours(2);
+        when(conversationRepository.findById(c.getId())).thenReturn(Optional.of(c));
+        when(conversationRepository.save(any(Conversation.class))).thenAnswer(inv -> inv.getArgument(0));
+
+        ConversationResponse response = service.snooze(companyId, c.getId(), until);
+
+        assertEquals(until, response.snoozedUntil());
+        assertTrue(c.isSnoozed());
+    }
+
+    @Test
+    void resolve_whenConversationFromOtherCompany_shouldThrow() {
+        Conversation other = Conversation.reconstitute(UUID.randomUUID(), UUID.randomUUID(), channelId, null,
+                "+5511999998888", ConversationStatus.OPEN, null, 0, LocalDateTime.now(), LocalDateTime.now());
+        when(conversationRepository.findById(other.getId())).thenReturn(Optional.of(other));
+
+        assertThrows(OmnichannelNotFoundException.class, () -> service.resolve(companyId, other.getId()));
+        verify(conversationRepository, never()).save(any());
+    }
+
+    private ConversationResponse response(UUID id) {
+        return new ConversationResponse(id, channelId, contactId, "+5511999998888", ConversationStatus.OPEN,
+                ConversationMode.AUTOMATIC, null, "Oi", 0, LocalDateTime.now(), "Maria Souza", null, "suporte",
+                null, null, null, null, null, null, false);
     }
 
     @Test
@@ -150,7 +275,7 @@ class OmnichannelInboxServiceTest {
         when(conversationRepository.findById(c.getId())).thenReturn(Optional.of(c));
         when(conversationRepository.save(any(Conversation.class))).thenAnswer(inv -> inv.getArgument(0));
 
-        ConversationResponse response = service.takeover(companyId, c.getId());
+        ConversationResponse response = service.takeover(companyId, c.getId(), userId);
 
         assertEquals(ConversationMode.HUMAN, c.getMode());
         assertEquals(ConversationMode.HUMAN, response.mode());
@@ -167,7 +292,7 @@ class OmnichannelInboxServiceTest {
         when(conversationRepository.findById(other.getId())).thenReturn(Optional.of(other));
 
         assertThrows(OmnichannelNotFoundException.class,
-                () -> service.takeover(companyId, other.getId()));
+                () -> service.takeover(companyId, other.getId(), userId));
         verify(conversationRepository, never()).save(any());
         verify(auditor, never()).record(any(), any(), any(), any(), any(), any(), any(), any());
     }
@@ -195,7 +320,7 @@ class OmnichannelInboxServiceTest {
         when(conversationRepository.save(any(Conversation.class))).thenAnswer(inv -> inv.getArgument(0));
         doThrow(new RuntimeException("audit down")).when(auditor).record(any(), any(), any(), any(), any(), any(), any(), any());
 
-        ConversationResponse response = service.takeover(companyId, c.getId());
+        ConversationResponse response = service.takeover(companyId, c.getId(), userId);
 
         assertEquals(ConversationMode.HUMAN, response.mode());
         verify(conversationRepository).save(c);

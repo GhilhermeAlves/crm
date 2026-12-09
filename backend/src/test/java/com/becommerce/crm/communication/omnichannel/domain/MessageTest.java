@@ -72,4 +72,25 @@ class MessageTest {
         assertEquals(MessageStatus.FAILED, m.getStatus());
         assertEquals("131026: número inválido", m.getProviderError());
     }
+
+    @Test
+    void origin_derivaDaDirecaoEDaAutoria() {
+        Message inbound = Message.createInbound(UUID.randomUUID(), UUID.randomUUID(), UUID.randomUUID(),
+                "5511", "5522", "oi", "wamid-x");
+        assertEquals(MessageOrigin.CONTACT, inbound.getOrigin());
+
+        Message outbound = Message.createOutbound(UUID.randomUUID(), UUID.randomUUID(), UUID.randomUUID(),
+                "5522", "5511", "olá", UUID.randomUUID());
+        assertEquals(MessageOrigin.SYSTEM, outbound.getOrigin());
+
+        outbound.markSentBy(MessageAuthor.AI);
+        assertEquals(MessageOrigin.AI, outbound.getOrigin());
+
+        outbound.markSentBy(MessageAuthor.HUMAN);
+        assertEquals(MessageOrigin.AGENT, outbound.getOrigin());
+
+        outbound.markOrigin(MessageOrigin.FLOW, "Follow-up");
+        assertEquals(MessageOrigin.FLOW, outbound.getOrigin());
+        assertEquals("Follow-up", outbound.getSenderName());
+    }
 }

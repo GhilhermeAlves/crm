@@ -180,6 +180,8 @@ class FollowUpExecutionServiceTest {
         verify(messagePersister).persistPending(argThat(m -> {
             assertTrue(followUpId.equals(m.getClientMessageId()),
                     "clientMessageId deve ser ancorado no followUpId (idempotência de reexecução)");
+            assertTrue(m.getOrigin() == com.becommerce.crm.communication.omnichannel.domain.MessageOrigin.FLOW,
+                    "mensagem de follow-up deve ter origem FLOW");
             return true;
         }));
         verify(eventPublisher).publishSend(argThat(e ->
