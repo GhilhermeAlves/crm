@@ -38,6 +38,8 @@ public class LabDocumentService {
 
     private static final org.slf4j.Logger log = org.slf4j.LoggerFactory.getLogger(LabDocumentService.class);
 
+    private static final java.util.regex.Pattern NUMBER = java.util.regex.Pattern.compile("\\d+(?:[.,]\\d+)?");
+
     static final Set<String> ACCEPTED = Set.of("application/pdf", "image/jpeg", "image/png", "image/webp");
     static final long MAX_BYTES = 15L * 1024 * 1024;
 
@@ -177,6 +179,24 @@ public class LabDocumentService {
         } finally {
             TenantContext.clear();
         }
+        // PDF digital: o texto do próprio arquivo é a fonte; a IA só organiza e cada valor é conferido nele.
+        String pdfText = "application/pdf".equals(type) ? pdfText(data) : null;
+        if (pdfText != null) {
+            AiProvider chat = text.getIfAvailable();
+            if (chat != null) {
+                try {
+                    String fromText = chat.chatStructured(new ChatRequest(companyId, null, List.of(
+                            new ChatMessage("system", systemPrompt(markers)),
+                            new ChatMessage("user", userPrompt() + " Texto extraído do PDF:\n" + pdfText)))
+                            .withParams(new GenerationParams(access.textModel(), 0.0, 2500,
+                                    Duration.ofSeconds(access.timeoutSeconds()))));
+                    return verify(parse(documentId, fromText, markers, sex), pdfText);
+                } catch (RuntimeException e) {
+                    log.warn("Leitura do exame pelo texto do PDF falhou: {} {}", e.getClass().getSimpleName(),
+                            e.getMessage());
+                }
+            }
+        }
         String json;
         try {
             json = ai.analyzeImageJson(data, type, systemPrompt(markers), userPrompt(), access.visionModel(), 2500)
@@ -194,7 +214,115 @@ public class LabDocumentService {
                         "Não foi possível ler o documento. Lance os valores manualmente.");
             }
         }
-        return parse(documentId, json, markers, sex);
+        LabExtraction first = parse(documentId, json, markers, sex);
+        if (pdfText == null && !first.results().isEmpty()) {
+            // Foto ou PDF escaneado: segunda leitura independente para conferir os números.
+            try {
+                String again = ai.analyzeImageJson(data, type, systemPrompt(markers),
+                        userPrompt() + " Leia linha por linha, com atenção a cada dígito.", access.visionModel(), 2500)
+                        .json();
+                return verify(crossCheck(first, parse(documentId, again, markers, sex)), null);
+            } catch (RuntimeException e) {
+                log.warn("Segunda leitura do exame falhou: {} {}", e.getClass().getSimpleName(), e.getMessage());
+            }
+        }
+        return verify(first, pdfText);
+    }
+
+    /**
+     * Junta duas leituras: valor igual nas duas mantém a confiança; divergente fica com 0.4
+     * (a tela pede conferência); o que só uma leitura achou entra com 0.6.
+     */
+    static LabExtraction crossCheck(LabExtraction a, LabExtraction b) {
+        Map<String, ExtractedLab> other = new LinkedHashMap<>();
+        b.results().forEach(r -> other.putIfAbsent(r.markerCode(), r));
+        List<ExtractedLab> out = new ArrayList<>();
+        for (ExtractedLab r : a.results()) {
+            ExtractedLab o = other.remove(r.markerCode());
+            double conf = r.confidence() == null ? 0.5 : r.confidence();
+            if (o == null) {
+                conf = Math.min(conf, 0.6);
+            } else if (o.value() == null || r.value() == null || o.value().compareTo(r.value()) != 0) {
+                conf = 0.4;
+            }
+            out.add(withConfidence(r, conf));
+        }
+        other.values().forEach(o -> out.add(withConfidence(o, Math.min(o.confidence() == null ? 0.5 : o.confidence(), 0.6))));
+        return new LabExtraction(a.documentId(), a.collectedOn() != null ? a.collectedOn() : b.collectedOn(),
+                out, a.unmatched(), a.warning());
+    }
+
+    private static ExtractedLab withConfidence(ExtractedLab r, double conf) {
+        return new ExtractedLab(r.markerCode(), r.label(), r.value(), r.unit(), r.sourceLabel(), r.referenceText(),
+                conf);
+    }
+
+    /** Texto do PDF (camada de texto), ou {@code null} se for escaneado/ilegível. */
+    static String pdfText(byte[] data) {
+        try {
+            com.lowagie.text.pdf.PdfReader reader = new com.lowagie.text.pdf.PdfReader(data);
+            try {
+                com.lowagie.text.pdf.parser.PdfTextExtractor ex =
+                        new com.lowagie.text.pdf.parser.PdfTextExtractor(reader);
+                StringBuilder sb = new StringBuilder();
+                for (int i = 1; i <= Math.min(reader.getNumberOfPages(), 10); i++) {
+                    sb.append(ex.getTextFromPage(i)).append('\n');
+                }
+                String t = sb.toString().trim();
+                return t.replaceAll("[^0-9]", "").length() >= 3 && t.length() >= 40 ? t : null;
+            } finally {
+                reader.close();
+            }
+        } catch (Exception | LinkageError e) {
+            return null;
+        }
+    }
+
+    /**
+     * Confiança honesta: com texto do PDF, valor que não aparece na linha do exame cai para 0.5;
+     * sem texto (foto/escaneado) a leitura nunca passa de 0.9, para o "100%" não enganar.
+     */
+    static LabExtraction verify(LabExtraction e, String pdfText) {
+        if (e.results() == null || e.results().isEmpty()) {
+            return e;
+        }
+        List<ExtractedLab> out = new ArrayList<>();
+        for (ExtractedLab r : e.results()) {
+            double conf = r.confidence() == null ? 0.5 : r.confidence();
+            if (pdfText == null) {
+                conf = Math.min(conf, 0.9);
+            } else {
+                conf = foundInText(pdfText, r) ? Math.min(conf, 0.99) : Math.min(conf, 0.5);
+            }
+            out.add(new ExtractedLab(r.markerCode(), r.label(), r.value(), r.unit(), r.sourceLabel(),
+                    r.referenceText(), conf));
+        }
+        return new LabExtraction(e.documentId(), e.collectedOn(), out, e.unmatched(), e.warning());
+    }
+
+    /** O número lido está numa linha do texto que cita o exame (nome do laudo ou do catálogo)? */
+    static boolean foundInText(String pdfText, ExtractedLab r) {
+        String[] names = {norm(r.sourceLabel()), norm(r.label())};
+        for (String line : pdfText.split("\\R")) {
+            String n = norm(line);
+            for (String name : names) {
+                int at = name == null || name.length() < 2 ? -1 : n.indexOf(name);
+                if (at < 0) continue;
+                // Primeiro número depois do nome é o resultado (os seguintes são a referência).
+                java.util.regex.Matcher m = NUMBER.matcher(n.substring(at + name.length()));
+                if (m.find()) {
+                    BigDecimal v = number(m.group().replace(',', '.'));
+                    if (v != null && r.value() != null && v.compareTo(r.value()) == 0) return true;
+                }
+            }
+        }
+        return false;
+    }
+
+    private static String norm(String s) {
+        if (s == null) return null;
+        return java.text.Normalizer.normalize(s, java.text.Normalizer.Form.NFD)
+                .replaceAll("\\p{M}", "").toLowerCase(Locale.ROOT).trim();
     }
 
     /** Recorta o primeiro objeto JSON de uma resposta em texto (com ou sem bloco de código). */

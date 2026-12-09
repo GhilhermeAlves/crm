@@ -106,6 +106,7 @@ public class ContactRepositoryImpl implements ContactRepository {
         e.setCreatedAt(c.getCreatedAt());
         e.setUpdatedAt(c.getUpdatedAt());
         e.setDeletedAt(c.getDeletedAt());
+        e.setPhotoStorageId(c.getPhotoStorageId());
         e.setPatient(c.isPatient());
         e.setPatientSince(c.getPatientSince());
         return e;
@@ -121,7 +122,7 @@ public class ContactRepositoryImpl implements ContactRepository {
                 e.getNeighborhood(), e.getCity(), e.getState(), e.getHealthPlan(),
                 e.getHealthPlanNumber(), e.getRecordNumber(), e.getReferralSource(),
                 e.isHasGuardian(), e.getGuardianName(), e.getGuardianCpf(), e.getGuardianPhone(),
-                e.getCreatedAt(), e.getUpdatedAt(), e.getDeletedAt());
+                e.getCreatedAt(), e.getUpdatedAt(), e.getDeletedAt(), e.getPhotoStorageId());
         contact.restorePatient(e.isPatient(), e.getPatientSince());
         return contact;
     }

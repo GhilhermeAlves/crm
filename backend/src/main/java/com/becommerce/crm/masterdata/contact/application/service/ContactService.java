@@ -233,6 +233,31 @@ public class ContactService implements ContactUseCase {
         }
     }
 
+    /** Foto atual do paciente (id do objeto de storage) ou {@code null}. */
+    @Transactional(readOnly = true)
+    public UUID getPatientPhotoId(UUID companyId, UUID contactId) {
+        try {
+            TenantContext.setCompanyId(companyId);
+            return requirePatient(companyId, contactId).getPhotoStorageId();
+        } finally {
+            TenantContext.clear();
+        }
+    }
+
+    /** Troca (ou remove, com {@code null}) a foto do paciente; devolve o contato atualizado. */
+    @Transactional
+    public ContactResponse setPatientPhoto(UUID companyId, UUID contactId, UUID photoStorageId) {
+        try {
+            TenantContext.setCompanyId(companyId);
+            Contact contact = requirePatient(companyId, contactId);
+            contact.setPhotoStorageId(photoStorageId);
+            contact.touch();
+            return toResponse(contactRepository.save(contact));
+        } finally {
+            TenantContext.clear();
+        }
+    }
+
     private Contact requirePatient(UUID companyId, UUID contactId) {
         Contact contact = requireOwnedActive(companyId, contactId);
         if (!contact.isPatient()) {

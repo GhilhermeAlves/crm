@@ -193,6 +193,13 @@ public class FinancialTransaction {
     }
 
     /** Marca como pago ({@link TransactionStatus#PAID}). Não se paga um lançamento cancelado. */
+    public void pay(LocalDate paidAt, PaymentMethod method) {
+        pay(paidAt);
+        if (method != null) {
+            this.paymentMethod = method;
+        }
+    }
+
     public void pay(LocalDate paidAt) {
         if (paidAt == null) {
             throw new FinancialTransactionValidationException("A data de pagamento é obrigatória.");
