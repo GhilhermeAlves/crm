@@ -69,7 +69,7 @@ export function PublicPatientForm({
       if (!active) return;
       if (result.ok) {
         setState({ kind: "ready", form: result.data });
-        setAnswers(withPrefill(null, result.data.prefill));
+        setAnswers(withPrefill(null, result.data.prefill, result.data.form));
       } else if (result.status === 410) {
         setState({
           kind: "error",

@@ -52,7 +52,7 @@ public class ExamCopilotService {
                             "acne_hirsutism", Set.of("true"), "irregular_cycles", Set.of("true"),
                             "anabolic_use", Set.of("true"))),
             new Rule("TELOGEN_EFFLUVIUM", "Eflúvio telógeno",
-                    Set.of("UPRIGHT_REGROWING_HAIRS"),
+                    Set.of("UPRIGHT_REGROWING_HAIRS", "EMPTY_FOLLICLES"),
                     Map.of("pattern", Set.of("DIFFUSE_SHEDDING"), "daily_shedding", Set.of("GT_100"),
                             "recent_triggers", Set.of("FEVER_INFECTION", "SURGERY", "WEIGHT_LOSS", "SEVERE_STRESS",
                                     "NEW_MEDICATION"),
@@ -204,12 +204,12 @@ public class ExamCopilotService {
         List<ExamRule> rules = catalog.settings(companyId).map(Settings::examRules).orElse(List.of());
         Map<String, Marker> markers = new LinkedHashMap<>();
         catalog.markers(companyId).stream().filter(Marker::active).forEach(m -> markers.putIfAbsent(m.code(), m));
-        Set<String> already = a.state().requestedExams() == null ? Set.of() : Set.copyOf(a.state().requestedExams());
+        // Os já pedidos continuam sugeridos (a tela os mostra marcados no quadro do copiloto).
         Map<String, SuggestedExam> out = new LinkedHashMap<>();
         for (Hypothesis h : hypotheses) {
             rules.stream().filter(r -> r.hypothesis().equals(h.code())).forEach(r -> r.markerCodes().forEach(code -> {
                 Marker m = markers.get(code);
-                if (m != null && !already.contains(code)) {
+                if (m != null) {
                     out.putIfAbsent(code, new SuggestedExam(code, m.label(), h.label()));
                 }
             }));

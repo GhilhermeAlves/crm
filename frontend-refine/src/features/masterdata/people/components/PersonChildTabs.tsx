@@ -567,8 +567,7 @@ export function RelationshipsTab({ person, canEdit }: { person: PersonDetail; ca
                   checked={direction === "IN"}
                   onChange={() => setDirection("IN")}
                 />
-                {person.name.split(" ")[0]} é {RELATIONSHIP_LABELS[type].out.toLowerCase()} da
-                pessoa escolhida
+                {person.name} é {RELATIONSHIP_LABELS[type].out.toLowerCase()} da pessoa escolhida
               </label>
             </fieldset>
             <Field label="Pessoa" htmlFor="rel-person">

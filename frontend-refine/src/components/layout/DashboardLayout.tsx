@@ -22,7 +22,8 @@ export function DashboardLayout({ children }: DashboardLayoutProps) {
       <div className="flex flex-1 flex-col overflow-hidden">
         <Header />
         <PastDueBanner />
-        <main className="flex-1 overflow-y-auto p-4 lg:p-6">
+        {/* Margem direita maior: o botão flutuante do Léo não cobre as ações das tabelas. */}
+        <main className="flex-1 overflow-y-auto p-4 pr-20 lg:p-6 lg:pr-24">
           <ModuleGate>{children}</ModuleGate>
         </main>
       </div>

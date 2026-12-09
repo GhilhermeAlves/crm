@@ -46,8 +46,9 @@ public class VisitController {
     public AssessmentDetail startAssessment(@CurrentCompanyId(OWN) UUID companyId, @PathVariable UUID appointmentId,
                                             @RequestBody StartAssessmentRequest request,
                                             @AuthenticationPrincipal CurrentUser user) {
+        boolean finance = user.permissions() != null && user.permissions().contains("finance:manage");
         return visits.startAssessment(companyId, appointmentId, request != null && request.consentGiven(),
-                user.userId());
+                user.userId(), finance);
     }
 
     @PostMapping("/api/v1/companies/{companyId}/appointments/{appointmentId}/visit/session")

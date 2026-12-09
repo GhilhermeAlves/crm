@@ -77,8 +77,8 @@ function UsersManagement() {
   const canView = can("user:read");
   const canInvite = can("user:invite");
 
-  const membersQuery = useMembers(companyId, "ACTIVE");
-  const removedQuery = useMembers(companyId, "REMOVED");
+  const membersQuery = useMembers(companyId, "ACTIVE", { includeCrmAdmin: true });
+  const removedQuery = useMembers(companyId, "REMOVED", { includeCrmAdmin: true });
   const invitationsQuery = useInvitations(companyId);
 
   const [tab, setTab] = useState(() =>

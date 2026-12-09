@@ -83,7 +83,8 @@ public class VisitService {
 
     /** Abre (ou devolve) o exame da consulta; reavaliação aponta o último exame publicado. */
     @Transactional
-    public AssessmentDetail startAssessment(UUID companyId, UUID appointmentId, boolean consentGiven, UUID userId) {
+    public AssessmentDetail startAssessment(UUID companyId, UUID appointmentId, boolean consentGiven, UUID userId,
+                                            boolean canCreateFinance) {
         AppointmentResponse a = appointments.getById(companyId, appointmentId);
         if (a.contactId() == null) {
             throw new com.becommerce.crm.sales.scheduling.domain.exception.SchedulingValidationException("Este agendamento não tem paciente.");
@@ -99,6 +100,12 @@ public class VisitService {
             links.linkVisit(companyId, opened.id(), appointmentId, previous);
             return null;
         });
+        // A consulta de avaliação é atendida aqui: fica realizada e gera o lançamento a receber.
+        // Concluída, a agenda não oferece "Registrar sessão" e a consulta não é cobrada duas vezes.
+        realize(companyId, a, userId, canCreateFinance, new ArrayList<>(), new ArrayList<>());
+        if (a.status() != AppointmentStatus.COMPLETED && a.status() != AppointmentStatus.CANCELED) {
+            appointments.changeStatus(companyId, appointmentId, AppointmentStatus.COMPLETED);
+        }
         return assessments.get(companyId, a.contactId(), opened.id());
     }
 
@@ -117,14 +124,26 @@ public class VisitService {
         if (refs.isEmpty()) {
             throw new com.becommerce.crm.sales.scheduling.domain.exception.SchedulingValidationException("Inclua os procedimentos da sessão no agendamento antes de registrar.");
         }
+        List<String> completed = new ArrayList<>();
+        List<String> created = new ArrayList<>();
+        realize(companyId, a, userId, canCreateFinance, completed, created);
+        boolean done = false;
+        if (a.status() != AppointmentStatus.COMPLETED && a.status() != AppointmentStatus.CANCELED) {
+            appointments.changeStatus(companyId, appointmentId, AppointmentStatus.COMPLETED);
+            done = true;
+        }
+        return new SessionResult(completed, created, done || a.status() == AppointmentStatus.COMPLETED);
+    }
+
+    /** Dá baixa nos procedimentos do agendamento (usa o "a realizar" ou cria um realizado com preço do catálogo). */
+    private void realize(UUID companyId, AppointmentResponse a, UUID userId, boolean canCreateFinance,
+                         List<String> completed, List<String> created) {
         LocalDate today = a.startAt() == null ? LocalDate.now(ZONE) : a.startAt().atZone(ZONE).toLocalDate();
         List<PatientProcedureResponse> planned = new ArrayList<>(
                 procedures.list(companyId, a.contactId(), ProcedureState.PLANNED, null, null));
         planned.sort(Comparator.comparing(PatientProcedureResponse::createdAt,
                 Comparator.nullsLast(Comparator.naturalOrder())));
-        List<String> completed = new ArrayList<>();
-        List<String> created = new ArrayList<>();
-        for (ProcedureRef ref : refs) {
+        for (ProcedureRef ref : a.procedures() == null ? List.<ProcedureRef>of() : a.procedures()) {
             Optional<PatientProcedureResponse> match = planned.stream()
                     .filter(p -> ref.id().equals(p.catalogItemId())).findFirst();
             if (match.isPresent()) {
@@ -142,12 +161,6 @@ public class VisitService {
                 created.add(ref.name());
             }
         }
-        boolean done = false;
-        if (a.status() != AppointmentStatus.COMPLETED && a.status() != AppointmentStatus.CANCELED) {
-            appointments.changeStatus(companyId, appointmentId, AppointmentStatus.COMPLETED);
-            done = true;
-        }
-        return new SessionResult(completed, created, done || a.status() == AppointmentStatus.COMPLETED);
     }
 
     // ------------------------------------------------------------ catálogo
