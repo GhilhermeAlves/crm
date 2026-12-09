@@ -18,6 +18,7 @@ import com.becommerce.crm.communication.omnichannel.domain.Conversation;
 import com.becommerce.crm.communication.omnichannel.domain.IgnoredContact;
 import com.becommerce.crm.communication.omnichannel.domain.Message;
 import com.becommerce.crm.communication.omnichannel.domain.MessageAuthor;
+import com.becommerce.crm.communication.omnichannel.domain.MessageOrigin;
 import com.becommerce.crm.communication.omnichannel.domain.MessageType;
 import com.becommerce.crm.automation.workflow.domain.event.WorkflowTriggerEvent;
 import com.becommerce.crm.shared.tenant.context.TenantContext;
@@ -239,6 +240,7 @@ public class WhatsAppWebhookService implements WhatsAppWebhookUseCase {
                 channel.getExternalId(), data.from(), data.body(), UUID.randomUUID());
         manual.markSent(data.externalMessageId());
         manual.markSentBy(MessageAuthor.HUMAN);
+        manual.markOrigin(MessageOrigin.AGENT, "Celular");
         messageRepository.saveByExternalId(manual);
 
         conversation.pauseAutomationUntil(now.plus(ownerReplyPause));

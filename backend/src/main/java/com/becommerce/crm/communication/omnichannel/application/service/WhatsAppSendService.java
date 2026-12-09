@@ -166,6 +166,8 @@ public class WhatsAppSendService {
                 // Gravada como OUTBOUND própria: aparece na Inbox e o eco não é tomado por resposta manual.
                 Message written = Message.createOutbound(request.companyId(), message.getConversationId(),
                         channel.getId(), channel.getExternalId(), request.to(), keyInfo, UUID.randomUUID());
+                written.markSentBy(message.getSentBy());
+                written.markOrigin(message.getOrigin(), message.getSenderName());
                 Message saved = messageRepository.save(written);
                 WhatsAppProvider.SendResult textResult = whatsAppProvider.send(new WhatsAppProvider.SendRequest(
                         request.companyId(), request.channelId(), request.phoneNumberId(), request.to(), keyInfo,

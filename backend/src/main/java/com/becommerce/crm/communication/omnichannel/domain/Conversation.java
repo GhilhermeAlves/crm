@@ -19,6 +19,12 @@ public class Conversation {
     private int unreadCount;
     private final java.time.LocalDateTime createdAt;
     private java.time.LocalDateTime updatedAt;
+    private java.util.UUID assigneeId;
+    private String queueName;
+    private java.time.LocalDateTime waitingSince;
+    private java.time.LocalDateTime firstResponseAt;
+    private java.time.LocalDateTime snoozedUntil;
+    private boolean group;
 
     private Conversation(java.util.UUID id, java.util.UUID companyId, java.util.UUID channelId,
                          java.util.UUID contactId, String externalPhone, ConversationStatus status,
@@ -68,6 +74,47 @@ public class Conversation {
                 lastMessageAt, unreadCount, createdAt, updatedAt);
     }
 
+    /** Restaura os campos do Inbox (usado só pelo repositório). */
+    public void restoreInbox(java.util.UUID assigneeId, String queueName,
+                             java.time.LocalDateTime waitingSince, java.time.LocalDateTime firstResponseAt,
+                             java.time.LocalDateTime snoozedUntil, boolean group) {
+        this.assigneeId = assigneeId;
+        this.queueName = queueName;
+        this.waitingSince = waitingSince;
+        this.firstResponseAt = firstResponseAt;
+        this.snoozedUntil = snoozedUntil;
+        this.group = group;
+    }
+
+    /**
+     * Um atendente aceita a conversa: vira dono dela e a IA fica suspensa.
+     * Também reabre e tira do adiamento.
+     */
+    public void accept(java.util.UUID userId) {
+        takeover();
+        this.assigneeId = userId;
+        this.status = ConversationStatus.OPEN;
+        this.snoozedUntil = null;
+    }
+
+    /** Encerra o atendimento: vai para Resolvidos. */
+    public void resolve() {
+        this.status = ConversationStatus.CLOSED;
+        this.snoozedUntil = null;
+        this.waitingSince = null;
+        this.updatedAt = java.time.LocalDateTime.now();
+    }
+
+    /** Adia a conversa até {@code until}; depois volta sozinha para a fila. */
+    public void snooze(java.time.LocalDateTime until) {
+        this.snoozedUntil = until;
+        this.updatedAt = java.time.LocalDateTime.now();
+    }
+
+    public boolean isSnoozed() {
+        return snoozedUntil != null && java.time.LocalDateTime.now().isBefore(snoozedUntil);
+    }
+
     /** Um humano assume a conversa: a IA autônoma fica suspensa até {@link #releaseAutomation()}. */
     public void takeover() {
         this.mode = ConversationMode.HUMAN;
@@ -89,6 +136,7 @@ public class Conversation {
     public void releaseAutomation() {
         this.mode = ConversationMode.AUTOMATIC;
         this.humanUntil = null;
+        this.assigneeId = null;
         this.updatedAt = java.time.LocalDateTime.now();
     }
 
@@ -109,6 +157,16 @@ public class Conversation {
         this.lastMessageAt = at;
         if (inbound) {
             this.unreadCount++;
+            if (this.waitingSince == null) {
+                this.waitingSince = at;
+            }
+            // Contato voltou a escrever: a conversa resolvida reabre.
+            this.status = ConversationStatus.OPEN;
+        } else {
+            this.waitingSince = null;
+            if (this.firstResponseAt == null) {
+                this.firstResponseAt = at;
+            }
         }
         this.updatedAt = java.time.LocalDateTime.now();
     }
@@ -147,4 +205,10 @@ public class Conversation {
     public int getUnreadCount() { return unreadCount; }
     public java.time.LocalDateTime getCreatedAt() { return createdAt; }
     public java.time.LocalDateTime getUpdatedAt() { return updatedAt; }
+    public java.util.UUID getAssigneeId() { return assigneeId; }
+    public String getQueueName() { return queueName; }
+    public java.time.LocalDateTime getWaitingSince() { return waitingSince; }
+    public java.time.LocalDateTime getFirstResponseAt() { return firstResponseAt; }
+    public java.time.LocalDateTime getSnoozedUntil() { return snoozedUntil; }
+    public boolean isGroup() { return group; }
 }

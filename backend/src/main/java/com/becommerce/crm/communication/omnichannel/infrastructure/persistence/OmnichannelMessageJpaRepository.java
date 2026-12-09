@@ -34,10 +34,12 @@ public interface OmnichannelMessageJpaRepository extends JpaRepository<Omnichann
             INSERT INTO omnichannel_messages
                 (id, company_id, conversation_id, channel_id, direction, sender_phone,
                  recipient_phone, type, body, status, external_message_id, client_message_id,
-                 provider_error, sent_at, received_at, created_at, updated_at, sent_by)
+                 provider_error, sent_at, received_at, created_at, updated_at, sent_by,
+                 origin, sender_name)
             VALUES (:id, :companyId, :conversationId, :channelId, :direction, :senderPhone,
                     :recipientPhone, :type, :body, :status, :externalMessageId, :clientMessageId,
-                    :providerError, :sentAt, :receivedAt, :createdAt, :updatedAt, :sentBy)
+                    :providerError, :sentAt, :receivedAt, :createdAt, :updatedAt, :sentBy,
+                    :origin, :senderName)
             ON CONFLICT (company_id, external_message_id) DO NOTHING
             """, nativeQuery = true)
     int insertInboundIdempotent(
@@ -58,7 +60,9 @@ public interface OmnichannelMessageJpaRepository extends JpaRepository<Omnichann
             @Param("receivedAt") LocalDateTime receivedAt,
             @Param("createdAt") LocalDateTime createdAt,
             @Param("updatedAt") LocalDateTime updatedAt,
-            @Param("sentBy") String sentBy);
+            @Param("sentBy") String sentBy,
+            @Param("origin") String origin,
+            @Param("senderName") String senderName);
 
     @Modifying
     @Query(value = """

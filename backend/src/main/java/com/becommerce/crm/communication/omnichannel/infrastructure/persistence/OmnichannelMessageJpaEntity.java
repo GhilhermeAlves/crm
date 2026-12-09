@@ -66,6 +66,12 @@ public class OmnichannelMessageJpaEntity {
     @Column(name = "sent_by")
     private String sentBy;
 
+    @Column(name = "origin", nullable = false)
+    private String origin;
+
+    @Column(name = "sender_name")
+    private String senderName;
+
     public UUID getId() { return id; }
     public void setId(UUID id) { this.id = id; }
     public UUID getCompanyId() { return companyId; }
@@ -102,4 +108,8 @@ public class OmnichannelMessageJpaEntity {
     public void setUpdatedAt(LocalDateTime updatedAt) { this.updatedAt = updatedAt; }
     public String getSentBy() { return sentBy; }
     public void setSentBy(String sentBy) { this.sentBy = sentBy; }
+    public String getOrigin() { return origin; }
+    public void setOrigin(String origin) { this.origin = origin; }
+    public String getSenderName() { return senderName; }
+    public void setSenderName(String senderName) { this.senderName = senderName; }
 }

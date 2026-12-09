@@ -48,6 +48,24 @@ public class OmnichannelConversationJpaEntity {
     @Column(name = "updated_at")
     private LocalDateTime updatedAt;
 
+    @Column(name = "assignee_id")
+    private UUID assigneeId;
+
+    @Column(name = "queue_name")
+    private String queueName;
+
+    @Column(name = "waiting_since")
+    private LocalDateTime waitingSince;
+
+    @Column(name = "first_response_at")
+    private LocalDateTime firstResponseAt;
+
+    @Column(name = "snoozed_until")
+    private LocalDateTime snoozedUntil;
+
+    @Column(name = "is_group", nullable = false)
+    private boolean group;
+
     public UUID getId() { return id; }
     public void setId(UUID id) { this.id = id; }
     public UUID getCompanyId() { return companyId; }
@@ -72,4 +90,16 @@ public class OmnichannelConversationJpaEntity {
     public void setCreatedAt(LocalDateTime createdAt) { this.createdAt = createdAt; }
     public LocalDateTime getUpdatedAt() { return updatedAt; }
     public void setUpdatedAt(LocalDateTime updatedAt) { this.updatedAt = updatedAt; }
+    public UUID getAssigneeId() { return assigneeId; }
+    public void setAssigneeId(UUID assigneeId) { this.assigneeId = assigneeId; }
+    public String getQueueName() { return queueName; }
+    public void setQueueName(String queueName) { this.queueName = queueName; }
+    public LocalDateTime getWaitingSince() { return waitingSince; }
+    public void setWaitingSince(LocalDateTime waitingSince) { this.waitingSince = waitingSince; }
+    public LocalDateTime getFirstResponseAt() { return firstResponseAt; }
+    public void setFirstResponseAt(LocalDateTime firstResponseAt) { this.firstResponseAt = firstResponseAt; }
+    public LocalDateTime getSnoozedUntil() { return snoozedUntil; }
+    public void setSnoozedUntil(LocalDateTime snoozedUntil) { this.snoozedUntil = snoozedUntil; }
+    public boolean isGroup() { return group; }
+    public void setGroup(boolean group) { this.group = group; }
 }
