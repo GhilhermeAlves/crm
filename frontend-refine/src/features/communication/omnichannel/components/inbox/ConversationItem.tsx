@@ -1,4 +1,4 @@
-import { Instagram, MessageCircle, Users, UserX } from "lucide-react";
+import { Instagram, MessageCircle, UserCheck, Users, UserX } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
 import { Button } from "@/components/ui/button";
@@ -21,6 +21,8 @@ type Props = {
   onSelect: (conversation: Conversation) => void;
   /** Sem ele, a opção de ignorar não aparece (usuário sem permissão). */
   onIgnore?: (conversation: Conversation) => void;
+  /** Sem ele, o botão Aceitar não aparece (sem permissão). */
+  onAccept?: (conversation: Conversation) => void;
 };
 
 export function ConversationItem({
@@ -30,10 +32,12 @@ export function ConversationItem({
   channelType,
   onSelect,
   onIgnore,
+  onAccept,
 }: Props) {
   const title = conversationTitle(c);
   const unread = c.unreadCount > 0;
   const since = waitingSince(c);
+  const canAccept = !!onAccept && !c.assigneeId && c.status !== "CLOSED";
   const ChannelIcon = channelType === "INSTAGRAM" ? Instagram : MessageCircle;
   return (
     <div className="group relative">
@@ -83,7 +87,12 @@ export function ConversationItem({
               </span>
             )}
           </div>
-          <div className="mt-1 flex items-center gap-1 text-[11px] text-muted-foreground">
+          <div
+            className={cn(
+              "mt-1 flex items-center gap-1 text-[11px] text-muted-foreground",
+              canAccept && "pr-16",
+            )}
+          >
             <ChannelIcon className="h-3 w-3 shrink-0" aria-hidden />
             <span className="truncate">
               {[c.channelName, c.queueName || DEFAULT_QUEUE_NAME].filter(Boolean).join(" · ")}
@@ -91,6 +100,18 @@ export function ConversationItem({
           </div>
         </div>
       </button>
+      {canAccept && (
+        <Button
+          type="button"
+          size="sm"
+          className="absolute bottom-2 right-2 h-6 gap-1 px-2 text-[11px]"
+          aria-label={`Aceitar conversa de ${title}`}
+          onClick={() => onAccept(c)}
+        >
+          <UserCheck className="h-3 w-3" />
+          Aceitar
+        </Button>
+      )}
       {onIgnore && (
         <Button
           variant="ghost"

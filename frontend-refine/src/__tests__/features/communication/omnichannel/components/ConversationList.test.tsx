@@ -143,6 +143,41 @@ describe("ConversationList", () => {
     expect(screen.getByLabelText("Grupo")).toBeTruthy();
   });
 
+  it("aceita a conversa sem dono direto da lista, sem abrir pelo item", () => {
+    const onSelect = vi.fn();
+    const onAccept = vi.fn();
+    const semDono = conv({ id: "a", assigneeId: null, contactName: "Maria Souza" });
+    render(
+      <ConversationList
+        conversations={[semDono, conv({ id: "b", assigneeId: "u1", lastMessage: "B" })]}
+        isLoading={false}
+        activeId={null}
+        onSelect={onSelect}
+        onAccept={onAccept}
+      />,
+    );
+
+    const buttons = screen.getAllByRole("button", { name: /^Aceitar conversa/ });
+    expect(buttons).toHaveLength(1);
+    fireEvent.click(buttons[0]);
+    expect(onAccept).toHaveBeenCalledWith(semDono);
+    expect(onSelect).not.toHaveBeenCalled();
+  });
+
+  it("não mostra Aceitar sem permissão nem em conversa resolvida", () => {
+    render(
+      <ConversationList
+        conversations={[conv({ assigneeId: null, status: "CLOSED" })]}
+        isLoading={false}
+        activeId={null}
+        onSelect={vi.fn()}
+        onAccept={vi.fn()}
+      />,
+    );
+
+    expect(screen.queryByRole("button", { name: /^Aceitar conversa/ })).toBeNull();
+  });
+
   it("mostra o estado vazio da aba", () => {
     render(
       <ConversationList

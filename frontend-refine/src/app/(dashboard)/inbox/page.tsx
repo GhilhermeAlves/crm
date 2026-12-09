@@ -13,6 +13,7 @@ import {
   useAddIgnoredContact,
   useChannels,
   useConversation,
+  useAcceptConversation,
   useConversations,
   useMarkRead,
   useOmnichannelPermissions,
@@ -63,7 +64,8 @@ export default function InboxPage() {
   const conversation = useConversation(selected?.id ?? null);
   const sendMessage = useSendMessage();
   const markRead = useMarkRead();
-  const { canSend, canUpdate } = useOmnichannelPermissions();
+  const { canSend, canUpdate, canTakeover } = useOmnichannelPermissions();
+  const accept = useAcceptConversation();
   const addIgnored = useAddIgnoredContact();
 
   const conversations = page?.content ?? [];
@@ -145,6 +147,14 @@ export default function InboxPage() {
               <ConversationList
                 conversations={conversations}
                 channelType={channelFilter}
+                onAccept={
+                  canSend || canTakeover
+                    ? (c) => {
+                        handleSelect(c);
+                        accept.mutate(c.id);
+                      }
+                    : undefined
+                }
                 isLoading={!page}
                 activeId={selected?.id ?? null}
                 onSelect={handleSelect}

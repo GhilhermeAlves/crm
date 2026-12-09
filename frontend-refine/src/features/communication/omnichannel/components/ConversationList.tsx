@@ -17,6 +17,8 @@ type Props = {
   /** Texto do estado vazio (muda por aba e busca). */
   emptyTitle?: string;
   emptyDescription?: string;
+  /** Sem ele, o botão Aceitar não aparece nos itens sem dono. */
+  onAccept?: (conversation: Conversation) => void;
   /** Tipo do canal listado (ícone no rodapé do item). */
   channelType?: ChannelType;
 };
@@ -30,6 +32,7 @@ export function ConversationList({
   emptyTitle = "Tudo limpo por aqui",
   emptyDescription = "Quando um cliente enviar mensagem, a conversa aparecerá aqui.",
   channelType,
+  onAccept,
 }: Props) {
   const now = useNow();
 
@@ -63,6 +66,7 @@ export function ConversationList({
             channelType={channelType}
             onSelect={onSelect}
             onIgnore={onIgnore}
+            onAccept={onAccept}
           />
         ))}
       </div>
