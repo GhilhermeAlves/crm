@@ -1,5 +1,9 @@
 import api from "@/lib/api";
 import type {
+  Conclusion,
+  OpportunityEvent,
+  OpportunityReason,
+  ReasonKind,
   Board,
   BoardFilters,
   MoveTarget,
@@ -120,15 +124,27 @@ export const OpportunityService = {
     return response.data;
   },
 
-  async markWon(companyId: string, id: string): Promise<Opportunity> {
-    const response = await api.post<Opportunity>(`${BASE}/${companyId}/opportunities/${id}/won`);
+  async conclude(
+    companyId: string,
+    { kind, id, reasonId, note }: Conclusion,
+  ): Promise<Opportunity> {
+    const url = `${BASE}/${companyId}/opportunities/${id}`;
+    const response =
+      kind === "WON"
+        ? await api.post<Opportunity>(`${url}/won`, { reasonId, note })
+        : await api.post<Opportunity>(`${url}/lost`, { reasonId, lossReason: note });
     return response.data;
   },
 
-  async markLost(companyId: string, id: string, lossReason: string): Promise<Opportunity> {
-    const response = await api.post<Opportunity>(`${BASE}/${companyId}/opportunities/${id}/lost`, {
-      lossReason,
-    });
+  async reopen(companyId: string, id: string): Promise<Opportunity> {
+    const response = await api.post<Opportunity>(`${BASE}/${companyId}/opportunities/${id}/reopen`);
+    return response.data;
+  },
+
+  async events(companyId: string, id: string): Promise<OpportunityEvent[]> {
+    const response = await api.get<OpportunityEvent[]>(
+      `${BASE}/${companyId}/opportunities/${id}/events`,
+    );
     return response.data;
   },
 
@@ -141,5 +157,26 @@ export const OpportunityService = {
       `${BASE}/${companyId}/opportunities/${id}/history`,
     );
     return response.data;
+  },
+};
+
+export const ReasonService = {
+  async list(companyId: string, kind: ReasonKind): Promise<OpportunityReason[]> {
+    const response = await api.get<OpportunityReason[]>(
+      `${BASE}/${companyId}/opportunity-reasons/${kind}`,
+    );
+    return response.data;
+  },
+
+  async create(companyId: string, kind: ReasonKind, name: string): Promise<void> {
+    await api.post(`${BASE}/${companyId}/opportunity-reasons/${kind}`, { name });
+  },
+
+  async rename(companyId: string, kind: ReasonKind, id: string, name: string): Promise<void> {
+    await api.put(`${BASE}/${companyId}/opportunity-reasons/${kind}/${id}`, { name });
+  },
+
+  async delete(companyId: string, kind: ReasonKind, id: string): Promise<void> {
+    await api.delete(`${BASE}/${companyId}/opportunity-reasons/${kind}/${id}`);
   },
 };

@@ -16,6 +16,11 @@ vi.mock("@/features/sales/pipeline/hooks/useBoard", () => ({
   useSavePipelineSettings: () => ({ mutate: save, isPending: false }),
 }));
 
+vi.mock("@/features/sales/pipeline/hooks/useOpportunities", () => ({
+  useOpportunityReasons: () => ({ data: [], isLoading: false, isError: false }),
+  useChangeOpportunityReason: () => ({ mutate: vi.fn(), isPending: false }),
+}));
+
 describe("PipelineSettingsDialog", () => {
   beforeEach(() => save.mockReset());
 

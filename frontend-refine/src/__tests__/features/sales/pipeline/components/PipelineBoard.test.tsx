@@ -4,7 +4,14 @@ import { PipelineBoard } from "@/features/sales/pipeline/components/PipelineBoar
 import { board, card } from "../fixtures";
 
 function setup(props: Partial<Parameters<typeof PipelineBoard>[0]> = {}) {
-  const handlers = { onMove: vi.fn(), onWin: vi.fn(), onLost: vi.fn(), onDelete: vi.fn() };
+  const handlers = {
+    onMove: vi.fn(),
+    onWin: vi.fn(),
+    onLost: vi.fn(),
+    onDelete: vi.fn(),
+    onHistory: vi.fn(),
+    onReopen: vi.fn(),
+  };
   render(
     <PipelineBoard
       board={board([card("a"), card("b")], [card("c", { stageId: "s2" })])}

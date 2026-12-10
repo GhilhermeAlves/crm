@@ -12,8 +12,7 @@ import { useCreatePipeline, usePipelines } from "@/features/sales/pipeline/hooks
 import {
   useCreateOpportunity,
   useDeleteOpportunity,
-  useMarkLostOpportunity,
-  useMarkWonOpportunity,
+  useReopenOpportunity,
 } from "@/features/sales/pipeline/hooks/useOpportunities";
 import {
   useBoard,
@@ -21,13 +20,18 @@ import {
   useOpportunityAssignees,
 } from "@/features/sales/pipeline/hooks/useBoard";
 import { useOpportunityPermissions } from "@/features/sales/pipeline/schemas/pipeline.schema";
-import type { BoardCard, BoardFilters } from "@/features/sales/pipeline/types/pipeline.types";
+import type {
+  BoardCard,
+  BoardFilters,
+  ReasonKind,
+} from "@/features/sales/pipeline/types/pipeline.types";
 import { isStageColumn } from "@/features/sales/pipeline/utils/board";
 import { BoardToolbar } from "@/features/sales/pipeline/components/BoardToolbar";
 import { PipelineSettingsDialog } from "@/features/sales/pipeline/components/PipelineSettingsDialog";
 import { PipelineBoard } from "@/features/sales/pipeline/components/PipelineBoard";
 import { CreateOpportunityDialog } from "@/features/sales/pipeline/components/CreateOpportunityDialog";
-import { LostReasonDialog } from "@/features/sales/pipeline/components/LostReasonDialog";
+import { ConcludeDialog } from "@/features/sales/pipeline/components/ConcludeDialog";
+import { OpportunityHistoryDialog } from "@/features/sales/pipeline/components/OpportunityHistoryDialog";
 import { PageTitle } from "@/components/common/PageTitle";
 import { ConfirmDialog } from "@/components/common/ConfirmDialog";
 import { EmptyState } from "@/components/common/EmptyState";
@@ -111,12 +115,12 @@ export default function PipelinePage() {
 
   const createOpportunity = useCreateOpportunity(companyId, activePipeline?.id ?? null);
   const moveCard = useMoveCard(companyId, activePipeline?.id ?? null);
-  const markWon = useMarkWonOpportunity(companyId);
-  const markLost = useMarkLostOpportunity(companyId);
+  const reopen = useReopenOpportunity(companyId);
   const deleteOpportunity = useDeleteOpportunity(companyId);
 
   const [createOpen, setCreateOpen] = useState(false);
-  const [losing, setLosing] = useState<BoardCard | null>(null);
+  const [concluding, setConcluding] = useState<{ card: BoardCard; kind: ReasonKind } | null>(null);
+  const [history, setHistory] = useState<BoardCard | null>(null);
   const [toDelete, setToDelete] = useState<BoardCard | null>(null);
   const [configuring, setConfiguring] = useState(false);
 
@@ -234,9 +238,11 @@ export default function PipelinePage() {
                   canLose={canLose}
                   canDelete={canDelete}
                   onMove={(card, stageId, afterId) => moveCard.mutate({ card, stageId, afterId })}
-                  onWin={(card) => markWon.mutate(card.id)}
-                  onLost={setLosing}
+                  onWin={(card) => setConcluding({ card, kind: "WON" })}
+                  onLost={(card) => setConcluding({ card, kind: "LOST" })}
                   onDelete={setToDelete}
+                  onHistory={setHistory}
+                  onReopen={(card) => reopen.mutate(card.id)}
                 />
                 {hasMore && limit < MAX_CARDS && (
                   <Button variant="outline" size="sm" onClick={() => setLimit(limit + PAGE_SIZE)}>
@@ -248,7 +254,11 @@ export default function PipelinePage() {
           </TabsContent>
           <TabsContent value="closed">
             {activePipeline && (
-              <ClosedOpportunities companyId={companyId} pipelineId={activePipeline.id} />
+              <ClosedOpportunities
+                companyId={companyId}
+                pipelineId={activePipeline.id}
+                canReopen={canWin || canLose}
+              />
             )}
           </TabsContent>
         </Tabs>
@@ -273,15 +283,22 @@ export default function PipelinePage() {
         />
       )}
 
-      <LostReasonDialog
-        open={!!losing}
-        onOpenChange={(open) => !open && setLosing(null)}
-        isLoading={markLost.isPending}
-        onConfirm={(reason) => {
-          if (losing) markLost.mutate({ id: losing.id, lossReason: reason });
-          setLosing(null);
-        }}
-      />
+      {concluding && (
+        <ConcludeDialog
+          companyId={companyId}
+          opportunity={concluding.card}
+          kind={concluding.kind}
+          onClose={() => setConcluding(null)}
+        />
+      )}
+
+      {history && (
+        <OpportunityHistoryDialog
+          companyId={companyId}
+          opportunity={history}
+          onClose={() => setHistory(null)}
+        />
+      )}
 
       <ConfirmDialog
         open={!!toDelete}

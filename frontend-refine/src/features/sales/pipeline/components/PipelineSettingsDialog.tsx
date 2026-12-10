@@ -3,13 +3,16 @@
 import { useState } from "react";
 import { ArrowDown, ArrowUp, Plus } from "lucide-react";
 import { t } from "@/i18n";
+import { ReasonList } from "@/components/common/ReasonList";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Skeleton } from "@/components/ui/skeleton";
+import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { usePipelineSettings, useSavePipelineSettings } from "../hooks/useBoard";
-import type { PipelineSettings, StageSettings } from "../types/pipeline.types";
+import { useChangeOpportunityReason, useOpportunityReasons } from "../hooks/useOpportunities";
+import type { PipelineSettings, ReasonKind, StageSettings } from "../types/pipeline.types";
 
 const MAX_STAGES = 15;
 
@@ -27,22 +30,61 @@ export function PipelineSettingsDialog({ companyId, pipelineId, onClose }: Props
         <DialogHeader>
           <DialogTitle>{t("funnel.settings.title")}</DialogTitle>
         </DialogHeader>
-        {settings.data ? (
-          <SettingsForm
-            companyId={companyId}
-            pipelineId={pipelineId}
-            initial={settings.data}
-            onClose={onClose}
-          />
-        ) : settings.isError ? (
-          <p role="alert" className="text-sm text-destructive">
-            {t("funnel.settings.loadError")}
-          </p>
-        ) : (
-          <Skeleton className="h-64 w-full" />
-        )}
+        <Tabs defaultValue="stages">
+          <TabsList>
+            <TabsTrigger value="stages">{t("funnel.settings.tabStages")}</TabsTrigger>
+            <TabsTrigger value="reasons">{t("funnel.settings.tabReasons")}</TabsTrigger>
+          </TabsList>
+          <TabsContent value="stages" className="pt-2">
+            {settings.data ? (
+              <SettingsForm
+                companyId={companyId}
+                pipelineId={pipelineId}
+                initial={settings.data}
+                onClose={onClose}
+              />
+            ) : settings.isError ? (
+              <p role="alert" className="text-sm text-destructive">
+                {t("funnel.settings.loadError")}
+              </p>
+            ) : (
+              <Skeleton className="h-64 w-full" />
+            )}
+          </TabsContent>
+          <TabsContent value="reasons" className="space-y-6 pt-2">
+            <p className="text-sm text-muted-foreground">{t("funnel.reasons.hint")}</p>
+            <ReasonsSection companyId={companyId} kind="WON" title={t("funnel.reasons.won")} />
+            <ReasonsSection companyId={companyId} kind="LOST" title={t("funnel.reasons.lost")} />
+          </TabsContent>
+        </Tabs>
       </DialogContent>
     </Dialog>
+  );
+}
+
+function ReasonsSection({
+  companyId,
+  kind,
+  title,
+}: {
+  companyId: string;
+  kind: ReasonKind;
+  title: string;
+}) {
+  const { data: reasons = [], isLoading, isError } = useOpportunityReasons(companyId, kind);
+  const change = useChangeOpportunityReason(companyId, kind);
+  return (
+    <section aria-label={title} className="space-y-2">
+      <h3 className="text-sm font-semibold">{title}</h3>
+      <ReasonList
+        reasons={reasons}
+        isLoading={isLoading}
+        isError={isError}
+        canEdit
+        change={change}
+        removeText={(name) => t("funnel.reasons.removeText", { name })}
+      />
+    </section>
   );
 }
 

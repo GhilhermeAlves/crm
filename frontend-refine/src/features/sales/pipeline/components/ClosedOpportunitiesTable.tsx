@@ -4,7 +4,9 @@ import { Badge } from "@/components/ui/badge";
 import { DataTable, type ColumnDef } from "@/components/ui/data-table";
 import { SkeletonTable } from "@/components/feedback/SkeletonTable";
 import { ErrorCard } from "@/components/common/ErrorCard";
-import { useOpportunities } from "../hooks/useOpportunities";
+import { t } from "@/i18n";
+import { Button } from "@/components/ui/button";
+import { useOpportunities, useReopenOpportunity } from "../hooks/useOpportunities";
 import type { Opportunity } from "../types/pipeline.types";
 
 const currency = new Intl.NumberFormat("pt-BR", { style: "currency", currency: "BRL" });
@@ -54,7 +56,7 @@ const columns: ColumnDef<Opportunity>[] = [
   },
   {
     id: "lossReason",
-    header: "Motivo da perda",
+    header: "Motivo",
     className: "text-sm text-muted-foreground",
     cell: (o) => o.lossReason ?? "—",
   },
@@ -67,12 +69,33 @@ const columns: ColumnDef<Opportunity>[] = [
   },
 ];
 
-export function ClosedOpportunitiesTable({ opportunities }: { opportunities: Opportunity[] }) {
+export function ClosedOpportunitiesTable({
+  opportunities,
+  onReopen,
+}: {
+  opportunities: Opportunity[];
+  onReopen?: (id: string) => void;
+}) {
   return (
     <DataTable
       tableId="opportunities-closed"
       data={opportunities}
-      columns={columns}
+      columns={
+        onReopen
+          ? [
+              ...columns,
+              {
+                id: "reopen",
+                header: "",
+                cell: (o) => (
+                  <Button variant="ghost" size="sm" onClick={() => onReopen(o.id)}>
+                    {t("funnel.reopen.action")}
+                  </Button>
+                ),
+              },
+            ]
+          : columns
+      }
       keyExtractor={(o) => o.id}
       rowClassName={(o) =>
         o.status === "LOST"
@@ -88,14 +111,20 @@ export function ClosedOpportunitiesTable({ opportunities }: { opportunities: Opp
 export function ClosedOpportunities({
   companyId,
   pipelineId,
+  canReopen,
 }: {
   companyId: string | null;
   pipelineId: string;
+  canReopen: boolean;
 }) {
+  const reopen = useReopenOpportunity(companyId);
   const { data, isLoading, error, refetch } = useOpportunities(companyId, pipelineId);
   if (isLoading) return <SkeletonTable rows={6} columns={4} />;
   if (error) return <ErrorCard message={error.message} onRetry={() => refetch()} />;
   return (
-    <ClosedOpportunitiesTable opportunities={(data ?? []).filter((o) => o.status !== "OPEN")} />
+    <ClosedOpportunitiesTable
+      opportunities={(data ?? []).filter((o) => o.status !== "OPEN")}
+      onReopen={canReopen ? (id) => reopen.mutate(id) : undefined}
+    />
   );
 }

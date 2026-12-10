@@ -6,7 +6,9 @@ import {
   ChevronLeft,
   ChevronRight,
   Clock,
+  History,
   MoreHorizontal,
+  RotateCcw,
   Trash2,
   Trophy,
   XCircle,
@@ -43,6 +45,8 @@ type Props = {
   onWin?: () => void;
   onLost?: () => void;
   onDelete?: () => void;
+  onHistory?: () => void;
+  onReopen?: () => void;
 };
 
 export function OpportunityCard({
@@ -57,6 +61,8 @@ export function OpportunityCard({
   onWin,
   onLost,
   onDelete,
+  onHistory,
+  onReopen,
 }: Props) {
   const open = card.status === "OPEN";
   const index = stages.findIndex((stage) => stage.id === card.stageId);
@@ -105,6 +111,9 @@ export function OpportunityCard({
             </p>
           </>
         )}
+        {!open && card.reason && (
+          <p className="line-clamp-2 text-xs text-muted-foreground">{card.reason}</p>
+        )}
         {!open && card.closedAt && (
           <p className="text-xs text-muted-foreground">
             {t("funnel.card.closedAt", {
@@ -126,7 +135,7 @@ export function OpportunityCard({
             <ChevronLeft className="h-4 w-4" />
           </Button>
 
-          {(canMove || conclude || canLose || canDelete) && (
+          {(canMove || conclude || canLose || canDelete || onHistory) && (
             <DropdownMenu>
               <DropdownMenuTrigger asChild>
                 {conclude ? (
@@ -145,6 +154,12 @@ export function OpportunityCard({
                 )}
               </DropdownMenuTrigger>
               <DropdownMenuContent align="center">
+                {onHistory && (
+                  <DropdownMenuItem onClick={onHistory}>
+                    <History className="mr-2 h-4 w-4" />
+                    {t("funnel.history.title")}
+                  </DropdownMenuItem>
+                )}
                 {isLast && canWin && (
                   <DropdownMenuItem onClick={onWin}>
                     <Trophy className="mr-2 h-4 w-4 text-emerald-600" />
@@ -202,6 +217,21 @@ export function OpportunityCard({
           >
             <ChevronRight className="h-4 w-4" />
           </Button>
+        </CardFooter>
+      )}
+      {!open && (onHistory || onReopen) && (
+        <CardFooter className="justify-end gap-1 p-1.5 pt-0">
+          {onHistory && (
+            <Button variant="ghost" size="sm" className="h-7 text-xs" onClick={onHistory}>
+              {t("funnel.history.title")}
+            </Button>
+          )}
+          {onReopen && (
+            <Button variant="ghost" size="sm" className="h-7 text-xs" onClick={onReopen}>
+              <RotateCcw className="mr-1 h-3 w-3" />
+              {t("funnel.reopen.action")}
+            </Button>
+          )}
         </CardFooter>
       )}
     </Card>

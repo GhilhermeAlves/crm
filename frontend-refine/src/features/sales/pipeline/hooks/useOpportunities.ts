@@ -1,7 +1,9 @@
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { toast } from "sonner";
-import { OpportunityService } from "../services/pipeline.service";
-import type { CreateOpportunityRequest } from "../types/pipeline.types";
+import { t } from "@/i18n";
+import type { ReasonChange } from "@/components/common/ReasonList";
+import { OpportunityService, ReasonService } from "../services/pipeline.service";
+import type { Conclusion, CreateOpportunityRequest, ReasonKind } from "../types/pipeline.types";
 
 export function useOpportunities(companyId: string | null, pipelineId: string | null) {
   return useQuery({
@@ -40,31 +42,68 @@ export function useCreateOpportunity(companyId: string | null, pipelineId: strin
   });
 }
 
-export function useMarkWonOpportunity(companyId: string | null) {
+export function useConcludeOpportunity(companyId: string | null) {
   const queryClient = useQueryClient();
   return useMutation({
-    mutationFn: (id: string) => OpportunityService.markWon(companyId as string, id),
-    onSuccess: () => {
+    mutationFn: (conclusion: Conclusion) =>
+      OpportunityService.conclude(companyId as string, conclusion),
+    onSuccess: (_, { kind }) => {
       invalidateOpportunities(queryClient, companyId);
-      toast.success("Oportunidade marcada como ganha");
+      toast.success(t(kind === "WON" ? "funnel.conclude.won" : "funnel.conclude.lost"));
     },
     onError: (error: Error) => {
-      toast.error(error.message || "Erro ao marcar oportunidade");
+      toast.error(error.message || t("funnel.conclude.error"));
     },
   });
 }
 
-export function useMarkLostOpportunity(companyId: string | null) {
+export function useReopenOpportunity(companyId: string | null) {
   const queryClient = useQueryClient();
   return useMutation({
-    mutationFn: ({ id, lossReason }: { id: string; lossReason: string }) =>
-      OpportunityService.markLost(companyId as string, id, lossReason),
+    mutationFn: (id: string) => OpportunityService.reopen(companyId as string, id),
     onSuccess: () => {
       invalidateOpportunities(queryClient, companyId);
-      toast.success("Oportunidade marcada como perdida");
+      toast.success(t("funnel.reopen.ok"));
     },
     onError: (error: Error) => {
-      toast.error(error.message || "Erro ao marcar oportunidade");
+      toast.error(error.message || t("funnel.reopen.error"));
+    },
+  });
+}
+
+/** Mesmo prefixo das oportunidades: toda mudança atualiza o histórico aberto. */
+export function useOpportunityEvents(companyId: string | null, id: string) {
+  return useQuery({
+    queryKey: ["opportunities", companyId, "events", id],
+    queryFn: () => OpportunityService.events(companyId as string, id),
+    enabled: !!companyId,
+  });
+}
+
+export function useOpportunityReasons(companyId: string | null, kind: ReasonKind) {
+  return useQuery({
+    queryKey: ["opportunity-reasons", companyId, kind],
+    queryFn: () => ReasonService.list(companyId as string, kind),
+    enabled: !!companyId,
+  });
+}
+
+export function useChangeOpportunityReason(companyId: string | null, kind: ReasonKind) {
+  const queryClient = useQueryClient();
+  return useMutation<void, Error, ReasonChange>({
+    mutationFn: (change) => {
+      const company = companyId as string;
+      if (change.type === "create") return ReasonService.create(company, kind, change.name);
+      if (change.type === "rename")
+        return ReasonService.rename(company, kind, change.id, change.name);
+      return ReasonService.delete(company, kind, change.id);
+    },
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ["opportunity-reasons", companyId] });
+      toast.success(t("toast.reason.ok"));
+    },
+    onError: (error) => {
+      toast.error(error.message || t("toast.reason.error"));
     },
   });
 }

@@ -113,6 +113,8 @@ export type BoardCard = {
   closedAt: string | null;
   createdAt: string;
   stale: boolean;
+  /** Motivo do ganho ou da perda. */
+  reason: string | null;
 };
 
 /** key: id da etapa, "WON" ou "LOST". Os totais contam a coluna inteira. */
@@ -154,3 +156,23 @@ export type StageSettings = {
 };
 
 export type PipelineSettings = { name: string; staleDays: number | null; stages: StageSettings[] };
+
+export type ReasonKind = "WON" | "LOST";
+
+export type OpportunityReason = { id: string; name: string };
+
+/** Ganhar ou perder: motivo da lista, observação ou os dois. */
+export type Conclusion = { kind: ReasonKind; id: string; reasonId?: string; note?: string };
+
+export type OpportunityEventType =
+  "CREATED" | "STAGE" | "TITLE" | "VALUE" | "ASSIGNEE" | "CLOSE_DATE" | "WON" | "LOST" | "REOPENED";
+
+export type OpportunityEvent = {
+  id: string;
+  type: OpportunityEventType;
+  from: string | null;
+  to: string | null;
+  note: string | null;
+  actorName: string | null;
+  createdAt: string;
+};

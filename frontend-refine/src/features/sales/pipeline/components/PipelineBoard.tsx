@@ -19,6 +19,8 @@ type Props = {
   onWin: (card: BoardCard) => void;
   onLost: (card: BoardCard) => void;
   onDelete: (card: BoardCard) => void;
+  onHistory: (card: BoardCard) => void;
+  onReopen: (card: BoardCard) => void;
 };
 
 const compactCurrency = new Intl.NumberFormat("pt-BR", {
@@ -39,6 +41,8 @@ export function PipelineBoard({
   onWin,
   onLost,
   onDelete,
+  onHistory,
+  onReopen,
 }: Props) {
   const [dragging, setDragging] = useState<BoardCard | null>(null);
   const stages: StageOption[] = board.columns
@@ -114,6 +118,8 @@ export function PipelineBoard({
                 onWin={() => onWin(card)}
                 onLost={() => onLost(card)}
                 onDelete={() => onDelete(card)}
+                onHistory={() => onHistory(card)}
+                onReopen={canWin || canLose ? () => onReopen(card) : undefined}
               />
             </li>
           ))}

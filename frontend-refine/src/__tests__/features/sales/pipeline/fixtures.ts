@@ -17,6 +17,7 @@ export function card(id: string, extra: Partial<BoardCard> = {}): BoardCard {
     closedAt: null,
     createdAt: "2026-12-01T10:00:00",
     stale: false,
+    reason: null,
     ...extra,
   };
 }
