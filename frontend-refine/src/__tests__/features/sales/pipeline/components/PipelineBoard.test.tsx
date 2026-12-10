@@ -9,7 +9,7 @@ function setup(props: Partial<Parameters<typeof PipelineBoard>[0]> = {}) {
     onWin: vi.fn(),
     onLost: vi.fn(),
     onDelete: vi.fn(),
-    onHistory: vi.fn(),
+    onOpen: vi.fn(),
     onReopen: vi.fn(),
   };
   render(

@@ -6,8 +6,8 @@ import {
   ChevronLeft,
   ChevronRight,
   Clock,
-  History,
   MoreHorizontal,
+  PanelRight,
   RotateCcw,
   Trash2,
   Trophy,
@@ -45,7 +45,7 @@ type Props = {
   onWin?: () => void;
   onLost?: () => void;
   onDelete?: () => void;
-  onHistory?: () => void;
+  onOpen?: () => void;
   onReopen?: () => void;
 };
 
@@ -61,7 +61,7 @@ export function OpportunityCard({
   onWin,
   onLost,
   onDelete,
-  onHistory,
+  onOpen,
   onReopen,
 }: Props) {
   const open = card.status === "OPEN";
@@ -86,7 +86,13 @@ export function OpportunityCard({
           {card.number != null && (
             <span className="mr-1 font-normal text-muted-foreground">#{card.number}</span>
           )}
-          <span>{card.title}</span>
+          {onOpen ? (
+            <button type="button" className="text-left hover:underline" onClick={onOpen}>
+              {card.title}
+            </button>
+          ) : (
+            <span>{card.title}</span>
+          )}
         </CardTitle>
       </CardHeader>
       <CardContent className="space-y-1 p-3 pt-0">
@@ -135,7 +141,7 @@ export function OpportunityCard({
             <ChevronLeft className="h-4 w-4" />
           </Button>
 
-          {(canMove || conclude || canLose || canDelete || onHistory) && (
+          {(canMove || conclude || canLose || canDelete || onOpen) && (
             <DropdownMenu>
               <DropdownMenuTrigger asChild>
                 {conclude ? (
@@ -154,10 +160,10 @@ export function OpportunityCard({
                 )}
               </DropdownMenuTrigger>
               <DropdownMenuContent align="center">
-                {onHistory && (
-                  <DropdownMenuItem onClick={onHistory}>
-                    <History className="mr-2 h-4 w-4" />
-                    {t("funnel.history.title")}
+                {onOpen && (
+                  <DropdownMenuItem onClick={onOpen}>
+                    <PanelRight className="mr-2 h-4 w-4" />
+                    {t("funnel.card.open")}
                   </DropdownMenuItem>
                 )}
                 {isLast && canWin && (
@@ -219,11 +225,11 @@ export function OpportunityCard({
           </Button>
         </CardFooter>
       )}
-      {!open && (onHistory || onReopen) && (
+      {!open && (onOpen || onReopen) && (
         <CardFooter className="justify-end gap-1 p-1.5 pt-0">
-          {onHistory && (
-            <Button variant="ghost" size="sm" className="h-7 text-xs" onClick={onHistory}>
-              {t("funnel.history.title")}
+          {onOpen && (
+            <Button variant="ghost" size="sm" className="h-7 text-xs" onClick={onOpen}>
+              {t("funnel.card.open")}
             </Button>
           )}
           {onReopen && (

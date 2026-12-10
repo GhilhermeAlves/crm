@@ -72,25 +72,36 @@ const columns: ColumnDef<Opportunity>[] = [
 export function ClosedOpportunitiesTable({
   opportunities,
   onReopen,
+  onOpen,
 }: {
   opportunities: Opportunity[];
   onReopen?: (id: string) => void;
+  onOpen?: (id: string) => void;
 }) {
   return (
     <DataTable
       tableId="opportunities-closed"
       data={opportunities}
       columns={
-        onReopen
+        onReopen || onOpen
           ? [
               ...columns,
               {
-                id: "reopen",
+                id: "actions",
                 header: "",
                 cell: (o) => (
-                  <Button variant="ghost" size="sm" onClick={() => onReopen(o.id)}>
-                    {t("funnel.reopen.action")}
-                  </Button>
+                  <div className="flex justify-end gap-1">
+                    {onOpen && (
+                      <Button variant="ghost" size="sm" onClick={() => onOpen(o.id)}>
+                        {t("funnel.card.open")}
+                      </Button>
+                    )}
+                    {onReopen && (
+                      <Button variant="ghost" size="sm" onClick={() => onReopen(o.id)}>
+                        {t("funnel.reopen.action")}
+                      </Button>
+                    )}
+                  </div>
                 ),
               },
             ]
@@ -112,10 +123,12 @@ export function ClosedOpportunities({
   companyId,
   pipelineId,
   canReopen,
+  onOpen,
 }: {
   companyId: string | null;
   pipelineId: string;
   canReopen: boolean;
+  onOpen: (id: string) => void;
 }) {
   const reopen = useReopenOpportunity(companyId);
   const { data, isLoading, error, refetch } = useOpportunities(companyId, pipelineId);
@@ -125,6 +138,7 @@ export function ClosedOpportunities({
     <ClosedOpportunitiesTable
       opportunities={(data ?? []).filter((o) => o.status !== "OPEN")}
       onReopen={canReopen ? (id) => reopen.mutate(id) : undefined}
+      onOpen={onOpen}
     />
   );
 }

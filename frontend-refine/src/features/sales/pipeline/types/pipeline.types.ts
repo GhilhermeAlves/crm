@@ -167,7 +167,16 @@ export type OpportunityReason = { id: string; name: string };
 export type Conclusion = { kind: ReasonKind; id: string; reasonId?: string; note?: string };
 
 export type OpportunityEventType =
-  "CREATED" | "STAGE" | "TITLE" | "VALUE" | "ASSIGNEE" | "CLOSE_DATE" | "WON" | "LOST" | "REOPENED";
+  | "CREATED"
+  | "STAGE"
+  | "TITLE"
+  | "VALUE"
+  | "ASSIGNEE"
+  | "CLOSE_DATE"
+  | "ITEM"
+  | "WON"
+  | "LOST"
+  | "REOPENED";
 
 export type OpportunityEvent = {
   id: string;
@@ -206,3 +215,40 @@ export type NewLead = {
 };
 
 export type NewLeads = { total: number; leads: NewLead[] };
+
+export type TrailStage = {
+  id: string;
+  name: string;
+  color: string | null;
+  probability: number;
+  enteredAt: string | null;
+};
+
+export type OpportunityItem = {
+  id: string;
+  catalogItemId: string | null;
+  name: string;
+  quantity: number;
+  unitPrice: number;
+  total: number;
+};
+
+export type OpportunityDetails = {
+  opportunity: Opportunity;
+  summary: {
+    number: number | null;
+    pipelineName: string;
+    contactName: string | null;
+    assigneeName: string | null;
+    stageEnteredAt: string;
+  };
+  stages: TrailStage[];
+  items: OpportunityItem[];
+  /** Só vem para quem pode ver o Atendimento. */
+  conversationId: string | null;
+};
+
+export type ItemChange =
+  | { type: "add"; catalogItemId: string; quantity: number; unitPrice?: number }
+  | { type: "update"; id: string; quantity: number; unitPrice: number }
+  | { type: "remove"; id: string };

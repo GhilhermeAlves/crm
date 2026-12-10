@@ -21,7 +21,7 @@ type Props = {
   onWin: (card: BoardCard) => void;
   onLost: (card: BoardCard) => void;
   onDelete: (card: BoardCard) => void;
-  onHistory: (card: BoardCard) => void;
+  onOpen: (card: BoardCard) => void;
   onReopen: (card: BoardCard) => void;
 };
 
@@ -44,7 +44,7 @@ export function PipelineBoard({
   onWin,
   onLost,
   onDelete,
-  onHistory,
+  onOpen,
   onReopen,
 }: Props) {
   const [dragging, setDragging] = useState<BoardCard | null>(null);
@@ -122,7 +122,7 @@ export function PipelineBoard({
                 onWin={() => onWin(card)}
                 onLost={() => onLost(card)}
                 onDelete={() => onDelete(card)}
-                onHistory={() => onHistory(card)}
+                onOpen={() => onOpen(card)}
                 onReopen={canWin || canLose ? () => onReopen(card) : undefined}
               />
             </li>

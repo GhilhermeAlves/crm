@@ -2,6 +2,8 @@ import api from "@/lib/api";
 import type {
   Conclusion,
   EntryRule,
+  ItemChange,
+  OpportunityDetails,
   EntryRuleResponse,
   NewLeads,
   OpportunityEvent,
@@ -210,5 +212,28 @@ export const LeadEntryService = {
     data: { title: string; value: number },
   ): Promise<void> {
     await api.post(`${BASE}/${companyId}/pipelines/${pipelineId}/leads/${leadId}/convert`, data);
+  },
+};
+
+export const DetailsService = {
+  async find(companyId: string, id: string): Promise<OpportunityDetails> {
+    const response = await api.get<OpportunityDetails>(
+      `${BASE}/${companyId}/opportunities/${id}/details`,
+    );
+    return response.data;
+  },
+
+  async changeItem(companyId: string, id: string, change: ItemChange): Promise<void> {
+    const url = `${BASE}/${companyId}/opportunities/${id}/items`;
+    if (change.type === "remove") {
+      await api.delete(`${url}/${change.id}`);
+      return;
+    }
+    const { quantity, unitPrice } = change;
+    if (change.type === "add") {
+      await api.post(url, { catalogItemId: change.catalogItemId, quantity, unitPrice });
+      return;
+    }
+    await api.put(`${url}/${change.id}`, { quantity, unitPrice });
   },
 };

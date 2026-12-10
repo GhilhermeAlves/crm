@@ -21,7 +21,11 @@ export function useBoard(
   });
 }
 
-export type MoveCardInput = { card: BoardCard; stageId: string; afterId?: string };
+export type MoveCardInput = {
+  card: Pick<BoardCard, "id" | "stageId">;
+  stageId: string;
+  afterId?: string;
+};
 
 /** Move na hora; se o servidor recusar, o cartão volta para onde estava. */
 export function useMoveCard(companyId: string | null, pipelineId: string | null) {

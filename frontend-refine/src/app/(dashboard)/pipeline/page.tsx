@@ -36,7 +36,10 @@ import { PipelineSettingsDialog } from "@/features/sales/pipeline/components/Pip
 import { PipelineBoard } from "@/features/sales/pipeline/components/PipelineBoard";
 import { CreateOpportunityDialog } from "@/features/sales/pipeline/components/CreateOpportunityDialog";
 import { ConcludeDialog } from "@/features/sales/pipeline/components/ConcludeDialog";
-import { OpportunityHistoryDialog } from "@/features/sales/pipeline/components/OpportunityHistoryDialog";
+import {
+  OpportunityDialog,
+  opportunityLink,
+} from "@/features/sales/pipeline/components/detail/OpportunityDialog";
 import { PageTitle } from "@/components/common/PageTitle";
 import { ConfirmDialog } from "@/components/common/ConfirmDialog";
 import { EmptyState } from "@/components/common/EmptyState";
@@ -129,8 +132,19 @@ export default function PipelinePage() {
   const deleteOpportunity = useDeleteOpportunity(companyId);
 
   const [createOpen, setCreateOpen] = useState(false);
-  const [concluding, setConcluding] = useState<{ card: BoardCard; kind: ReasonKind } | null>(null);
-  const [history, setHistory] = useState<BoardCard | null>(null);
+  const [concluding, setConcluding] = useState<{
+    card: { id: string; title: string };
+    kind: ReasonKind;
+  } | null>(null);
+  const [openId, setOpenId] = useState<string | null>(null);
+  // "/pipeline?opportunity=<id>" abre a ficha; o endereço acompanha a ficha aberta.
+  useEffect(() => {
+    setOpenId(new URLSearchParams(window.location.search).get("opportunity"));
+  }, []);
+  const openDetails = (id: string | null) => {
+    setOpenId(id);
+    window.history.replaceState(null, "", id ? opportunityLink(id) : window.location.pathname);
+  };
   const [converting, setConverting] = useState<NewLead | null>(null);
   const [toDelete, setToDelete] = useState<BoardCard | null>(null);
   const [configuring, setConfiguring] = useState(false);
@@ -267,7 +281,7 @@ export default function PipelinePage() {
                   onWin={(card) => setConcluding({ card, kind: "WON" })}
                   onLost={(card) => setConcluding({ card, kind: "LOST" })}
                   onDelete={setToDelete}
-                  onHistory={setHistory}
+                  onOpen={(card) => openDetails(card.id)}
                   onReopen={(card) => reopen.mutate(card.id)}
                 />
                 {hasMore && limit < MAX_CARDS && (
@@ -284,6 +298,7 @@ export default function PipelinePage() {
                 companyId={companyId}
                 pipelineId={activePipeline.id}
                 canReopen={canWin || canLose}
+                onOpen={openDetails}
               />
             )}
           </TabsContent>
@@ -309,6 +324,15 @@ export default function PipelinePage() {
         />
       )}
 
+      {openId && (
+        <OpportunityDialog
+          companyId={companyId}
+          id={openId}
+          onConclude={(card, kind) => setConcluding({ card, kind })}
+          onClose={() => openDetails(null)}
+        />
+      )}
+
       {converting && (
         <ConvertLeadDialog
           companyId={companyId}
@@ -324,14 +348,6 @@ export default function PipelinePage() {
           opportunity={concluding.card}
           kind={concluding.kind}
           onClose={() => setConcluding(null)}
-        />
-      )}
-
-      {history && (
-        <OpportunityHistoryDialog
-          companyId={companyId}
-          opportunity={history}
-          onClose={() => setHistory(null)}
         />
       )}
 

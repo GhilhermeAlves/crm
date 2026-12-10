@@ -24,6 +24,10 @@ export function eventText(event: OpportunityEvent): string {
       return t("funnel.event.created", { stage: to ?? "" });
     case "STAGE":
       return t("funnel.event.stage", { from: from ?? "", to: to ?? "" });
+    case "ITEM":
+      if (!from) return t("funnel.event.itemAdded", { item: to ?? "" });
+      if (!to) return t("funnel.event.itemRemoved", { item: from });
+      return t("funnel.event.itemChanged", { from, to });
     case "WON":
       return t("funnel.event.won");
     case "LOST":
