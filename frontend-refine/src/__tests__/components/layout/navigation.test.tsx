@@ -1,0 +1,74 @@
+import { beforeEach, describe, expect, it, vi } from "vitest";
+import { fireEvent, render, screen } from "@testing-library/react";
+import { NAVIGATION } from "@/components/layout/navigation";
+import { navItemForPath } from "@/components/layout/recentShortcuts";
+import { SidebarGroup } from "@/components/layout/SidebarGroup";
+
+vi.mock("next/navigation", () => ({ usePathname: () => "/crm" }));
+const state = vi.hoisted(() => ({ permissions: [] as string[], off: [] as string[] }));
+vi.mock("@/features/identity/auth/hooks/useAuth", () => ({
+  useAuth: () => ({ permissions: state.permissions, roles: [] }),
+}));
+vi.mock("@/features/identity/modules/hooks/useCompanyModules", () => ({
+  useActiveCompanyModules: () => ({ isEnabled: (m: string) => !state.off.includes(m) }),
+}));
+
+const AGENT = [
+  "omnichannel:page:view",
+  "team-chat:use",
+  "contact:page:view",
+  "task:page:view",
+  "appointment:read",
+];
+
+function links(title: string) {
+  const group = NAVIGATION.find((g) => g.title === title)!;
+  const { container } = render(<SidebarGroup group={group} collapsed={false} />);
+  const button = screen.queryByRole("button", { name: title });
+  if (button) fireEvent.click(button);
+  return Array.from(container.querySelectorAll("a")).map(
+    (a) => `${a.textContent} ${a.getAttribute("href")}`,
+  );
+}
+
+describe("Menu Atendimento", () => {
+  beforeEach(() => {
+    state.permissions = AGENT;
+    state.off = [];
+  });
+
+  const everyone = [
+    "Conversas /inbox",
+    "Chat interno /team-chat",
+    "Contatos /contacts",
+    "Atividades /tasks",
+    "Agenda /agenda",
+  ];
+
+  it("gestor vê as seis páginas, na ordem combinada", () => {
+    state.permissions = [...AGENT, "omnichannel:monitor"];
+    expect(links("Atendimento")).toEqual([...everyone, "Painel ao vivo /live"]);
+  });
+
+  it("atendente não vê o painel ao vivo", () => {
+    expect(links("Atendimento")).toEqual(everyone);
+  });
+
+  it("cada item respeita a própria permissão", () => {
+    state.permissions = ["omnichannel:page:view"];
+    expect(links("Atendimento")).toEqual(["Conversas /inbox"]);
+  });
+
+  it("empresa sem atendimento não vê o grupo, mas continua com a agenda em Principal", () => {
+    state.off = ["INBOX"];
+    expect(links("Atendimento")).toEqual([]);
+    expect(links("Principal")).toContain("Agenda /agenda");
+  });
+
+  it("as páginas que saíram do grupo continuam no menu", () => {
+    expect(links("Canais e campanhas")).toEqual(["Canais /channels"]);
+    for (const path of ["/follow-up-sequences", "/campaigns", "/workflows"]) {
+      expect(navItemForPath(path)?.href).toBe(path);
+    }
+  });
+});

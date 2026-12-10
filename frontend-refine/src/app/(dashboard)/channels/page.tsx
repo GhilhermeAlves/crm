@@ -56,7 +56,7 @@ export default function ChannelsPage() {
         <div>
           <h1 className="text-2xl font-bold tracking-tight">Canais</h1>
           <p className="text-sm text-muted-foreground">
-            Conecte números de WhatsApp para atender conversas no Inbox.
+            Conecte números de WhatsApp para atender em Conversas.
           </p>
         </div>
         {canCreate && (

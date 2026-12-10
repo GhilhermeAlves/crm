@@ -57,6 +57,7 @@ export function SidebarGroup({ group, collapsed, onNavClick }: SidebarGroupProps
     .filter((item) => hasPermission(item.permission))
     // Módulos da empresa (V104): enquanto carregam, tudo aparece.
     .filter((item) => !item.module || isModuleEnabled(item.module))
+    .filter((item) => !item.groupModule || isModuleEnabled(item.groupModule))
     .map((item) =>
       item.children
         ? {
