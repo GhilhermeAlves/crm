@@ -230,6 +230,17 @@ public class GlobalExceptionHandler {
             ));
     }
 
+    @ExceptionHandler(com.becommerce.crm.communication.omnichannel.domain.OmnichannelValidationException.class)
+    public ResponseEntity<Map<String, Object>> handleOmnichannelValidation(RuntimeException ex) {
+        return ResponseEntity.badRequest()
+            .body(Map.of(
+                "status", 400,
+                "error", "Bad Request",
+                "message", ex.getMessage(),
+                "timestamp", LocalDateTime.now().toString()
+            ));
+    }
+
     @ExceptionHandler(com.becommerce.crm.communication.omnichannel.domain.CloseReasonConflictException.class)
     public ResponseEntity<Map<String, Object>> handleCloseReasonConflict(RuntimeException ex) {
         return ResponseEntity.status(HttpStatus.CONFLICT)

@@ -6,8 +6,12 @@ import com.becommerce.crm.communication.omnichannel.application.dto.AssignReques
 import com.becommerce.crm.communication.omnichannel.application.dto.ConversationDetailResponse;
 import com.becommerce.crm.communication.omnichannel.application.dto.ConversationEventResponse;
 import com.becommerce.crm.communication.omnichannel.application.dto.ConversationResponse;
+import com.becommerce.crm.communication.omnichannel.application.dto.BulkRequest;
+import com.becommerce.crm.communication.omnichannel.application.dto.BulkResult;
 import com.becommerce.crm.communication.omnichannel.application.dto.InboxFilter;
 import com.becommerce.crm.communication.omnichannel.application.dto.InboxListResponse;
+import com.becommerce.crm.communication.omnichannel.application.dto.InboxMessageHit;
+import com.becommerce.crm.communication.omnichannel.application.dto.InboxMessageQuery;
 import com.becommerce.crm.communication.omnichannel.application.dto.InboxTab;
 import com.becommerce.crm.communication.omnichannel.application.dto.MessageResponse;
 import com.becommerce.crm.communication.omnichannel.application.dto.MoveQueueRequest;
@@ -18,14 +22,18 @@ import org.springframework.security.access.AccessDeniedException;
 import com.becommerce.crm.communication.omnichannel.domain.ChannelType;
 import com.becommerce.crm.communication.omnichannel.application.dto.SendMessageRequest;
 import com.becommerce.crm.communication.omnichannel.application.port.input.OmnichannelInboxUseCase;
+import com.becommerce.crm.communication.omnichannel.application.service.InboxBulkService;
+import com.becommerce.crm.shared.application.dto.PageResponse;
 import com.becommerce.crm.shared.security.filter.CurrentUser;
 import jakarta.validation.Valid;
+import org.springframework.format.annotation.DateTimeFormat;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.web.bind.annotation.*;
 
+import java.time.LocalDate;
 import java.util.List;
 import java.util.UUID;
 
@@ -36,8 +44,11 @@ public class OmnichannelInboxController {
 
     private final OmnichannelInboxUseCase inboxUseCase;
 
-    public OmnichannelInboxController(OmnichannelInboxUseCase inboxUseCase) {
+    private final InboxBulkService bulkService;
+
+    public OmnichannelInboxController(OmnichannelInboxUseCase inboxUseCase, InboxBulkService bulkService) {
         this.inboxUseCase = inboxUseCase;
+        this.bulkService = bulkService;
     }
 
     @GetMapping
@@ -51,14 +62,54 @@ public class OmnichannelInboxController {
             @RequestParam(required = false) ChannelType channelType,
             @RequestParam(required = false) UUID queueId,
             @RequestParam(defaultValue = "RECENT") String sort,
+            @RequestParam(required = false) UUID assigneeId,
+            @RequestParam(required = false) Boolean group,
+            @RequestParam(defaultValue = "false") boolean unreadOnly,
+            @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate lastFrom,
+            @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate lastTo,
             @AuthenticationPrincipal CurrentUser principal) {
         if (tab == InboxTab.ALL && !canSeeAll(principal)) {
             throw new AccessDeniedException("A aba Todas é só para quem gerencia o Inbox.");
         }
         InboxFilter filter = new InboxFilter(tab, q, channelId, channelType, queueId,
-                "OLDEST".equalsIgnoreCase(sort));
+                "OLDEST".equalsIgnoreCase(sort), assigneeId, group, unreadOnly, lastFrom, lastTo);
         return ResponseEntity.ok(inboxUseCase.listConversations(principal.companyId(), principal.userId(),
                 filter, page, Math.min(Math.max(pageSize, 1), 100)));
+    }
+
+    @GetMapping("/messages/search")
+    @PreAuthorize("hasAuthority('omnichannel:read')")
+    public ResponseEntity<PageResponse<InboxMessageHit>> searchAllMessages(
+            @RequestParam String q,
+            @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate from,
+            @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate to,
+            @RequestParam(required = false) ChannelType channelType,
+            @RequestParam(required = false) UUID queueId,
+            @RequestParam(required = false) UUID assigneeId,
+            @RequestParam(defaultValue = "0") int page,
+            @RequestParam(defaultValue = "30") int pageSize,
+            @AuthenticationPrincipal CurrentUser principal) {
+        InboxMessageQuery query = new InboxMessageQuery(q, from, to, channelType, queueId, assigneeId,
+                canSeeAll(principal));
+        return ResponseEntity.ok(inboxUseCase.searchAllMessages(principal.companyId(), principal.userId(), query,
+                Math.max(page, 0), Math.min(Math.max(pageSize, 1), 100)));
+    }
+
+    /** A permissão depende da ação: a mesma exigida quando ela é feita em uma conversa só. */
+    @PostMapping("/bulk")
+    @PreAuthorize("hasAnyAuthority('omnichannel:update', 'omnichannel:send', 'omnichannel:takeover')")
+    public ResponseEntity<BulkResult> bulk(@Valid @RequestBody BulkRequest request,
+                                           @AuthenticationPrincipal CurrentUser principal) {
+        boolean manager = canSeeAll(principal);
+        boolean allowed = manager || switch (request.action()) {
+            case ASSIGN, UNASSIGN, PENDING -> principal.permissions().contains("omnichannel:takeover");
+            case SECTOR, READ, UNREAD -> principal.permissions().contains("omnichannel:send");
+            case RESOLVE -> false;
+        };
+        if (!allowed) {
+            throw new AccessDeniedException("Você não tem permissão para esta ação.");
+        }
+        return ResponseEntity.ok(bulkService.run(principal.companyId(), request, actor(principal)));
     }
 
     @GetMapping("/{conversationId}")

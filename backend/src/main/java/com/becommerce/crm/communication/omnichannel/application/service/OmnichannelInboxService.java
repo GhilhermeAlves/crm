@@ -10,6 +10,8 @@ import com.becommerce.crm.communication.omnichannel.application.dto.Conversation
 import com.becommerce.crm.communication.omnichannel.application.dto.ConversationResponse;
 import com.becommerce.crm.communication.omnichannel.application.dto.InboxFilter;
 import com.becommerce.crm.communication.omnichannel.application.dto.InboxListResponse;
+import com.becommerce.crm.communication.omnichannel.application.dto.InboxMessageHit;
+import com.becommerce.crm.communication.omnichannel.application.dto.InboxMessageQuery;
 import com.becommerce.crm.communication.omnichannel.application.dto.InboxTab;
 import com.becommerce.crm.communication.omnichannel.application.dto.MessageResponse;
 import com.becommerce.crm.communication.omnichannel.application.dto.MessageSearchResult;
@@ -142,6 +144,18 @@ public class OmnichannelInboxService implements OmnichannelInboxUseCase {
         } finally {
             TenantContext.clear();
         }
+    }
+
+    @Override
+    @Transactional(readOnly = true)
+    public PageResponse<InboxMessageHit> searchAllMessages(UUID companyId, UUID userId, InboxMessageQuery query,
+                                                           int page, int pageSize) {
+        MessageSearchText text = MessageSearchText.parse(query.text());
+        if (text.isTooShort()) {
+            return PageResponse.of(List.of(), page, pageSize, 0);
+        }
+        return inTenant(companyId, () -> inboxQuery.searchAllMessages(companyId, userId, query, text,
+                LocalDateTime.now(), page, pageSize));
     }
 
     /**

@@ -169,4 +169,66 @@ class InboxRulesIT {
         reasons.rename(company, second.id(), "Venda");
         assertEquals(List.of("Venda"), reasons.findActive(company).stream().map(r -> r.name()).toList());
     }
+
+    private void message(UUID conversationId, String body, LocalDateTime at) {
+        RealSchemaDatabase.admin().update("""
+                INSERT INTO omnichannel_messages (id, company_id, conversation_id, channel_id, direction, body,
+                    status, client_message_id, created_at)
+                VALUES (gen_random_uuid(), ?, ?, ?, 'INBOUND', ?, 'SENT', gen_random_uuid(), ?)
+                """, company, conversationId, channel, body, Timestamp.valueOf(at));
+    }
+
+    private List<String> find(String text, boolean seeAll) {
+        var inbox = new OmnichannelInboxQueryRepositoryImpl(RealSchemaDatabase.app());
+        var query = new com.becommerce.crm.communication.omnichannel.application.dto.InboxMessageQuery(
+                text, null, null, null, null, null, seeAll);
+        return inbox.searchAllMessages(company, ana, query,
+                com.becommerce.crm.communication.omnichannel.application.service.MessageSearchText.parse(text),
+                LocalDateTime.now(), 0, 20).content().stream().map(h -> h.body()).toList();
+    }
+
+    @Test
+    void buscaEmMensagens_palavrasFrasesAcentosEPermissao() {
+        LocalDateTime now = LocalDateTime.now();
+        UUID mine = conversation("OPEN", "HUMAN", ana, null);
+        UUID bruno = RealSchemaDatabase.user(company, "Bruno", "ACTIVE", "ACTIVE");
+        UUID his = conversation("OPEN", "HUMAN", bruno, null);
+        message(mine, "Quero o orçamento da limpeza de pele", now.minusMinutes(3));
+        message(mine, "A pele precisa de limpeza, 100% certo", now.minusMinutes(2));
+        message(his, "Orçamento do Bruno", now.minusMinutes(1));
+
+        assertEquals(2, find("limpeza pele", true).size());
+        assertEquals(List.of("Quero o orçamento da limpeza de pele"), find("\"LIMPEZA DE PELE\"", true));
+        assertEquals(2, find("orcamento", true).size());
+        assertEquals(1, find("orcamento", false).size());
+        assertEquals(1, find("\"100%\"", true).size());
+        assertEquals(2, find("de", true).size());
+
+        TenantContext.setCompanyId(other);
+        assertTrue(find("limpeza", true).isEmpty());
+    }
+
+    @Test
+    void filtrosCombinados() {
+        LocalDateTime now = LocalDateTime.now();
+        UUID unread = conversation("OPEN", "HUMAN", ana, null);
+        conversation("OPEN", "HUMAN", ana, null);
+        UUID old = conversation("OPEN", "HUMAN", ana, null);
+        RealSchemaDatabase.admin().update("UPDATE omnichannel_conversations SET unread_count = 2 WHERE id = ?", unread);
+        RealSchemaDatabase.admin().update("""
+                UPDATE omnichannel_conversations SET unread_count = 1, is_group = TRUE, last_message_at = ? WHERE id = ?
+                """, Timestamp.valueOf(now.minusDays(10)), old);
+        var inbox = new OmnichannelInboxQueryRepositoryImpl(RealSchemaDatabase.app());
+        var today = now.toLocalDate();
+
+        var recent = new InboxFilter(InboxTab.MINE, null, null, null, null, false, ana, false, true,
+                today.minusDays(1), today.plusDays(1));
+        assertEquals(List.of(unread), inbox.search(company, ana, recent, now, 0, 20).content().stream()
+                .map(c -> c.id()).toList());
+        assertEquals(1L, inbox.countByTab(company, ana, recent, now).get(InboxTab.MINE));
+        var groups = new InboxFilter(null, null, null, null, null, false, null, true, true, null,
+                today.minusDays(10));
+        assertEquals(List.of(old), inbox.search(company, ana, groups, now, 0, 20).content().stream()
+                .map(c -> c.id()).toList());
+    }
 }

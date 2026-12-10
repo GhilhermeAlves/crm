@@ -7,9 +7,13 @@ import com.becommerce.crm.communication.omnichannel.application.dto.Conversation
 import com.becommerce.crm.communication.omnichannel.application.dto.ConversationResponse;
 import com.becommerce.crm.communication.omnichannel.application.dto.InboxFilter;
 import com.becommerce.crm.communication.omnichannel.application.dto.InboxListResponse;
+import com.becommerce.crm.communication.omnichannel.application.dto.InboxMessageHit;
+import com.becommerce.crm.communication.omnichannel.application.dto.InboxMessageQuery;
 import com.becommerce.crm.communication.omnichannel.application.dto.MessageResponse;
 import com.becommerce.crm.communication.omnichannel.application.dto.ResolveRequest;
 import com.becommerce.crm.communication.omnichannel.application.dto.TicketResponse;
+
+import com.becommerce.crm.shared.application.dto.PageResponse;
 
 import java.time.LocalDateTime;
 import java.util.List;
@@ -24,6 +28,10 @@ public interface OmnichannelInboxUseCase {
     /** Pesquisa dentro das mensagens de uma conversa (mínimo de 2 caracteres). */
     java.util.List<com.becommerce.crm.communication.omnichannel.application.dto.MessageSearchResult> searchMessages(
             UUID companyId, UUID conversationId, String text);
+
+    /** Busca nas mensagens de todas as conversas; texto com menos de 2 letras não traz nada. */
+    PageResponse<InboxMessageHit> searchAllMessages(UUID companyId, UUID userId, InboxMessageQuery query,
+                                                    int page, int pageSize);
 
     ConversationDetailResponse getConversation(UUID companyId, UUID conversationId, int page, int pageSize);
 

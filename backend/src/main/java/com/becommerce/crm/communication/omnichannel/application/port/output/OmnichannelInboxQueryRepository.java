@@ -2,8 +2,11 @@ package com.becommerce.crm.communication.omnichannel.application.port.output;
 
 import com.becommerce.crm.communication.omnichannel.application.dto.ConversationResponse;
 import com.becommerce.crm.communication.omnichannel.application.dto.InboxFilter;
+import com.becommerce.crm.communication.omnichannel.application.dto.InboxMessageHit;
+import com.becommerce.crm.communication.omnichannel.application.dto.InboxMessageQuery;
 import com.becommerce.crm.communication.omnichannel.application.dto.InboxTab;
 import com.becommerce.crm.communication.omnichannel.application.dto.MessageSearchResult;
+import com.becommerce.crm.communication.omnichannel.application.service.MessageSearchText;
 import com.becommerce.crm.shared.application.dto.PageResponse;
 
 import java.time.LocalDateTime;
@@ -26,6 +29,10 @@ public interface OmnichannelInboxQueryRepository {
 
     /** Mensagens da conversa que contêm {@code text}, da mais nova para a mais antiga. */
     List<MessageSearchResult> searchMessages(UUID companyId, UUID conversationId, String text, int limit);
+
+    /** Mensagens de todas as conversas, da mais nova para a mais antiga. */
+    PageResponse<InboxMessageHit> searchAllMessages(UUID companyId, UUID userId, InboxMessageQuery query,
+                                                    MessageSearchText text, LocalDateTime now, int page, int pageSize);
 
     Optional<ConversationResponse> findById(UUID companyId, UUID conversationId, LocalDateTime now);
 }

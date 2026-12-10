@@ -52,12 +52,13 @@ class OmnichannelInboxControllerTest {
     private static final UUID USER_ID = UUID.fromString("974bbedb-298d-4ec6-a037-514b24c248e4");
 
     @Mock private OmnichannelInboxUseCase inboxUseCase;
+    @Mock private com.becommerce.crm.communication.omnichannel.application.service.InboxBulkService bulkService;
 
     private MockMvc mockMvc;
 
     @BeforeEach
     void setUp() {
-        OmnichannelInboxController controller = new OmnichannelInboxController(inboxUseCase);
+        OmnichannelInboxController controller = new OmnichannelInboxController(inboxUseCase, bulkService);
         mockMvc = MockMvcBuilders.standaloneSetup(controller)
                 .setControllerAdvice(new GlobalExceptionHandler())
                 .setCustomArgumentResolvers(new AuthenticationPrincipalArgumentResolver())
@@ -296,5 +297,32 @@ class OmnichannelInboxControllerTest {
         mockMvc.perform(get("/api/v1/omnichannel/inbox/agents")).andExpect(status().isOk());
 
         verify(inboxUseCase).listAgents(COMPANY_ID);
+    }
+
+    private org.springframework.test.web.servlet.ResultActions bulk(String action) throws Exception {
+        return mockMvc.perform(post("/api/v1/omnichannel/inbox/bulk").contentType("application/json")
+                .content("{\"conversationIds\":[\"" + UUID.randomUUID() + "\"],\"action\":\"" + action + "\"}"));
+    }
+
+    @Test
+    void bulk_exigeAPermissaoDeCadaAcao() throws Exception {
+        login(List.of("omnichannel:send"));
+        bulk("UNREAD").andExpect(status().isOk());
+        bulk("RESOLVE").andExpect(status().isForbidden());
+        bulk("UNASSIGN").andExpect(status().isForbidden());
+
+        login(List.of("omnichannel:update"));
+        bulk("RESOLVE").andExpect(status().isOk());
+    }
+
+    @Test
+    void buscaEmTodasAsConversas_respeitaQuemNaoVeTodas() throws Exception {
+        login(List.of("omnichannel:read"));
+        mockMvc.perform(get("/api/v1/omnichannel/inbox/messages/search").param("q", "laudo")
+                .param("from", "2026-12-01")).andExpect(status().isOk());
+
+        verify(inboxUseCase).searchAllMessages(COMPANY_ID, USER_ID,
+                new com.becommerce.crm.communication.omnichannel.application.dto.InboxMessageQuery("laudo",
+                        java.time.LocalDate.of(2026, 12, 1), null, null, null, null, false), 0, 30);
     }
 }

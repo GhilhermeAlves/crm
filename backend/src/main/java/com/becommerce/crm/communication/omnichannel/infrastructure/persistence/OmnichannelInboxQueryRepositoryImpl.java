@@ -2,11 +2,15 @@ package com.becommerce.crm.communication.omnichannel.infrastructure.persistence;
 
 import com.becommerce.crm.communication.omnichannel.application.dto.ConversationResponse;
 import com.becommerce.crm.communication.omnichannel.application.dto.InboxFilter;
+import com.becommerce.crm.communication.omnichannel.application.dto.InboxMessageHit;
+import com.becommerce.crm.communication.omnichannel.application.dto.InboxMessageQuery;
 import com.becommerce.crm.communication.omnichannel.application.dto.InboxTab;
 import com.becommerce.crm.communication.omnichannel.application.dto.MessageSearchResult;
 import com.becommerce.crm.communication.omnichannel.application.port.output.OmnichannelInboxQueryRepository;
+import com.becommerce.crm.communication.omnichannel.application.service.MessageSearchText;
 import com.becommerce.crm.communication.omnichannel.domain.ConversationMode;
 import com.becommerce.crm.communication.omnichannel.domain.ConversationStatus;
+import com.becommerce.crm.communication.omnichannel.domain.MessageDirection;
 import com.becommerce.crm.shared.application.dto.PageResponse;
 import org.springframework.jdbc.core.RowMapper;
 import org.springframework.jdbc.core.namedparam.MapSqlParameterSource;
@@ -16,6 +20,7 @@ import org.springframework.stereotype.Repository;
 import java.sql.ResultSet;
 import java.sql.SQLException;
 import java.sql.Timestamp;
+import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.util.EnumMap;
 import java.util.List;
@@ -170,6 +175,18 @@ public class OmnichannelInboxQueryRepositoryImpl implements OmnichannelInboxQuer
             sql.append(" AND c.queue_id = :queueId");
             params.addValue("queueId", filter.queueId());
         }
+        if (filter.assigneeId() != null) {
+            sql.append(" AND c.assignee_id = :assigneeId");
+            params.addValue("assigneeId", filter.assigneeId());
+        }
+        if (filter.group() != null) {
+            sql.append(" AND c.is_group = :isGroup");
+            params.addValue("isGroup", filter.group());
+        }
+        if (filter.unreadOnly()) {
+            sql.append(" AND c.unread_count > 0");
+        }
+        period(sql, params, "c.last_message_at", filter.lastFrom(), filter.lastTo());
         String q = filter.q() == null ? "" : filter.q().trim();
         if (!q.isEmpty()) {
             String digits = q.replaceAll("\\D", "");
@@ -182,6 +199,74 @@ public class OmnichannelInboxQueryRepositoryImpl implements OmnichannelInboxQuer
             sql.append(')');
         }
         return sql.toString();
+    }
+
+    /** Dias inteiros, com os dois extremos incluídos. */
+    private static void period(StringBuilder sql, MapSqlParameterSource params, String column,
+                               LocalDate from, LocalDate to) {
+        if (from != null) {
+            sql.append(" AND ").append(column).append(" >= :periodFrom");
+            params.addValue("periodFrom", Timestamp.valueOf(from.atStartOfDay()));
+        }
+        if (to != null) {
+            sql.append(" AND ").append(column).append(" < :periodTo");
+            params.addValue("periodTo", Timestamp.valueOf(to.plusDays(1).atStartOfDay()));
+        }
+    }
+
+    @Override
+    public PageResponse<InboxMessageHit> searchAllMessages(UUID companyId, UUID userId, InboxMessageQuery query,
+                                                           MessageSearchText text, LocalDateTime now,
+                                                           int page, int pageSize) {
+        MapSqlParameterSource params = params(companyId, userId, now);
+        InboxFilter scope = new InboxFilter(null, null, null, query.channelType(), query.queueId(), false,
+                query.assigneeId(), null, false, null, null);
+        StringBuilder where = new StringBuilder(
+                FROM.replaceFirst("WHERE", "JOIN omnichannel_messages hit ON hit.conversation_id = c.id\nWHERE"))
+                .append(" AND hit.company_id = :companyId").append(filterSql(scope, params));
+        if (!query.seeAll()) {
+            where.append(" AND (c.assignee_id = :userId OR c.assignee_id IS NULL)");
+        }
+        period(where, params, "hit.created_at", query.from(), query.to());
+        textSql(where, params, text);
+
+        Long total = jdbc.queryForObject("SELECT COUNT(*) " + where, params, Long.class);
+        params.addValue("limit", pageSize).addValue("offset", (long) page * pageSize);
+        List<InboxMessageHit> rows = jdbc.query(SELECT + """
+                , hit.id AS hit_id, hit.body AS hit_body, hit.direction AS hit_direction,
+                  hit.created_at AS hit_created_at,
+                  (SELECT COUNT(*) FROM omnichannel_messages newer
+                    WHERE newer.conversation_id = c.id AND newer.created_at > hit.created_at) AS hit_position
+                """ + where + " ORDER BY hit.created_at DESC, hit.id LIMIT :limit OFFSET :offset", params,
+                (rs, n) -> new InboxMessageHit(rs.getObject("hit_id", UUID.class), rs.getString("hit_body"),
+                        MessageDirection.valueOf(rs.getString("hit_direction")),
+                        toLocal(rs.getTimestamp("hit_created_at")), rs.getLong("hit_position"), map(rs, n)));
+        return PageResponse.of(rows, page, pageSize, total == null ? 0 : total);
+    }
+
+    private static final String HIT_VECTOR = "to_tsvector('portuguese', app.fold_text(hit.body))";
+
+    /**
+     * Palavras: todas, pelo índice de texto. Palavras que o dicionário ignora ("de", "não")
+     * não formam consulta; nesse caso, e nas frases exatas, compara o próprio texto.
+     */
+    private void textSql(StringBuilder sql, MapSqlParameterSource params, MessageSearchText text) {
+        if (!text.words().isEmpty()) {
+            params.addValue("words", text.words());
+            Integer nodes = jdbc.queryForObject(
+                    "SELECT numnode(plainto_tsquery('portuguese', app.fold_text(:words)))", params, Integer.class);
+            if (nodes != null && nodes > 0) {
+                sql.append(" AND ").append(HIT_VECTOR)
+                        .append(" @@ plainto_tsquery('portuguese', app.fold_text(:words))");
+            } else {
+                params.addValue("wordsLike", "%" + escapeLike(text.words()) + "%");
+                sql.append(" AND app.fold_text(hit.body) LIKE app.fold_text(:wordsLike)");
+            }
+        }
+        for (int i = 0; i < text.phrases().size(); i++) {
+            params.addValue("phrase" + i, "%" + escapeLike(text.phrases().get(i)) + "%");
+            sql.append(" AND app.fold_text(hit.body) LIKE app.fold_text(:phrase").append(i).append(')');
+        }
     }
 
     private static String escapeLike(String value) {
