@@ -27,7 +27,8 @@ public class ConversationEventRepositoryImpl implements ConversationEventReposit
     }
 
     @Override
-    public void append(UUID companyId, UUID conversationId, ConversationEventType type, Actor actor, String detail) {
+    public void append(UUID companyId, UUID conversationId, ConversationEventType type, Actor actor, String detail,
+                       LocalDateTime at) {
         jdbc.update("""
                 INSERT INTO omnichannel_conversation_events
                     (id, company_id, conversation_id, type, actor_id, actor_name, detail, created_at)
@@ -40,7 +41,7 @@ public class ConversationEventRepositoryImpl implements ConversationEventReposit
                 .addValue("actorId", actor == null ? null : actor.userId(), Types.OTHER)
                 .addValue("actorName", actor == null ? null : cut(actor.name(), NAME_MAX), Types.VARCHAR)
                 .addValue("detail", cut(detail, DETAIL_MAX), Types.VARCHAR)
-                .addValue("createdAt", Timestamp.valueOf(LocalDateTime.now())));
+                .addValue("createdAt", Timestamp.valueOf(at)));
     }
 
     @Override

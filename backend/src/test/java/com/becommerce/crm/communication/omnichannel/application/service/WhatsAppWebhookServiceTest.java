@@ -48,9 +48,11 @@ class WhatsAppWebhookServiceTest {
     private final OmnichannelInboxNotifier inboxNotifier = mock(OmnichannelInboxNotifier.class);
     private final OmnichannelIgnoredContactRepository ignoredContacts = mock(OmnichannelIgnoredContactRepository.class);
 
+    private final TicketService ticketService = mock(TicketService.class);
     private final WhatsAppWebhookService service =
             new WhatsAppWebhookService(parser, companyResolver, channelRepository, conversationRepository,
-                    messageRepository, contactRepository, eventPublisher, whatsAppEventPublisher, jdbcTemplate, inboxNotifier, ignoredContacts, 12);
+                    messageRepository, contactRepository, eventPublisher, whatsAppEventPublisher, jdbcTemplate, inboxNotifier, ignoredContacts,
+                    ticketService, 12);
 
     private final UUID companyId = UUID.randomUUID();
     private final UUID channelId = UUID.randomUUID();

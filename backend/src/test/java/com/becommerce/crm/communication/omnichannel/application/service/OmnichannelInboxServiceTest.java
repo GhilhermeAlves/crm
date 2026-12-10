@@ -6,11 +6,14 @@ import com.becommerce.crm.analytics.audit.domain.AuditAction;
 import com.becommerce.crm.analytics.audit.domain.AuditModule;
 import com.becommerce.crm.communication.omnichannel.application.dto.Actor;
 import com.becommerce.crm.communication.omnichannel.application.dto.AgentOption;
+import com.becommerce.crm.communication.omnichannel.application.dto.CloseReasonResponse;
 import com.becommerce.crm.communication.omnichannel.application.dto.ConversationResponse;
+import com.becommerce.crm.communication.omnichannel.application.dto.ResolveRequest;
 import com.becommerce.crm.communication.omnichannel.application.dto.InboxFilter;
 import com.becommerce.crm.communication.omnichannel.application.dto.InboxListResponse;
 import com.becommerce.crm.communication.omnichannel.application.dto.InboxTab;
 import com.becommerce.crm.communication.omnichannel.application.dto.MessageResponse;
+import com.becommerce.crm.communication.omnichannel.application.port.output.CloseReasonRepository;
 import com.becommerce.crm.communication.omnichannel.application.port.output.ConversationEventRepository;
 import com.becommerce.crm.communication.omnichannel.application.port.output.InboxAgentRepository;
 import com.becommerce.crm.communication.omnichannel.application.port.output.OmnichannelInboxQueryRepository;
@@ -69,6 +72,8 @@ class OmnichannelInboxServiceTest {
     @Mock OmnichannelQueueRepository queueRepository;
     @Mock ConversationEventRepository eventRepository;
     @Mock InboxAgentRepository agentRepository;
+    @Mock CloseReasonRepository closeReasonRepository;
+    @Mock TicketService ticketService;
     private final UUID userId = UUID.randomUUID();
     private final Actor actor = new Actor(userId, "Ana Lima");
 
@@ -257,7 +262,7 @@ class OmnichannelInboxServiceTest {
         when(conversationRepository.findById(c.getId())).thenReturn(Optional.of(c));
         when(conversationRepository.save(any(Conversation.class))).thenAnswer(inv -> inv.getArgument(0));
 
-        ConversationResponse response = service.resolve(companyId, c.getId(), actor);
+        ConversationResponse response = service.resolve(companyId, c.getId(), null, actor);
 
         assertEquals(ConversationStatus.CLOSED, response.status());
         verify(auditor).record(eq(companyId), eq(AuditAction.UPDATE), eq(AuditModule.OMNICHANNEL),
@@ -298,7 +303,7 @@ class OmnichannelInboxServiceTest {
                 "+5511999998888", ConversationStatus.OPEN, null, 0, LocalDateTime.now(), LocalDateTime.now());
         when(conversationRepository.findById(other.getId())).thenReturn(Optional.of(other));
 
-        assertThrows(OmnichannelNotFoundException.class, () -> service.resolve(companyId, other.getId(), actor));
+        assertThrows(OmnichannelNotFoundException.class, () -> service.resolve(companyId, other.getId(), null, actor));
         verify(conversationRepository, never()).save(any());
     }
 
@@ -449,7 +454,7 @@ class OmnichannelInboxServiceTest {
         assertNull(semDono.assigneeId());
         assertEquals(ConversationMode.HUMAN, semDono.mode());
 
-        service.resolve(companyId, c.getId(), actor);
+        service.resolve(companyId, c.getId(), null, actor);
         ConversationResponse aguardando = service.setPending(companyId, c.getId(), actor);
         assertEquals(ConversationStatus.OPEN, aguardando.status());
         assertNull(aguardando.assigneeId());
@@ -472,5 +477,28 @@ class OmnichannelInboxServiceTest {
 
         assertThrows(OmnichannelNotFoundException.class, () -> service.listEvents(companyId, other.getId()));
         verifyNoInteractions(eventRepository);
+    }
+
+    @Test
+    void resolve_comMotivo_fechaOProtocoloERegistra() {
+        Conversation c = conversation();
+        CloseReasonResponse reason = new CloseReasonResponse(UUID.randomUUID(), "Venda realizada");
+        when(conversationRepository.findById(c.getId())).thenReturn(Optional.of(c));
+        when(closeReasonRepository.findActive(companyId, reason.id())).thenReturn(Optional.of(reason));
+
+        service.resolve(companyId, c.getId(), new ResolveRequest(reason.id(), "  pagou no Pix "), actor);
+
+        verify(ticketService).close(c, reason, "pagou no Pix", actor);
+        verify(eventRepository).append(companyId, c.getId(), ConversationEventType.RESOLVED, actor, "Venda realizada");
+    }
+
+    @Test
+    void resolve_comMotivoDeOutraEmpresa_naoFinaliza() {
+        UUID reasonId = UUID.randomUUID();
+        when(closeReasonRepository.findActive(companyId, reasonId)).thenReturn(Optional.empty());
+
+        assertThrows(OmnichannelNotFoundException.class, () -> service.resolve(companyId, UUID.randomUUID(),
+                new ResolveRequest(reasonId, null), actor));
+        verifyNoInteractions(ticketService, conversationRepository);
     }
 }

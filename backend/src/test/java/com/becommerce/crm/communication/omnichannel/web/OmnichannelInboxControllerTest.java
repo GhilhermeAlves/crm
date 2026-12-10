@@ -36,6 +36,7 @@ import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.eq;
+import static org.mockito.ArgumentMatchers.isNull;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.when;
@@ -212,11 +213,11 @@ class OmnichannelInboxControllerTest {
     void shouldResolveConversation() throws Exception {
         login(List.of("omnichannel:update"));
         UUID convId = UUID.randomUUID();
-        when(inboxUseCase.resolve(eq(COMPANY_ID), eq(convId), any(Actor.class))).thenReturn(response(convId, ConversationMode.AUTOMATIC));
+        when(inboxUseCase.resolve(eq(COMPANY_ID), eq(convId), isNull(), any(Actor.class))).thenReturn(response(convId, ConversationMode.AUTOMATIC));
 
         mockMvc.perform(post("/api/v1/omnichannel/inbox/" + convId + "/resolve"))
                 .andExpect(status().isOk());
-        verify(inboxUseCase).resolve(eq(COMPANY_ID), eq(convId), any(Actor.class));
+        verify(inboxUseCase).resolve(eq(COMPANY_ID), eq(convId), isNull(), any(Actor.class));
     }
 
     @Test

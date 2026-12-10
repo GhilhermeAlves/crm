@@ -8,6 +8,8 @@ import com.becommerce.crm.communication.omnichannel.application.dto.Conversation
 import com.becommerce.crm.communication.omnichannel.application.dto.InboxFilter;
 import com.becommerce.crm.communication.omnichannel.application.dto.InboxListResponse;
 import com.becommerce.crm.communication.omnichannel.application.dto.MessageResponse;
+import com.becommerce.crm.communication.omnichannel.application.dto.ResolveRequest;
+import com.becommerce.crm.communication.omnichannel.application.dto.TicketResponse;
 
 import java.time.LocalDateTime;
 import java.util.List;
@@ -46,8 +48,11 @@ public interface OmnichannelInboxUseCase {
     /** Aceitar a conversa da fila: o usuário vira dono e o modo passa a humano. */
     ConversationResponse accept(UUID companyId, UUID conversationId, Actor actor);
 
-    /** Encerrar o atendimento: a conversa vai para Resolvidos. */
-    ConversationResponse resolve(UUID companyId, UUID conversationId, Actor actor);
+    /** Finalizar: a conversa vai para Finalizadas e o protocolo é fechado. {@code request} nulo = sem motivo. */
+    ConversationResponse resolve(UUID companyId, UUID conversationId, ResolveRequest request, Actor actor);
+
+    /** Protocolos da conversa, do mais novo para o mais antigo. */
+    List<TicketResponse> listTickets(UUID companyId, UUID conversationId);
 
     /** Mover a conversa para outra fila; {@code queueId} nulo = Geral. */
     ConversationResponse moveToQueue(UUID companyId, UUID conversationId, UUID queueId, Actor actor);

@@ -61,6 +61,7 @@ public class WhatsAppWebhookService implements WhatsAppWebhookUseCase {
     private final OmnichannelIgnoredContactRepository ignoredContactRepository;
     /** Por quanto tempo a IA fica pausada após o dono do número responder pelo celular. */
     private final Duration ownerReplyPause;
+    private final TicketService ticketService;
 
     /** Janela para reconhecer o eco (fromMe) de uma mensagem que o próprio CRM enviou. */
     private static final Duration OWN_ECHO_WINDOW = Duration.ofMinutes(2);
@@ -76,8 +77,10 @@ public class WhatsAppWebhookService implements WhatsAppWebhookUseCase {
                                   JdbcTemplate jdbcTemplate,
                                   OmnichannelInboxNotifier inboxNotifier,
                                   OmnichannelIgnoredContactRepository ignoredContactRepository,
+                                  TicketService ticketService,
                                   @Value("${omnichannel.whatsapp.owner-reply-pause-hours:12}") long ownerReplyPauseHours) {
         this.ignoredContactRepository = ignoredContactRepository;
+        this.ticketService = ticketService;
         this.ownerReplyPause = Duration.ofHours(Math.max(1, ownerReplyPauseHours));
         this.parser = parser;
         this.companyResolver = companyResolver;
@@ -195,6 +198,8 @@ public class WhatsAppWebhookService implements WhatsAppWebhookUseCase {
 
         conversation.touch(LocalDateTime.now(), true);
         conversationRepository.save(conversation);
+        // Conversa nova ou que estava finalizada abre outro protocolo, com a hora desta mensagem.
+        ticketService.ensureOpen(conversation, persisted.getCreatedAt());
 
         // Notifica a equipe só na primeira mensagem não lida da conversa —
         // evita uma notificação por mensagem enquanto ninguém abre a Inbox.

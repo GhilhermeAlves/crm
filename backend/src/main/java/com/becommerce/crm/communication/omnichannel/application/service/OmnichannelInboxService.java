@@ -13,6 +13,10 @@ import com.becommerce.crm.communication.omnichannel.application.dto.InboxListRes
 import com.becommerce.crm.communication.omnichannel.application.dto.InboxTab;
 import com.becommerce.crm.communication.omnichannel.application.dto.MessageResponse;
 import com.becommerce.crm.communication.omnichannel.application.dto.MessageSearchResult;
+import com.becommerce.crm.communication.omnichannel.application.dto.CloseReasonResponse;
+import com.becommerce.crm.communication.omnichannel.application.dto.ResolveRequest;
+import com.becommerce.crm.communication.omnichannel.application.dto.TicketResponse;
+import com.becommerce.crm.communication.omnichannel.application.port.output.CloseReasonRepository;
 import com.becommerce.crm.communication.omnichannel.application.port.output.ConversationEventRepository;
 import com.becommerce.crm.communication.omnichannel.application.port.output.InboxAgentRepository;
 import com.becommerce.crm.communication.omnichannel.application.port.output.OmnichannelInboxQueryRepository;
@@ -61,6 +65,8 @@ public class OmnichannelInboxService implements OmnichannelInboxUseCase {
     private final OmnichannelQueueRepository queueRepository;
     private final ConversationEventRepository eventRepository;
     private final InboxAgentRepository agentRepository;
+    private final CloseReasonRepository closeReasonRepository;
+    private final TicketService ticketService;
 
     public OmnichannelInboxService(OmnichannelConversationRepository conversationRepository,
                                    OmnichannelMessageRepository messageRepository,
@@ -71,7 +77,9 @@ public class OmnichannelInboxService implements OmnichannelInboxUseCase {
                                    OmnichannelInboxQueryRepository inboxQuery,
                                    OmnichannelQueueRepository queueRepository,
                                    ConversationEventRepository eventRepository,
-                                   InboxAgentRepository agentRepository) {
+                                   InboxAgentRepository agentRepository,
+                                   CloseReasonRepository closeReasonRepository,
+                                   TicketService ticketService) {
         this.conversationRepository = conversationRepository;
         this.messageRepository = messageRepository;
         this.channelRepository = channelRepository;
@@ -82,6 +90,8 @@ public class OmnichannelInboxService implements OmnichannelInboxUseCase {
         this.queueRepository = queueRepository;
         this.eventRepository = eventRepository;
         this.agentRepository = agentRepository;
+        this.closeReasonRepository = closeReasonRepository;
+        this.ticketService = ticketService;
     }
 
     @Override
@@ -231,9 +241,25 @@ public class OmnichannelInboxService implements OmnichannelInboxUseCase {
 
     @Override
     @Transactional
-    public ConversationResponse resolve(UUID companyId, UUID conversationId, Actor actor) {
-        return change(companyId, conversationId, Conversation::resolve, actor,
-                ConversationEventType.RESOLVED, null, "Conversa resolvida");
+    public ConversationResponse resolve(UUID companyId, UUID conversationId, ResolveRequest request, Actor actor) {
+        ResolveRequest r = request != null ? request : ResolveRequest.empty();
+        CloseReasonResponse reason = r.closeReasonId() == null ? null
+                : inTenant(companyId, () -> closeReasonRepository.findActive(companyId, r.closeReasonId()))
+                        .orElseThrow(() -> new OmnichannelNotFoundException(r.closeReasonId(), "Motivo"));
+        String note = r.note() == null || r.note().isBlank() ? null : r.note().trim();
+        return change(companyId, conversationId, c -> {
+            c.resolve();
+            ticketService.close(c, reason, note, actor);
+        }, actor, ConversationEventType.RESOLVED, reason == null ? null : reason.name(), "Conversa resolvida");
+    }
+
+    @Override
+    @Transactional(readOnly = true)
+    public List<TicketResponse> listTickets(UUID companyId, UUID conversationId) {
+        return inTenant(companyId, () -> {
+            requireOwned(companyId, conversationId);
+            return ticketService.history(companyId, conversationId);
+        });
     }
 
     private static final DateTimeFormatter SNOOZE_DETAIL = DateTimeFormatter.ofPattern("dd/MM/yyyy 'às' HH:mm");
@@ -322,6 +348,7 @@ public class OmnichannelInboxService implements OmnichannelInboxUseCase {
             Conversation conversation = requireOwned(companyId, conversationId);
             action.accept(conversation);
             conversationRepository.save(conversation);
+            ticketService.ensureOpen(conversation, LocalDateTime.now());
             eventRepository.append(companyId, conversationId, type, actor, detail);
             audit(companyId, conversationId, description);
             return toConversationResponse(conversation);

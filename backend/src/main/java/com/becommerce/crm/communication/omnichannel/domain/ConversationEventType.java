@@ -2,6 +2,7 @@ package com.becommerce.crm.communication.omnichannel.domain;
 
 /** O que pode aparecer no registro da conversa. */
 public enum ConversationEventType {
+    TICKET_OPENED,
     ACCEPTED,
     ASSIGNED,
     UNASSIGNED,

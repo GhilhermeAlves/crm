@@ -115,4 +115,58 @@ class InboxRulesIT {
         TenantContext.setCompanyId(other);
         assertTrue(events.findRecent(company, id, 10).isEmpty());
     }
+
+    @Test
+    void protocolo_umAbertoPorConversa_mesmoComMensagensSimultaneas() throws Exception {
+        UUID id = conversation("OPEN", "HUMAN", ana, null);
+        var tx = new org.springframework.transaction.support.TransactionTemplate(
+                new org.springframework.jdbc.datasource.DataSourceTransactionManager(
+                        RealSchemaDatabase.appDataSource()));
+        var tickets = new TicketRepositoryImpl(RealSchemaDatabase.app());
+        java.util.concurrent.Callable<Boolean> open = () -> {
+            TenantContext.setCompanyId(company);
+            try {
+                return tx.execute(s -> tickets.openIfNone(company, id, LocalDateTime.now()).isPresent());
+            } finally {
+                TenantContext.clear();
+            }
+        };
+        var executor = java.util.concurrent.Executors.newFixedThreadPool(5);
+        try {
+            long opened = 0;
+            for (var f : executor.invokeAll(java.util.Collections.nCopies(5, open))) {
+                opened += f.get() ? 1 : 0;
+            }
+            assertEquals(1, opened);
+        } finally {
+            executor.shutdownNow();
+        }
+
+        tickets.closeOpen(company, id, null, "ok", new Actor(ana, "Ana"), LocalDateTime.now());
+        Long second = tx.execute(s -> tickets.openIfNone(company, id, LocalDateTime.now()).orElseThrow());
+        assertEquals(Long.valueOf(2), second);
+        var history = tickets.findByConversation(company, id, 10);
+        assertEquals(List.of(2L, 1L), history.stream().map(h -> h.number()).toList());
+        assertEquals("Ana", history.get(1).closedByName());
+
+        TenantContext.setCompanyId(other);
+        assertTrue(tickets.findByConversation(company, id, 10).isEmpty());
+    }
+
+    @Test
+    void motivos_removidoPodeVoltar_eNomeNaoRepete() {
+        var reasons = new CloseReasonRepositoryImpl(RealSchemaDatabase.app());
+        var first = reasons.add(company, "Venda").orElseThrow();
+        assertTrue(reasons.add(company, "venda").isEmpty());
+
+        reasons.deactivate(company, first.id());
+        assertTrue(reasons.findActive(company).isEmpty());
+        assertTrue(reasons.existsAny(company));
+        assertEquals(first.id(), reasons.add(company, "Venda").orElseThrow().id());
+
+        reasons.deactivate(company, first.id());
+        var second = reasons.add(company, "Outro").orElseThrow();
+        reasons.rename(company, second.id(), "Venda");
+        assertEquals(List.of("Venda"), reasons.findActive(company).stream().map(r -> r.name()).toList());
+    }
 }

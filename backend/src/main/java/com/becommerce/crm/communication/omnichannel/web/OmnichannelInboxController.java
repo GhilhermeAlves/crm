@@ -11,7 +11,9 @@ import com.becommerce.crm.communication.omnichannel.application.dto.InboxListRes
 import com.becommerce.crm.communication.omnichannel.application.dto.InboxTab;
 import com.becommerce.crm.communication.omnichannel.application.dto.MessageResponse;
 import com.becommerce.crm.communication.omnichannel.application.dto.MoveQueueRequest;
+import com.becommerce.crm.communication.omnichannel.application.dto.ResolveRequest;
 import com.becommerce.crm.communication.omnichannel.application.dto.SnoozeRequest;
+import com.becommerce.crm.communication.omnichannel.application.dto.TicketResponse;
 import org.springframework.security.access.AccessDeniedException;
 import com.becommerce.crm.communication.omnichannel.domain.ChannelType;
 import com.becommerce.crm.communication.omnichannel.application.dto.SendMessageRequest;
@@ -128,8 +130,10 @@ public class OmnichannelInboxController {
     @PostMapping("/{conversationId}/resolve")
     @PreAuthorize("hasAuthority('omnichannel:update')")
     public ResponseEntity<ConversationResponse> resolve(@PathVariable UUID conversationId,
+                                                        @Valid @RequestBody(required = false) ResolveRequest request,
                                                         @AuthenticationPrincipal CurrentUser principal) {
-        return ResponseEntity.ok(inboxUseCase.resolve(principal.companyId(), conversationId, actor(principal)));
+        return ResponseEntity.ok(inboxUseCase.resolve(principal.companyId(), conversationId, request,
+                actor(principal)));
     }
 
     @PostMapping("/{conversationId}/queue")
@@ -182,6 +186,13 @@ public class OmnichannelInboxController {
     public ResponseEntity<List<ConversationEventResponse>> listEvents(
             @PathVariable UUID conversationId, @AuthenticationPrincipal CurrentUser principal) {
         return ResponseEntity.ok(inboxUseCase.listEvents(principal.companyId(), conversationId));
+    }
+
+    @GetMapping("/{conversationId}/tickets")
+    @PreAuthorize("hasAuthority('omnichannel:read')")
+    public ResponseEntity<List<TicketResponse>> listTickets(
+            @PathVariable UUID conversationId, @AuthenticationPrincipal CurrentUser principal) {
+        return ResponseEntity.ok(inboxUseCase.listTickets(principal.companyId(), conversationId));
     }
 
     private static Actor actor(CurrentUser principal) {
