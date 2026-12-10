@@ -204,6 +204,12 @@ export const OmnichannelService = {
     return response.data;
   },
 
+  /** Bilhete de uso único para abrir a conexão em tempo real. */
+  async realtimeTicket(): Promise<{ ticket: string; inboxTopic: string }> {
+    const response = await api.post<{ ticket: string; inboxTopic: string }>("/realtime/ticket");
+    return response.data;
+  },
+
   async listNotes(conversationId: string): Promise<ConversationNote[]> {
     const response = await api.get<ConversationNote[]>(`${BASE}/inbox/${conversationId}/notes`);
     return response.data;

@@ -101,6 +101,11 @@ vi.mock("@/features/communication/omnichannel/hooks/useOmnichannel", () => ({
   useNow: () => new Date("2026-12-09T12:10:00Z"),
 }));
 
+vi.mock("@/features/communication/omnichannel/hooks/useInboxRealtime", () => ({
+  useInboxRealtime: vi.fn(),
+}));
+vi.mock("@/features/identity/auth/hooks/useAuth", () => ({ useAuth: () => ({ user: null }) }));
+
 vi.mock("@/features/automation/ai/hooks/useAi", () => ({
   useSuggestReply: () => ({ mutate: vi.fn(), isPending: false }),
   useAiPermissions: () => ({ canSuggest: false }),

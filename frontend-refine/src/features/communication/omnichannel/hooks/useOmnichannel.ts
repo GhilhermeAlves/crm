@@ -3,6 +3,7 @@ import { useEffect, useState } from "react";
 import { keepPreviousData, useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { toast } from "sonner";
 import { useAuthorization } from "@/features/identity/auth/hooks/useAuthorization";
+import { useRealtimeStore } from "@/stores/realtime.store";
 import { OmnichannelService } from "../services/omnichannel.service";
 import type {
   BulkRequest,
@@ -91,12 +92,20 @@ const INBOX_POLL_INTERVAL_MS = 5_000;
 /** Com mensagem saindo, busca mais rápido para mostrar o desfecho do envio. */
 const SENDING_POLL_INTERVAL_MS = 1_500;
 const EVENTS_POLL_INTERVAL_MS = 15_000;
+/** Com tempo real, a consulta periódica fica só como garantia. */
+const LIVE_POLL_INTERVAL_MS = 60_000;
+
+/** Intervalo da consulta periódica, conforme haja ou não conexão em tempo real. */
+function usePollInterval(offlineMs: number): number {
+  return useRealtimeStore((s) => s.connected) ? LIVE_POLL_INTERVAL_MS : offlineMs;
+}
 
 export function useConversations(filter: InboxFilter = {}) {
+  const interval = usePollInterval(INBOX_POLL_INTERVAL_MS);
   return useQuery({
     queryKey: ["omnichannel", "conversations", filter],
     queryFn: () => OmnichannelService.listConversations(filter, 0, 50),
-    refetchInterval: INBOX_POLL_INTERVAL_MS,
+    refetchInterval: interval,
     placeholderData: keepPreviousData,
   });
 }
@@ -106,6 +115,7 @@ export const MESSAGES_PAGE_SIZE = 30;
 
 /** {@code messageCount}: quantas mensagens recentes carregar (a pesquisa pode pedir mais). */
 export function useConversation(conversationId: string | null, messageCount = MESSAGES_PAGE_SIZE) {
+  const interval = usePollInterval(INBOX_POLL_INTERVAL_MS);
   return useQuery({
     queryKey: ["omnichannel", "conversation", conversationId, { messageCount }],
     queryFn: () => OmnichannelService.getConversation(conversationId as string, 0, messageCount),
@@ -113,7 +123,7 @@ export function useConversation(conversationId: string | null, messageCount = ME
     refetchInterval: (query) =>
       query.state.data?.messages.content.some((m) => m.status === "PENDING")
         ? SENDING_POLL_INTERVAL_MS
-        : INBOX_POLL_INTERVAL_MS,
+        : interval,
     // Ao carregar mais da mesma conversa, mantém o que já está na tela.
     placeholderData: (previous) => (previous?.id === conversationId ? previous : undefined),
   });
@@ -321,11 +331,12 @@ export function useInboxAgents(enabled: boolean) {
 
 /** Marcos da conversa; a chave fica sob a da conversa, então as ações já a atualizam. */
 export function useConversationEvents(conversationId: string | null) {
+  const interval = usePollInterval(EVENTS_POLL_INTERVAL_MS);
   return useQuery({
     queryKey: ["omnichannel", "conversation", conversationId, "events"],
     queryFn: () => OmnichannelService.listEvents(conversationId as string),
     enabled: !!conversationId,
-    refetchInterval: EVENTS_POLL_INTERVAL_MS,
+    refetchInterval: interval,
   });
 }
 
@@ -348,11 +359,12 @@ export function useMoveToQueue() {
 // Anotações da equipe e atalhos de mensagem ------------------------------------
 
 export function useConversationNotes(conversationId: string | null) {
+  const interval = usePollInterval(EVENTS_POLL_INTERVAL_MS);
   return useQuery({
     queryKey: ["omnichannel", "conversation", conversationId, "notes"],
     queryFn: () => OmnichannelService.listNotes(conversationId as string),
     enabled: !!conversationId,
-    refetchInterval: EVENTS_POLL_INTERVAL_MS,
+    refetchInterval: interval,
   });
 }
 

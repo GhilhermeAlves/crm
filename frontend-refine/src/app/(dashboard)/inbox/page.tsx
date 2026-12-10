@@ -16,6 +16,8 @@ import { ChatThread } from "@/features/communication/omnichannel/components/Chat
 import { BulkSelectBar } from "@/features/communication/omnichannel/components/inbox/BulkSelectBar";
 import { InboxFilters } from "@/features/communication/omnichannel/components/inbox/InboxFilters";
 import { MessageSearch } from "@/features/communication/omnichannel/components/inbox/MessageSearch";
+import { useInboxRealtime } from "@/features/communication/omnichannel/hooks/useInboxRealtime";
+import { useAuth } from "@/features/identity/auth/hooks/useAuth";
 import { InboxHeader } from "@/features/communication/omnichannel/components/inbox/InboxHeader";
 import { InboxSearchBar } from "@/features/communication/omnichannel/components/inbox/InboxSearchBar";
 import { InboxTabs } from "@/features/communication/omnichannel/components/inbox/InboxTabs";
@@ -57,6 +59,8 @@ const EMPTY_TEXT: Record<ConversationQueueState, string> = {
 };
 
 export default function InboxPage() {
+  const { user } = useAuth();
+  useInboxRealtime(user?.companyId);
   const [selected, setSelected] = useState<Conversation | null>(null);
   const [toIgnore, setToIgnore] = useState<Conversation | null>(null);
   const [channelFilter, setChannelFilter] = useState<ChannelType>("WHATSAPP");

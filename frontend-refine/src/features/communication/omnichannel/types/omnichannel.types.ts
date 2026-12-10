@@ -186,6 +186,12 @@ export type Ticket = {
   closedByName: string | null;
 };
 
+/** Aviso em tempo real. Sem conversationId, a mudança não diz de qual conversa é. */
+export type InboxRealtimeEvent = {
+  type: "message.new" | "message.status" | "conversation.updated";
+  conversationId?: string;
+};
+
 /** Anotação da equipe: nunca é enviada ao cliente. */
 export type ConversationNote = {
   id: string;
