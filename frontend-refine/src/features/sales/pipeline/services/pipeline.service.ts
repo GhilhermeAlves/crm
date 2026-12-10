@@ -1,5 +1,9 @@
 import api from "@/lib/api";
 import type {
+  Board,
+  BoardFilters,
+  MoveTarget,
+  PipelineSettings,
   Opportunity,
   OpportunityHistory,
   Pipeline,
@@ -7,7 +11,6 @@ import type {
   CreatePipelineRequest,
   CreateOpportunityRequest,
   UpdateOpportunityRequest,
-  MoveDirection,
 } from "../types/pipeline.types";
 
 const BASE = "/companies";
@@ -31,6 +34,53 @@ export const PipelineService = {
   async metrics(companyId: string, pipelineId: string): Promise<PipelineMetrics> {
     const response = await api.get<PipelineMetrics>(
       `${BASE}/${companyId}/pipelines/${pipelineId}/metrics`,
+    );
+    return response.data;
+  },
+};
+
+export const BoardService = {
+  async board(
+    companyId: string,
+    pipelineId: string,
+    params: BoardFilters & { limit: number },
+  ): Promise<Board> {
+    const response = await api.get<Board>(`${BASE}/${companyId}/pipelines/${pipelineId}/board`, {
+      params,
+    });
+    return response.data;
+  },
+
+  async settings(companyId: string, pipelineId: string): Promise<PipelineSettings> {
+    const response = await api.get<PipelineSettings>(
+      `${BASE}/${companyId}/pipelines/${pipelineId}/settings`,
+    );
+    return response.data;
+  },
+
+  async saveSettings(
+    companyId: string,
+    pipelineId: string,
+    data: PipelineSettings,
+  ): Promise<PipelineSettings> {
+    const response = await api.put<PipelineSettings>(
+      `${BASE}/${companyId}/pipelines/${pipelineId}/settings`,
+      data,
+    );
+    return response.data;
+  },
+
+  async assignees(companyId: string): Promise<{ id: string; name: string }[]> {
+    const response = await api.get<{ id: string; name: string }[]>(
+      `${BASE}/${companyId}/opportunities/assignees`,
+    );
+    return response.data;
+  },
+
+  async moveTo(companyId: string, id: string, target: MoveTarget): Promise<Opportunity> {
+    const response = await api.post<Opportunity>(
+      `${BASE}/${companyId}/opportunities/${id}/move`,
+      target,
     );
     return response.data;
   },
@@ -67,13 +117,6 @@ export const OpportunityService = {
     data: UpdateOpportunityRequest,
   ): Promise<Opportunity> {
     const response = await api.put<Opportunity>(`${BASE}/${companyId}/opportunities/${id}`, data);
-    return response.data;
-  },
-
-  async move(companyId: string, id: string, direction: MoveDirection): Promise<Opportunity> {
-    const response = await api.post<Opportunity>(`${BASE}/${companyId}/opportunities/${id}/move`, {
-      direction,
-    });
     return response.data;
   },
 

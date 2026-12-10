@@ -2,6 +2,9 @@
 
 import { Badge } from "@/components/ui/badge";
 import { DataTable, type ColumnDef } from "@/components/ui/data-table";
+import { SkeletonTable } from "@/components/feedback/SkeletonTable";
+import { ErrorCard } from "@/components/common/ErrorCard";
+import { useOpportunities } from "../hooks/useOpportunities";
 import type { Opportunity } from "../types/pipeline.types";
 
 const currency = new Intl.NumberFormat("pt-BR", { style: "currency", currency: "BRL" });
@@ -78,5 +81,21 @@ export function ClosedOpportunitiesTable({ opportunities }: { opportunities: Opp
       }
       emptyState={{ title: "Nenhuma oportunidade concluída ainda." }}
     />
+  );
+}
+
+/** Todas as concluídas do funil, inclusive as que já saíram do quadro. */
+export function ClosedOpportunities({
+  companyId,
+  pipelineId,
+}: {
+  companyId: string | null;
+  pipelineId: string;
+}) {
+  const { data, isLoading, error, refetch } = useOpportunities(companyId, pipelineId);
+  if (isLoading) return <SkeletonTable rows={6} columns={4} />;
+  if (error) return <ErrorCard message={error.message} onRetry={() => refetch()} />;
+  return (
+    <ClosedOpportunitiesTable opportunities={(data ?? []).filter((o) => o.status !== "OPEN")} />
   );
 }

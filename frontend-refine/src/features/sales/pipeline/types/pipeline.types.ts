@@ -96,4 +96,61 @@ export type UpdateOpportunityRequest = {
   notes?: string;
 };
 
-export type MoveDirection = "ADVANCE" | "REGRESS";
+/** Cartão do quadro. stale = passou do prazo da etapa. */
+export type BoardCard = {
+  id: string;
+  number: number | null;
+  title: string;
+  value: number;
+  status: OpportunityStatus;
+  stageId: string;
+  contactId: string;
+  contactName: string | null;
+  assignedTo: string | null;
+  assigneeName: string | null;
+  expectedCloseDate: string | null;
+  stageEnteredAt: string;
+  closedAt: string | null;
+  createdAt: string;
+  stale: boolean;
+};
+
+/** key: id da etapa, "WON" ou "LOST". Os totais contam a coluna inteira. */
+export type BoardColumn = {
+  key: string;
+  stageId: string | null;
+  name: string | null;
+  color: string | null;
+  probability: number | null;
+  total: number;
+  value: number;
+  stale: number;
+  cards: BoardCard[];
+};
+
+export type Board = { columns: BoardColumn[] };
+
+export type BoardSort = "POSITION" | "STAGE_AGE" | "VALUE" | "NEWEST" | "CLOSE_DATE";
+
+export type BoardFilters = {
+  q?: string;
+  assignedTo?: string;
+  unassigned?: boolean;
+  stale?: boolean;
+  from?: string;
+  to?: string;
+  sort: BoardSort;
+};
+
+export type MoveTarget = { stageId: string; fromStageId?: string; afterId?: string };
+
+/** staleDays: nulo na etapa usa o do funil; zero desliga. Sem id, a etapa é nova. */
+export type StageSettings = {
+  id: string | null;
+  name: string;
+  color: string | null;
+  probability: number;
+  staleDays: number | null;
+};
+
+export type PipelineSettings = { name: string; staleDays: number | null; stages: StageSettings[] };
