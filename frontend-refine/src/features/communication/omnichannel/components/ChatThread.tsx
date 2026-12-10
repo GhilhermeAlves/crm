@@ -60,6 +60,8 @@ type Props = {
   channelName?: string | null;
   /** Pede pelo menos esta quantidade de mensagens recentes (resultado antigo da pesquisa). */
   onNeedMessages?: (count: number) => void;
+  /** Mostra ou recolhe o painel do contato. */
+  onToggleContact?: () => void;
   /** No celular, volta para a lista. */
   onBack?: () => void;
 };
@@ -74,6 +76,7 @@ export function ChatThread({
   channelName,
   onBack,
   onNeedMessages,
+  onToggleContact,
 }: Props) {
   const [body, setBody] = useState("");
   const [followUpDialogOpen, setFollowUpDialogOpen] = useState(false);
@@ -188,6 +191,7 @@ export function ChatThread({
         }
         onToggleSearch={() => (searchOpen ? closeSearch() : setSearchOpen(true))}
         searchOpen={searchOpen}
+        onToggleContact={onToggleContact}
         onIgnore={onIgnore}
         onBack={onBack}
       />

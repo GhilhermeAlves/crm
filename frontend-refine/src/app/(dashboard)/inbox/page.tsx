@@ -2,6 +2,9 @@
 
 import { useState } from "react";
 import { cn } from "@/lib/utils";
+import { Sheet, SheetContent, SheetTitle } from "@/components/ui/sheet";
+import { useLocalStorage } from "@/hooks/useLocalStorage";
+import { ContactPanel } from "@/features/communication/omnichannel/components/contact/ContactPanel";
 import { useDebouncedValue } from "@/hooks/useDebouncedValue";
 import { Card } from "@/components/ui/card";
 import { ConfirmDialog } from "@/components/common/ConfirmDialog";
@@ -65,6 +68,15 @@ export default function InboxPage() {
 
   const [messageCount, setMessageCount] = useState(MESSAGES_PAGE_SIZE);
   const conversation = useConversation(selected?.id ?? null, messageCount);
+  // Em tela larga o painel é uma coluna (a escolha fica salva); nas menores, abre por cima.
+  const [panelOpen, setPanelOpen] = useLocalStorage("inbox:contact-panel", true);
+  const [sheetOpen, setSheetOpen] = useState(false);
+  const showPanel = panelOpen && !!conversation.data;
+  const toggleContact = () => {
+    if (window.matchMedia("(min-width: 1280px)").matches) setPanelOpen(!panelOpen);
+    else setSheetOpen(true);
+  };
+
   const sendMessage = useSendMessage();
   const markRead = useMarkRead();
   const { canSend, canUpdate, canTakeover, canSeeAll } = useOmnichannelPermissions();
@@ -128,7 +140,12 @@ export default function InboxPage() {
   return (
     <>
       <Card className="h-[calc(100dvh-140px)] min-h-[480px] overflow-hidden">
-        <div className="grid h-full grid-cols-1 md:grid-cols-[340px_1fr]">
+        <div
+          className={cn(
+            "grid h-full grid-cols-1 md:grid-cols-[340px_minmax(0,1fr)]",
+            showPanel && "xl:grid-cols-[340px_minmax(0,1fr)_300px]",
+          )}
+        >
           <div
             className={cn(
               "min-h-0 flex-col overflow-hidden md:flex md:border-r",
@@ -189,6 +206,7 @@ export default function InboxPage() {
                   Math.max(n, Math.ceil(count / MESSAGES_PAGE_SIZE) * MESSAGES_PAGE_SIZE),
                 )
               }
+              onToggleContact={toggleContact}
               onBack={() => setSelected(null)}
               onIgnore={canUpdate && selected ? () => setToIgnore(selected) : undefined}
               onSend={(body) => {
@@ -196,8 +214,20 @@ export default function InboxPage() {
               }}
             />
           </div>
+          {showPanel && conversation.data && (
+            <div className="hidden min-h-0 border-l xl:block">
+              <ContactPanel conversation={conversation.data} onClose={() => setPanelOpen(false)} />
+            </div>
+          )}
         </div>
       </Card>
+
+      <Sheet open={sheetOpen && !!conversation.data} onOpenChange={setSheetOpen}>
+        <SheetContent side="right" className="p-0" aria-describedby={undefined}>
+          <SheetTitle className="sr-only">Dados do contato</SheetTitle>
+          {conversation.data && <ContactPanel conversation={conversation.data} />}
+        </SheetContent>
+      </Sheet>
 
       <ConfirmDialog
         open={toIgnore !== null}

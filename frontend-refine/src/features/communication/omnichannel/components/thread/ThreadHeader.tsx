@@ -4,6 +4,7 @@ import {
   Bot,
   CheckCircle2,
   Loader2,
+  PanelRight,
   Search,
   Timer,
   User,
@@ -57,6 +58,8 @@ type Props = {
   /** Abre ou fecha a pesquisa nas mensagens. */
   onToggleSearch?: () => void;
   searchOpen?: boolean;
+  /** Mostra ou recolhe o painel do contato. */
+  onToggleContact?: () => void;
   onIgnore?: () => void;
   /** No celular, volta para a lista. */
   onBack?: () => void;
@@ -86,6 +89,7 @@ export function ThreadHeader({
   onSnooze,
   snoozedLabel,
   onToggleSearch,
+  onToggleContact,
   searchOpen = false,
   onIgnore,
   onBack,
@@ -225,6 +229,19 @@ export function ThreadHeader({
             onClick={onToggleSearch}
           >
             <Search className="h-4 w-4" />
+          </Button>
+        )}
+        {onToggleContact && (
+          <Button
+            type="button"
+            variant="outline"
+            size="icon"
+            className="h-8 w-8"
+            aria-label="Dados do contato"
+            title="Dados do contato"
+            onClick={onToggleContact}
+          >
+            <PanelRight className="h-4 w-4" />
           </Button>
         )}
         {onIgnore && (
