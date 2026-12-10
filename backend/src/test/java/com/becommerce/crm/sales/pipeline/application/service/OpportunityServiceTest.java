@@ -7,6 +7,7 @@ import com.becommerce.crm.sales.pipeline.application.dto.MarkLostRequest;
 import com.becommerce.crm.sales.pipeline.application.dto.MoveDirection;
 import com.becommerce.crm.sales.pipeline.application.dto.MoveOpportunityRequest;
 import com.becommerce.crm.sales.pipeline.application.port.out.OpportunityRepository;
+import com.becommerce.crm.sales.pipeline.application.port.out.PipelineBoardRepository;
 import com.becommerce.crm.sales.pipeline.application.port.out.PipelineRepository;
 import com.becommerce.crm.sales.pipeline.application.port.out.StageRepository;
 import com.becommerce.crm.masterdata.contact.domain.Contact;
@@ -16,6 +17,7 @@ import com.becommerce.crm.sales.pipeline.domain.OpportunityHistory;
 import com.becommerce.crm.sales.pipeline.domain.OpportunityStatus;
 import com.becommerce.crm.sales.pipeline.domain.Pipeline;
 import com.becommerce.crm.sales.pipeline.domain.Stage;
+import com.becommerce.crm.sales.pipeline.domain.exception.PipelineConflictException;
 import com.becommerce.crm.sales.pipeline.domain.exception.PipelineValidationException;
 import com.becommerce.crm.shared.tenant.context.TenantContext;
 import org.junit.jupiter.api.AfterEach;
@@ -34,6 +36,8 @@ import java.util.UUID;
 
 import static org.junit.jupiter.api.Assertions.*;
 import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.eq;
+import static org.mockito.ArgumentMatchers.notNull;
 import static org.mockito.Mockito.lenient;
 import static org.mockito.Mockito.*;
 
@@ -44,6 +48,7 @@ class OpportunityServiceTest {
     @Mock PipelineRepository pipelineRepository;
     @Mock StageRepository stageRepository;
     @Mock ContactRepository contactRepository;
+    @Mock PipelineBoardRepository board;
     @Mock TenantAuditRecorder auditor;
     @Mock com.becommerce.crm.identity.application.port.output.EventPublisher eventPublisher;
 
@@ -227,5 +232,65 @@ class OpportunityServiceTest {
                 () -> opportunityService.markWon(companyId, opp.getId(), UUID.randomUUID()));
         assertEquals("Esta oportunidade já foi concluída como ganha.", ex.getMessage());
         verify(opportunityRepository, never()).save(any(Opportunity.class));
+    }
+
+    private MoveOpportunityRequest to(UUID stageId, UUID fromStageId, UUID afterId) {
+        return new MoveOpportunityRequest(null, null, stageId, fromStageId, afterId);
+    }
+
+    @Test
+    void moveDiretoParaOutraEtapa_naPosicaoPedida_eRegistraUmaVez() {
+        UUID pipelineId = UUID.randomUUID();
+        List<Stage> stages = List.of(stage(pipelineId, "Novo", 1), stage(pipelineId, "Proposta", 2),
+                stage(pipelineId, "Fechamento", 3));
+        Opportunity opportunity = opportunity(pipelineId, stages.get(0).getId());
+        UUID above = UUID.randomUUID();
+        when(opportunityRepository.findById(opportunity.getId())).thenReturn(Optional.of(opportunity));
+        when(stageRepository.findByPipelineIdOrdered(pipelineId)).thenReturn(stages);
+
+        var moved = opportunityService.move(companyId, opportunity.getId(),
+                to(stages.get(2).getId(), stages.get(0).getId(), above), UUID.randomUUID());
+
+        assertEquals(stages.get(2).getId(), moved.stageId());
+        verify(board).place(eq(companyId), eq(opportunity.getId()), eq(stages.get(2).getId()), eq(above), notNull());
+        verify(opportunityRepository, times(1)).saveHistory(any());
+        // O funil é travado antes de ler a oportunidade.
+        var order = inOrder(board, opportunityRepository);
+        order.verify(board).lockByOpportunity(companyId, opportunity.getId());
+        order.verify(opportunityRepository).findById(opportunity.getId());
+    }
+
+    @Test
+    void trocarDeLugarNaColuna_naoContaComoMovimentacao() {
+        UUID pipelineId = UUID.randomUUID();
+        List<Stage> stages = List.of(stage(pipelineId, "Novo", 1), stage(pipelineId, "Proposta", 2));
+        Opportunity opportunity = opportunity(pipelineId, stages.get(0).getId());
+        UUID above = UUID.randomUUID();
+        when(opportunityRepository.findById(opportunity.getId())).thenReturn(Optional.of(opportunity));
+        when(stageRepository.findByPipelineIdOrdered(pipelineId)).thenReturn(stages);
+
+        opportunityService.move(companyId, opportunity.getId(), to(stages.get(0).getId(), null, above),
+                UUID.randomUUID());
+
+        verify(board).place(companyId, opportunity.getId(), stages.get(0).getId(), above, null);
+        verify(opportunityRepository, never()).saveHistory(any());
+        verifyNoInteractions(eventPublisher, auditor);
+    }
+
+    @Test
+    void naoMoveSeOutraPessoaMoveuAntes_nemParaEtapaDeOutroFunil() {
+        UUID pipelineId = UUID.randomUUID();
+        List<Stage> stages = List.of(stage(pipelineId, "Novo", 1), stage(pipelineId, "Proposta", 2));
+        Opportunity opportunity = opportunity(pipelineId, stages.get(1).getId());
+        when(opportunityRepository.findById(opportunity.getId())).thenReturn(Optional.of(opportunity));
+        lenient().when(stageRepository.findByPipelineIdOrdered(pipelineId)).thenReturn(stages);
+        UUID id = opportunity.getId();
+
+        assertThrows(PipelineConflictException.class, () -> opportunityService.move(companyId, id,
+                to(stages.get(1).getId(), stages.get(0).getId(), null), UUID.randomUUID()));
+        assertThrows(PipelineValidationException.class, () -> opportunityService.move(companyId, id,
+                to(UUID.randomUUID(), null, null), UUID.randomUUID()));
+        verify(opportunityRepository, never()).save(any());
+        verify(board, never()).place(any(), any(), any(), any(), any());
     }
 }

@@ -12,6 +12,7 @@ import com.becommerce.crm.sales.pipeline.application.dto.OpportunityResponse;
 import com.becommerce.crm.sales.pipeline.application.dto.UpdateOpportunityRequest;
 import com.becommerce.crm.sales.pipeline.application.port.in.OpportunityUseCase;
 import com.becommerce.crm.sales.pipeline.application.port.out.OpportunityRepository;
+import com.becommerce.crm.sales.pipeline.application.port.out.PipelineBoardRepository;
 import com.becommerce.crm.sales.pipeline.application.port.out.PipelineRepository;
 import com.becommerce.crm.sales.pipeline.application.port.out.StageRepository;
 import com.becommerce.crm.analytics.audit.domain.AuditAction;
@@ -24,6 +25,7 @@ import com.becommerce.crm.sales.pipeline.domain.OpportunityStatus;
 import com.becommerce.crm.sales.pipeline.domain.Pipeline;
 import com.becommerce.crm.sales.pipeline.domain.Stage;
 import com.becommerce.crm.sales.pipeline.domain.exception.OpportunityNotFoundException;
+import com.becommerce.crm.sales.pipeline.domain.exception.PipelineConflictException;
 import com.becommerce.crm.sales.pipeline.domain.exception.PipelineNotFoundException;
 import com.becommerce.crm.sales.pipeline.domain.exception.PipelineValidationException;
 import com.becommerce.crm.sales.pipeline.domain.exception.StageNotFoundException;
@@ -40,7 +42,7 @@ import java.util.UUID;
 
 /**
  * Oportunidades (Sprint 11). Regras: contato da própria empresa e ativo
- * (P-010/P-011); movimento de ±1 estágio (P-020); ganha/perdida apenas no
+ * (P-010/P-011); movimento de ±1 estágio ou direto (P-020); ganha/perdida apenas no
  * último estágio (P-021); motivo obrigatório em perda (P-022); histórico
  * imutável por movimentação (P-024). Tudo isolado pela empresa ativa.
  */
@@ -51,6 +53,7 @@ public class OpportunityService implements OpportunityUseCase {
     private final PipelineRepository pipelineRepository;
     private final StageRepository stageRepository;
     private final ContactRepository contactRepository;
+    private final PipelineBoardRepository board;
     private final TenantAuditRecorder auditor;
     private final EventPublisher eventPublisher;
 
@@ -58,12 +61,14 @@ public class OpportunityService implements OpportunityUseCase {
                               PipelineRepository pipelineRepository,
                               StageRepository stageRepository,
                               ContactRepository contactRepository,
+                              PipelineBoardRepository board,
                               TenantAuditRecorder auditor,
                               EventPublisher eventPublisher) {
         this.opportunityRepository = opportunityRepository;
         this.pipelineRepository = pipelineRepository;
         this.stageRepository = stageRepository;
         this.contactRepository = contactRepository;
+        this.board = board;
         this.auditor = auditor;
         this.eventPublisher = eventPublisher;
     }
@@ -86,6 +91,8 @@ public class OpportunityService implements OpportunityUseCase {
                     request.contactId(), pipelineId, first.getId(), request.assignedTo(),
                     request.expectedCloseDate(), request.notes());
             opportunityRepository.save(opportunity);
+            board.assignNumber(companyId, opportunity.getId());
+            board.place(companyId, opportunity.getId(), first.getId(), null, opportunity.getCreatedAt());
 
             recordHistory(opportunity.getId(), null, first.getId(), createdBy,
                     "Oportunidade criada no estágio " + first.getName());
@@ -138,33 +145,27 @@ public class OpportunityService implements OpportunityUseCase {
     public OpportunityResponse move(UUID companyId, UUID opportunityId, MoveOpportunityRequest request, UUID changedBy) {
         try {
             TenantContext.setCompanyId(companyId);
+            board.lockByOpportunity(companyId, opportunityId);
             Opportunity opportunity = requireOwned(companyId, opportunityId);
+            if (request.fromStageId() != null && !request.fromStageId().equals(opportunity.getStageId())) {
+                throw new PipelineConflictException("Outra pessoa já moveu esta oportunidade. Confira o quadro.");
+            }
             List<Stage> stages = orderedStages(opportunity.getPipelineId());
             int currentIndex = indexOf(stages, opportunity.getStageId());
-
-            int targetIndex;
-            if (request.direction() == MoveDirection.ADVANCE) {
-                if (currentIndex >= stages.size() - 1) {
-                    throw new PipelineValidationException(
-                            "Oportunidade já está no último estágio; conclua como ganha ou perdida.");
-                }
-                targetIndex = currentIndex + 1;
-            } else {
-                if (currentIndex <= 0) {
-                    throw new PipelineValidationException("Oportunidade já está no primeiro estágio.");
-                }
-                targetIndex = currentIndex - 1;
-            }
-
+            int targetIndex = targetIndex(request, stages, currentIndex);
             Stage current = stages.get(currentIndex);
             Stage target = stages.get(targetIndex);
-            UUID from = opportunity.getStageId();
             opportunity.moveTo(target.getId());
+            if (targetIndex == currentIndex) {
+                // Só mudou de lugar na coluna: não é movimentação do funil.
+                board.place(companyId, opportunityId, target.getId(), request.afterId(), null);
+                return toResponse(opportunity, target);
+            }
             opportunityRepository.save(opportunity);
-            recordHistory(opportunity.getId(), from, target.getId(), changedBy,
+            board.place(companyId, opportunityId, target.getId(), request.afterId(), LocalDateTime.now());
+            recordHistory(opportunity.getId(), current.getId(), target.getId(), changedBy,
                     request.note() != null ? request.note()
-                            : (request.direction() == MoveDirection.ADVANCE ? "Avançou" : "Regrediu")
-                    + " para " + target.getName());
+                            : (targetIndex > currentIndex ? "Avançou" : "Regrediu") + " para " + target.getName());
 
             auditor.record(companyId, AuditAction.UPDATE, AuditModule.PIPELINE, "Opportunity",
                     opportunity.getId().toString(),
@@ -184,6 +185,7 @@ public class OpportunityService implements OpportunityUseCase {
     public OpportunityResponse markWon(UUID companyId, UUID opportunityId, UUID changedBy) {
         try {
             TenantContext.setCompanyId(companyId);
+            board.lockByOpportunity(companyId, opportunityId);
             Opportunity opportunity = requireOwned(companyId, opportunityId);
             requireLastStage(opportunity);
             Stage current = stageOf(companyId, opportunity.getStageId());
@@ -212,6 +214,7 @@ public class OpportunityService implements OpportunityUseCase {
             if (request.lossReason() == null || request.lossReason().isBlank()) {
                 throw new PipelineValidationException("O motivo da perda é obrigatório.");
             }
+            board.lockByOpportunity(companyId, opportunityId);
             Opportunity opportunity = requireOwned(companyId, opportunityId);
             // Perda pode ser registrada em qualquer etapa; ganho só na última.
             Stage current = stageOf(companyId, opportunity.getStageId());
@@ -344,13 +347,30 @@ public class OpportunityService implements OpportunityUseCase {
         return stageRepository.findByPipelineIdOrdered(pipelineId);
     }
 
+    private int targetIndex(MoveOpportunityRequest request, List<Stage> stages, int currentIndex) {
+        if (request.stageId() != null) {
+            return indexOf(stages, request.stageId());
+        }
+        if (request.direction() == MoveDirection.ADVANCE) {
+            if (currentIndex >= stages.size() - 1) {
+                throw new PipelineValidationException(
+                        "Oportunidade já está no último estágio; conclua como ganha ou perdida.");
+            }
+            return currentIndex + 1;
+        }
+        if (currentIndex <= 0) {
+            throw new PipelineValidationException("Oportunidade já está no primeiro estágio.");
+        }
+        return currentIndex - 1;
+    }
+
     private int indexOf(List<Stage> stages, UUID stageId) {
         for (int i = 0; i < stages.size(); i++) {
             if (stages.get(i).getId().equals(stageId)) {
                 return i;
             }
         }
-        throw new PipelineValidationException("Estágio da oportunidade não pertence ao pipeline.");
+        throw new PipelineValidationException("Esta etapa não pertence ao funil da oportunidade.");
     }
 
     private Stage stageOf(UUID companyId, UUID stageId) {
