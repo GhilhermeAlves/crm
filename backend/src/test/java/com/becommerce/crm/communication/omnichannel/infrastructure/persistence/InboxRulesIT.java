@@ -231,4 +231,44 @@ class InboxRulesIT {
         assertEquals(List.of(old), inbox.search(company, ana, groups, now, 0, 20).content().stream()
                 .map(c -> c.id()).toList());
     }
+
+    @Test
+    void anotacaoNaoViraMensagem_eFicaNaEmpresa() {
+        UUID id = conversation("OPEN", "HUMAN", ana, null);
+        var notes = new ConversationNoteRepositoryImpl(RealSchemaDatabase.app());
+        var note = new ConversationNoteRepositoryImpl.Note(UUID.randomUUID(), "Prefere manhã", ana, "Ana",
+                LocalDateTime.now().truncatedTo(java.time.temporal.ChronoUnit.MILLIS));
+        notes.add(company, id, note);
+
+        assertEquals(List.of(note), notes.findRecent(company, id, 10));
+        assertEquals(0, RealSchemaDatabase.admin().queryForObject(
+                "SELECT COUNT(*) FROM omnichannel_messages WHERE conversation_id = ?", Integer.class, id));
+        assertTrue(find("manhã", true).isEmpty());
+
+        TenantContext.setCompanyId(other);
+        assertTrue(notes.findRecent(company, id, 10).isEmpty());
+        notes.delete(company, note.id());
+        TenantContext.setCompanyId(company);
+        assertEquals(1, notes.findRecent(company, id, 10).size());
+        notes.delete(company, note.id());
+        assertTrue(notes.findRecent(company, id, 10).isEmpty());
+    }
+
+    @Test
+    void atalhos_saoUnicosPorEmpresa() {
+        var replies = new QuickReplyRepositoryImpl(RealSchemaDatabase.app());
+        var pix = new com.becommerce.crm.communication.omnichannel.application.dto.QuickReplyResponse(
+                UUID.randomUUID(), "pix", "Chave");
+        replies.add(company, pix);
+        var again = new com.becommerce.crm.communication.omnichannel.application.dto.QuickReplyResponse(
+                UUID.randomUUID(), "pix", "Outra");
+        org.junit.jupiter.api.Assertions.assertThrows(org.springframework.dao.DuplicateKeyException.class,
+                () -> replies.add(company, again));
+        assertEquals(List.of(pix), replies.findAll(company));
+
+        TenantContext.setCompanyId(other);
+        assertTrue(replies.findAll(company).isEmpty());
+        replies.add(other, again);
+        assertEquals(1, replies.findAll(other).size());
+    }
 }

@@ -241,8 +241,8 @@ public class GlobalExceptionHandler {
             ));
     }
 
-    @ExceptionHandler(com.becommerce.crm.communication.omnichannel.domain.CloseReasonConflictException.class)
-    public ResponseEntity<Map<String, Object>> handleCloseReasonConflict(RuntimeException ex) {
+    @ExceptionHandler(com.becommerce.crm.communication.omnichannel.domain.OmnichannelConflictException.class)
+    public ResponseEntity<Map<String, Object>> handleOmnichannelConflict(RuntimeException ex) {
         return ResponseEntity.status(HttpStatus.CONFLICT)
             .body(Map.of(
                 "status", 409,
