@@ -10,6 +10,7 @@ import type {
   FollowUpRequest,
   InboxFilter,
   IgnoredContactRequest,
+  ResolveRequest,
 } from "../types/omnichannel.types";
 
 // Canais --------------------------------------------------------------------
@@ -227,8 +228,14 @@ export function useAcceptConversation() {
 export function useResolveConversation() {
   const queryClient = useQueryClient();
   return useMutation({
-    mutationFn: (conversationId: string) => OmnichannelService.resolve(conversationId),
-    onSuccess: (_, conversationId) => {
+    mutationFn: ({
+      conversationId,
+      request,
+    }: {
+      conversationId: string;
+      request?: ResolveRequest;
+    }) => OmnichannelService.resolve(conversationId, request),
+    onSuccess: (_, { conversationId }) => {
       invalidateConversationScope(queryClient, conversationId);
       toast.success(t("toast.resolve.ok"));
     },
@@ -297,6 +304,43 @@ export function useMoveToQueue() {
     },
     onError: (error: Error) => {
       toast.error(error.message || t("toast.move.error"));
+    },
+  });
+}
+
+// Motivos de finalização ------------------------------------------------------
+
+const CLOSE_REASONS_KEY = ["omnichannel", "close-reasons"];
+
+export function useCloseReasons(enabled = true) {
+  return useQuery({
+    queryKey: CLOSE_REASONS_KEY,
+    queryFn: () => OmnichannelService.listCloseReasons(),
+    enabled,
+    staleTime: 60_000,
+  });
+}
+
+type CloseReasonChange =
+  | { type: "create"; name: string }
+  | { type: "rename"; id: string; name: string }
+  | { type: "delete"; id: string };
+
+export function useChangeCloseReason() {
+  const queryClient = useQueryClient();
+  return useMutation<unknown, Error, CloseReasonChange>({
+    mutationFn: (change) => {
+      if (change.type === "create") return OmnichannelService.createCloseReason(change.name);
+      if (change.type === "rename")
+        return OmnichannelService.renameCloseReason(change.id, change.name);
+      return OmnichannelService.deleteCloseReason(change.id);
+    },
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: CLOSE_REASONS_KEY });
+      toast.success(t("toast.reason.ok"));
+    },
+    onError: (error) => {
+      toast.error(error.message || t("toast.reason.error"));
     },
   });
 }

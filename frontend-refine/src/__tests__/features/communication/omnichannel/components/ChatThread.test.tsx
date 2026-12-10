@@ -81,6 +81,7 @@ vi.mock("@/features/communication/omnichannel/hooks/useOmnichannel", () => ({
     isError: false,
   }),
   useAcceptConversation: () => ({ mutate: acceptMutateMock, isPending: false }),
+  useCloseReasons: () => ({ data: [{ id: "r-1", name: "Venda realizada" }] }),
   useResolveConversation: () => ({ mutate: resolveMutateMock, isPending: false }),
   useMessageSearch: (id: string, q: string) => searchMock(id, q),
   useSnoozeConversation: () => ({ mutate: snoozeMutateMock, isPending: false }),
@@ -512,7 +513,13 @@ describe("ChatThread (layout ClickMassa - Fase 2)", () => {
   it("Resolver chama o servidor e some quando já resolvida", () => {
     const { unmount } = render(<ChatThread {...props} detail={detail("HUMAN")} />);
     fireEvent.click(screen.getByRole("button", { name: /Finalizar/ }));
-    expect(resolveMutateMock).toHaveBeenCalledWith("conv-1");
+    fireEvent.change(screen.getByLabelText("Motivo"), { target: { value: "r-1" } });
+    fireEvent.change(screen.getByLabelText("Observação (opcional)"), { target: { value: " ok " } });
+    fireEvent.click(screen.getByRole("button", { name: "Finalizar conversa" }));
+    expect(resolveMutateMock.mock.lastCall?.[0]).toEqual({
+      conversationId: "conv-1",
+      request: { closeReasonId: "r-1", note: "ok" },
+    });
     unmount();
 
     render(<ChatThread {...props} detail={detail("HUMAN", { status: "CLOSED" })} />);

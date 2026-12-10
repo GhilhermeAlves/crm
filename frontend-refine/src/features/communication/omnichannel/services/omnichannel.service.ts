@@ -4,10 +4,13 @@ import type {
   Channel,
   ChannelRequest,
   Conversation,
+  CloseReason,
   ConversationAction,
   ConversationDetail,
   ConversationEvent,
   InboxAgent,
+  ResolveRequest,
+  Ticket,
   InboxFilter,
   InboxListResponse,
   InboxQueue,
@@ -160,9 +163,36 @@ export const OmnichannelService = {
     return response.data;
   },
 
-  async resolve(conversationId: string): Promise<Conversation> {
-    const response = await api.post<Conversation>(`${BASE}/inbox/${conversationId}/resolve`);
+  async resolve(conversationId: string, request: ResolveRequest = {}): Promise<Conversation> {
+    const response = await api.post<Conversation>(
+      `${BASE}/inbox/${conversationId}/resolve`,
+      request,
+    );
     return response.data;
+  },
+
+  async listTickets(conversationId: string): Promise<Ticket[]> {
+    const response = await api.get<Ticket[]>(`${BASE}/inbox/${conversationId}/tickets`);
+    return response.data;
+  },
+
+  async listCloseReasons(): Promise<CloseReason[]> {
+    const response = await api.get<CloseReason[]>(`${BASE}/close-reasons`);
+    return response.data;
+  },
+
+  async createCloseReason(name: string): Promise<CloseReason> {
+    const response = await api.post<CloseReason>(`${BASE}/close-reasons`, { name });
+    return response.data;
+  },
+
+  async renameCloseReason(id: string, name: string): Promise<CloseReason> {
+    const response = await api.put<CloseReason>(`${BASE}/close-reasons/${id}`, { name });
+    return response.data;
+  },
+
+  async deleteCloseReason(id: string): Promise<void> {
+    await api.delete(`${BASE}/close-reasons/${id}`);
   },
 
   async snooze(conversationId: string, until: string): Promise<Conversation> {

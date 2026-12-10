@@ -16,7 +16,7 @@ export function placeEvents(
   const before = new Map<string, ConversationEvent[]>();
   const after: ConversationEvent[] = [];
   for (const event of events) {
-    const next = messages.findIndex((m) => time(m.createdAt) > time(event.createdAt));
+    const next = messages.findIndex((m) => time(m.createdAt) >= time(event.createdAt));
     if (next === -1) {
       after.push(event);
     } else if (next > 0 || !hasOlderMessages) {
@@ -32,6 +32,8 @@ export function eventText(event: ConversationEvent): string {
   const name = event.actorName || t("event.system");
   const detail = event.detail ?? "";
   switch (event.type) {
+    case "TICKET_OPENED":
+      return t("event.ticketOpened", { detail });
     case "ACCEPTED":
       return t("event.accepted", { name });
     case "ASSIGNED":
@@ -49,7 +51,7 @@ export function eventText(event: ConversationEvent): string {
     case "MARKED_UNREAD":
       return t("event.unread", { name });
     case "RESOLVED":
-      return t("event.resolved", { name });
+      return detail ? t("event.resolvedReason", { name, detail }) : t("event.resolved", { name });
     default:
       // Tipo criado numa versão mais nova do servidor.
       return t("event.other", { name });

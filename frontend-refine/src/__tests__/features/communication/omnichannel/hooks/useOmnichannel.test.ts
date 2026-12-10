@@ -264,9 +264,9 @@ describe("Inbox no layout ClickMassa (Fase 2)", () => {
     resolveMock.mockRejectedValue(new Error("Sem permissão"));
     const { result } = renderHookWith(() => useResolveConversation());
 
-    result.current.mutate("conv-1");
+    result.current.mutate({ conversationId: "conv-1", request: { note: "ok" } });
 
     await waitFor(() => expect(toastErrorMock).toHaveBeenCalledWith("Sem permissão"));
-    expect(resolveMock).toHaveBeenCalledWith("conv-1");
+    expect(resolveMock).toHaveBeenCalledWith("conv-1", { note: "ok" });
   });
 });

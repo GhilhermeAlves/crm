@@ -140,6 +140,7 @@ export type MessageOrigin = "CONTACT" | "AGENT" | "AI" | "FLOW" | "SYSTEM";
 export type InboxAgent = { id: string; name: string };
 
 export type ConversationEventType =
+  | "TICKET_OPENED"
   | "ACCEPTED"
   | "ASSIGNED"
   | "UNASSIGNED"
@@ -168,6 +169,22 @@ export type ConversationAction =
   | { type: "unassign" }
   | { type: "pending" }
   | { type: "unread" };
+
+/** Motivo de finalização. */
+export type CloseReason = { id: string; name: string };
+
+export type ResolveRequest = { closeReasonId?: string; note?: string };
+
+/** Protocolo: um ciclo de atendimento. closedAt null = em andamento. */
+export type Ticket = {
+  id: string;
+  number: number;
+  openedAt: string;
+  closedAt: string | null;
+  closeReason: string | null;
+  closeNote: string | null;
+  closedByName: string | null;
+};
 
 export type InboxTabCounts = Record<ConversationQueueState, number>;
 

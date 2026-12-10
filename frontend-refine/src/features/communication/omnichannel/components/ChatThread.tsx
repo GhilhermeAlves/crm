@@ -36,6 +36,7 @@ import { FollowUpDialog } from "./FollowUpDialog";
 import { ThreadHeader } from "./thread/ThreadHeader";
 import { HighlightedText } from "./thread/HighlightedText";
 import { ThreadSearch } from "./thread/ThreadSearch";
+import { ResolveDialog } from "./thread/ResolveDialog";
 import { SnoozeDialog } from "./thread/SnoozeDialog";
 import { AcceptBar } from "./thread/AcceptBar";
 import { EventMarker } from "./thread/EventMarker";
@@ -90,6 +91,7 @@ export function ChatThread({
   const [body, setBody] = useState("");
   const [followUpDialogOpen, setFollowUpDialogOpen] = useState(false);
   const [snoozeOpen, setSnoozeOpen] = useState(false);
+  const [resolveOpen, setResolveOpen] = useState(false);
   const [searchOpen, setSearchOpen] = useState(false);
   const [searchTerm, setSearchTerm] = useState("");
   const [focusId, setFocusId] = useState<string | null>(null);
@@ -196,7 +198,7 @@ export function ChatThread({
         showOwner
         hasAssignee={!!detail.assigneeId}
         assigneeName={detail.assigneeName}
-        onResolve={canUpdate && !resolved ? () => resolve.mutate(detail.id) : undefined}
+        onResolve={canUpdate && !resolved ? () => setResolveOpen(true) : undefined}
         resolvePending={resolve.isPending}
         onSnooze={canUpdate && !resolved ? () => setSnoozeOpen(true) : undefined}
         snoozedLabel={isSnoozed(detail.snoozedUntil) ? formatSnooze(detail.snoozedUntil!) : null}
@@ -421,6 +423,17 @@ export function ChatThread({
         </form>
       )}
 
+      <ResolveDialog
+        open={resolveOpen}
+        onOpenChange={setResolveOpen}
+        isSubmitting={resolve.isPending}
+        onSubmit={(request) =>
+          resolve.mutate(
+            { conversationId: detail.id, request },
+            { onSuccess: () => setResolveOpen(false) },
+          )
+        }
+      />
       <SnoozeDialog
         open={snoozeOpen}
         onOpenChange={setSnoozeOpen}
