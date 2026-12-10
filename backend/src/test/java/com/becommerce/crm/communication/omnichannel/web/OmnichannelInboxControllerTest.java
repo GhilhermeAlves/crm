@@ -219,6 +219,21 @@ class OmnichannelInboxControllerTest {
     }
 
     @Test
+    void shouldSearchInsideConversation() throws Exception {
+        login(List.of("omnichannel:read"));
+        UUID convId = UUID.randomUUID();
+        UUID messageId = UUID.randomUUID();
+        when(inboxUseCase.searchMessages(COMPANY_ID, convId, "laudo")).thenReturn(List.of(
+                new com.becommerce.crm.communication.omnichannel.application.dto.MessageSearchResult(
+                        messageId, LocalDateTime.now(), 42)));
+
+        mockMvc.perform(get("/api/v1/omnichannel/inbox/" + convId + "/messages/search").param("q", "laudo"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$[0].id").value(messageId.toString()))
+                .andExpect(jsonPath("$[0].position").value(42));
+    }
+
+    @Test
     void shouldSnoozeConversation() throws Exception {
         login(List.of("omnichannel:update"));
         UUID convId = UUID.randomUUID();

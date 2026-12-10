@@ -64,6 +64,15 @@ public class OmnichannelInboxController {
         return ResponseEntity.ok(inboxUseCase.getConversation(principal.companyId(), conversationId, page, pageSize));
     }
 
+    @GetMapping("/{conversationId}/messages/search")
+    @PreAuthorize("hasAuthority('omnichannel:read')")
+    public ResponseEntity<java.util.List<com.becommerce.crm.communication.omnichannel.application.dto.MessageSearchResult>>
+            searchMessages(@PathVariable UUID conversationId,
+                           @RequestParam String q,
+                           @AuthenticationPrincipal CurrentUser principal) {
+        return ResponseEntity.ok(inboxUseCase.searchMessages(principal.companyId(), conversationId, q));
+    }
+
     @PostMapping("/{conversationId}/messages")
     @PreAuthorize("hasAuthority('omnichannel:send')")
     public ResponseEntity<MessageResponse> send(@PathVariable UUID conversationId,

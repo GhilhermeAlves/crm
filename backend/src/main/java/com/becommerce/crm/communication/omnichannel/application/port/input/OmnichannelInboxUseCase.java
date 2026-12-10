@@ -15,6 +15,10 @@ public interface OmnichannelInboxUseCase {
     /** Lista com filtros (aba, busca, canal) e as contagens por aba. */
     InboxListResponse listConversations(UUID companyId, UUID userId, InboxFilter filter, int page, int pageSize);
 
+    /** Pesquisa dentro das mensagens de uma conversa (mínimo de 2 caracteres). */
+    java.util.List<com.becommerce.crm.communication.omnichannel.application.dto.MessageSearchResult> searchMessages(
+            UUID companyId, UUID conversationId, String text);
+
     ConversationDetailResponse getConversation(UUID companyId, UUID conversationId, int page, int pageSize);
 
     /** Envio pela equipe; {@code senderName} é o nome do atendente mostrado na bolha. */

@@ -234,6 +234,21 @@ class OmnichannelInboxServiceTest {
     }
 
     @Test
+    void searchMessages_exigeDoisCaracteresEConversaDaEmpresa() {
+        Conversation c = conversation();
+        when(conversationRepository.findById(c.getId())).thenReturn(Optional.of(c));
+        var hit = new com.becommerce.crm.communication.omnichannel.application.dto.MessageSearchResult(
+                UUID.randomUUID(), LocalDateTime.now(), 42);
+        when(inboxQuery.searchMessages(companyId, c.getId(), "laudo", 50)).thenReturn(java.util.List.of(hit));
+
+        assertEquals(java.util.List.of(hit), service.searchMessages(companyId, c.getId(), " laudo "));
+        assertTrue(service.searchMessages(companyId, c.getId(), "l").isEmpty());
+        UUID otherCompany = UUID.randomUUID();
+        assertThrows(OmnichannelNotFoundException.class,
+                () -> service.searchMessages(otherCompany, c.getId(), "laudo"));
+    }
+
+    @Test
     void snooze_shouldStoreDeadline() {
         Conversation c = conversation();
         LocalDateTime until = LocalDateTime.now().plusHours(2);

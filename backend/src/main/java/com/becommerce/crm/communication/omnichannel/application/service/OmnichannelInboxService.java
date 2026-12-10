@@ -8,6 +8,7 @@ import com.becommerce.crm.communication.omnichannel.application.dto.InboxFilter;
 import com.becommerce.crm.communication.omnichannel.application.dto.InboxListResponse;
 import com.becommerce.crm.communication.omnichannel.application.dto.InboxTab;
 import com.becommerce.crm.communication.omnichannel.application.dto.MessageResponse;
+import com.becommerce.crm.communication.omnichannel.application.dto.MessageSearchResult;
 import com.becommerce.crm.communication.omnichannel.application.port.output.OmnichannelInboxQueryRepository;
 import com.becommerce.crm.communication.omnichannel.application.port.output.OmnichannelQueueRepository;
 import com.becommerce.crm.communication.omnichannel.application.port.input.OmnichannelInboxUseCase;
@@ -96,6 +97,23 @@ public class OmnichannelInboxService implements OmnichannelInboxUseCase {
                     messages.content().stream().map(OmnichannelInboxService::toMessageResponse).toList(),
                     page, pageSize, messages.totalElements());
             return ConversationDetailResponse.of(toConversationResponse(c), messageContent);
+        } finally {
+            TenantContext.clear();
+        }
+    }
+
+    private static final int SEARCH_MIN_LENGTH = 2;
+    private static final int SEARCH_LIMIT = 50;
+
+    @Override
+    @Transactional(readOnly = true)
+    public java.util.List<MessageSearchResult> searchMessages(UUID companyId, UUID conversationId, String text) {
+        try {
+            TenantContext.setCompanyId(companyId);
+            requireOwned(companyId, conversationId);
+            String q = text == null ? "" : text.trim();
+            return q.length() < SEARCH_MIN_LENGTH ? java.util.List.of()
+                    : inboxQuery.searchMessages(companyId, conversationId, q, SEARCH_LIMIT);
         } finally {
             TenantContext.clear();
         }

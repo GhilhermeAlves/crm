@@ -3,6 +3,7 @@ package com.becommerce.crm.communication.omnichannel.infrastructure.persistence;
 import com.becommerce.crm.communication.omnichannel.application.dto.ConversationResponse;
 import com.becommerce.crm.communication.omnichannel.application.dto.InboxFilter;
 import com.becommerce.crm.communication.omnichannel.application.dto.InboxTab;
+import com.becommerce.crm.communication.omnichannel.application.dto.MessageSearchResult;
 import com.becommerce.crm.communication.omnichannel.application.port.output.OmnichannelInboxQueryRepository;
 import com.becommerce.crm.communication.omnichannel.domain.ConversationMode;
 import com.becommerce.crm.communication.omnichannel.domain.ConversationStatus;
@@ -109,6 +110,28 @@ public class OmnichannelInboxQueryRepositoryImpl implements OmnichannelInboxQuer
             }
             return counts;
         });
+    }
+
+    @Override
+    public List<MessageSearchResult> searchMessages(UUID companyId, UUID conversationId, String text, int limit) {
+        // A posição é calculada antes do filtro, na mesma ordem da paginação do chat.
+        String sql = """
+                SELECT t.id, t.created_at, t.position
+                  FROM (SELECT m.id, m.created_at, m.body,
+                               ROW_NUMBER() OVER (ORDER BY m.created_at DESC) - 1 AS position
+                          FROM omnichannel_messages m
+                         WHERE m.company_id = :companyId AND m.conversation_id = :conversationId) t
+                 WHERE t.body ILIKE :text
+                 ORDER BY t.position
+                 LIMIT :limit
+                """;
+        MapSqlParameterSource params = new MapSqlParameterSource()
+                .addValue("companyId", companyId)
+                .addValue("conversationId", conversationId)
+                .addValue("text", "%" + escapeLike(text) + "%")
+                .addValue("limit", limit);
+        return jdbc.query(sql, params, (rs, n) -> new MessageSearchResult(rs.getObject("id", UUID.class),
+                toLocal(rs.getTimestamp("created_at")), rs.getLong("position")));
     }
 
     @Override

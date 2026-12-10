@@ -13,6 +13,7 @@ import type {
   IgnoredContact,
   IgnoredContactRequest,
   Message,
+  MessageSearchResult,
   Page,
 } from "../types/omnichannel.types";
 
@@ -72,6 +73,14 @@ export const OmnichannelService = {
       params: { page, pageSize },
     });
     return { ...response.data, messages: normalizePage(response.data.messages) };
+  },
+
+  async searchMessages(conversationId: string, q: string): Promise<MessageSearchResult[]> {
+    const response = await api.get<MessageSearchResult[]>(
+      `${BASE}/inbox/${conversationId}/messages/search`,
+      { params: { q } },
+    );
+    return response.data;
   },
 
   async sendMessage(conversationId: string, body: string): Promise<Message> {

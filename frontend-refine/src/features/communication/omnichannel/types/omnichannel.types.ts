@@ -87,6 +87,14 @@ export type Message = {
   senderName: string | null;
 };
 
+/** Resultado da pesquisa dentro da conversa. */
+export type MessageSearchResult = {
+  id: string;
+  createdAt: string;
+  /** Quantas mensagens são mais novas que ela. */
+  position: number;
+};
+
 export type ConversationDetail = {
   id: string;
   channelId: string;

@@ -29,6 +29,8 @@ import {
 } from "../types/omnichannel.types";
 import { FollowUpDialog } from "./FollowUpDialog";
 import { ThreadHeader } from "./thread/ThreadHeader";
+import { HighlightedText } from "./thread/HighlightedText";
+import { ThreadSearch } from "./thread/ThreadSearch";
 import { SnoozeDialog } from "./thread/SnoozeDialog";
 import { AcceptBar } from "./thread/AcceptBar";
 import { OriginMarker, OriginTag } from "./thread/OriginMarker";
@@ -56,6 +58,8 @@ type Props = {
   onIgnore?: () => void;
   /** Nome do canal mostrado no cabeçalho. */
   channelName?: string | null;
+  /** Pede pelo menos esta quantidade de mensagens recentes (resultado antigo da pesquisa). */
+  onNeedMessages?: (count: number) => void;
   /** No celular, volta para a lista. */
   onBack?: () => void;
 };
@@ -69,10 +73,14 @@ export function ChatThread({
   onIgnore,
   channelName,
   onBack,
+  onNeedMessages,
 }: Props) {
   const [body, setBody] = useState("");
   const [followUpDialogOpen, setFollowUpDialogOpen] = useState(false);
   const [snoozeOpen, setSnoozeOpen] = useState(false);
+  const [searchOpen, setSearchOpen] = useState(false);
+  const [searchTerm, setSearchTerm] = useState("");
+  const [focusId, setFocusId] = useState<string | null>(null);
   const bottomRef = useRef<HTMLDivElement>(null);
   const suggestReply = useSuggestReply();
   const { canSuggest } = useAiPermissions();
@@ -95,6 +103,22 @@ export function ChatThread({
   useEffect(() => {
     bottomRef.current?.scrollIntoView({ behavior: "smooth" });
   }, [lastMessageId]);
+
+  const closeSearch = () => {
+    setSearchOpen(false);
+    setSearchTerm("");
+    setFocusId(null);
+  };
+  const conversationId = detail?.id;
+  useEffect(() => closeSearch(), [conversationId]);
+
+  // Rola até o resultado da pesquisa assim que ele estiver carregado.
+  const focusLoaded = !!focusId && !!detail?.messages.content.some((m) => m.id === focusId);
+  useEffect(() => {
+    if (focusId && focusLoaded) {
+      document.getElementById(`message-${focusId}`)?.scrollIntoView({ block: "center" });
+    }
+  }, [focusId, focusLoaded]);
 
   if (isLoading) {
     return (
@@ -162,9 +186,25 @@ export function ChatThread({
             ? () => (humanMode ? release.mutate(detail.id) : takeover.mutate(detail.id))
             : undefined
         }
+        onToggleSearch={() => (searchOpen ? closeSearch() : setSearchOpen(true))}
+        searchOpen={searchOpen}
         onIgnore={onIgnore}
         onBack={onBack}
       />
+
+      {searchOpen && (
+        <ThreadSearch
+          key={detail.id}
+          conversationId={detail.id}
+          onClose={closeSearch}
+          onFocus={(match, term) => {
+            setSearchTerm(term);
+            setFocusId(match?.id ?? null);
+            // Folga de 10 para o resultado aparecer com contexto.
+            if (match) onNeedMessages?.(match.position + 10);
+          }}
+        />
+      )}
 
       {showFollowUps && (
         <div className="flex flex-wrap items-center justify-between gap-2 border-b px-4 py-2">
@@ -238,11 +278,15 @@ export function ChatThread({
                   </div>
                 )}
                 {automatic && startsBlock && <OriginMarker origin={automatic} at={m.createdAt} />}
-                <div className={cn("flex", outbound ? "justify-end" : "justify-start")}>
+                <div
+                  id={`message-${m.id}`}
+                  className={cn("flex", outbound ? "justify-end" : "justify-start")}
+                >
                   <div
                     className={cn(
                       "max-w-[75%] rounded-2xl px-4 py-2 text-sm shadow-sm",
                       outbound ? "bg-primary text-primary-foreground" : "bg-muted",
+                      focusId === m.id && "ring-2 ring-yellow-400 ring-offset-2",
                     )}
                   >
                     {(automatic || (m.origin === "AGENT" && m.senderName)) && (
@@ -260,7 +304,9 @@ export function ChatThread({
                         )}
                       </div>
                     )}
-                    <p className="whitespace-pre-wrap break-words">{m.body}</p>
+                    <p className="whitespace-pre-wrap break-words">
+                      <HighlightedText text={m.body} term={searchTerm} />
+                    </p>
                     <div
                       className={cn(
                         "mt-1 flex items-center gap-2 text-[11px]",

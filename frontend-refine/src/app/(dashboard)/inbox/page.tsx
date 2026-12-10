@@ -1,7 +1,8 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useState } from "react";
 import { cn } from "@/lib/utils";
+import { useDebouncedValue } from "@/hooks/useDebouncedValue";
 import { Card } from "@/components/ui/card";
 import { ConfirmDialog } from "@/components/common/ConfirmDialog";
 import { ConversationList } from "@/features/communication/omnichannel/components/ConversationList";
@@ -10,6 +11,7 @@ import { InboxHeader } from "@/features/communication/omnichannel/components/inb
 import { InboxSearchBar } from "@/features/communication/omnichannel/components/inbox/InboxSearchBar";
 import { InboxTabs } from "@/features/communication/omnichannel/components/inbox/InboxTabs";
 import {
+  MESSAGES_PAGE_SIZE,
   useAddIgnoredContact,
   useChannels,
   useConversation,
@@ -41,16 +43,6 @@ const EMPTY_TEXT: Record<ConversationQueueState, string> = {
   ALL: "Nenhuma conversa.",
 };
 
-/** Espera o usuário parar de digitar antes de buscar no servidor. */
-function useDebounced<T>(value: T, delayMs = 300): T {
-  const [debounced, setDebounced] = useState(value);
-  useEffect(() => {
-    const id = setTimeout(() => setDebounced(value), delayMs);
-    return () => clearTimeout(id);
-  }, [value, delayMs]);
-  return debounced;
-}
-
 export default function InboxPage() {
   const [selected, setSelected] = useState<Conversation | null>(null);
   const [toIgnore, setToIgnore] = useState<Conversation | null>(null);
@@ -59,7 +51,7 @@ export default function InboxPage() {
   const [query, setQuery] = useState("");
   const [sort, setSort] = useState<InboxSort>("RECENT");
   const [queueId, setQueueId] = useState("");
-  const q = useDebounced(query);
+  const q = useDebouncedValue(query, 300);
   // Abas, busca, ordenação e contatos ignorados são aplicados no servidor.
   const { data: page } = useConversations({
     tab,
@@ -71,7 +63,8 @@ export default function InboxPage() {
   const { data: queues = [] } = useQueues();
   const { data: channels = [] } = useChannels();
 
-  const conversation = useConversation(selected?.id ?? null);
+  const [messageCount, setMessageCount] = useState(MESSAGES_PAGE_SIZE);
+  const conversation = useConversation(selected?.id ?? null, messageCount);
   const sendMessage = useSendMessage();
   const markRead = useMarkRead();
   const { canSend, canUpdate, canTakeover, canSeeAll } = useOmnichannelPermissions();
@@ -87,6 +80,7 @@ export default function InboxPage() {
     : null;
 
   const handleSelect = (c: Conversation) => {
+    if (c.id !== selected?.id) setMessageCount(MESSAGES_PAGE_SIZE);
     setSelected(c);
     if (c.unreadCount > 0) {
       markRead.mutate(c.id);
@@ -189,6 +183,12 @@ export default function InboxPage() {
               canSend={canSend}
               sending={sendMessage.isPending}
               channelName={channelName}
+              onNeedMessages={(count) =>
+                // Em múltiplos da página, para não refazer a busca a cada resultado.
+                setMessageCount((n) =>
+                  Math.max(n, Math.ceil(count / MESSAGES_PAGE_SIZE) * MESSAGES_PAGE_SIZE),
+                )
+              }
               onBack={() => setSelected(null)}
               onIgnore={canUpdate && selected ? () => setToIgnore(selected) : undefined}
               onSend={(body) => {

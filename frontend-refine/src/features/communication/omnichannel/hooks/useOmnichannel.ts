@@ -92,12 +92,28 @@ export function useConversations(filter: InboxFilter = {}) {
   });
 }
 
-export function useConversation(conversationId: string | null) {
+/** Mensagens carregadas ao abrir a conversa. */
+export const MESSAGES_PAGE_SIZE = 30;
+
+/** {@code messageCount}: quantas mensagens recentes carregar (a pesquisa pode pedir mais). */
+export function useConversation(conversationId: string | null, messageCount = MESSAGES_PAGE_SIZE) {
   return useQuery({
-    queryKey: ["omnichannel", "conversation", conversationId],
-    queryFn: () => OmnichannelService.getConversation(conversationId as string),
+    queryKey: ["omnichannel", "conversation", conversationId, { messageCount }],
+    queryFn: () => OmnichannelService.getConversation(conversationId as string, 0, messageCount),
     enabled: !!conversationId,
     refetchInterval: INBOX_POLL_INTERVAL_MS,
+    // Ao carregar mais da mesma conversa, mantém o que já está na tela.
+    placeholderData: (previous) => (previous?.id === conversationId ? previous : undefined),
+  });
+}
+
+/** Pesquisa nas mensagens da conversa (a partir de 2 letras). */
+export function useMessageSearch(conversationId: string, q: string) {
+  const text = q.trim();
+  return useQuery({
+    queryKey: ["omnichannel", "message-search", conversationId, text],
+    queryFn: () => OmnichannelService.searchMessages(conversationId, text),
+    enabled: text.length >= 2,
   });
 }
 

@@ -4,6 +4,7 @@ import {
   Bot,
   CheckCircle2,
   Loader2,
+  Search,
   Timer,
   User,
   UserCheck,
@@ -53,6 +54,9 @@ type Props = {
   onSnooze?: () => void;
   /** Texto do prazo quando a conversa está adiada. */
   snoozedLabel?: string | null;
+  /** Abre ou fecha a pesquisa nas mensagens. */
+  onToggleSearch?: () => void;
+  searchOpen?: boolean;
   onIgnore?: () => void;
   /** No celular, volta para a lista. */
   onBack?: () => void;
@@ -81,6 +85,8 @@ export function ThreadHeader({
   resolvePending = false,
   onSnooze,
   snoozedLabel,
+  onToggleSearch,
+  searchOpen = false,
   onIgnore,
   onBack,
 }: Props) {
@@ -205,6 +211,20 @@ export function ThreadHeader({
               <CheckCircle2 className="h-4 w-4" />
             )}
             Resolver
+          </Button>
+        )}
+        {onToggleSearch && (
+          <Button
+            type="button"
+            variant="outline"
+            size="icon"
+            className="h-8 w-8"
+            aria-label="Pesquisar na conversa"
+            title="Pesquisar na conversa"
+            aria-pressed={searchOpen}
+            onClick={onToggleSearch}
+          >
+            <Search className="h-4 w-4" />
           </Button>
         )}
         {onIgnore && (

@@ -42,6 +42,8 @@ const { useConversationsMock, canSeeAllMock } = vi.hoisted(() => ({
 }));
 
 vi.mock("@/features/communication/omnichannel/hooks/useOmnichannel", () => ({
+  MESSAGES_PAGE_SIZE: 30,
+  useMessageSearch: () => ({ data: undefined, isFetching: false, isError: false }),
   useConversations: (filter: InboxFilter) => useConversationsMock(filter),
   useConversation: () => ({ data: undefined, isLoading: false }),
   useChannels: () => ({

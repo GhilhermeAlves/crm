@@ -23,9 +23,11 @@ const {
   resolveMutateMock,
   moveQueueMutateMock,
   snoozeMutateMock,
+  searchMock,
 } = vi.hoisted(() => ({
   moveQueueMutateMock: vi.fn(),
   snoozeMutateMock: vi.fn(),
+  searchMock: vi.fn(),
   acceptMutateMock: vi.fn(),
   resolveMutateMock: vi.fn(),
   canSuggestMock: vi.fn(() => true),
@@ -63,6 +65,7 @@ vi.mock("@/features/communication/omnichannel/hooks/useOmnichannel", () => ({
   useCancelFollowUp: () => ({ mutate: cancelFollowUpMutateMock, isPending: false }),
   useAcceptConversation: () => ({ mutate: acceptMutateMock, isPending: false }),
   useResolveConversation: () => ({ mutate: resolveMutateMock, isPending: false }),
+  useMessageSearch: (id: string, q: string) => searchMock(id, q),
   useSnoozeConversation: () => ({ mutate: snoozeMutateMock, isPending: false }),
   useMoveToQueue: () => ({ mutate: moveQueueMutateMock, isPending: false }),
   useQueues: () => ({
@@ -646,5 +649,46 @@ describe("ChatThread (grupo)", () => {
     expect(screen.getByLabelText("Grupo")).toBeTruthy();
     expect(screen.queryByRole("button", { name: /Retomar IA/ })).toBeNull();
     expect(screen.queryByRole("button", { name: /Agendar follow-up/ })).toBeNull();
+  });
+});
+
+describe("ChatThread (pesquisa nas mensagens)", () => {
+  it("destaca o termo, navega e pede as mensagens antigas", async () => {
+    const results = [
+      { id: "m-1", createdAt: "2026-09-05T10:00:00", position: 0 },
+      { id: "m-old", createdAt: "2026-08-01T10:00:00", position: 80 },
+    ];
+    searchMock.mockImplementation((_id: string, q: string) => ({
+      data: q === "horário" ? results : undefined,
+      isFetching: false,
+      isError: false,
+    }));
+    const onNeedMessages = vi.fn();
+    render(
+      <ChatThread
+        isLoading={false}
+        canSend
+        onSend={vi.fn()}
+        sending={false}
+        onNeedMessages={onNeedMessages}
+        detail={detail("HUMAN")}
+      />,
+    );
+
+    fireEvent.click(screen.getByRole("button", { name: "Pesquisar na conversa" }));
+    fireEvent.change(screen.getByLabelText("Pesquisar nesta conversa"), {
+      target: { value: "horário" },
+    });
+
+    expect(await screen.findByText("1 de 2")).toBeTruthy();
+    expect(screen.getByText("horário").tagName).toBe("MARK");
+
+    fireEvent.click(screen.getByRole("button", { name: "Resultado mais antigo" }));
+    expect(screen.getByText("2 de 2")).toBeTruthy();
+    expect(onNeedMessages).toHaveBeenLastCalledWith(90);
+
+    fireEvent.click(screen.getByRole("button", { name: "Fechar pesquisa" }));
+    expect(screen.queryByLabelText("Pesquisar nesta conversa")).toBeNull();
+    expect(document.querySelector("mark")).toBeNull();
   });
 });
