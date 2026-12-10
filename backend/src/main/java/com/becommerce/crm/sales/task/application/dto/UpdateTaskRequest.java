@@ -1,6 +1,7 @@
 package com.becommerce.crm.sales.task.application.dto;
 
 import com.becommerce.crm.sales.task.domain.TaskPriority;
+import com.becommerce.crm.sales.task.domain.TaskType;
 import jakarta.validation.constraints.NotNull;
 import jakarta.validation.constraints.Size;
 
@@ -16,6 +17,11 @@ public record UpdateTaskRequest(
         LocalDateTime dueAt,
         TaskPriority priority,
         UUID contactId,
-        UUID opportunityId
+        UUID opportunityId,
+        TaskType type
 ) {
+    public UpdateTaskRequest(String title, String description, UUID assigneeId, LocalDateTime dueAt,
+                             TaskPriority priority, UUID contactId, UUID opportunityId) {
+        this(title, description, assigneeId, dueAt, priority, contactId, opportunityId, null);
+    }
 }

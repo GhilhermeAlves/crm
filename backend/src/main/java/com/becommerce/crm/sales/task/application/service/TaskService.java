@@ -60,6 +60,7 @@ public class TaskService implements TaskUseCase {
             Task task = Task.create(companyId, request.contactId(), request.opportunityId(),
                     request.title(), request.description(), request.assigneeId(), request.dueAt(),
                     request.priority(), createdBy);
+            task.classify(request.type(), request.conversationId());
             taskRepository.save(task);
 
             auditor.record(companyId, AuditAction.CREATE, AuditModule.TASKS, "Task",
@@ -93,6 +94,7 @@ public class TaskService implements TaskUseCase {
             validateOwnedLinks(companyId, request.contactId(), request.opportunityId());
             task.update(request.title(), request.description(), request.assigneeId(), request.dueAt(),
                     request.priority(), request.contactId(), request.opportunityId());
+            task.classify(request.type(), task.getConversationId());
             taskRepository.save(task);
 
             auditor.record(companyId, AuditAction.UPDATE, AuditModule.TASKS, "Task",
@@ -221,6 +223,7 @@ public class TaskService implements TaskUseCase {
     private static TaskResponse toResponse(Task t) {
         return new TaskResponse(t.getId(), t.getCompanyId(), t.getContactId(), t.getOpportunityId(),
                 t.getTitle(), t.getDescription(), t.getAssigneeId(), t.getDueAt(), t.getPriority(),
-                t.getStatus(), t.getCompletedAt(), t.getCreatedBy(), t.getCreatedAt(), t.getUpdatedAt());
+                t.getStatus(), t.getCompletedAt(), t.getCreatedBy(), t.getCreatedAt(), t.getUpdatedAt(),
+                t.getType(), t.getConversationId());
     }
 }

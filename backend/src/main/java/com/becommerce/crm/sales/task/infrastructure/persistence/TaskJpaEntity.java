@@ -54,6 +54,16 @@ public class TaskJpaEntity {
     @Column(name = "updated_at")
     private LocalDateTime updatedAt;
 
+    @Column(name = "type")
+    private String type;
+
+    @Column(name = "conversation_id")
+    private UUID conversationId;
+
+    public String getType() { return type; }
+    public void setType(String type) { this.type = type; }
+    public UUID getConversationId() { return conversationId; }
+    public void setConversationId(UUID conversationId) { this.conversationId = conversationId; }
     public UUID getId() { return id; }
     public void setId(UUID id) { this.id = id; }
     public UUID getCompanyId() { return companyId; }
