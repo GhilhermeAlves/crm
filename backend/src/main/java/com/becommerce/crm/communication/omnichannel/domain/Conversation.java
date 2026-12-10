@@ -108,6 +108,12 @@ public class Conversation {
         this.snoozedUntil = null;
     }
 
+    /** Define o responsável sem mudar quem atende: o assistente, se estiver atendendo, continua. */
+    public void assignTo(java.util.UUID userId) {
+        this.assigneeId = userId;
+        this.updatedAt = java.time.LocalDateTime.now();
+    }
+
     /** Tira o responsável. Se a conversa estava com uma pessoa, ela volta para Aguardando. */
     public void unassign() {
         this.assigneeId = null;

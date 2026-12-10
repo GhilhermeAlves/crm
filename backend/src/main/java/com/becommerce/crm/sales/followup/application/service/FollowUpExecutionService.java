@@ -20,6 +20,7 @@ import com.becommerce.crm.communication.omnichannel.domain.MessageOrigin;
 import com.becommerce.crm.communication.omnichannel.domain.MessageStatus;
 import com.becommerce.crm.communication.omnichannel.domain.OmnichannelNotFoundException;
 import com.becommerce.crm.shared.tenant.context.TenantContext;
+import com.becommerce.crm.masterdata.contact.profile.application.service.MessagingConsentPolicy;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.dao.DataIntegrityViolationException;
@@ -56,6 +57,7 @@ public class FollowUpExecutionService {
     private final WhatsAppEventPublisher eventPublisher;
     private final TenantAuditRecorder auditor;
     private final MessageWindowPolicy windowPolicy;
+    private final MessagingConsentPolicy consentPolicy;
 
     public FollowUpExecutionService(FollowUpRepository followUpRepository,
                                     OmnichannelConversationRepository conversationRepository,
@@ -64,7 +66,9 @@ public class FollowUpExecutionService {
                                     OmnichannelMessagePersister messagePersister,
                                     WhatsAppEventPublisher eventPublisher,
                                     TenantAuditRecorder auditor,
-                                    MessageWindowPolicy windowPolicy) {
+                                    MessageWindowPolicy windowPolicy,
+                                    MessagingConsentPolicy consentPolicy) {
+        this.consentPolicy = consentPolicy;
         this.windowPolicy = windowPolicy;
         this.followUpRepository = followUpRepository;
         this.conversationRepository = conversationRepository;
@@ -138,7 +142,9 @@ public class FollowUpExecutionService {
         }
 
         // Tentar de novo não adianta: só o cliente reabre a janela, e aí este follow-up é cancelado.
-        Optional<String> blocked = windowPolicy.blocked(channel, conversation.getId());
+        Optional<String> blocked = consentPolicy
+                .blocked(companyId, conversation.getContactId(), conversation.getExternalPhone())
+                .or(() -> windowPolicy.blocked(channel, conversation.getId()));
         if (blocked.isPresent()) {
             followUpRepository.markFailedTerminal(companyId, followUp.getId(), blocked.get(), LocalDateTime.now());
             return;

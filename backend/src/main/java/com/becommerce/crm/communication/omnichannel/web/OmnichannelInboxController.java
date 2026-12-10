@@ -69,12 +69,14 @@ public class OmnichannelInboxController {
             @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate lastFrom,
             @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate lastTo,
             @RequestParam(required = false) WindowFilter window,
+            @RequestParam(required = false) UUID tagId,
             @AuthenticationPrincipal CurrentUser principal) {
         if (tab == InboxTab.ALL && !canSeeAll(principal)) {
             throw new AccessDeniedException("A aba Todas é só para quem gerencia o Inbox.");
         }
         InboxFilter filter = new InboxFilter(tab, q, channelId, channelType, queueId,
-                "OLDEST".equalsIgnoreCase(sort), assigneeId, group, unreadOnly, lastFrom, lastTo, window);
+                "OLDEST".equalsIgnoreCase(sort), assigneeId, group, unreadOnly, lastFrom, lastTo, window,
+                tagId);
         return ResponseEntity.ok(inboxUseCase.listConversations(principal.companyId(), principal.userId(),
                 filter, page, Math.min(Math.max(pageSize, 1), 100)));
     }

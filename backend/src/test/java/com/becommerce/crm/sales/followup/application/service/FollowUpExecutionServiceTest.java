@@ -68,6 +68,7 @@ class FollowUpExecutionServiceTest {
     @Mock WhatsAppEventPublisher eventPublisher;
     @Mock TenantAuditRecorder auditor;
     @Mock com.becommerce.crm.communication.omnichannel.application.service.MessageWindowPolicy windowPolicy;
+    @Mock com.becommerce.crm.masterdata.contact.profile.application.service.MessagingConsentPolicy consentPolicy;
 
     private FollowUpExecutionService service;
 
@@ -76,7 +77,8 @@ class FollowUpExecutionServiceTest {
     @BeforeEach
     void setUp() {
         service = new FollowUpExecutionService(followUpRepository, conversationRepository,
-                channelRepository, messageRepository, messagePersister, eventPublisher, auditor, windowPolicy);
+                channelRepository, messageRepository, messagePersister, eventPublisher, auditor, windowPolicy,
+                consentPolicy);
         conversation = Conversation.reconstitute(conversationId, companyId, channelId, null,
                 "+5511999998888", ConversationStatus.OPEN, ConversationMode.AUTOMATIC, null, 0,
                 LocalDateTime.now(), LocalDateTime.now());

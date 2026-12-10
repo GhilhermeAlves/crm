@@ -29,8 +29,11 @@ public class TicketService {
     private final TicketRepository tickets;
     private final ConversationEventRepository events;
     private final SlaService sla;
+    private final PortfolioService portfolio;
 
-    public TicketService(TicketRepository tickets, ConversationEventRepository events, SlaService sla) {
+    public TicketService(TicketRepository tickets, ConversationEventRepository events, SlaService sla,
+                         PortfolioService portfolio) {
+        this.portfolio = portfolio;
         this.sla = sla;
         this.tickets = tickets;
         this.events = events;
@@ -38,12 +41,26 @@ public class TicketService {
 
     /** Abre o protocolo se a conversa está aberta e não tem um, e acerta os prazos dele. */
     public void ensureOpen(Conversation conversation, LocalDateTime at) {
+        open(conversation, at, false);
+    }
+
+    /** O cliente escreveu: se isso abriu um protocolo, ele já nasce na carteira do cliente. */
+    public void contactWrote(Conversation conversation, LocalDateTime at) {
+        open(conversation, at, true);
+    }
+
+    private void open(Conversation conversation, LocalDateTime at, boolean fromContact) {
         if (conversation.isGroup() || conversation.getStatus() != ConversationStatus.OPEN) {
             return;
         }
-        tickets.openIfNone(conversation.getCompanyId(), conversation.getId(), at).ifPresent(number ->
-                events.append(conversation.getCompanyId(), conversation.getId(),
-                        ConversationEventType.TICKET_OPENED, null, "#" + number, at));
+        tickets.openIfNone(conversation.getCompanyId(), conversation.getId(), at).ifPresent(number -> {
+            events.append(conversation.getCompanyId(), conversation.getId(),
+                    ConversationEventType.TICKET_OPENED, null, "#" + number, at);
+            if (fromContact) {
+                portfolio.apply(conversation, at);
+            }
+        });
+        // Depois da carteira: o prazo é o do setor em que a conversa ficou.
         sla.conversationChanged(conversation, at);
     }
 

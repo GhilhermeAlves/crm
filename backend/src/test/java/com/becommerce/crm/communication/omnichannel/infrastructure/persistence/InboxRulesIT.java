@@ -222,12 +222,12 @@ class InboxRulesIT {
         var today = now.toLocalDate();
 
         var recent = new InboxFilter(InboxTab.MINE, null, null, null, null, false, ana, false, true,
-                today.minusDays(1), today.plusDays(1), null);
+                today.minusDays(1), today.plusDays(1), null, null);
         assertEquals(List.of(unread), inbox.search(company, ana, recent, now, 0, 20).content().stream()
                 .map(c -> c.id()).toList());
         assertEquals(1L, inbox.countByTab(company, ana, recent, now).get(InboxTab.MINE));
         var groups = new InboxFilter(null, null, null, null, null, false, null, true, true, null,
-                today.minusDays(10), null);
+                today.minusDays(10), null, null);
         assertEquals(List.of(old), inbox.search(company, ana, groups, now, 0, 20).content().stream()
                 .map(c -> c.id()).toList());
     }
@@ -338,7 +338,7 @@ class InboxRulesIT {
 
         java.util.function.Function<com.becommerce.crm.communication.omnichannel.application.dto.WindowFilter,
                 java.util.Set<UUID>> ids = window -> inbox.search(company, ana, new InboxFilter(null, null, null, null,
-                        null, false, null, null, false, null, null, window), now, 0, 20).content().stream()
+                        null, false, null, null, false, null, null, window, null), now, 0, 20).content().stream()
                 .map(r -> r.id()).collect(java.util.stream.Collectors.toSet());
         assertEquals(java.util.Set.of(open, closing),
                 ids.apply(com.becommerce.crm.communication.omnichannel.application.dto.WindowFilter.OPEN));

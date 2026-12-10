@@ -199,7 +199,7 @@ public class WhatsAppWebhookService implements WhatsAppWebhookUseCase {
         conversation.touch(LocalDateTime.now(), true);
         conversationRepository.save(conversation);
         // Conversa nova ou que estava finalizada abre outro protocolo, com a hora desta mensagem.
-        ticketService.ensureOpen(conversation, persisted.getCreatedAt());
+        ticketService.contactWrote(conversation, persisted.getCreatedAt());
 
         // Notifica a equipe só na primeira mensagem não lida da conversa —
         // evita uma notificação por mensagem enquanto ninguém abre a Inbox.

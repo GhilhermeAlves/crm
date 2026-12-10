@@ -5,6 +5,7 @@ import com.becommerce.crm.communication.omnichannel.application.port.output.Omni
 import com.becommerce.crm.communication.omnichannel.application.port.output.WhatsAppProvider;
 import com.becommerce.crm.communication.omnichannel.application.service.MessageWindowPolicy;
 import com.becommerce.crm.communication.omnichannel.domain.Channel;
+import com.becommerce.crm.masterdata.contact.profile.application.service.MessagingConsentPolicy;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.stereotype.Component;
@@ -23,10 +24,13 @@ public class WhatsAppCampaignDispatcher implements CampaignChannelDispatcher {
     private final WhatsAppProvider whatsAppProvider;
     private final OmnichannelChannelRepository channelRepository;
     private final MessageWindowPolicy windowPolicy;
+    private final MessagingConsentPolicy consentPolicy;
 
     public WhatsAppCampaignDispatcher(WhatsAppProvider whatsAppProvider,
                                       OmnichannelChannelRepository channelRepository,
-                                      MessageWindowPolicy windowPolicy) {
+                                      MessageWindowPolicy windowPolicy,
+                                      MessagingConsentPolicy consentPolicy) {
+        this.consentPolicy = consentPolicy;
         this.windowPolicy = windowPolicy;
         this.whatsAppProvider = whatsAppProvider;
         this.channelRepository = channelRepository;
@@ -45,6 +49,9 @@ public class WhatsAppCampaignDispatcher implements CampaignChannelDispatcher {
             // defense-in-depth: canal de outro tenant é tratado como inexistente
             throw new DispatchException("Canal não encontrado.");
         }
+        consentPolicy.blocked(command.companyId(), null, command.to()).ifPresent(reason -> {
+            throw new DispatchException(reason);
+        });
         windowPolicy.blocked(channel, command.to()).ifPresent(reason -> {
             throw new DispatchException(reason);
         });

@@ -13,11 +13,12 @@ import java.util.UUID;
  */
 public record InboxFilter(InboxTab tab, String q, UUID channelId, ChannelType channelType, UUID queueId,
                           boolean oldestFirst, UUID assigneeId, Boolean group, boolean unreadOnly,
-                          LocalDate lastFrom, LocalDate lastTo, WindowFilter window) {
+                          LocalDate lastFrom, LocalDate lastTo, WindowFilter window, UUID tagId) {
 
     public InboxFilter(InboxTab tab, String q, UUID channelId, ChannelType channelType, UUID queueId,
                        boolean oldestFirst) {
-        this(tab, q, channelId, channelType, queueId, oldestFirst, null, null, false, null, null, null);
+        this(tab, q, channelId, channelType, queueId, oldestFirst, null, null, false, null, null, null,
+                null);
     }
 
     public static InboxFilter none() {

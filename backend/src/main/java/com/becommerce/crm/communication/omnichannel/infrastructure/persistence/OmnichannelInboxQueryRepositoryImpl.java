@@ -199,6 +199,11 @@ public class OmnichannelInboxQueryRepositoryImpl implements OmnichannelInboxQuer
         if (filter.unreadOnly()) {
             sql.append(" AND c.unread_count > 0");
         }
+        if (filter.tagId() != null) {
+            sql.append(" AND EXISTS (SELECT 1 FROM contact_tags ctg"
+                    + " WHERE ctg.contact_id = c.contact_id AND ctg.tag_id = :tagId)");
+            params.addValue("tagId", filter.tagId());
+        }
         if (filter.window() != null) {
             LocalDateTime now = ((Timestamp) params.getValue("now")).toLocalDateTime();
             params.addValue("windowStart", Timestamp.valueOf(now.minus(MessageWindow.LENGTH)))
@@ -245,7 +250,7 @@ public class OmnichannelInboxQueryRepositoryImpl implements OmnichannelInboxQuer
                                                            int page, int pageSize) {
         MapSqlParameterSource params = params(companyId, userId, now);
         InboxFilter scope = new InboxFilter(null, null, null, query.channelType(), query.queueId(), false,
-                query.assigneeId(), null, false, null, null, null);
+                query.assigneeId(), null, false, null, null, null, null);
         StringBuilder where = new StringBuilder(
                 FROM.replaceFirst("WHERE", "JOIN omnichannel_messages hit ON hit.conversation_id = c.id\nWHERE"))
                 .append(" AND hit.company_id = :companyId").append(filterSql(scope, params));
