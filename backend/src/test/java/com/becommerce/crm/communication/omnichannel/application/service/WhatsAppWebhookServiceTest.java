@@ -284,6 +284,35 @@ class WhatsAppWebhookServiceTest {
         verify(eventPublisher, never()).publish(any());
     }
 
+    private void stubStatus(MessageStatus status, boolean changed) {
+        when(parser.providerChannelReference(any())).thenReturn("espaco-a");
+        when(companyResolver.resolveCompanyByChannelReference("espaco-a")).thenReturn(Optional.of(companyId));
+        when(parser.isInboundMessage(any())).thenReturn(false);
+        when(parser.isStatusUpdate(any())).thenReturn(true);
+        when(parser.parseStatusUpdate(any()))
+                .thenReturn(Optional.of(new WhatsAppWebhookParser.StatusData("wamid-1", status, "131047")));
+        when(messageRepository.updateStatusByExternalId(any(), any(), any(), any())).thenReturn(changed);
+    }
+
+    @Test
+    void handleEvent_falhaDepoisDeAceita_voltaAEsperaDaConversa() {
+        stubStatus(MessageStatus.FAILED, true);
+
+        service.handleEvent(inboundPayload());
+
+        verify(conversationRepository).restoreWaitingAfterFailure(companyId, "wamid-1");
+    }
+
+    @Test
+    void handleEvent_falhaIgnoradaOuOutroStatus_naoMexeNaConversa() {
+        stubStatus(MessageStatus.FAILED, false);
+        service.handleEvent(inboundPayload());
+        stubStatus(MessageStatus.READ, true);
+        service.handleEvent(inboundPayload());
+
+        verify(conversationRepository, never()).restoreWaitingAfterFailure(any(), any());
+    }
+
     @Test
     void handleEvent_status_shouldUpdateStatus() {
         when(parser.providerChannelReference(any())).thenReturn("espaco-a");

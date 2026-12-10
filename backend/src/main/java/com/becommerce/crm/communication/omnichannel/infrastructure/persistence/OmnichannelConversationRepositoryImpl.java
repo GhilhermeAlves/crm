@@ -51,6 +51,11 @@ public class OmnichannelConversationRepositoryImpl implements OmnichannelConvers
         return jpaRepository.countByCompanyIdAndUnreadCountGreaterThan(companyId, 0);
     }
 
+    @Override
+    public void restoreWaitingAfterFailure(UUID companyId, String externalMessageId) {
+        jpaRepository.restoreWaitingAfterFailure(companyId, externalMessageId);
+    }
+
     private static OmnichannelConversationJpaEntity toEntity(Conversation c) {
         OmnichannelConversationJpaEntity e = new OmnichannelConversationJpaEntity();
         e.setId(c.getId());

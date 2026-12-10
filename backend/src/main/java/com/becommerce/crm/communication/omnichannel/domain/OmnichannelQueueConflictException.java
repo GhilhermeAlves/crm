@@ -4,6 +4,6 @@ package com.becommerce.crm.communication.omnichannel.domain;
 public class OmnichannelQueueConflictException extends RuntimeException {
 
     public OmnichannelQueueConflictException(String name) {
-        super("Já existe uma fila chamada \"" + name + "\".");
+        super("Já existe um setor chamado \"" + name + "\".");
     }
 }

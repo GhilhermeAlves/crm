@@ -46,7 +46,7 @@ public class OmnichannelInboxController {
             @RequestParam(defaultValue = "RECENT") String sort,
             @AuthenticationPrincipal CurrentUser principal) {
         if (tab == InboxTab.ALL && !canSeeAll(principal)) {
-            throw new AccessDeniedException("A aba Todos é só para quem gerencia o Inbox.");
+            throw new AccessDeniedException("A aba Todas é só para quem gerencia o Inbox.");
         }
         InboxFilter filter = new InboxFilter(tab, q, channelId, channelType, queueId,
                 "OLDEST".equalsIgnoreCase(sort));
@@ -81,6 +81,14 @@ public class OmnichannelInboxController {
         MessageResponse response = inboxUseCase.send(principal.companyId(), conversationId, request.body(),
                 principal.displayName());
         return ResponseEntity.status(HttpStatus.CREATED).body(response);
+    }
+
+    @PostMapping("/{conversationId}/messages/{messageId}/retry")
+    @PreAuthorize("hasAuthority('omnichannel:send')")
+    public ResponseEntity<MessageResponse> retry(@PathVariable UUID conversationId,
+                                                 @PathVariable UUID messageId,
+                                                 @AuthenticationPrincipal CurrentUser principal) {
+        return ResponseEntity.ok(inboxUseCase.retry(principal.companyId(), conversationId, messageId));
     }
 
     @PostMapping("/{conversationId}/read")

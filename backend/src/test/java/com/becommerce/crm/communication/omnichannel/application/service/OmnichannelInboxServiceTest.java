@@ -14,10 +14,11 @@ import com.becommerce.crm.communication.omnichannel.application.port.output.Omni
 import com.becommerce.crm.communication.omnichannel.domain.InboxQueue;
 import com.becommerce.crm.communication.omnichannel.domain.ConversationStatus;
 import com.becommerce.crm.communication.omnichannel.domain.MessageOrigin;
+import com.becommerce.crm.communication.omnichannel.domain.MessageStatus;
 import com.becommerce.crm.communication.omnichannel.application.port.output.OmnichannelChannelRepository;
 import com.becommerce.crm.communication.omnichannel.application.port.output.OmnichannelConversationRepository;
 import com.becommerce.crm.communication.omnichannel.application.port.output.OmnichannelMessageRepository;
-import com.becommerce.crm.communication.omnichannel.application.port.output.WhatsAppProvider;
+import com.becommerce.crm.communication.omnichannel.application.port.output.WhatsAppEventPublisher;
 import com.becommerce.crm.communication.omnichannel.domain.Channel;
 import com.becommerce.crm.communication.omnichannel.domain.ChannelStatus;
 import com.becommerce.crm.communication.omnichannel.domain.ChannelType;
@@ -26,7 +27,6 @@ import com.becommerce.crm.communication.omnichannel.domain.Conversation;
 import com.becommerce.crm.communication.omnichannel.domain.ConversationMode;
 import com.becommerce.crm.communication.omnichannel.domain.Message;
 import com.becommerce.crm.communication.omnichannel.domain.OmnichannelNotFoundException;
-import com.becommerce.crm.communication.omnichannel.domain.OmnichannelProviderException;
 import com.becommerce.crm.shared.tenant.context.TenantContext;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
@@ -57,7 +57,7 @@ class OmnichannelInboxServiceTest {
     @Mock OmnichannelConversationRepository conversationRepository;
     @Mock OmnichannelMessageRepository messageRepository;
     @Mock OmnichannelChannelRepository channelRepository;
-    @Mock WhatsAppProvider whatsAppProvider;
+    @Mock WhatsAppEventPublisher eventPublisher;
     @Mock OmnichannelMessagePersister messagePersister;
     @Mock TenantAuditRecorder auditor;
     @Mock OmnichannelInboxQueryRepository inboxQuery;
@@ -84,43 +84,68 @@ class OmnichannelInboxServiceTest {
                 java.time.LocalDateTime.now(), java.time.LocalDateTime.now());
     }
 
-    private Message outbound() {
-        return Message.createOutbound(companyId, UUID.randomUUID(), channelId,
-                "espaco-a", "+5511999998888", "Bom dia!", UUID.randomUUID());
-    }
-
     @Test
-    void send_shouldPersistPendingThenMarkSent() {
+    void send_gravaPendenteEEnfileiraSemChamarOProvedor() {
         Conversation c = conversation();
         when(conversationRepository.findById(c.getId())).thenReturn(Optional.of(c));
         when(channelRepository.findById(channelId)).thenReturn(Optional.of(channel()));
-        when(whatsAppProvider.send(any(WhatsAppProvider.SendRequest.class)))
-                .thenReturn(new WhatsAppProvider.SendResult("wamid-1"));
-        Message pending = outbound();
-        when(messagePersister.persistPending(any(Message.class))).thenReturn(pending);
+        when(messagePersister.persistPending(any(Message.class))).thenAnswer(inv -> inv.getArgument(0));
 
-        service.send(companyId, c.getId(), "Bom dia!");
+        MessageResponse response = service.send(companyId, c.getId(), "Bom dia!");
 
-        verify(whatsAppProvider).send(any(WhatsAppProvider.SendRequest.class));
-        verify(messagePersister).persistPending(any(Message.class));
-        verify(messagePersister).markSent(eq(pending.getId()), eq(c.getId()), eq("wamid-1"));
+        assertEquals(MessageStatus.PENDING, response.status());
+        var order = org.mockito.Mockito.inOrder(messagePersister, eventPublisher);
+        order.verify(messagePersister).persistPending(any(Message.class));
+        order.verify(eventPublisher).publishSend(org.mockito.ArgumentMatchers.argThat(e ->
+                e.outboundMessageId().equals(response.id()) && e.followUpId() == null && !e.voice()));
+        verify(messagePersister, never()).markSent(any(), any(), any());
+    }
+
+    @Test
+    void send_comFilaForaDoAr_respondeMesmoAssim() {
+        Conversation c = conversation();
+        when(conversationRepository.findById(c.getId())).thenReturn(Optional.of(c));
+        when(channelRepository.findById(channelId)).thenReturn(Optional.of(channel()));
+        when(messagePersister.persistPending(any(Message.class))).thenAnswer(inv -> inv.getArgument(0));
+        doThrow(new IllegalStateException("rabbit down")).when(eventPublisher).publishSend(any());
+
+        MessageResponse response = service.send(companyId, c.getId(), "oi");
+
+        assertEquals(MessageStatus.PENDING, response.status());
         verify(messagePersister, never()).markFailed(any(), any(), any());
     }
 
-    @Test
-    void send_whenProviderFails_shouldPersistFailedInNewTransactionAndThrow() {
-        Conversation c = conversation();
-        when(conversationRepository.findById(c.getId())).thenReturn(Optional.of(c));
-        when(channelRepository.findById(channelId)).thenReturn(Optional.of(channel()));
-        when(whatsAppProvider.send(any(WhatsAppProvider.SendRequest.class)))
-                .thenThrow(new OmnichannelProviderException("131026: n invalid"));
-        Message pending = outbound();
-        when(messagePersister.persistPending(any(Message.class))).thenReturn(pending);
+    private Message failedMessage(UUID conversationId) {
+        Message m = Message.createOutbound(companyId, conversationId, channelId,
+                "espaco-a", "+5511999998888", "Bom dia!", UUID.randomUUID());
+        m.markStatus(MessageStatus.FAILED, "Evolution HTTP 500");
+        return m;
+    }
 
-        assertThrows(OmnichannelProviderException.class, () -> service.send(companyId, c.getId(), "oi"));
-        verify(messagePersister).persistPending(any(Message.class));
-        verify(messagePersister).markFailed(eq(pending.getId()), eq(c.getId()), eq("131026: n invalid"));
-        verify(messagePersister, never()).markSent(any(), any(), any());
+    @Test
+    void retry_devolveAFilaUmaVezSo() {
+        Conversation c = conversation();
+        Message failed = failedMessage(c.getId());
+        when(conversationRepository.findById(c.getId())).thenReturn(Optional.of(c));
+        when(messageRepository.findById(failed.getId())).thenReturn(Optional.of(failed));
+        when(messagePersister.requeueFailed(companyId, failed.getId())).thenReturn(true, false);
+
+        service.retry(companyId, c.getId(), failed.getId());
+        service.retry(companyId, c.getId(), failed.getId());
+
+        verify(eventPublisher, org.mockito.Mockito.times(1)).publishSend(any());
+    }
+
+    @Test
+    void retry_mensagemDeOutraConversa_naoEncontrada() {
+        Conversation c = conversation();
+        Message other = failedMessage(UUID.randomUUID());
+        when(conversationRepository.findById(c.getId())).thenReturn(Optional.of(c));
+        when(messageRepository.findById(other.getId())).thenReturn(Optional.of(other));
+
+        assertThrows(OmnichannelNotFoundException.class,
+                () -> service.retry(companyId, c.getId(), other.getId()));
+        verify(messagePersister, never()).requeueFailed(any(), any());
     }
 
     @Test
@@ -132,7 +157,7 @@ class OmnichannelInboxServiceTest {
 
         assertThrows(OmnichannelNotFoundException.class,
                 () -> service.send(companyId, other.getId(), "oi"));
-        verify(whatsAppProvider, never()).send(any());
+        verify(eventPublisher, never()).publishSend(any());
     }
 
     @Test
@@ -170,8 +195,6 @@ class OmnichannelInboxServiceTest {
         Conversation c = conversation();
         when(conversationRepository.findById(c.getId())).thenReturn(Optional.of(c));
         when(channelRepository.findById(channelId)).thenReturn(Optional.of(channel()));
-        when(whatsAppProvider.send(any(WhatsAppProvider.SendRequest.class)))
-                .thenReturn(new WhatsAppProvider.SendResult("wamid-1"));
         when(messagePersister.persistPending(any(Message.class))).thenAnswer(inv -> inv.getArgument(0));
 
         MessageResponse response = service.send(companyId, c.getId(), "Bom dia!", "Ana Lima");

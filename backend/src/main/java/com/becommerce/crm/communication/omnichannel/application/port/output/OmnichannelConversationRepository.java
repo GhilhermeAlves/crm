@@ -18,4 +18,10 @@ public interface OmnichannelConversationRepository {
     PageResponse<Conversation> findByCompany(UUID companyId, int page, int pageSize);
 
     long countUnreadByCompany(UUID companyId);
+
+    /**
+     * O provedor aceitou a mensagem e depois avisou que ela falhou: desfaz o efeito de
+     * "respondida" na conversa (espera e 1ª resposta), recalculando pelas mensagens.
+     */
+    void restoreWaitingAfterFailure(UUID companyId, String externalMessageId);
 }

@@ -1,5 +1,6 @@
 package com.becommerce.crm.communication.omnichannel.infrastructure.whatsapp;
 
+import com.becommerce.crm.communication.omnichannel.infrastructure.ProviderHttp;
 import com.becommerce.crm.communication.omnichannel.application.port.output.WhatsAppProvider;
 import com.becommerce.crm.communication.omnichannel.domain.OmnichannelProviderException;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -46,7 +47,7 @@ public class MetaCloudWhatsAppProvider implements WhatsAppProvider {
             @Value("${omnichannel.whatsapp.meta.base-url:https://graph.facebook.com}") String baseUrl,
             @Value("${omnichannel.whatsapp.meta.api-version:v25.0}") String apiVersion,
             RestClient.Builder restClientBuilder) {
-        this(baseUrl, apiVersion, restClientBuilder, System::getenv);
+        this(baseUrl, apiVersion, ProviderHttp.withTimeouts(restClientBuilder), System::getenv);
     }
 
     MetaCloudWhatsAppProvider(String baseUrl, String apiVersion, RestClient.Builder restClientBuilder,

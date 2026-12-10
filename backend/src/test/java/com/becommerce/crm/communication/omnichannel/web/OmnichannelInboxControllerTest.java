@@ -258,4 +258,16 @@ class OmnichannelInboxControllerTest {
                 .andExpect(status().isBadRequest());
         verifyNoInteractions(inboxUseCase);
     }
+
+    @Test
+    void retry_usaAEmpresaDoUsuario() throws Exception {
+        login(List.of("omnichannel:send"));
+        UUID conversationId = UUID.randomUUID();
+        UUID messageId = UUID.randomUUID();
+
+        mockMvc.perform(post("/api/v1/omnichannel/inbox/{c}/messages/{m}/retry", conversationId, messageId))
+                .andExpect(status().isOk());
+
+        verify(inboxUseCase).retry(COMPANY_ID, conversationId, messageId);
+    }
 }

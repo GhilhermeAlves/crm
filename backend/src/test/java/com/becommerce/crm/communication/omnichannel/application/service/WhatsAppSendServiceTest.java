@@ -84,6 +84,7 @@ class WhatsAppSendServiceTest {
         when(channelRepository.findById(channelId)).thenReturn(Optional.of(channel));
         when(whatsAppProvider.send(any())).thenReturn(new WhatsAppProvider.SendResult("wamid-1"));
         when(whatsAppProvider.providerName()).thenReturn("FAKE");
+        when(messagePersister.claimForSend(any(), any())).thenReturn(true);
     }
 
     @AfterEach
@@ -257,5 +258,54 @@ class WhatsAppSendServiceTest {
         service.send(event(null));
 
         assertNull(TenantContext.getCompanyId(), "TenantContext deve ser limpo");
+    }
+
+    private Message teamMessage(String body) {
+        Message m = Message.createOutbound(companyId, conversationId, channelId,
+                "espaco-a", "+5511999998888", body, UUID.randomUUID());
+        m.markSentBy(com.becommerce.crm.communication.omnichannel.domain.MessageAuthor.HUMAN);
+        return m;
+    }
+
+    @Test
+    void send_jaReservadaPorOutroConsumidor_naoEnvia() {
+        when(messageRepository.findById(messageId)).thenReturn(Optional.of(pendingMessage()));
+        when(messagePersister.claimForSend(companyId, messageId)).thenReturn(false);
+
+        service.send(event(null));
+
+        verify(whatsAppProvider, never()).send(any());
+        verify(messagePersister, never()).markFailed(any(), any(), any());
+    }
+
+    @Test
+    void equipe_enviaNaOrdemEContinuaDepoisDeFalha() {
+        Message first = teamMessage("primeira");
+        Message second = teamMessage("segunda");
+        // O evento da segunda chegou antes: a primeira sai na frente mesmo assim.
+        when(messageRepository.findById(second.getId())).thenReturn(Optional.of(second));
+        when(messagePersister.claimNextFromTeam(companyId, conversationId))
+                .thenReturn(Optional.of(first), Optional.of(second), Optional.empty());
+        when(whatsAppProvider.send(any())).thenThrow(new OmnichannelProviderException("fora do ar"))
+                .thenReturn(new WhatsAppProvider.SendResult("wamid-2"));
+
+        service.send(WhatsAppSendEvent.of(companyId, conversationId, second.getId(), channelId, "x", "segunda"));
+
+        var order = org.mockito.Mockito.inOrder(whatsAppProvider);
+        order.verify(whatsAppProvider).send(argThat(r -> "primeira".equals(r.body())));
+        order.verify(whatsAppProvider).send(argThat(r -> "segunda".equals(r.body())));
+        verify(messagePersister).markFailed(first.getId(), conversationId, "fora do ar");
+        verify(messagePersister).markSent(second.getId(), conversationId, "wamid-2");
+    }
+
+    @Test
+    void equipe_comEnvioEmAndamento_naoEnviaEmParalelo() {
+        Message m = teamMessage("segunda");
+        when(messageRepository.findById(m.getId())).thenReturn(Optional.of(m));
+        when(messagePersister.claimNextFromTeam(companyId, conversationId)).thenReturn(Optional.empty());
+
+        service.send(WhatsAppSendEvent.of(companyId, conversationId, m.getId(), channelId, "x", "segunda"));
+
+        verify(whatsAppProvider, never()).send(any());
     }
 }

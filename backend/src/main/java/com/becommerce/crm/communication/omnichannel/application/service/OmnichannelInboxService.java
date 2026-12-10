@@ -2,6 +2,7 @@ package com.becommerce.crm.communication.omnichannel.application.service;
 
 import com.becommerce.crm.shared.application.dto.PageResponse;
 import com.becommerce.crm.analytics.audit.application.service.TenantAuditRecorder;
+import com.becommerce.crm.communication.omnichannel.application.event.WhatsAppSendEvent;
 import com.becommerce.crm.communication.omnichannel.application.dto.ConversationDetailResponse;
 import com.becommerce.crm.communication.omnichannel.application.dto.ConversationResponse;
 import com.becommerce.crm.communication.omnichannel.application.dto.InboxFilter;
@@ -15,7 +16,7 @@ import com.becommerce.crm.communication.omnichannel.application.port.input.Omnic
 import com.becommerce.crm.communication.omnichannel.application.port.output.OmnichannelChannelRepository;
 import com.becommerce.crm.communication.omnichannel.application.port.output.OmnichannelConversationRepository;
 import com.becommerce.crm.communication.omnichannel.application.port.output.OmnichannelMessageRepository;
-import com.becommerce.crm.communication.omnichannel.application.port.output.WhatsAppProvider;
+import com.becommerce.crm.communication.omnichannel.application.port.output.WhatsAppEventPublisher;
 import com.becommerce.crm.analytics.audit.domain.AuditAction;
 import com.becommerce.crm.analytics.audit.domain.AuditModule;
 import com.becommerce.crm.communication.omnichannel.domain.Channel;
@@ -24,7 +25,6 @@ import com.becommerce.crm.communication.omnichannel.domain.Message;
 import com.becommerce.crm.communication.omnichannel.domain.MessageAuthor;
 import com.becommerce.crm.communication.omnichannel.domain.MessageOrigin;
 import com.becommerce.crm.communication.omnichannel.domain.OmnichannelNotFoundException;
-import com.becommerce.crm.communication.omnichannel.domain.OmnichannelProviderException;
 import com.becommerce.crm.shared.tenant.context.TenantContext;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -45,7 +45,7 @@ public class OmnichannelInboxService implements OmnichannelInboxUseCase {
     private final OmnichannelConversationRepository conversationRepository;
     private final OmnichannelMessageRepository messageRepository;
     private final OmnichannelChannelRepository channelRepository;
-    private final WhatsAppProvider whatsAppProvider;
+    private final WhatsAppEventPublisher eventPublisher;
     private final OmnichannelMessagePersister messagePersister;
     private final TenantAuditRecorder auditor;
     private final OmnichannelInboxQueryRepository inboxQuery;
@@ -54,7 +54,7 @@ public class OmnichannelInboxService implements OmnichannelInboxUseCase {
     public OmnichannelInboxService(OmnichannelConversationRepository conversationRepository,
                                    OmnichannelMessageRepository messageRepository,
                                    OmnichannelChannelRepository channelRepository,
-                                   WhatsAppProvider whatsAppProvider,
+                                   WhatsAppEventPublisher eventPublisher,
                                    OmnichannelMessagePersister messagePersister,
                                    TenantAuditRecorder auditor,
                                    OmnichannelInboxQueryRepository inboxQuery,
@@ -62,7 +62,7 @@ public class OmnichannelInboxService implements OmnichannelInboxUseCase {
         this.conversationRepository = conversationRepository;
         this.messageRepository = messageRepository;
         this.channelRepository = channelRepository;
-        this.whatsAppProvider = whatsAppProvider;
+        this.eventPublisher = eventPublisher;
         this.messagePersister = messagePersister;
         this.auditor = auditor;
         this.inboxQuery = inboxQuery;
@@ -119,8 +119,11 @@ public class OmnichannelInboxService implements OmnichannelInboxUseCase {
         }
     }
 
+    /**
+     * Grava a mensagem e devolve na hora; quem envia é o consumidor da fila. Sem transação
+     * externa: a mensagem já está gravada quando o evento sai.
+     */
     @Override
-    @Transactional(readOnly = true)
     public MessageResponse send(UUID companyId, UUID conversationId, String body, String senderName) {
         try {
             TenantContext.setCompanyId(companyId);
@@ -133,24 +136,45 @@ public class OmnichannelInboxService implements OmnichannelInboxUseCase {
             message.markSentBy(MessageAuthor.HUMAN);
             message.markOrigin(MessageOrigin.AGENT, senderName);
             Message persisted = messagePersister.persistPending(message);
-
-            try {
-                WhatsAppProvider.SendResult result = whatsAppProvider.send(
-                        new WhatsAppProvider.SendRequest(companyId, channel.getId(),
-                                channel.getExternalId(), conversation.getExternalPhone(), body,
-                                channel.getSecretsRef()));
-                messagePersister.markSent(persisted.getId(), conversationId, result.externalMessageId());
-                persisted.markSent(result.externalMessageId());
-                return toMessageResponse(persisted);
-            } catch (OmnichannelProviderException e) {
-                // Persistido em REQUIRES_NEW: sobrevive ao rollback da operação principal.
-                messagePersister.markFailed(persisted.getId(), conversationId, e.getMessage());
-                log.warn("Falha ao enviar mensagem company={} conversation={}: {}",
-                        companyId, conversationId, e.getMessage());
-                throw e;
-            }
+            enqueue(persisted);
+            return toMessageResponse(persisted);
         } finally {
             TenantContext.clear();
+        }
+    }
+
+    @Override
+    public MessageResponse retry(UUID companyId, UUID conversationId, UUID messageId) {
+        try {
+            TenantContext.setCompanyId(companyId);
+            requireOwned(companyId, conversationId);
+            Message message = requireMessage(conversationId, messageId);
+            if (!messagePersister.requeueFailed(companyId, messageId)) {
+                // Clique repetido: a mensagem já voltou para a fila ou já saiu.
+                return toMessageResponse(message);
+            }
+            Message requeued = requireMessage(conversationId, messageId);
+            enqueue(requeued);
+            return toMessageResponse(requeued);
+        } finally {
+            TenantContext.clear();
+        }
+    }
+
+    private Message requireMessage(UUID conversationId, UUID messageId) {
+        return messageRepository.findById(messageId)
+                .filter(m -> m.getConversationId().equals(conversationId))
+                .orElseThrow(() -> new OmnichannelNotFoundException(messageId, "Registro de mensagem"));
+    }
+
+    /** Se a fila estiver fora do ar, a mensagem fica PENDING e a recuperação a republica. */
+    private void enqueue(Message m) {
+        try {
+            eventPublisher.publishSend(WhatsAppSendEvent.of(m.getCompanyId(), m.getConversationId(), m.getId(),
+                    m.getChannelId(), m.getRecipientPhone(), m.getBody()));
+        } catch (RuntimeException e) {
+            log.warn("Falha ao enfileirar envio (company={}, message={}): {}",
+                    m.getCompanyId(), m.getId(), e.getMessage());
         }
     }
 
@@ -207,12 +231,12 @@ public class OmnichannelInboxService implements OmnichannelInboxUseCase {
         try {
             TenantContext.setCompanyId(companyId);
             queueName = queueId == null ? null : queueRepository.findById(companyId, queueId)
-                    .orElseThrow(() -> new OmnichannelNotFoundException(queueId, "Fila")).name();
+                    .orElseThrow(() -> new OmnichannelNotFoundException(queueId, "Setor")).name();
         } finally {
             TenantContext.clear();
         }
         ConversationResponse r = change(companyId, conversationId, c -> c.moveToQueue(queueId),
-                "Conversa movida para a fila " + (queueName != null ? queueName : "Geral"));
+                "Conversa movida para o setor " + (queueName != null ? queueName : "Geral"));
         return new ConversationResponse(r.id(), r.channelId(), r.contactId(), r.externalPhone(), r.status(),
                 r.mode(), r.lastMessageAt(), r.lastMessage(), r.unreadCount(), r.createdAt(), r.contactName(),
                 r.contactAvatarUrl(), r.channelName(), queueId, queueName, r.assigneeId(), r.assigneeName(),

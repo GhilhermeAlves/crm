@@ -19,6 +19,7 @@ import com.becommerce.crm.communication.omnichannel.domain.IgnoredContact;
 import com.becommerce.crm.communication.omnichannel.domain.Message;
 import com.becommerce.crm.communication.omnichannel.domain.MessageAuthor;
 import com.becommerce.crm.communication.omnichannel.domain.MessageOrigin;
+import com.becommerce.crm.communication.omnichannel.domain.MessageStatus;
 import com.becommerce.crm.communication.omnichannel.domain.MessageType;
 import com.becommerce.crm.automation.workflow.domain.event.WorkflowTriggerEvent;
 import com.becommerce.crm.shared.tenant.context.TenantContext;
@@ -272,6 +273,10 @@ public class WhatsAppWebhookService implements WhatsAppWebhookUseCase {
             log.warn("Webhook de status sem dados válidos (company={})", companyId);
             return;
         }
-        messageRepository.updateStatusByExternalId(companyId, data.externalMessageId(), data.status(), data.error());
+        boolean changed = messageRepository.updateStatusByExternalId(
+                companyId, data.externalMessageId(), data.status(), data.error());
+        if (changed && data.status() == MessageStatus.FAILED) {
+            conversationRepository.restoreWaitingAfterFailure(companyId, data.externalMessageId());
+        }
     }
 }

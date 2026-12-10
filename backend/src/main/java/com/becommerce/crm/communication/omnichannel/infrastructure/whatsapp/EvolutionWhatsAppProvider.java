@@ -1,5 +1,6 @@
 package com.becommerce.crm.communication.omnichannel.infrastructure.whatsapp;
 
+import com.becommerce.crm.communication.omnichannel.infrastructure.ProviderHttp;
 import com.becommerce.crm.communication.omnichannel.application.port.output.WhatsAppProvider;
 import com.becommerce.crm.communication.omnichannel.domain.OmnichannelProviderException;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -46,7 +47,7 @@ public class EvolutionWhatsAppProvider implements WhatsAppProvider {
     public EvolutionWhatsAppProvider(
             @Value("${omnichannel.whatsapp.evolution.base-url:}") String baseUrl,
             RestClient.Builder restClientBuilder) {
-        this(baseUrl, restClientBuilder, System::getenv);
+        this(baseUrl, ProviderHttp.withTimeouts(restClientBuilder), System::getenv);
     }
 
     EvolutionWhatsAppProvider(String baseUrl, RestClient.Builder restClientBuilder,

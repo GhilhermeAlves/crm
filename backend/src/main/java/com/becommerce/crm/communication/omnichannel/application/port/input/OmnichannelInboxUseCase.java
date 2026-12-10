@@ -21,12 +21,15 @@ public interface OmnichannelInboxUseCase {
 
     ConversationDetailResponse getConversation(UUID companyId, UUID conversationId, int page, int pageSize);
 
-    /** Envio pela equipe; {@code senderName} é o nome do atendente mostrado na bolha. */
+    /** Envio pela equipe, pela fila (responde PENDING); {@code senderName} é o nome do atendente mostrado na bolha. */
     MessageResponse send(UUID companyId, UUID conversationId, String body, String senderName);
 
     default MessageResponse send(UUID companyId, UUID conversationId, String body) {
         return send(companyId, conversationId, body, null);
     }
+
+    /** Tenta de novo uma mensagem que falhou. Repetir a chamada não gera outro envio. */
+    MessageResponse retry(UUID companyId, UUID conversationId, UUID messageId);
 
     void markRead(UUID companyId, UUID conversationId);
 

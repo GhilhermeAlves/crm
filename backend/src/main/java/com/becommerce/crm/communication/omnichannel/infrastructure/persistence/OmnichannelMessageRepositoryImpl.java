@@ -110,13 +110,36 @@ public class OmnichannelMessageRepositoryImpl implements OmnichannelMessageRepos
 
     @Override
     public boolean existsOutboundWithBodyAfter(UUID conversationId, String body, LocalDateTime after) {
-        return jpaRepository.existsByConversationIdAndDirectionAndBodyAndCreatedAtAfter(
-                conversationId, MessageDirection.OUTBOUND.name(), body, after);
+        return jpaRepository.existsOutboundWithBody(conversationId, body, after);
     }
 
     @Override
-    public void updateStatusByExternalId(UUID companyId, String externalId, MessageStatus status, String error) {
-        jpaRepository.updateStatusByExternalId(companyId, externalId, status.name(), error, LocalDateTime.now());
+    public boolean claimForSend(UUID companyId, UUID messageId, LocalDateTime now) {
+        return jpaRepository.claimForSend(companyId, messageId, now) > 0;
+    }
+
+    @Override
+    public Optional<Message> findFirstPendingFromTeam(UUID companyId, UUID conversationId, LocalDateTime after) {
+        return jpaRepository.findFirstPendingFromTeam(companyId, conversationId, after)
+                .map(OmnichannelMessageRepositoryImpl::toDomain);
+    }
+
+    @Override
+    public boolean requeueFailed(UUID companyId, UUID messageId, LocalDateTime now) {
+        return jpaRepository.requeueFailed(companyId, messageId, now) > 0;
+    }
+
+    @Override
+    public boolean expirePending(UUID companyId, UUID messageId, LocalDateTime claimedBefore, String error,
+                                 LocalDateTime now) {
+        return jpaRepository.expirePending(companyId, messageId, claimedBefore, error, now) > 0;
+    }
+
+    @Override
+    public boolean updateStatusByExternalId(UUID companyId, String externalId, MessageStatus status, String error) {
+        java.util.List<String> allowedFrom = status.allowedFrom().stream().map(Enum::name).toList();
+        return !allowedFrom.isEmpty() && jpaRepository.updateStatusByExternalId(companyId, externalId,
+                status.name(), error, LocalDateTime.now(), allowedFrom) > 0;
     }
 
     private static OmnichannelMessageJpaEntity toEntity(Message m) {
