@@ -4,11 +4,15 @@ import type {
   Channel,
   ChannelRequest,
   Conversation,
+  BulkRequest,
+  BulkResult,
   CloseReason,
   ConversationAction,
   ConversationDetail,
   ConversationEvent,
   InboxAgent,
+  InboxMessageHit,
+  MessageSearchParams,
   ResolveRequest,
   Ticket,
   InboxFilter,
@@ -59,14 +63,35 @@ export const OmnichannelService = {
     page = 0,
     pageSize = 50,
   ): Promise<InboxListResponse> {
-    const params: Record<string, string | number> = { page, pageSize };
+    const params: Record<string, string | number | boolean> = { page, pageSize };
     if (filter.tab) params.tab = filter.tab;
     if (filter.q?.trim()) params.q = filter.q.trim();
     if (filter.channelId) params.channelId = filter.channelId;
     if (filter.channelType) params.channelType = filter.channelType;
     if (filter.queueId) params.queueId = filter.queueId;
     if (filter.sort) params.sort = filter.sort;
+    if (filter.assigneeId) params.assigneeId = filter.assigneeId;
+    if (filter.group !== undefined) params.group = filter.group;
+    if (filter.unreadOnly) params.unreadOnly = true;
+    if (filter.lastFrom) params.lastFrom = filter.lastFrom;
+    if (filter.lastTo) params.lastTo = filter.lastTo;
     const response = await api.get<InboxListResponse>(`${BASE}/inbox`, { params });
+    return response.data;
+  },
+
+  async searchAllMessages(
+    params: MessageSearchParams,
+    page = 0,
+    pageSize = 30,
+  ): Promise<Page<InboxMessageHit>> {
+    const response = await api.get<Page<InboxMessageHit>>(`${BASE}/inbox/messages/search`, {
+      params: { ...params, page, pageSize },
+    });
+    return normalizePage(response.data);
+  },
+
+  async runBulk(request: BulkRequest): Promise<BulkResult> {
+    const response = await api.post<BulkResult>(`${BASE}/inbox/bulk`, request);
     return response.data;
   },
 

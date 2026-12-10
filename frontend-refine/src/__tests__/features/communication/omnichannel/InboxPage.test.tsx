@@ -36,16 +36,23 @@ function conv(id: string, over: Partial<Conversation> = {}): Conversation {
   };
 }
 
-const { useConversationsMock, canSeeAllMock } = vi.hoisted(() => ({
-  useConversationsMock: vi.fn(),
-  canSeeAllMock: vi.fn(() => false),
-}));
+const { useConversationsMock, canSeeAllMock, bulkMutateMock, hitMock, useConversationMock } =
+  vi.hoisted(() => ({
+    bulkMutateMock: vi.fn(),
+    hitMock: vi.fn(),
+    useConversationMock: vi.fn((_id: string | null, _count: number) => ({
+      data: undefined,
+      isLoading: false,
+    })),
+    useConversationsMock: vi.fn(),
+    canSeeAllMock: vi.fn(() => false),
+  }));
 
 vi.mock("@/features/communication/omnichannel/hooks/useOmnichannel", () => ({
   MESSAGES_PAGE_SIZE: 30,
   useMessageSearch: () => ({ data: undefined, isFetching: false, isError: false }),
   useConversations: (filter: InboxFilter) => useConversationsMock(filter),
-  useConversation: () => ({ data: undefined, isLoading: false }),
+  useConversation: (id: string | null, count: number) => useConversationMock(id, count),
   useChannels: () => ({
     data: [
       { id: "ch-wa", type: "WHATSAPP", name: "suporte" },
@@ -67,8 +74,18 @@ vi.mock("@/features/communication/omnichannel/hooks/useOmnichannel", () => ({
   useReleaseConversation: () => ({ mutate: vi.fn(), isPending: false }),
   useRetryMessage: () => ({ mutate: vi.fn(), isPending: false }),
   useConversationAction: () => ({ mutate: vi.fn(), isPending: false }),
+  useBulkAction: () => ({ mutate: bulkMutateMock, isPending: false }),
+  useSearchAllMessages: () => ({
+    data: { content: [hitMock()], totalElements: 1 },
+    isLoading: false,
+    isError: false,
+  }),
   useConversationEvents: () => ({ data: [] }),
-  useInboxAgents: () => ({ data: [], isLoading: false, isError: false }),
+  useInboxAgents: () => ({
+    data: [{ id: "u-2", name: "Bruno" }],
+    isLoading: false,
+    isError: false,
+  }),
   useAcceptConversation: () => ({ mutate: vi.fn(), isPending: false }),
   useCloseReasons: () => ({ data: [{ id: "r-1", name: "Venda realizada" }] }),
   useResolveConversation: () => ({ mutate: vi.fn(), isPending: false }),
@@ -117,6 +134,52 @@ describe("Inbox (layout ClickMassa, servidor)", () => {
     expect(screen.getByRole("tab", { name: /Em espera/ }).textContent).toBe("Em espera0");
     expect(screen.getByText("Maria Souza")).toBeTruthy();
     expect(lastFilter()).toEqual({ tab: "MINE", q: "", channelType: "WHATSAPP", sort: "RECENT" });
+  });
+
+  it("combina filtros e limpa todos", () => {
+    render(<InboxPage />);
+    fireEvent.click(screen.getByRole("button", { name: "Filtrar" }));
+    fireEvent.change(screen.getByLabelText("Responsável"), { target: { value: "u-2" } });
+    fireEvent.change(screen.getByLabelText("Tipo de conversa"), { target: { value: "false" } });
+    fireEvent.click(screen.getByLabelText("Só não lidas"));
+    expect(lastFilter()).toMatchObject({ assigneeId: "u-2", group: false, unreadOnly: true });
+
+    fireEvent.click(screen.getByRole("button", { name: "Limpar filtros" }));
+    expect(lastFilter()).toEqual({ tab: "MINE", q: "", channelType: "WHATSAPP", sort: "RECENT" });
+  });
+
+  it("aplica a ação nas marcadas e mantém marcada só a que falhou", () => {
+    render(<InboxPage />);
+    fireEvent.click(screen.getByRole("button", { name: "Selecionar conversas" }));
+    fireEvent.click(screen.getByRole("button", { name: "Selecionar todas" }));
+    fireEvent.change(screen.getByLabelText("Ação para as selecionadas"), {
+      target: { value: "ASSIGN:u-2" },
+    });
+    fireEvent.click(screen.getByRole("button", { name: "Aplicar" }));
+
+    const [request, options] = bulkMutateMock.mock.lastCall!;
+    expect(request).toEqual({ conversationIds: ["01", "02"], action: "ASSIGN", userId: "u-2" });
+    act(() => options.onSuccess({ succeeded: ["01"], failed: [{ conversationId: "02" }] }));
+    expect(screen.getByText("1 selecionada(s)")).toBeTruthy();
+  });
+
+  it("abre a conversa carregando até a mensagem encontrada", () => {
+    hitMock.mockReturnValue({
+      messageId: "m-9",
+      body: "segue o laudo",
+      direction: "INBOUND",
+      createdAt: "2026-12-09T12:00:00Z",
+      position: 45,
+      conversation: conv("07"),
+    });
+    vi.useFakeTimers();
+    render(<InboxPage />);
+    fireEvent.click(screen.getByRole("button", { name: "Buscar nas mensagens" }));
+    fireEvent.change(screen.getByLabelText("Buscar nas mensagens"), { target: { value: "laudo" } });
+    act(() => vi.advanceTimersByTime(500));
+    fireEvent.click(screen.getByRole("button", { name: /segue o laudo/ }));
+
+    expect(useConversationMock.mock.lastCall).toEqual(["07", 60]);
   });
 
   it("pede ao servidor a aba escolhida", () => {

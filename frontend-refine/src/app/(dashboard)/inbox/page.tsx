@@ -2,6 +2,8 @@
 
 import { t } from "@/i18n";
 import { useState } from "react";
+import { ListChecks, MessageSquareText } from "lucide-react";
+import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
 import { Sheet, SheetContent, SheetTitle } from "@/components/ui/sheet";
 import { useLocalStorage } from "@/hooks/useLocalStorage";
@@ -11,12 +13,17 @@ import { Card } from "@/components/ui/card";
 import { ConfirmDialog } from "@/components/common/ConfirmDialog";
 import { ConversationList } from "@/features/communication/omnichannel/components/ConversationList";
 import { ChatThread } from "@/features/communication/omnichannel/components/ChatThread";
+import { BulkSelectBar } from "@/features/communication/omnichannel/components/inbox/BulkSelectBar";
+import { InboxFilters } from "@/features/communication/omnichannel/components/inbox/InboxFilters";
+import { MessageSearch } from "@/features/communication/omnichannel/components/inbox/MessageSearch";
 import { InboxHeader } from "@/features/communication/omnichannel/components/inbox/InboxHeader";
 import { InboxSearchBar } from "@/features/communication/omnichannel/components/inbox/InboxSearchBar";
 import { InboxTabs } from "@/features/communication/omnichannel/components/inbox/InboxTabs";
 import {
   MESSAGES_PAGE_SIZE,
   useAddIgnoredContact,
+  useBulkAction,
+  useInboxAgents,
   useChannels,
   useConversation,
   useAcceptConversation,
@@ -31,6 +38,8 @@ import {
   type ChannelType,
   type Conversation,
   type ConversationQueueState,
+  type InboxExtraFilters,
+  type InboxMessageHit,
   type InboxSort,
 } from "@/features/communication/omnichannel/types/omnichannel.types";
 import { INBOX_TABS, normalizeCounts } from "@/features/communication/omnichannel/utils/inbox";
@@ -55,6 +64,11 @@ export default function InboxPage() {
   const [query, setQuery] = useState("");
   const [sort, setSort] = useState<InboxSort>("RECENT");
   const [queueId, setQueueId] = useState("");
+  const [extra, setExtra] = useState<InboxExtraFilters>({});
+  const [searchingMessages, setSearchingMessages] = useState(false);
+  const [focus, setFocus] = useState<{ messageId: string; term: string } | null>(null);
+  /** null = fora do modo seleção. */
+  const [marked, setMarked] = useState<string[] | null>(null);
   const q = useDebouncedValue(query, 300);
   // Abas, busca, ordenação e contatos ignorados são aplicados no servidor.
   const { data: page } = useConversations({
@@ -63,6 +77,7 @@ export default function InboxPage() {
     channelType: channelFilter,
     sort,
     ...(queueId ? { queueId } : {}),
+    ...extra,
   });
   const { data: queues = [] } = useQueues();
   const { data: channels = [] } = useChannels();
@@ -83,9 +98,14 @@ export default function InboxPage() {
   const { canSend, canUpdate, canTakeover, canSeeAll } = useOmnichannelPermissions();
   const tabs = canSeeAll ? [...INBOX_TABS, "ALL" as const] : INBOX_TABS;
   const accept = useAcceptConversation();
+  const canAssign = canTakeover || canUpdate;
+  const { data: agents = [] } = useInboxAgents(canAssign);
+  const bulk = useBulkAction();
   const addIgnored = useAddIgnoredContact();
 
   const conversations = page?.content ?? [];
+  // Só conta o que está na tela: trocar de aba ou filtro não deixa marcação escondida.
+  const visibleMarked = marked?.filter((id) => conversations.some((c) => c.id === id)) ?? [];
   const counts = normalizeCounts(page?.counts);
 
   const channelName = selected
@@ -95,9 +115,22 @@ export default function InboxPage() {
   const handleSelect = (c: Conversation) => {
     if (c.id !== selected?.id) setMessageCount(MESSAGES_PAGE_SIZE);
     setSelected(c);
+    setFocus(null);
     if (c.unreadCount > 0) {
       markRead.mutate(c.id);
     }
+  };
+
+  const handleSelectHit = (hit: InboxMessageHit, term: string) => {
+    handleSelect(hit.conversation);
+    // Folga de 10 para a mensagem aparecer com contexto.
+    setMessageCount(
+      Math.max(
+        MESSAGES_PAGE_SIZE,
+        Math.ceil((hit.position + 10) / MESSAGES_PAGE_SIZE) * MESSAGES_PAGE_SIZE,
+      ),
+    );
+    setFocus({ messageId: hit.messageId, term });
   };
 
   const handleConfirmIgnore = () => {
@@ -163,46 +196,120 @@ export default function InboxPage() {
               withAi={counts.AI}
               actions={channelSwitch}
             />
-            <InboxSearchBar
-              query={query}
-              onQueryChange={setQuery}
-              sort={sort}
-              onSortChange={setSort}
-              queues={queues}
-              queueId={queueId}
-              onQueueChange={setQueueId}
-            />
-            <InboxTabs value={tab} counts={counts} onChange={setTab} tabs={tabs} />
-            <div className="min-h-0 flex-1">
-              <ConversationList
-                conversations={conversations}
+            {searchingMessages ? (
+              <MessageSearch
                 channelType={channelFilter}
-                onAccept={
-                  canSend || canTakeover
-                    ? (c) => {
-                        handleSelect(c);
-                        accept.mutate(c.id);
-                      }
-                    : undefined
-                }
-                isLoading={!page}
-                activeId={selected?.id ?? null}
-                onSelect={handleSelect}
-                onIgnore={canUpdate ? setToIgnore : undefined}
-                emptyTitle={query ? t("inbox.empty.searchTitle") : t("inbox.empty.title")}
-                emptyDescription={
-                  query
-                    ? t("inbox.empty.searchText", { tab: INBOX_TAB_LABELS[tab], query })
-                    : EMPTY_TEXT[tab]
-                }
+                queueId={queueId}
+                onClose={() => setSearchingMessages(false)}
+                onSelect={handleSelectHit}
               />
-            </div>
+            ) : (
+              <>
+                <InboxSearchBar
+                  query={query}
+                  onQueryChange={setQuery}
+                  sort={sort}
+                  onSortChange={setSort}
+                  queues={queues}
+                  queueId={queueId}
+                  onQueueChange={setQueueId}
+                  actions={
+                    <>
+                      <InboxFilters value={extra} onChange={setExtra} agents={agents} />
+                      <Button
+                        type="button"
+                        variant="outline"
+                        size="icon"
+                        className="h-9 w-9 shrink-0"
+                        aria-label={t("msgSearch.open")}
+                        title={t("msgSearch.open")}
+                        onClick={() => setSearchingMessages(true)}
+                      >
+                        <MessageSquareText className="h-4 w-4" />
+                      </Button>
+                      {(canSend || canAssign) && (
+                        <Button
+                          type="button"
+                          variant="outline"
+                          size="icon"
+                          className="h-9 w-9 shrink-0"
+                          aria-label={t("bulk.open")}
+                          title={t("bulk.open")}
+                          aria-pressed={marked !== null}
+                          onClick={() => setMarked(marked === null ? [] : null)}
+                        >
+                          <ListChecks className="h-4 w-4" />
+                        </Button>
+                      )}
+                    </>
+                  }
+                />
+                <InboxTabs value={tab} counts={counts} onChange={setTab} tabs={tabs} />
+                {marked !== null && (
+                  <BulkSelectBar
+                    selected={visibleMarked}
+                    total={conversations.length}
+                    onSelectAll={() => setMarked(conversations.map((c) => c.id))}
+                    onClose={() => setMarked(null)}
+                    pending={bulk.isPending}
+                    agents={agents}
+                    queues={queues}
+                    canAssign={canAssign}
+                    canResolve={canUpdate}
+                    onRun={(request) =>
+                      // O que falhou continua marcado, para tentar de novo.
+                      bulk.mutate(request, {
+                        onSuccess: (r) => setMarked(r.failed.map((f) => f.conversationId)),
+                      })
+                    }
+                  />
+                )}
+                <div className="min-h-0 flex-1">
+                  <ConversationList
+                    conversations={conversations}
+                    channelType={channelFilter}
+                    selection={
+                      marked === null
+                        ? undefined
+                        : {
+                            ids: visibleMarked,
+                            onToggle: (id) =>
+                              setMarked(
+                                visibleMarked.includes(id)
+                                  ? visibleMarked.filter((m) => m !== id)
+                                  : [...visibleMarked, id],
+                              ),
+                          }
+                    }
+                    onAccept={
+                      canSend || canTakeover
+                        ? (c) => {
+                            handleSelect(c);
+                            accept.mutate(c.id);
+                          }
+                        : undefined
+                    }
+                    isLoading={!page}
+                    activeId={selected?.id ?? null}
+                    onSelect={handleSelect}
+                    onIgnore={canUpdate ? setToIgnore : undefined}
+                    emptyTitle={query ? t("inbox.empty.searchTitle") : t("inbox.empty.title")}
+                    emptyDescription={
+                      query
+                        ? t("inbox.empty.searchText", { tab: INBOX_TAB_LABELS[tab], query })
+                        : EMPTY_TEXT[tab]
+                    }
+                  />
+                </div>
+              </>
+            )}
           </div>
           <div
             className={cn("min-h-0 flex-col overflow-hidden md:flex", selected ? "flex" : "hidden")}
           >
             <ChatThread
               detail={conversation.data}
+              focus={focus}
               isLoading={conversation.isLoading}
               canSend={canSend}
               sending={sendMessage.isPending}

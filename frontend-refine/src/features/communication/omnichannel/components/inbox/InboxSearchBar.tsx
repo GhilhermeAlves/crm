@@ -1,3 +1,4 @@
+import type { ReactNode } from "react";
 import { t } from "@/i18n";
 import { ArrowDownWideNarrow, ArrowUpNarrowWide, Search, X } from "lucide-react";
 import { Button } from "@/components/ui/button";
@@ -14,6 +15,8 @@ type Props = {
   queues?: InboxQueue[];
   queueId?: string;
   onQueueChange?: (queueId: string) => void;
+  /** Botões extras, antes da ordenação. */
+  actions?: ReactNode;
 };
 
 export function InboxSearchBar({
@@ -24,11 +27,12 @@ export function InboxSearchBar({
   queues = [],
   queueId = "",
   onQueueChange,
+  actions,
 }: Props) {
   const recent = sort === "RECENT";
   return (
-    <div className="flex items-center gap-2 px-3 pb-2">
-      <div className="relative flex-1">
+    <div className="flex flex-wrap items-center gap-2 px-3 pb-2">
+      <div className="relative min-w-[9rem] flex-1">
         <Search className="pointer-events-none absolute left-2.5 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
         <Input
           value={query}
@@ -58,6 +62,7 @@ export function InboxSearchBar({
           className="w-28 shrink-0"
         />
       )}
+      {actions}
       <Button
         type="button"
         variant="outline"

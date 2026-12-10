@@ -198,6 +198,50 @@ export type InboxFilter = {
   channelType?: ChannelType;
   queueId?: string;
   sort?: InboxSort;
+} & InboxExtraFilters;
+
+/** Filtros do painel Filtrar. Datas no formato "2026-12-10". */
+export type InboxExtraFilters = {
+  assigneeId?: string;
+  group?: boolean;
+  unreadOnly?: boolean;
+  lastFrom?: string;
+  lastTo?: string;
+};
+
+export type MessageSearchParams = {
+  q: string;
+  from?: string;
+  to?: string;
+  channelType?: ChannelType;
+  queueId?: string;
+};
+
+/** Mensagem encontrada na busca em todas as conversas. */
+export type InboxMessageHit = {
+  messageId: string;
+  body: string;
+  direction: MessageDirection;
+  createdAt: string;
+  /** Quantas mensagens da conversa são mais novas. */
+  position: number;
+  conversation: Conversation;
+};
+
+export type BulkAction =
+  "ASSIGN" | "UNASSIGN" | "PENDING" | "SECTOR" | "READ" | "UNREAD" | "RESOLVE";
+
+export type BulkRequest = {
+  conversationIds: string[];
+  action: BulkAction;
+  userId?: string;
+  queueId?: string;
+  closeReasonId?: string;
+};
+
+export type BulkResult = {
+  succeeded: string[];
+  failed: { conversationId: string; message: string }[];
 };
 
 /** Página do Inbox com a contagem de cada aba (mesmos filtros, sem a aba). */

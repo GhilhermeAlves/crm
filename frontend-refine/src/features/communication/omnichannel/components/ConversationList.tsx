@@ -2,10 +2,12 @@
 
 import { t } from "@/i18n";
 import { CheckCheck, Loader2 } from "lucide-react";
+import { Checkbox } from "@/components/ui/checkbox";
 import { ScrollArea } from "@/components/ui/scroll-area";
 import { EmptyState } from "@/components/common/EmptyState";
 import { useNow } from "../hooks/useOmnichannel";
 import type { ChannelType, Conversation } from "../types/omnichannel.types";
+import { conversationTitle } from "../utils/inbox";
 import { ConversationItem } from "./inbox/ConversationItem";
 
 type Props = {
@@ -22,6 +24,8 @@ type Props = {
   onAccept?: (conversation: Conversation) => void;
   /** Tipo do canal listado (ícone no rodapé do item). */
   channelType?: ChannelType;
+  /** Modo seleção: ids marcados e como marcar/desmarcar. */
+  selection?: { ids: string[]; onToggle: (id: string) => void };
 };
 
 export function ConversationList({
@@ -34,6 +38,7 @@ export function ConversationList({
   emptyDescription = t("inbox.empty.text"),
   channelType,
   onAccept,
+  selection,
 }: Props) {
   const now = useNow();
 
@@ -59,16 +64,27 @@ export function ConversationList({
     <ScrollArea className="h-full" type="always">
       <div className="divide-y">
         {conversations.map((c) => (
-          <ConversationItem
-            key={c.id}
-            conversation={c}
-            active={activeId === c.id}
-            now={now}
-            channelType={channelType}
-            onSelect={onSelect}
-            onIgnore={onIgnore}
-            onAccept={onAccept}
-          />
+          <div key={c.id} className="flex items-center">
+            {selection && (
+              <Checkbox
+                className="ml-3 shrink-0"
+                aria-label={t("bulk.select", { name: conversationTitle(c) })}
+                checked={selection.ids.includes(c.id)}
+                onCheckedChange={() => selection.onToggle(c.id)}
+              />
+            )}
+            <div className="min-w-0 flex-1">
+              <ConversationItem
+                conversation={c}
+                active={activeId === c.id}
+                now={now}
+                channelType={channelType}
+                onSelect={selection ? () => selection.onToggle(c.id) : onSelect}
+                onIgnore={selection ? undefined : onIgnore}
+                onAccept={selection ? undefined : onAccept}
+              />
+            </div>
+          </div>
         ))}
       </div>
     </ScrollArea>

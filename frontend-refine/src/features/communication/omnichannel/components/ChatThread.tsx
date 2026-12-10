@@ -70,6 +70,8 @@ type Props = {
   channelName?: string | null;
   /** Pede pelo menos esta quantidade de mensagens recentes (resultado antigo da pesquisa). */
   onNeedMessages?: (count: number) => void;
+  /** Mensagem a mostrar ao abrir (veio da busca em todas as conversas). */
+  focus?: { messageId: string; term: string } | null;
   /** Mostra ou recolhe o painel do contato. */
   onToggleContact?: () => void;
   /** No celular, volta para a lista. */
@@ -87,6 +89,7 @@ export function ChatThread({
   onBack,
   onNeedMessages,
   onToggleContact,
+  focus,
 }: Props) {
   const [body, setBody] = useState("");
   const [followUpDialogOpen, setFollowUpDialogOpen] = useState(false);
@@ -128,6 +131,12 @@ export function ChatThread({
   };
   const conversationId = detail?.id;
   useEffect(() => closeSearch(), [conversationId]);
+  // Depois do efeito acima, que limpa a busca ao trocar de conversa.
+  useEffect(() => {
+    if (!focus) return;
+    setSearchTerm(focus.term);
+    setFocusId(focus.messageId);
+  }, [focus, conversationId]);
 
   // Rola até o resultado da pesquisa assim que ele estiver carregado.
   const focusLoaded = !!focusId && !!detail?.messages.content.some((m) => m.id === focusId);

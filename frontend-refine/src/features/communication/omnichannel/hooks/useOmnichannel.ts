@@ -5,11 +5,13 @@ import { toast } from "sonner";
 import { useAuthorization } from "@/features/identity/auth/hooks/useAuthorization";
 import { OmnichannelService } from "../services/omnichannel.service";
 import type {
+  BulkRequest,
   ChannelRequest,
   ConversationAction,
   FollowUpRequest,
   InboxFilter,
   IgnoredContactRequest,
+  MessageSearchParams,
   ResolveRequest,
 } from "../types/omnichannel.types";
 
@@ -123,6 +125,40 @@ export function useMessageSearch(conversationId: string, q: string) {
     queryKey: ["omnichannel", "message-search", conversationId, text],
     queryFn: () => OmnichannelService.searchMessages(conversationId, text),
     enabled: text.length >= 2,
+  });
+}
+
+/** Busca nas mensagens de todas as conversas (a partir de 2 letras). */
+export function useSearchAllMessages(params: MessageSearchParams) {
+  const q = params.q.trim();
+  return useQuery({
+    queryKey: ["omnichannel", "all-messages-search", { ...params, q }],
+    queryFn: () => OmnichannelService.searchAllMessages({ ...params, q }),
+    enabled: q.length >= 2,
+    placeholderData: keepPreviousData,
+  });
+}
+
+/** Ação em várias conversas: avisa quantas mudaram e quantas falharam. */
+export function useBulkAction() {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: (request: BulkRequest) => OmnichannelService.runBulk(request),
+    onSuccess: (result) => {
+      queryClient.invalidateQueries({ queryKey: ["omnichannel"] });
+      if (result.failed.length === 0) {
+        toast.success(t("toast.bulk.ok", { n: result.succeeded.length }));
+        return;
+      }
+      const reasons = Array.from(new Set(result.failed.map((f) => f.message))).join(" ");
+      toast.error(
+        t("toast.bulk.partial", { n: result.succeeded.length, failed: result.failed.length }),
+        { description: reasons },
+      );
+    },
+    onError: (error: Error) => {
+      toast.error(error.message || t("toast.action.error"));
+    },
   });
 }
 
