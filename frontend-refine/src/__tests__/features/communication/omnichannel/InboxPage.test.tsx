@@ -48,6 +48,10 @@ const { useConversationsMock, canSeeAllMock, bulkMutateMock, hitMock, useConvers
     canSeeAllMock: vi.fn(() => false),
   }));
 
+vi.mock("@/features/communication/omnichannel/hooks/useMonitor", () => ({
+  usePresence: () => ({}),
+  useSetPaused: () => ({ mutate: vi.fn(), isPending: false }),
+}));
 vi.mock("@/features/communication/omnichannel/hooks/useOmnichannel", () => ({
   MESSAGES_PAGE_SIZE: 30,
   useMessageSearch: () => ({ data: undefined, isFetching: false, isError: false }),

@@ -21,6 +21,7 @@ import { useAuth } from "@/features/identity/auth/hooks/useAuth";
 import { useAuthorization } from "@/features/identity/auth/hooks/useAuthorization";
 import { useContactTags } from "@/features/masterdata/contacts/hooks/useContacts";
 import { InboxHeader } from "@/features/communication/omnichannel/components/inbox/InboxHeader";
+import { PauseButton } from "@/features/communication/omnichannel/components/inbox/PauseButton";
 import { InboxSearchBar } from "@/features/communication/omnichannel/components/inbox/InboxSearchBar";
 import { InboxTabs } from "@/features/communication/omnichannel/components/inbox/InboxTabs";
 import {
@@ -220,7 +221,12 @@ export default function InboxPage() {
               mine={counts.MINE}
               queue={counts.PENDING}
               withAi={counts.AI}
-              actions={channelSwitch}
+              actions={
+                <span className="flex items-center gap-1">
+                  {(canSend || canTakeover) && <PauseButton />}
+                  {channelSwitch}
+                </span>
+              }
             />
             {searchingMessages ? (
               <MessageSearch

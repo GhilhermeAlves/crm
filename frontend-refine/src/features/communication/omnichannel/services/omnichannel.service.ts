@@ -11,6 +11,9 @@ import type {
   ScheduledMessage,
   ScheduleMessageRequest,
   ConversationAction,
+  MonitorArrival,
+  MonitorBoard,
+  MonitorSummary,
   ConversationNote,
   ConversationDetail,
   ConversationEvent,
@@ -61,6 +64,28 @@ export const OmnichannelService = {
 
   async deleteChannel(id: string): Promise<void> {
     await api.delete(`${BASE}/channels/${id}`);
+  },
+
+  // Painel ao vivo
+  async monitorSummary(): Promise<MonitorSummary> {
+    const response = await api.get<MonitorSummary>(`${BASE}/monitor/summary`);
+    return response.data;
+  },
+
+  async monitorBoard(): Promise<MonitorBoard> {
+    const response = await api.get<MonitorBoard>(`${BASE}/monitor/board`);
+    return response.data;
+  },
+
+  async monitorArrivals(): Promise<MonitorArrival[]> {
+    const response = await api.get<MonitorArrival[]>(`${BASE}/monitor/arrivals`);
+    return response.data;
+  },
+
+  /** Sem `paused`, só avisa que a tela está aberta. */
+  async presence(paused?: boolean): Promise<{ paused: boolean }> {
+    const response = await api.put<{ paused: boolean }>(`${BASE}/presence`, { paused });
+    return response.data;
   },
 
   // Inbox

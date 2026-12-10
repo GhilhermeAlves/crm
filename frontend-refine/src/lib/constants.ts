@@ -57,6 +57,7 @@ export const ROUTES = {
   ACTIVITIES: "/activities",
   WORKFLOWS: "/workflows",
   INBOX: "/inbox",
+  LIVE: "/live",
   CHANNELS: "/channels",
   FOLLOW_UP_SEQUENCES: "/follow-up-sequences",
   STORAGE: "/storage",

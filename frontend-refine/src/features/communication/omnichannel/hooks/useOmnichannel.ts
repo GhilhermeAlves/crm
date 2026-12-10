@@ -230,6 +230,7 @@ function invalidateConversationScope(
 ) {
   queryClient.invalidateQueries({ queryKey: ["omnichannel", "conversations"] });
   queryClient.invalidateQueries({ queryKey: ["omnichannel", "conversation", conversationId] });
+  queryClient.invalidateQueries({ queryKey: ["omnichannel", "monitor"] });
 }
 
 export function useTakeoverConversation() {
@@ -604,6 +605,7 @@ export function useOmnichannelPermissions() {
     canTakeover: can("omnichannel:takeover"),
     /** Aba Todos e cadastro de filas: quem gerencia o Inbox (CRM_ADMIN passa sempre). */
     canSeeAll: can("omnichannel:update"),
+    canMonitor: can("omnichannel:monitor"),
     canFollowUpRead: can("omnichannel:followup:read"),
     canFollowUpManage: can("omnichannel:followup"),
   };

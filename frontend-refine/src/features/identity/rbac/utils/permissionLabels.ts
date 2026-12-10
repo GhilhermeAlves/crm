@@ -85,6 +85,7 @@ export const PERMISSION_LABELS: Record<string, string> = {
   "omnichannel:delete": "Excluir canais de atendimento",
   "omnichannel:send": "Enviar mensagens nos canais",
   "omnichannel:takeover": "Assumir e devolver conversas do agente de IA",
+  "omnichannel:monitor": "Ver o painel ao vivo do atendimento",
   "omnichannel:followup": "Gerenciar follow-ups de conversas",
   "omnichannel:followup:read": "Ver follow-ups de conversas",
   "omnichannel:followup:sequence": "Gerenciar sequências de follow-up",

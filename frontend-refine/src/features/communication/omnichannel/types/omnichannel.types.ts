@@ -446,3 +446,45 @@ export interface IgnoredContactRequest {
   phone: string;
   label?: string;
 }
+
+// Painel ao vivo --------------------------------------------------------------
+
+export type PresenceState = "ONLINE" | "PAUSED" | "OFFLINE";
+
+export type MonitorSummary = {
+  waiting: number;
+  overdue: number;
+  windowClosing: number;
+  customerWaiting: number;
+  answered: number;
+  longestWaitSince: string | null;
+  resolvedToday: number;
+  /** null = nada para medir hoje. */
+  averageWaitSeconds: number | null;
+  averageHandleSeconds: number | null;
+  messagesLastHour: number;
+  online: number;
+  paused: number;
+};
+
+export type MonitorAgent = {
+  userId: string;
+  name: string | null;
+  presence: PresenceState;
+  conversations: Conversation[];
+};
+
+export type MonitorBoard = { queue: Conversation[]; agents: MonitorAgent[]; truncated: boolean };
+
+export type MonitorArrival = {
+  conversationId: string;
+  number: number;
+  openedAt: string;
+  contactName: string | null;
+  externalPhone: string;
+  channelName: string | null;
+  queueName: string | null;
+  assigneeName: string | null;
+  firstRespondedAt: string | null;
+  closedAt: string | null;
+};
