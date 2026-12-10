@@ -25,7 +25,7 @@ public class LeadRepositoryImpl implements LeadRepository {
 
     @Override
     public Lead save(Lead lead) {
-        return toDomain(jpaRepository.save(toEntity(lead)));
+        return toDomain(jpaRepository.saveAndFlush(toEntity(lead)));
     }
 
     @Override

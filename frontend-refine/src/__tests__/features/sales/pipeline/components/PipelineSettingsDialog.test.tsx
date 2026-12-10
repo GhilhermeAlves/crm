@@ -21,6 +21,10 @@ vi.mock("@/features/sales/pipeline/hooks/useOpportunities", () => ({
   useChangeOpportunityReason: () => ({ mutate: vi.fn(), isPending: false }),
 }));
 
+vi.mock("@/features/sales/pipeline/components/EntryRuleForm", () => ({
+  EntryRuleForm: () => null,
+}));
+
 describe("PipelineSettingsDialog", () => {
   beforeEach(() => save.mockReset());
 

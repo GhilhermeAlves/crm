@@ -12,6 +12,7 @@ import { Skeleton } from "@/components/ui/skeleton";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { usePipelineSettings, useSavePipelineSettings } from "../hooks/useBoard";
 import { useChangeOpportunityReason, useOpportunityReasons } from "../hooks/useOpportunities";
+import { EntryRuleForm } from "./EntryRuleForm";
 import type { PipelineSettings, ReasonKind, StageSettings } from "../types/pipeline.types";
 
 const MAX_STAGES = 15;
@@ -34,6 +35,7 @@ export function PipelineSettingsDialog({ companyId, pipelineId, onClose }: Props
           <TabsList>
             <TabsTrigger value="stages">{t("funnel.settings.tabStages")}</TabsTrigger>
             <TabsTrigger value="reasons">{t("funnel.settings.tabReasons")}</TabsTrigger>
+            <TabsTrigger value="entry">{t("funnel.settings.tabEntry")}</TabsTrigger>
           </TabsList>
           <TabsContent value="stages" className="pt-2">
             {settings.data ? (
@@ -55,6 +57,9 @@ export function PipelineSettingsDialog({ companyId, pipelineId, onClose }: Props
             <p className="text-sm text-muted-foreground">{t("funnel.reasons.hint")}</p>
             <ReasonsSection companyId={companyId} kind="WON" title={t("funnel.reasons.won")} />
             <ReasonsSection companyId={companyId} kind="LOST" title={t("funnel.reasons.lost")} />
+          </TabsContent>
+          <TabsContent value="entry" className="pt-2">
+            <EntryRuleForm companyId={companyId} pipelineId={pipelineId} />
           </TabsContent>
         </Tabs>
       </DialogContent>

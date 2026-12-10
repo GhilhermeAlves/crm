@@ -9,11 +9,6 @@ import com.becommerce.crm.communication.omnichannel.application.port.output.Omni
 import com.becommerce.crm.communication.omnichannel.domain.Channel;
 import com.becommerce.crm.communication.omnichannel.domain.ChannelType;
 import com.becommerce.crm.communication.omnichannel.domain.Conversation;
-import com.becommerce.crm.communication.omnichannel.domain.IgnoredContact;
-import com.becommerce.crm.masterdata.contact.application.dto.request.CreateContactRequest;
-import com.becommerce.crm.masterdata.contact.application.port.in.ContactUseCase;
-import com.becommerce.crm.masterdata.contact.application.port.out.ContactRepository;
-import com.becommerce.crm.masterdata.contact.domain.Contact;
 import com.becommerce.crm.sales.lead.application.dto.CreateLeadRequest;
 import com.becommerce.crm.sales.lead.application.dto.UpdateLeadRequest;
 import com.becommerce.crm.sales.lead.application.port.in.LeadUseCase;
@@ -53,21 +48,18 @@ public class LeadCaptureToolProvider implements AgentToolProvider {
 
     private final OmnichannelConversationRepository conversationRepository;
     private final OmnichannelChannelRepository channelRepository;
-    private final ContactRepository contactRepository;
-    private final ContactUseCase contactUseCase;
+    private final ConversationContactResolver contacts;
     private final LeadUseCase leadUseCase;
     private final LeadRepository leadRepository;
 
     public LeadCaptureToolProvider(OmnichannelConversationRepository conversationRepository,
                                    OmnichannelChannelRepository channelRepository,
-                                   ContactRepository contactRepository,
-                                   ContactUseCase contactUseCase,
+                                   ConversationContactResolver contacts,
                                    LeadUseCase leadUseCase,
                                    LeadRepository leadRepository) {
         this.conversationRepository = conversationRepository;
         this.channelRepository = channelRepository;
-        this.contactRepository = contactRepository;
-        this.contactUseCase = contactUseCase;
+        this.contacts = contacts;
         this.leadUseCase = leadUseCase;
         this.leadRepository = leadRepository;
     }
@@ -215,40 +207,16 @@ public class LeadCaptureToolProvider implements AgentToolProvider {
 
     private UUID resolveContact(AgentToolSession session, Conversation conversation, String name, String phone,
                                 ChannelType channelType) {
-        if (conversation.getContactId() != null) {
-            return conversation.getContactId();
-        }
         TenantContext.setCompanyId(session.companyId());
-        UUID contactId = channelType == ChannelType.WHATSAPP ? findByPhone(session.companyId(), phone) : null;
+        UUID contactId = contacts.find(session.companyId(), conversation, channelType);
         if (contactId == null) {
-            String[] parts = name.trim().split("\\s+", 2);
-            String notes = channelType == ChannelType.INSTAGRAM ? "Contato vindo do Instagram Direct." : null;
-            contactId = contactUseCase.create(session.companyId(), new CreateContactRequest(
-                    truncate(parts[0], 100), parts.length > 1 ? truncate(parts[1], 100) : null, null,
-                    null, phone == null ? null : truncate(phone, 20), notes, null, null,
-                    null, null, null, null, null,
-                    null, null, null, null, null, null, null,
-                    null, null, null, null, null,
-                    null, null, null), null).id();
+            contactId = contacts.create(session.companyId(), name, phone, channelType);
         }
-        conversation.assignContact(contactId);
-        conversationRepository.save(conversation);
+        if (conversation.getContactId() == null) {
+            conversation.assignContact(contactId);
+            conversationRepository.save(conversation);
+        }
         return contactId;
-    }
-
-    private UUID findByPhone(UUID companyId, String phone) {
-        if (phone == null) {
-            return null;
-        }
-        for (String variant : IgnoredContact.phoneVariants(phone)) {
-            for (String candidate : List.of(variant, "+" + variant)) {
-                Optional<Contact> contact = contactRepository.findByCompanyIdAndPhone(companyId, candidate);
-                if (contact.isPresent()) {
-                    return contact.get().getId();
-                }
-            }
-        }
-        return null;
     }
 
     static String notes(Map<String, Object> args, ChannelType channelType) {

@@ -1,6 +1,9 @@
 import api from "@/lib/api";
 import type {
   Conclusion,
+  EntryRule,
+  EntryRuleResponse,
+  NewLeads,
   OpportunityEvent,
   OpportunityReason,
   ReasonKind,
@@ -178,5 +181,34 @@ export const ReasonService = {
 
   async delete(companyId: string, kind: ReasonKind, id: string): Promise<void> {
     await api.delete(`${BASE}/${companyId}/opportunity-reasons/${kind}/${id}`);
+  },
+};
+
+export const LeadEntryService = {
+  async rule(companyId: string, pipelineId: string): Promise<EntryRuleResponse> {
+    const response = await api.get<EntryRuleResponse>(
+      `${BASE}/${companyId}/pipelines/${pipelineId}/entry-rules`,
+    );
+    return response.data;
+  },
+
+  async saveRule(companyId: string, pipelineId: string, rule: EntryRule): Promise<void> {
+    await api.put(`${BASE}/${companyId}/pipelines/${pipelineId}/entry-rules`, rule);
+  },
+
+  async newLeads(companyId: string, pipelineId: string, limit: number): Promise<NewLeads> {
+    const response = await api.get<NewLeads>(`${BASE}/${companyId}/pipelines/${pipelineId}/leads`, {
+      params: { limit },
+    });
+    return response.data;
+  },
+
+  async convert(
+    companyId: string,
+    pipelineId: string,
+    leadId: string,
+    data: { title: string; value: number },
+  ): Promise<void> {
+    await api.post(`${BASE}/${companyId}/pipelines/${pipelineId}/leads/${leadId}/convert`, data);
   },
 };

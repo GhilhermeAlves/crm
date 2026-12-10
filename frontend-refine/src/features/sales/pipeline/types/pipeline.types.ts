@@ -1,3 +1,5 @@
+import type { LeadSource, LeadStatus } from "@/features/sales/leads/types/lead.types";
+
 export type OpportunityStatus = "OPEN" | "WON" | "LOST";
 
 export type Pipeline = {
@@ -176,3 +178,31 @@ export type OpportunityEvent = {
   actorName: string | null;
   createdAt: string;
 };
+
+export type EntryRule = {
+  enabled: boolean;
+  target: "LEAD" | "OPPORTUNITY";
+  /** Vazio = todos os canais. */
+  channelIds: string[];
+  onlyNew: boolean;
+  repeatDays: number;
+  defaultValue: number | null;
+  assignedTo: string | null;
+};
+
+export type EntryRuleResponse = { rule: EntryRule; channels: { id: string; name: string }[] };
+
+export type NewLead = {
+  id: string;
+  contactId: string;
+  contactName: string | null;
+  phone: string | null;
+  status: LeadStatus;
+  source: LeadSource;
+  channelName: string | null;
+  assigneeName: string | null;
+  notes: string | null;
+  createdAt: string;
+};
+
+export type NewLeads = { total: number; leads: NewLead[] };

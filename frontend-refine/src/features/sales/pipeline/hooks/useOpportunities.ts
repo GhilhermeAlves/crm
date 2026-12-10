@@ -20,6 +20,8 @@ function invalidateOpportunities(
 ) {
   queryClient.invalidateQueries({ queryKey: ["opportunities", companyId] });
   queryClient.invalidateQueries({ queryKey: ["customer360", companyId] });
+  // Quem ganhou oportunidade sai da coluna de novos leads.
+  queryClient.invalidateQueries({ queryKey: ["leads", companyId] });
   if (pipelineId) {
     queryClient.invalidateQueries({
       queryKey: ["opportunities", companyId, pipelineId],

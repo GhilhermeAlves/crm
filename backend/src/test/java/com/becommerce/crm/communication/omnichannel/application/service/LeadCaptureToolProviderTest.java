@@ -48,7 +48,8 @@ class LeadCaptureToolProviderTest {
     private final LeadUseCase leadUseCase = mock(LeadUseCase.class);
     private final LeadRepository leadRepository = mock(LeadRepository.class);
     private final LeadCaptureToolProvider provider = new LeadCaptureToolProvider(
-            conversations, channels, contactRepository, contactUseCase, leadUseCase, leadRepository);
+            conversations, channels, new ConversationContactResolver(contactRepository, contactUseCase), leadUseCase,
+            leadRepository);
 
     private final UUID companyId = UUID.randomUUID();
     private final UUID newContactId = UUID.randomUUID();

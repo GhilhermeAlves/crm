@@ -9,6 +9,8 @@ import { OpportunityCard, type StageOption } from "./OpportunityCard";
 
 type Props = {
   board: Board;
+  /** Coluna antes das etapas. */
+  leading?: ReactNode;
   /** Ordem manual: dá para escolher o lugar do cartão dentro da coluna. */
   manualOrder: boolean;
   canMove?: boolean;
@@ -32,6 +34,7 @@ const compactCurrency = new Intl.NumberFormat("pt-BR", {
 /** Uma coluna por etapa, mais Ganhas e Perdidas. Move arrastando, pelos botões ou pelo menu. */
 export function PipelineBoard({
   board,
+  leading,
   manualOrder,
   canMove = false,
   canWin = false,
@@ -75,6 +78,7 @@ export function PipelineBoard({
 
   return (
     <div className="flex gap-4 overflow-x-auto pb-4">
+      {leading}
       {board.columns.map((column) => (
         <Column
           key={column.key}

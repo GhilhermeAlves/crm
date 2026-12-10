@@ -7,6 +7,7 @@ import com.becommerce.crm.communication.omnichannel.application.port.output.What
 import com.becommerce.crm.communication.omnichannel.domain.Conversation;
 import com.becommerce.crm.communication.omnichannel.domain.ConversationMode;
 import com.becommerce.crm.communication.omnichannel.domain.ConversationStatus;
+import com.becommerce.crm.sales.pipeline.application.service.LeadEntryService;
 import com.becommerce.crm.shared.tenant.context.TenantContext;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
@@ -43,6 +44,8 @@ class WhatsAppInboundProcessorTest {
     @Mock OmnichannelConversationRepository conversationRepository;
     @Mock WhatsAppEventPublisher eventPublisher;
 
+    private final LeadEntryService leadEntry = org.mockito.Mockito.mock(LeadEntryService.class);
+
     private WhatsAppInboundProcessor processor;
 
     private Conversation conversation;
@@ -56,7 +59,7 @@ class WhatsAppInboundProcessorTest {
     @BeforeEach
     void setUp() {
         processor = new WhatsAppInboundProcessor(conversationRepository, eventPublisher, channelRepository,
-                messageRepository, mediaService);
+                messageRepository, mediaService, leadEntry);
         conversation = Conversation.reconstitute(conversationId, companyId, UUID.randomUUID(), null,
                 "+5511999998888", ConversationStatus.OPEN, ConversationMode.AUTOMATIC, null, 0,
                 LocalDateTime.now(), LocalDateTime.now());
@@ -148,5 +151,20 @@ class WhatsAppInboundProcessorTest {
         org.mockito.Mockito.verify(mediaService).keepReceived(channel, message);
         org.mockito.Mockito.verify(eventPublisher, org.mockito.Mockito.never())
                 .publishAutoAi(org.mockito.ArgumentMatchers.any());
+    }
+
+    @Test
+    void execute_falhaNaEntradaDoFunil_naoImpedeAIa() {
+        var channel = com.becommerce.crm.communication.omnichannel.domain.Channel.create(companyId,
+                com.becommerce.crm.communication.omnichannel.domain.ChannelType.WHATSAPP,
+                com.becommerce.crm.communication.omnichannel.domain.ChannelProvider.EVOLUTION, "Canal", "ext", null, null);
+        when(channelRepository.findById(any())).thenReturn(Optional.of(channel));
+        org.mockito.Mockito.doThrow(new IllegalStateException("cota")).when(leadEntry)
+                .messageReceived(any(), any(), any(), any(), any());
+
+        processor.execute(event());
+
+        verify(leadEntry).messageReceived(any(), any(), any(), any(), any());
+        verify(eventPublisher).publishAutoAi(any());
     }
 }

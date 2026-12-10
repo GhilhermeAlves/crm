@@ -205,7 +205,7 @@ public class PipelineBoardRepositoryImpl implements PipelineBoardRepository {
         // Telefone digitado com espaços, traço ou parênteses.
         String digits = text.replaceAll("\\D", "");
         if (digits.length() >= 4 && text.matches("[\\d\\s()+.-]+")) {
-            sql.append(" OR regexp_replace(COALESCE(c.phone, ''), '[^0-9]', '', 'g') LIKE :phone");
+            sql.append(" OR regexp_replace(CONCAT_WS(' ', c.phone, c.mobile), '[^0-9]', '', 'g') LIKE :phone");
             params.addValue("phone", "%" + digits + "%");
         }
         sql.append(")");

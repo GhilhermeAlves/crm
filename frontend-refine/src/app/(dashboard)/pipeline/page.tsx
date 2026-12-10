@@ -23,8 +23,13 @@ import { useOpportunityPermissions } from "@/features/sales/pipeline/schemas/pip
 import type {
   BoardCard,
   BoardFilters,
+  NewLead,
   ReasonKind,
 } from "@/features/sales/pipeline/types/pipeline.types";
+import { useNewLeads } from "@/features/sales/pipeline/hooks/useLeadEntry";
+import { useUpdateLead } from "@/features/sales/leads/hooks/useLeads";
+import { NewLeadsColumn } from "@/features/sales/pipeline/components/NewLeadsColumn";
+import { ConvertLeadDialog } from "@/features/sales/pipeline/components/ConvertLeadDialog";
 import { isStageColumn } from "@/features/sales/pipeline/utils/board";
 import { BoardToolbar } from "@/features/sales/pipeline/components/BoardToolbar";
 import { PipelineSettingsDialog } from "@/features/sales/pipeline/components/PipelineSettingsDialog";
@@ -96,6 +101,8 @@ export default function PipelinePage() {
   const [limit, setLimit] = useState(PAGE_SIZE);
   const q = useDebouncedValue(filters.q, 300);
   const board = useBoard(companyId, activePipeline?.id ?? null, { ...filters, q }, limit);
+  const leads = useNewLeads(companyId, activePipeline?.id ?? null, limit, can("lead:read"));
+  const updateLead = useUpdateLead(companyId);
   const { data: people = [] } = useOpportunityAssignees(companyId);
 
   const columns = board.data?.columns ?? [];
@@ -110,8 +117,11 @@ export default function PipelinePage() {
     filters.from ||
     filters.to
   );
-  const nothingYet = !filtering && !q && columns.every((column) => column.total === 0);
-  const hasMore = columns.some((column) => column.total > column.cards.length);
+  const nothingYet =
+    !filtering && !q && !leads.data?.total && columns.every((column) => column.total === 0);
+  const hasMore =
+    columns.some((column) => column.total > column.cards.length) ||
+    (!!leads.data && leads.data.total > leads.data.leads.length);
 
   const createOpportunity = useCreateOpportunity(companyId, activePipeline?.id ?? null);
   const moveCard = useMoveCard(companyId, activePipeline?.id ?? null);
@@ -121,6 +131,7 @@ export default function PipelinePage() {
   const [createOpen, setCreateOpen] = useState(false);
   const [concluding, setConcluding] = useState<{ card: BoardCard; kind: ReasonKind } | null>(null);
   const [history, setHistory] = useState<BoardCard | null>(null);
+  const [converting, setConverting] = useState<NewLead | null>(null);
   const [toDelete, setToDelete] = useState<BoardCard | null>(null);
   const [configuring, setConfiguring] = useState(false);
 
@@ -232,6 +243,21 @@ export default function PipelinePage() {
                 <BoardToolbar filters={filters} people={people} onChange={setFilters} />
                 <PipelineBoard
                   board={{ columns }}
+                  leading={
+                    leads.data &&
+                    !filtering && (
+                      <NewLeadsColumn
+                        data={leads.data}
+                        onConvert={canCreate ? setConverting : undefined}
+                        onDiscard={
+                          can("lead:update")
+                            ? (lead) =>
+                                updateLead.mutate({ id: lead.id, data: { status: "UNQUALIFIED" } })
+                            : undefined
+                        }
+                      />
+                    )
+                  }
                   manualOrder={filters.sort === "POSITION"}
                   canMove={canMove}
                   canWin={canWin}
@@ -280,6 +306,15 @@ export default function PipelinePage() {
           onSubmit={(values) =>
             createOpportunity.mutate(values, { onSuccess: () => setCreateOpen(false) })
           }
+        />
+      )}
+
+      {converting && (
+        <ConvertLeadDialog
+          companyId={companyId}
+          pipelineId={activePipeline?.id ?? null}
+          lead={converting}
+          onClose={() => setConverting(null)}
         />
       )}
 

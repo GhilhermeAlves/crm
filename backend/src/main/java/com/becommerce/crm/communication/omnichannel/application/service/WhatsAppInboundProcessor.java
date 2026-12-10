@@ -7,6 +7,7 @@ import com.becommerce.crm.communication.omnichannel.application.event.WhatsAppIn
 import com.becommerce.crm.communication.omnichannel.application.port.output.OmnichannelConversationRepository;
 import com.becommerce.crm.communication.omnichannel.application.port.output.WhatsAppEventPublisher;
 import com.becommerce.crm.communication.omnichannel.domain.Conversation;
+import com.becommerce.crm.sales.pipeline.application.service.LeadEntryService;
 import com.becommerce.crm.shared.tenant.context.TenantContext;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -39,12 +40,15 @@ public class WhatsAppInboundProcessor {
     private final OmnichannelChannelRepository channelRepository;
     private final OmnichannelMessageRepository messageRepository;
     private final MessageMediaService mediaService;
+    private final LeadEntryService leadEntry;
 
     public WhatsAppInboundProcessor(OmnichannelConversationRepository conversationRepository,
                                     WhatsAppEventPublisher eventPublisher,
                                     OmnichannelChannelRepository channelRepository,
                                     OmnichannelMessageRepository messageRepository,
-                                    MessageMediaService mediaService) {
+                                    MessageMediaService mediaService,
+                                    LeadEntryService leadEntry) {
+        this.leadEntry = leadEntry;
         this.channelRepository = channelRepository;
         this.messageRepository = messageRepository;
         this.mediaService = mediaService;
@@ -71,6 +75,7 @@ public class WhatsAppInboundProcessor {
             messageRepository.findById(event.messageId()).ifPresent(message ->
                     channelRepository.findById(conversation.getChannelId())
                             .ifPresent(channel -> mediaService.keepReceived(channel, message)));
+            enterFunnel(event, conversation);
             if (conversation.isInHumanMode()) {
                 log.info("[WHATSAPP][INBOUND] eventId={} companyId={} conversationId={} HUMAN; IA não acionada",
                         event.eventId(), companyId, event.conversationId());
@@ -82,6 +87,23 @@ public class WhatsAppInboundProcessor {
                     event.eventId(), companyId, event.conversationId());
         } finally {
             TenantContext.clear();
+        }
+    }
+
+    /** Antes da IA, que também pode cadastrar o lead. Falhar aqui não pode impedir o atendimento. */
+    private void enterFunnel(WhatsAppInboundEvent event, Conversation conversation) {
+        if (conversation.isGroup()) {
+            return;
+        }
+        try {
+            channelRepository.findById(conversation.getChannelId()).ifPresent(channel ->
+                    leadEntry.messageReceived(event.companyId(), conversation.getId(), channel, event.senderName(),
+                            event.body()));
+        } catch (RuntimeException e) {
+            log.warn("[FUNIL][ENTRADA] eventId={} companyId={} falhou: {}", event.eventId(), event.companyId(),
+                    e.getMessage());
+        } finally {
+            TenantContext.setCompanyId(event.companyId());
         }
     }
 }
