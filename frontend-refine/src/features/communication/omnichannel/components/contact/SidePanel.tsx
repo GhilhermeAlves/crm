@@ -151,7 +151,9 @@ export function SidePanel({ conversation, onClose }: Props) {
               </p>
             ))}
           {active.id === "deal" && customer && <DealTab {...customer} />}
-          {active.id === "pending" && customer && <PendingTab {...customer} />}
+          {active.id === "pending" && customer && (
+            <PendingTab {...customer} conversationId={conversation.id} />
+          )}
           {active.id === "files" && customer && <FilesTab {...customer} />}
           {active.id === "protocol" && <ProtocolTab conversation={conversation} />}
           {active.id === "log" && <LogTab conversationId={conversation.id} />}

@@ -44,6 +44,7 @@ vi.mock("@/features/masterdata/contacts/hooks/useContacts", () => ({
 }));
 vi.mock("@/features/sales/tasks/hooks/useTasks", () => ({
   useCreateTask: () => ({ mutate: createTask, isPending: false }),
+  useTaskAssignees: () => ok([]),
 }));
 vi.mock("@/features/sales/pipeline/hooks/usePipelines", () => ({
   usePipelines: () => ok([{ id: "p-1", name: "Vendas", active: true }]),
@@ -197,11 +198,12 @@ describe("SidePanel", () => {
     openTab("Pendências");
     click("Nova atividade");
     type("Título", "Ligar amanhã");
-    click("Salvar");
+    click("Criar");
     await waitFor(() => expect(createTask).toHaveBeenCalled());
     expect(createTask.mock.calls[0][0]).toMatchObject({
       title: "Ligar amanhã",
       contactId: CONTACT_ID,
+      conversationId: "conv-1",
     });
   });
 

@@ -1,14 +1,18 @@
 "use client";
 
 import { useState } from "react";
-import type { Task, TaskStatus } from "../types/task.types";
-import { TASK_PRIORITY_LABELS, TASK_STATUS_LABELS } from "../types/task.types";
+import Link from "next/link";
+import { t } from "@/i18n";
+import type { TaskBoardItem, TaskStatus } from "../types/task.types";
+import { TASK_PRIORITY_LABELS, TASK_STATUS_LABELS, TASK_TYPE_LABELS } from "../types/task.types";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Check, RefreshCw, Play, X, Loader2 } from "lucide-react";
 
 type Props = {
-  tasks: Task[];
+  /** Na ordem em que devem aparecer. */
+  tasks: TaskBoardItem[];
+  emptyText: string;
   isLoading?: boolean;
   canUpdate: boolean;
   busyId?: string | null;
@@ -21,7 +25,18 @@ const priorityBadge: Record<string, "secondary" | "default" | "destructive"> = {
   HIGH: "destructive",
 };
 
-export function TaskList({ tasks, isLoading, canUpdate, busyId, onChangeStatus }: Props) {
+/** O prazo não tem fuso: é mostrado como foi digitado. */
+const formatDue = (value: string): string =>
+  new Date(value).toLocaleString("pt-BR", { dateStyle: "short", timeStyle: "short" });
+
+export function TaskList({
+  tasks,
+  emptyText,
+  isLoading,
+  canUpdate,
+  busyId,
+  onChangeStatus,
+}: Props) {
   const [expandedId, setExpandedId] = useState<string | null>(null);
 
   if (isLoading) {
@@ -29,22 +44,12 @@ export function TaskList({ tasks, isLoading, canUpdate, busyId, onChangeStatus }
   }
 
   if (tasks.length === 0) {
-    return (
-      <p className="py-6 text-center text-sm text-muted-foreground">Nenhuma tarefa por aqui.</p>
-    );
+    return <p className="py-6 text-center text-sm text-muted-foreground">{emptyText}</p>;
   }
-
-  const sorted = [...tasks].sort((a, b) => {
-    if (a.status === "COMPLETED" && b.status !== "COMPLETED") return 1;
-    if (b.status === "COMPLETED" && a.status !== "COMPLETED") return -1;
-    const pa = a.priority === "HIGH" ? 3 : a.priority === "MEDIUM" ? 2 : 1;
-    const pb = b.priority === "HIGH" ? 3 : b.priority === "MEDIUM" ? 2 : 1;
-    return pb - pa;
-  });
 
   return (
     <ul className="divide-y divide-border">
-      {sorted.map((task) => {
+      {tasks.map((task) => {
         const busy = busyId === task.id;
         return (
           <li key={task.id} className="py-3">
@@ -65,10 +70,13 @@ export function TaskList({ tasks, isLoading, canUpdate, busyId, onChangeStatus }
                   <Badge variant={priorityBadge[task.priority]}>
                     {TASK_PRIORITY_LABELS[task.priority]}
                   </Badge>
-                  <Badge variant="outline">{TASK_STATUS_LABELS[task.status]}</Badge>
+                  <Badge variant="outline">{TASK_TYPE_LABELS[task.type]}</Badge>
+                  {task.status === "IN_PROGRESS" && (
+                    <Badge variant="outline">{TASK_STATUS_LABELS[task.status]}</Badge>
+                  )}
                   {task.dueAt && (
                     <span className="text-xs text-muted-foreground">
-                      Vence {new Date(task.dueAt).toLocaleDateString("pt-BR")}
+                      {t("task.dueAt", { date: formatDue(task.dueAt) })}
                     </span>
                   )}
                 </div>
@@ -122,6 +130,23 @@ export function TaskList({ tasks, isLoading, canUpdate, busyId, onChangeStatus }
                 </Button>
               )}
             </div>
+
+            <p className="mt-1 flex flex-wrap gap-x-3 text-xs text-muted-foreground">
+              <span>{task.assigneeName ?? t("task.noAssignee")}</span>
+              {task.contactId && task.contactName && (
+                <Link href={`/contacts/${task.contactId}`} className="hover:underline">
+                  {task.contactName}
+                </Link>
+              )}
+              {task.conversationId && (
+                <Link
+                  href={`/inbox?conversation=${task.conversationId}`}
+                  className="hover:underline"
+                >
+                  {t("profile.openConversation")}
+                </Link>
+              )}
+            </p>
 
             {expandedId === task.id && task.description && (
               <p className="mt-2 pl-1 text-sm text-muted-foreground">{task.description}</p>

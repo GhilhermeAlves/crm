@@ -1,7 +1,17 @@
-import { useQuery, useMutation } from "@tanstack/react-query";
+import { keepPreviousData, useMutation, useQuery } from "@tanstack/react-query";
+import { t } from "@/i18n";
 import { useMutationDefaults } from "@/lib/query/mutation-utils";
 import { TaskService } from "../services/task.service";
-import type { CreateTaskRequest, TaskStatus, UpdateTaskRequest } from "../types/task.types";
+import type {
+  CreateTaskRequest,
+  TaskBoardFilter,
+  TaskBucket,
+  TaskStatus,
+  UpdateTaskRequest,
+} from "../types/task.types";
+
+/** Máximo aceito pelo servidor. */
+export const TASK_PAGE_SIZE = 100;
 
 export function useTasks(companyId: string | null, status?: TaskStatus) {
   return useQuery({
@@ -27,8 +37,43 @@ export function useTasksByOpportunity(companyId: string | null, opportunityId: s
   });
 }
 
+/** Uma lista da tela, com os contadores das três. */
+export function useTaskBoard(
+  companyId: string | null,
+  bucket: TaskBucket,
+  filter: TaskBoardFilter,
+) {
+  return useQuery({
+    queryKey: ["tasks", companyId, "board", bucket, filter],
+    queryFn: () => TaskService.board(companyId as string, bucket, filter, TASK_PAGE_SIZE),
+    enabled: !!companyId,
+    placeholderData: keepPreviousData,
+    // Uma atividade fica atrasada só com a passagem do tempo.
+    refetchInterval: 60_000,
+  });
+}
+
+export function useTaskSummary(companyId: string | null) {
+  return useQuery({
+    queryKey: ["tasks", companyId, "summary"],
+    queryFn: () => TaskService.summary(companyId as string),
+    enabled: !!companyId,
+  });
+}
+
+/** Pessoas que podem receber uma atividade. */
+export function useTaskAssignees(companyId: string | null) {
+  return useQuery({
+    queryKey: ["task-assignees", companyId],
+    queryFn: () => TaskService.assignees(companyId as string),
+    enabled: !!companyId,
+    staleTime: 60_000,
+  });
+}
+
 function invalidateTasksKeys(companyId: string | null): unknown[][] {
   return [
+    ["customer360", companyId],
     ["tasks", companyId],
     ["tasks-due-today", companyId],
     ["operational-dashboard", companyId],
@@ -40,10 +85,10 @@ export function useCreateTask(companyId: string | null) {
   return useMutation({
     mutationFn: (data: CreateTaskRequest) => TaskService.create(companyId as string, data),
     onSuccess: onSuccess({
-      successMessage: "Tarefa criada",
+      successMessage: t("toast.task.created"),
       invalidateKeys: invalidateTasksKeys(companyId),
     }),
-    onError: onError({ errorMessage: "Erro ao criar tarefa" }),
+    onError: onError({ errorMessage: t("toast.task.createError") }),
   });
 }
 

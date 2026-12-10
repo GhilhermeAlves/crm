@@ -38,7 +38,6 @@ import { CreateActivityDialog } from "@/features/sales/activities/components/Cre
 import { useCreateActivity } from "@/features/sales/activities/hooks/useActivities";
 import { useActivityPermissions } from "@/features/sales/activities/schemas/activity.schema";
 import { CreateTaskDialog } from "@/features/sales/tasks/components/CreateTaskDialog";
-import { useCreateTask } from "@/features/sales/tasks/hooks/useTasks";
 import { useTaskPermissions } from "@/features/sales/tasks/schemas/task.schema";
 import { useState } from "react";
 
@@ -61,19 +60,18 @@ export default function Customer360Page() {
   const taskPerms = useTaskPermissions();
 
   const createActivity = useCreateActivity(companyId);
-  const createTask = useCreateTask(companyId);
 
   const [activityOpen, setActivityOpen] = useState(false);
   const [taskOpen, setTaskOpen] = useState(false);
 
   // Ações rápidas alteram o contexto; recarrega o Customer 360.
   useEffect(() => {
-    if (createActivity.isSuccess || createTask.isSuccess) {
+    if (createActivity.isSuccess) {
       queryClient.invalidateQueries({
         queryKey: ["customer360", companyId, contactId],
       });
     }
-  }, [createActivity.isSuccess, createTask.isSuccess, companyId, contactId, queryClient]);
+  }, [createActivity.isSuccess, companyId, contactId, queryClient]);
 
   if (isLoading) {
     return (
@@ -128,12 +126,12 @@ export default function Customer360Page() {
         )}
         {activityPerms.canCreate && (
           <Button size="sm" onClick={() => setActivityOpen(true)}>
-            <PhoneCall className="mr-1 h-4 w-4" /> Registrar atividade
+            <PhoneCall className="mr-1 h-4 w-4" /> {t("profile.logActivity")}
           </Button>
         )}
         {taskPerms.canCreate && (
           <Button size="sm" variant="outline" onClick={() => setTaskOpen(true)}>
-            <CalendarPlus className="mr-1 h-4 w-4" /> Nova tarefa
+            <CalendarPlus className="mr-1 h-4 w-4" /> {t("task.new")}
           </Button>
         )}
       </div>
@@ -203,14 +201,9 @@ export default function Customer360Page() {
         onSubmit={(values) => createActivity.mutate({ ...values, contactId })}
       />
 
-      <CreateTaskDialog
-        open={taskOpen}
-        onOpenChange={setTaskOpen}
-        isLoading={createTask.isPending}
-        onSubmit={(values) =>
-          createTask.mutate({ ...values, contactId }, { onSuccess: () => setTaskOpen(false) })
-        }
-      />
+      {taskOpen && contactId && (
+        <CreateTaskDialog contactId={contactId} onClose={() => setTaskOpen(false)} />
+      )}
     </div>
   );
 }
