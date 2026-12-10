@@ -2,6 +2,7 @@ package com.becommerce.crm.communication.omnichannel.web;
 
 import com.becommerce.crm.shared.application.dto.PageResponse;
 import com.becommerce.crm.communication.omnichannel.application.dto.ConversationDetailResponse;
+import com.becommerce.crm.communication.omnichannel.application.dto.Actor;
 import com.becommerce.crm.communication.omnichannel.application.dto.ConversationResponse;
 import com.becommerce.crm.communication.omnichannel.application.dto.InboxFilter;
 import com.becommerce.crm.communication.omnichannel.application.dto.InboxListResponse;
@@ -137,7 +138,7 @@ class OmnichannelInboxControllerTest {
     void shouldTakeoverConversation() throws Exception {
         login(List.of("omnichannel:takeover"));
         UUID convId = UUID.randomUUID();
-        when(inboxUseCase.takeover(COMPANY_ID, convId, USER_ID)).thenReturn(response(convId, ConversationMode.HUMAN));
+        when(inboxUseCase.takeover(eq(COMPANY_ID), eq(convId), any(Actor.class))).thenReturn(response(convId, ConversationMode.HUMAN));
 
         mockMvc.perform(post("/api/v1/omnichannel/inbox/" + convId + "/takeover"))
                 .andExpect(status().isOk())
@@ -148,7 +149,7 @@ class OmnichannelInboxControllerTest {
     void shouldReleaseConversation() throws Exception {
         login(List.of("omnichannel:takeover"));
         UUID convId = UUID.randomUUID();
-        when(inboxUseCase.release(COMPANY_ID, convId)).thenReturn(response(convId, ConversationMode.AUTOMATIC));
+        when(inboxUseCase.release(eq(COMPANY_ID), eq(convId), any(Actor.class))).thenReturn(response(convId, ConversationMode.AUTOMATIC));
 
         mockMvc.perform(post("/api/v1/omnichannel/inbox/" + convId + "/release"))
                 .andExpect(status().isOk())
@@ -185,21 +186,21 @@ class OmnichannelInboxControllerTest {
         login(List.of("omnichannel:send"));
         UUID convId = UUID.randomUUID();
         UUID queueId = UUID.randomUUID();
-        when(inboxUseCase.moveToQueue(COMPANY_ID, convId, queueId))
+        when(inboxUseCase.moveToQueue(eq(COMPANY_ID), eq(convId), eq(queueId), any(Actor.class)))
                 .thenReturn(response(convId, ConversationMode.AUTOMATIC));
 
         mockMvc.perform(post("/api/v1/omnichannel/inbox/" + convId + "/queue")
                         .contentType(MediaType.APPLICATION_JSON)
                         .content("{\"queueId\":\"" + queueId + "\"}"))
                 .andExpect(status().isOk());
-        verify(inboxUseCase).moveToQueue(COMPANY_ID, convId, queueId);
+        verify(inboxUseCase).moveToQueue(eq(COMPANY_ID), eq(convId), eq(queueId), any(Actor.class));
     }
 
     @Test
     void shouldAcceptConversation() throws Exception {
         login(List.of("omnichannel:send"));
         UUID convId = UUID.randomUUID();
-        when(inboxUseCase.accept(COMPANY_ID, convId, USER_ID)).thenReturn(response(convId, ConversationMode.HUMAN));
+        when(inboxUseCase.accept(eq(COMPANY_ID), eq(convId), any(Actor.class))).thenReturn(response(convId, ConversationMode.HUMAN));
 
         mockMvc.perform(post("/api/v1/omnichannel/inbox/" + convId + "/accept"))
                 .andExpect(status().isOk())
@@ -211,11 +212,11 @@ class OmnichannelInboxControllerTest {
     void shouldResolveConversation() throws Exception {
         login(List.of("omnichannel:update"));
         UUID convId = UUID.randomUUID();
-        when(inboxUseCase.resolve(COMPANY_ID, convId)).thenReturn(response(convId, ConversationMode.AUTOMATIC));
+        when(inboxUseCase.resolve(eq(COMPANY_ID), eq(convId), any(Actor.class))).thenReturn(response(convId, ConversationMode.AUTOMATIC));
 
         mockMvc.perform(post("/api/v1/omnichannel/inbox/" + convId + "/resolve"))
                 .andExpect(status().isOk());
-        verify(inboxUseCase).resolve(COMPANY_ID, convId);
+        verify(inboxUseCase).resolve(eq(COMPANY_ID), eq(convId), any(Actor.class));
     }
 
     @Test
@@ -237,14 +238,14 @@ class OmnichannelInboxControllerTest {
     void shouldSnoozeConversation() throws Exception {
         login(List.of("omnichannel:update"));
         UUID convId = UUID.randomUUID();
-        when(inboxUseCase.snooze(eq(COMPANY_ID), eq(convId), any(LocalDateTime.class)))
+        when(inboxUseCase.snooze(eq(COMPANY_ID), eq(convId), any(LocalDateTime.class), any(Actor.class)))
                 .thenReturn(response(convId, ConversationMode.AUTOMATIC));
 
         mockMvc.perform(post("/api/v1/omnichannel/inbox/" + convId + "/snooze")
                         .contentType(MediaType.APPLICATION_JSON)
                         .content("{\"until\":\"2099-01-01T10:00:00\"}"))
                 .andExpect(status().isOk());
-        verify(inboxUseCase).snooze(COMPANY_ID, convId, LocalDateTime.of(2099, 1, 1, 10, 0));
+        verify(inboxUseCase).snooze(eq(COMPANY_ID), eq(convId), eq(LocalDateTime.of(2099, 1, 1, 10, 0)), any(Actor.class));
     }
 
     @Test
@@ -269,5 +270,30 @@ class OmnichannelInboxControllerTest {
                 .andExpect(status().isOk());
 
         verify(inboxUseCase).retry(COMPANY_ID, conversationId, messageId);
+    }
+
+    @Test
+    void assign_exigeDestino_eEncaminha() throws Exception {
+        login(List.of("omnichannel:takeover"));
+        UUID conversationId = UUID.randomUUID();
+        UUID target = UUID.randomUUID();
+
+        mockMvc.perform(post("/api/v1/omnichannel/inbox/{c}/assign", conversationId)
+                        .contentType("application/json").content("{}"))
+                .andExpect(status().isBadRequest());
+        mockMvc.perform(post("/api/v1/omnichannel/inbox/{c}/assign", conversationId)
+                        .contentType("application/json").content("{\"userId\":\"" + target + "\"}"))
+                .andExpect(status().isOk());
+
+        verify(inboxUseCase).assign(eq(COMPANY_ID), eq(conversationId), eq(target), any(Actor.class));
+    }
+
+    @Test
+    void agents_naoSeConfundeComOIdDaConversa() throws Exception {
+        login(List.of("omnichannel:takeover"));
+
+        mockMvc.perform(get("/api/v1/omnichannel/inbox/agents")).andExpect(status().isOk());
+
+        verify(inboxUseCase).listAgents(COMPANY_ID);
     }
 }

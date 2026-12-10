@@ -1,0 +1,14 @@
+package com.becommerce.crm.communication.omnichannel.domain;
+
+/** O que pode aparecer no registro da conversa. */
+public enum ConversationEventType {
+    ACCEPTED,
+    ASSIGNED,
+    UNASSIGNED,
+    RETURNED_TO_ASSISTANT,
+    SECTOR_CHANGED,
+    SNOOZED,
+    SET_PENDING,
+    MARKED_UNREAD,
+    RESOLVED
+}

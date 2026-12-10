@@ -3,13 +3,18 @@ package com.becommerce.crm.communication.omnichannel.application.service;
 import com.becommerce.crm.shared.application.dto.PageResponse;
 import com.becommerce.crm.analytics.audit.application.service.TenantAuditRecorder;
 import com.becommerce.crm.communication.omnichannel.application.event.WhatsAppSendEvent;
+import com.becommerce.crm.communication.omnichannel.application.dto.Actor;
+import com.becommerce.crm.communication.omnichannel.application.dto.AgentOption;
 import com.becommerce.crm.communication.omnichannel.application.dto.ConversationDetailResponse;
+import com.becommerce.crm.communication.omnichannel.application.dto.ConversationEventResponse;
 import com.becommerce.crm.communication.omnichannel.application.dto.ConversationResponse;
 import com.becommerce.crm.communication.omnichannel.application.dto.InboxFilter;
 import com.becommerce.crm.communication.omnichannel.application.dto.InboxListResponse;
 import com.becommerce.crm.communication.omnichannel.application.dto.InboxTab;
 import com.becommerce.crm.communication.omnichannel.application.dto.MessageResponse;
 import com.becommerce.crm.communication.omnichannel.application.dto.MessageSearchResult;
+import com.becommerce.crm.communication.omnichannel.application.port.output.ConversationEventRepository;
+import com.becommerce.crm.communication.omnichannel.application.port.output.InboxAgentRepository;
 import com.becommerce.crm.communication.omnichannel.application.port.output.OmnichannelInboxQueryRepository;
 import com.becommerce.crm.communication.omnichannel.application.port.output.OmnichannelQueueRepository;
 import com.becommerce.crm.communication.omnichannel.application.port.input.OmnichannelInboxUseCase;
@@ -21,6 +26,7 @@ import com.becommerce.crm.analytics.audit.domain.AuditAction;
 import com.becommerce.crm.analytics.audit.domain.AuditModule;
 import com.becommerce.crm.communication.omnichannel.domain.Channel;
 import com.becommerce.crm.communication.omnichannel.domain.Conversation;
+import com.becommerce.crm.communication.omnichannel.domain.ConversationEventType;
 import com.becommerce.crm.communication.omnichannel.domain.Message;
 import com.becommerce.crm.communication.omnichannel.domain.MessageAuthor;
 import com.becommerce.crm.communication.omnichannel.domain.MessageOrigin;
@@ -32,9 +38,12 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.time.LocalDateTime;
+import java.time.format.DateTimeFormatter;
+import java.util.List;
 import java.util.Map;
 import java.util.UUID;
 import java.util.function.Consumer;
+import java.util.function.Supplier;
 
 /** Inbox omnichannel: listar conversas, detalhar, enviar e marcar como lida (Sprint 16). */
 @Service
@@ -50,6 +59,8 @@ public class OmnichannelInboxService implements OmnichannelInboxUseCase {
     private final TenantAuditRecorder auditor;
     private final OmnichannelInboxQueryRepository inboxQuery;
     private final OmnichannelQueueRepository queueRepository;
+    private final ConversationEventRepository eventRepository;
+    private final InboxAgentRepository agentRepository;
 
     public OmnichannelInboxService(OmnichannelConversationRepository conversationRepository,
                                    OmnichannelMessageRepository messageRepository,
@@ -58,7 +69,9 @@ public class OmnichannelInboxService implements OmnichannelInboxUseCase {
                                    OmnichannelMessagePersister messagePersister,
                                    TenantAuditRecorder auditor,
                                    OmnichannelInboxQueryRepository inboxQuery,
-                                   OmnichannelQueueRepository queueRepository) {
+                                   OmnichannelQueueRepository queueRepository,
+                                   ConversationEventRepository eventRepository,
+                                   InboxAgentRepository agentRepository) {
         this.conversationRepository = conversationRepository;
         this.messageRepository = messageRepository;
         this.channelRepository = channelRepository;
@@ -67,6 +80,8 @@ public class OmnichannelInboxService implements OmnichannelInboxUseCase {
         this.auditor = auditor;
         this.inboxQuery = inboxQuery;
         this.queueRepository = queueRepository;
+        this.eventRepository = eventRepository;
+        this.agentRepository = agentRepository;
     }
 
     @Override
@@ -193,65 +208,130 @@ public class OmnichannelInboxService implements OmnichannelInboxUseCase {
 
     @Override
     @Transactional
-    public ConversationResponse takeover(UUID companyId, UUID conversationId, UUID userId) {
-        return change(companyId, conversationId, c -> c.accept(userId),
+    public ConversationResponse takeover(UUID companyId, UUID conversationId, Actor actor) {
+        return change(companyId, conversationId, c -> c.accept(actor.userId()), actor,
+                ConversationEventType.ACCEPTED, null,
                 "Conversa assumida por atendimento humano (IA autônoma suspensa)");
     }
 
     @Override
     @Transactional
-    public ConversationResponse release(UUID companyId, UUID conversationId) {
-        return change(companyId, conversationId, Conversation::releaseAutomation,
+    public ConversationResponse release(UUID companyId, UUID conversationId, Actor actor) {
+        return change(companyId, conversationId, Conversation::releaseAutomation, actor,
+                ConversationEventType.RETURNED_TO_ASSISTANT, null,
                 "Atendimento automático (IA) restabelecido na conversa");
     }
 
     @Override
     @Transactional
-    public ConversationResponse accept(UUID companyId, UUID conversationId, UUID userId) {
-        return change(companyId, conversationId, c -> c.accept(userId),
-                "Conversa aceita por atendente (IA autônoma suspensa)");
+    public ConversationResponse accept(UUID companyId, UUID conversationId, Actor actor) {
+        return change(companyId, conversationId, c -> c.accept(actor.userId()), actor,
+                ConversationEventType.ACCEPTED, null, "Conversa aceita por atendente (IA autônoma suspensa)");
     }
 
     @Override
     @Transactional
-    public ConversationResponse resolve(UUID companyId, UUID conversationId) {
-        return change(companyId, conversationId, Conversation::resolve, "Conversa resolvida");
+    public ConversationResponse resolve(UUID companyId, UUID conversationId, Actor actor) {
+        return change(companyId, conversationId, Conversation::resolve, actor,
+                ConversationEventType.RESOLVED, null, "Conversa resolvida");
+    }
+
+    private static final DateTimeFormatter SNOOZE_DETAIL = DateTimeFormatter.ofPattern("dd/MM/yyyy 'às' HH:mm");
+
+    @Override
+    @Transactional
+    public ConversationResponse snooze(UUID companyId, UUID conversationId, LocalDateTime until, Actor actor) {
+        return change(companyId, conversationId, c -> c.snooze(until), actor,
+                ConversationEventType.SNOOZED, until.format(SNOOZE_DETAIL), "Conversa adiada até " + until);
     }
 
     @Override
     @Transactional
-    public ConversationResponse snooze(UUID companyId, UUID conversationId, LocalDateTime until) {
-        return change(companyId, conversationId, c -> c.snooze(until), "Conversa adiada até " + until);
+    public ConversationResponse assign(UUID companyId, UUID conversationId, UUID userId, Actor actor) {
+        AgentOption agent = inTenant(companyId, () -> agentRepository.findActive(companyId, userId))
+                .orElseThrow(() -> new OmnichannelNotFoundException(userId, "Atendente"));
+        ConversationResponse r = change(companyId, conversationId, c -> c.accept(agent.id()), actor,
+                ConversationEventType.ASSIGNED, agent.name(), "Conversa encaminhada para " + agent.name());
+        return withNames(r, r.queueId(), r.queueName(), agent.name());
     }
 
     @Override
     @Transactional
-    public ConversationResponse moveToQueue(UUID companyId, UUID conversationId, UUID queueId) {
-        String queueName;
-        try {
-            TenantContext.setCompanyId(companyId);
-            queueName = queueId == null ? null : queueRepository.findById(companyId, queueId)
-                    .orElseThrow(() -> new OmnichannelNotFoundException(queueId, "Setor")).name();
-        } finally {
-            TenantContext.clear();
-        }
-        ConversationResponse r = change(companyId, conversationId, c -> c.moveToQueue(queueId),
-                "Conversa movida para o setor " + (queueName != null ? queueName : "Geral"));
+    public ConversationResponse unassign(UUID companyId, UUID conversationId, Actor actor) {
+        return change(companyId, conversationId, Conversation::unassign, actor,
+                ConversationEventType.UNASSIGNED, null, "Responsável removido da conversa");
+    }
+
+    @Override
+    @Transactional
+    public ConversationResponse setPending(UUID companyId, UUID conversationId, Actor actor) {
+        return change(companyId, conversationId, Conversation::setPending, actor,
+                ConversationEventType.SET_PENDING, null, "Conversa devolvida para Aguardando");
+    }
+
+    @Override
+    @Transactional
+    public ConversationResponse markUnread(UUID companyId, UUID conversationId, Actor actor) {
+        return change(companyId, conversationId, Conversation::markUnread, actor,
+                ConversationEventType.MARKED_UNREAD, null, "Conversa marcada como não lida");
+    }
+
+    private static final int EVENTS_LIMIT = 200;
+
+    @Override
+    @Transactional(readOnly = true)
+    public List<ConversationEventResponse> listEvents(UUID companyId, UUID conversationId) {
+        return inTenant(companyId, () -> {
+            requireOwned(companyId, conversationId);
+            return eventRepository.findRecent(companyId, conversationId, EVENTS_LIMIT);
+        });
+    }
+
+    @Override
+    @Transactional(readOnly = true)
+    public List<AgentOption> listAgents(UUID companyId) {
+        return inTenant(companyId, () -> agentRepository.findActive(companyId));
+    }
+
+    @Override
+    @Transactional
+    public ConversationResponse moveToQueue(UUID companyId, UUID conversationId, UUID queueId, Actor actor) {
+        String queueName = queueId == null ? null : inTenant(companyId, () -> queueRepository
+                .findById(companyId, queueId)
+                .orElseThrow(() -> new OmnichannelNotFoundException(queueId, "Setor")).name());
+        String label = queueName != null ? queueName : "Geral";
+        ConversationResponse r = change(companyId, conversationId, c -> c.moveToQueue(queueId), actor,
+                ConversationEventType.SECTOR_CHANGED, label, "Conversa movida para o setor " + label);
+        return withNames(r, queueId, queueName, r.assigneeName());
+    }
+
+    /** Nomes que a consulta ainda não enxerga, porque a mudança é desta mesma transação. */
+    private static ConversationResponse withNames(ConversationResponse r, UUID queueId, String queueName,
+                                                  String assigneeName) {
         return new ConversationResponse(r.id(), r.channelId(), r.contactId(), r.externalPhone(), r.status(),
                 r.mode(), r.lastMessageAt(), r.lastMessage(), r.unreadCount(), r.createdAt(), r.contactName(),
-                r.contactAvatarUrl(), r.channelName(), queueId, queueName, r.assigneeId(), r.assigneeName(),
+                r.contactAvatarUrl(), r.channelName(), queueId, queueName, r.assigneeId(), assigneeName,
                 r.waitingSince(), r.firstResponseAt(), r.snoozedUntil(), r.isGroup());
     }
 
+    /** Muda a conversa e grava o registro na mesma transação: não há mudança sem autor e hora. */
     private ConversationResponse change(UUID companyId, UUID conversationId, Consumer<Conversation> action,
+                                        Actor actor, ConversationEventType type, String detail,
                                         String description) {
-        try {
-            TenantContext.setCompanyId(companyId);
+        return inTenant(companyId, () -> {
             Conversation conversation = requireOwned(companyId, conversationId);
             action.accept(conversation);
             conversationRepository.save(conversation);
+            eventRepository.append(companyId, conversationId, type, actor, detail);
             audit(companyId, conversationId, description);
             return toConversationResponse(conversation);
+        });
+    }
+
+    private static <T> T inTenant(UUID companyId, Supplier<T> action) {
+        try {
+            TenantContext.setCompanyId(companyId);
+            return action.get();
         } finally {
             TenantContext.clear();
         }

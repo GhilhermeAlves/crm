@@ -4,11 +4,15 @@ import com.becommerce.crm.shared.application.dto.PageResponse;
 import com.becommerce.crm.analytics.audit.application.service.TenantAuditRecorder;
 import com.becommerce.crm.analytics.audit.domain.AuditAction;
 import com.becommerce.crm.analytics.audit.domain.AuditModule;
+import com.becommerce.crm.communication.omnichannel.application.dto.Actor;
+import com.becommerce.crm.communication.omnichannel.application.dto.AgentOption;
 import com.becommerce.crm.communication.omnichannel.application.dto.ConversationResponse;
 import com.becommerce.crm.communication.omnichannel.application.dto.InboxFilter;
 import com.becommerce.crm.communication.omnichannel.application.dto.InboxListResponse;
 import com.becommerce.crm.communication.omnichannel.application.dto.InboxTab;
 import com.becommerce.crm.communication.omnichannel.application.dto.MessageResponse;
+import com.becommerce.crm.communication.omnichannel.application.port.output.ConversationEventRepository;
+import com.becommerce.crm.communication.omnichannel.application.port.output.InboxAgentRepository;
 import com.becommerce.crm.communication.omnichannel.application.port.output.OmnichannelInboxQueryRepository;
 import com.becommerce.crm.communication.omnichannel.application.port.output.OmnichannelQueueRepository;
 import com.becommerce.crm.communication.omnichannel.domain.InboxQueue;
@@ -24,6 +28,7 @@ import com.becommerce.crm.communication.omnichannel.domain.ChannelStatus;
 import com.becommerce.crm.communication.omnichannel.domain.ChannelType;
 import com.becommerce.crm.communication.omnichannel.domain.ChannelProvider;
 import com.becommerce.crm.communication.omnichannel.domain.Conversation;
+import com.becommerce.crm.communication.omnichannel.domain.ConversationEventType;
 import com.becommerce.crm.communication.omnichannel.domain.ConversationMode;
 import com.becommerce.crm.communication.omnichannel.domain.Message;
 import com.becommerce.crm.communication.omnichannel.domain.OmnichannelNotFoundException;
@@ -62,7 +67,10 @@ class OmnichannelInboxServiceTest {
     @Mock TenantAuditRecorder auditor;
     @Mock OmnichannelInboxQueryRepository inboxQuery;
     @Mock OmnichannelQueueRepository queueRepository;
+    @Mock ConversationEventRepository eventRepository;
+    @Mock InboxAgentRepository agentRepository;
     private final UUID userId = UUID.randomUUID();
+    private final Actor actor = new Actor(userId, "Ana Lima");
 
     @InjectMocks OmnichannelInboxService service;
 
@@ -211,7 +219,7 @@ class OmnichannelInboxServiceTest {
         ConversationResponse row = response(c.getId());
         when(inboxQuery.findById(eq(companyId), eq(c.getId()), any())).thenReturn(Optional.of(row));
 
-        ConversationResponse response = service.accept(companyId, c.getId(), userId);
+        ConversationResponse response = service.accept(companyId, c.getId(), actor);
 
         assertEquals(userId, c.getAssigneeId());
         assertEquals(ConversationMode.HUMAN, response.mode());
@@ -226,7 +234,7 @@ class OmnichannelInboxServiceTest {
         when(conversationRepository.findById(c.getId())).thenReturn(Optional.of(c));
         when(conversationRepository.save(any(Conversation.class))).thenAnswer(inv -> inv.getArgument(0));
 
-        ConversationResponse response = service.takeover(companyId, c.getId(), userId);
+        ConversationResponse response = service.takeover(companyId, c.getId(), actor);
 
         assertEquals(userId, response.assigneeId());
     }
@@ -238,7 +246,7 @@ class OmnichannelInboxServiceTest {
         when(conversationRepository.findById(c.getId())).thenReturn(Optional.of(c));
         when(conversationRepository.save(any(Conversation.class))).thenAnswer(inv -> inv.getArgument(0));
 
-        ConversationResponse response = service.release(companyId, c.getId());
+        ConversationResponse response = service.release(companyId, c.getId(), actor);
 
         assertNull(response.assigneeId());
     }
@@ -249,7 +257,7 @@ class OmnichannelInboxServiceTest {
         when(conversationRepository.findById(c.getId())).thenReturn(Optional.of(c));
         when(conversationRepository.save(any(Conversation.class))).thenAnswer(inv -> inv.getArgument(0));
 
-        ConversationResponse response = service.resolve(companyId, c.getId());
+        ConversationResponse response = service.resolve(companyId, c.getId(), actor);
 
         assertEquals(ConversationStatus.CLOSED, response.status());
         verify(auditor).record(eq(companyId), eq(AuditAction.UPDATE), eq(AuditModule.OMNICHANNEL),
@@ -278,7 +286,7 @@ class OmnichannelInboxServiceTest {
         when(conversationRepository.findById(c.getId())).thenReturn(Optional.of(c));
         when(conversationRepository.save(any(Conversation.class))).thenAnswer(inv -> inv.getArgument(0));
 
-        ConversationResponse response = service.snooze(companyId, c.getId(), until);
+        ConversationResponse response = service.snooze(companyId, c.getId(), until, actor);
 
         assertEquals(until, response.snoozedUntil());
         assertTrue(c.isSnoozed());
@@ -290,7 +298,7 @@ class OmnichannelInboxServiceTest {
                 "+5511999998888", ConversationStatus.OPEN, null, 0, LocalDateTime.now(), LocalDateTime.now());
         when(conversationRepository.findById(other.getId())).thenReturn(Optional.of(other));
 
-        assertThrows(OmnichannelNotFoundException.class, () -> service.resolve(companyId, other.getId()));
+        assertThrows(OmnichannelNotFoundException.class, () -> service.resolve(companyId, other.getId(), actor));
         verify(conversationRepository, never()).save(any());
     }
 
@@ -303,7 +311,7 @@ class OmnichannelInboxServiceTest {
         when(conversationRepository.findById(c.getId())).thenReturn(Optional.of(c));
         when(conversationRepository.save(any(Conversation.class))).thenAnswer(inv -> inv.getArgument(0));
 
-        ConversationResponse response = service.moveToQueue(companyId, c.getId(), queueId);
+        ConversationResponse response = service.moveToQueue(companyId, c.getId(), queueId, actor);
 
         assertEquals(queueId, c.getQueueId());
         assertEquals("Comercial", response.queueName());
@@ -315,7 +323,7 @@ class OmnichannelInboxServiceTest {
         when(queueRepository.findById(companyId, queueId)).thenReturn(Optional.empty());
 
         assertThrows(OmnichannelNotFoundException.class,
-                () -> service.moveToQueue(companyId, UUID.randomUUID(), queueId));
+                () -> service.moveToQueue(companyId, UUID.randomUUID(), queueId, actor));
         verify(conversationRepository, never()).save(any());
     }
 
@@ -326,7 +334,7 @@ class OmnichannelInboxServiceTest {
         when(conversationRepository.findById(c.getId())).thenReturn(Optional.of(c));
         when(conversationRepository.save(any(Conversation.class))).thenAnswer(inv -> inv.getArgument(0));
 
-        ConversationResponse response = service.moveToQueue(companyId, c.getId(), null);
+        ConversationResponse response = service.moveToQueue(companyId, c.getId(), null, actor);
 
         assertNull(c.getQueueId());
         assertNull(response.queueName());
@@ -354,7 +362,7 @@ class OmnichannelInboxServiceTest {
         when(conversationRepository.findById(c.getId())).thenReturn(Optional.of(c));
         when(conversationRepository.save(any(Conversation.class))).thenAnswer(inv -> inv.getArgument(0));
 
-        ConversationResponse response = service.takeover(companyId, c.getId(), userId);
+        ConversationResponse response = service.takeover(companyId, c.getId(), actor);
 
         assertEquals(ConversationMode.HUMAN, c.getMode());
         assertEquals(ConversationMode.HUMAN, response.mode());
@@ -371,7 +379,7 @@ class OmnichannelInboxServiceTest {
         when(conversationRepository.findById(other.getId())).thenReturn(Optional.of(other));
 
         assertThrows(OmnichannelNotFoundException.class,
-                () -> service.takeover(companyId, other.getId(), userId));
+                () -> service.takeover(companyId, other.getId(), actor));
         verify(conversationRepository, never()).save(any());
         verify(auditor, never()).record(any(), any(), any(), any(), any(), any(), any(), any());
     }
@@ -383,7 +391,7 @@ class OmnichannelInboxServiceTest {
         when(conversationRepository.findById(c.getId())).thenReturn(Optional.of(c));
         when(conversationRepository.save(any(Conversation.class))).thenAnswer(inv -> inv.getArgument(0));
 
-        ConversationResponse response = service.release(companyId, c.getId());
+        ConversationResponse response = service.release(companyId, c.getId(), actor);
 
         assertEquals(ConversationMode.AUTOMATIC, c.getMode());
         assertEquals(ConversationMode.AUTOMATIC, response.mode());
@@ -399,9 +407,70 @@ class OmnichannelInboxServiceTest {
         when(conversationRepository.save(any(Conversation.class))).thenAnswer(inv -> inv.getArgument(0));
         doThrow(new RuntimeException("audit down")).when(auditor).record(any(), any(), any(), any(), any(), any(), any(), any());
 
-        ConversationResponse response = service.takeover(companyId, c.getId(), userId);
+        ConversationResponse response = service.takeover(companyId, c.getId(), actor);
 
         assertEquals(ConversationMode.HUMAN, response.mode());
         verify(conversationRepository).save(c);
+    }
+
+    @Test
+    void assign_soParaPessoaAtivaDaEmpresa() {
+        Conversation c = conversation();
+        UUID bruno = UUID.randomUUID();
+        when(conversationRepository.findById(c.getId())).thenReturn(Optional.of(c));
+        when(agentRepository.findActive(companyId, bruno)).thenReturn(Optional.of(new AgentOption(bruno, "Bruno")));
+
+        ConversationResponse response = service.assign(companyId, c.getId(), bruno, actor);
+
+        assertEquals(bruno, response.assigneeId());
+        assertEquals("Bruno", response.assigneeName());
+        assertEquals(ConversationMode.HUMAN, response.mode());
+        verify(eventRepository).append(companyId, c.getId(), ConversationEventType.ASSIGNED, actor, "Bruno");
+    }
+
+    @Test
+    void assign_pessoaDeOutraEmpresaOuInativa_naoMuda() {
+        UUID stranger = UUID.randomUUID();
+        when(agentRepository.findActive(companyId, stranger)).thenReturn(Optional.empty());
+
+        assertThrows(OmnichannelNotFoundException.class,
+                () -> service.assign(companyId, UUID.randomUUID(), stranger, actor));
+        verifyNoInteractions(eventRepository);
+        verify(conversationRepository, never()).save(any());
+    }
+
+    @Test
+    void acoes_deixamAConversaNaAbaCerta() {
+        Conversation c = conversation();
+        when(conversationRepository.findById(c.getId())).thenReturn(Optional.of(c));
+
+        service.accept(companyId, c.getId(), actor);
+        ConversationResponse semDono = service.unassign(companyId, c.getId(), actor);
+        assertNull(semDono.assigneeId());
+        assertEquals(ConversationMode.HUMAN, semDono.mode());
+
+        service.resolve(companyId, c.getId(), actor);
+        ConversationResponse aguardando = service.setPending(companyId, c.getId(), actor);
+        assertEquals(ConversationStatus.OPEN, aguardando.status());
+        assertNull(aguardando.assigneeId());
+        assertNull(aguardando.snoozedUntil());
+
+        assertEquals(1, service.markUnread(companyId, c.getId(), actor).unreadCount());
+
+        var order = inOrder(eventRepository);
+        for (ConversationEventType type : List.of(ConversationEventType.ACCEPTED, ConversationEventType.UNASSIGNED,
+                ConversationEventType.RESOLVED, ConversationEventType.SET_PENDING,
+                ConversationEventType.MARKED_UNREAD)) {
+            order.verify(eventRepository).append(companyId, c.getId(), type, actor, null);
+        }
+    }
+
+    @Test
+    void listEvents_deOutraEmpresa_naoEncontrada() {
+        Conversation other = Conversation.create(UUID.randomUUID(), channelId, null, "+5511900000000");
+        when(conversationRepository.findById(other.getId())).thenReturn(Optional.of(other));
+
+        assertThrows(OmnichannelNotFoundException.class, () -> service.listEvents(companyId, other.getId()));
+        verifyNoInteractions(eventRepository);
     }
 }
