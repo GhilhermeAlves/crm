@@ -50,7 +50,8 @@ public class RoleSeedService {
     private static final List<String> MENU_PAGE_VIEWS = List.of(
         "dashboard:page:view", "lead:page:view", "pipeline:page:view",
         "task:page:view", "activity:page:view", "workflow:page:view",
-        "notification:page:view", "campaign:page:view", "omnichannel:page:view"
+        "notification:page:view", "campaign:page:view", "omnichannel:page:view",
+        "team-chat:use"
     );
 
     private static List<String> withPageViews(List<String> permissions, String... extraPageViews) {

@@ -11,7 +11,7 @@ import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
 
-/** Entrega o bilhete que abre a conexão em tempo real da caixa de entrada. */
+/** Entrega o bilhete que abre a conexão em tempo real. Cada tópico ainda confere a permissão. */
 @RestController
 @RequestMapping("/api/v1/realtime")
 public class RealtimeController {
@@ -22,13 +22,14 @@ public class RealtimeController {
         this.tickets = tickets;
     }
 
-    public record TicketResponse(String ticket, String inboxTopic) {
+    public record TicketResponse(String ticket, String inboxTopic, String teamChatTopic) {
     }
 
     @PostMapping("/ticket")
-    @PreAuthorize("hasAuthority('omnichannel:read')")
+    @PreAuthorize("hasAnyAuthority('omnichannel:read', 'team-chat:use')")
     public ResponseEntity<TicketResponse> ticket(@AuthenticationPrincipal CurrentUser principal) {
         return ResponseEntity.ok().cacheControl(CacheControl.noStore())
-                .body(new TicketResponse(tickets.issue(principal), RealtimeTopics.inbox(principal.companyId())));
+                .body(new TicketResponse(tickets.issue(principal), RealtimeTopics.inbox(principal.companyId()),
+                        RealtimeTopics.teamChat(principal.companyId(), principal.userId())));
     }
 }

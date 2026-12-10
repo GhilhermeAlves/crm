@@ -163,4 +163,19 @@ class RealtimeConnectionTest {
         assertFalse(sender.isConnected());
         listener.disconnect();
     }
+
+    @Test
+    void chatInterno_soAPropriaPessoaAssina() throws Exception {
+        CurrentUser ana = user("team-chat:use");
+        StompSession own = connect(tickets.issue(ana), null);
+        subscribe(own, RealtimeTopics.teamChat(company, ana.userId()));
+        StompSession other = connect(tickets.issue(ana), null);
+        subscribe(other, RealtimeTopics.teamChat(company, UUID.randomUUID()));
+        assertTrue(closes(other));
+        StompSession inbox = connect(tickets.issue(ana), null);
+        subscribe(inbox, RealtimeTopics.inbox(company));
+        assertTrue(closes(inbox));
+        assertTrue(own.isConnected());
+        own.disconnect();
+    }
 }

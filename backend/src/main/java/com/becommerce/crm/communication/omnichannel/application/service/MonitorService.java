@@ -101,6 +101,12 @@ public class MonitorService {
         return inTenant(companyId, () -> presence.touch(companyId, userId, paused, LocalDateTime.now()));
     }
 
+    /** Quem deu sinal há pouco; os demais estão desconectados. */
+    @Transactional(readOnly = true)
+    public Map<UUID, PresenceState> presence(UUID companyId) {
+        return inTenant(companyId, () -> states(companyId, LocalDateTime.now()));
+    }
+
     private Map<UUID, PresenceState> states(UUID companyId, LocalDateTime now) {
         return presence.findSeenAfter(companyId, now.minus(PRESENCE_TTL)).stream().collect(Collectors.toMap(
                 Presence::userId, p -> p.paused() ? PresenceState.PAUSED : PresenceState.ONLINE));

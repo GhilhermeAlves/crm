@@ -17,13 +17,27 @@ public final class RealtimeTopics {
         return "/topic/companies/" + companyId + "/inbox";
     }
 
+    /** Avisos do chat interno de uma pessoa: só ela pode assinar. */
+    public static String teamChat(UUID companyId, UUID userId) {
+        return "/topic/companies/" + companyId + "/users/" + userId + "/team-chat";
+    }
+
     static boolean canSubscribe(CurrentUser user, String destination) {
         if (OWN_NOTIFICATIONS.equals(destination)) {
             return true;
         }
         // Comparação exata: o broker aceita curingas ("/topic/**") no destino.
-        return user.companyId() != null && inbox(user.companyId()).equals(destination)
-                && (user.permissions().contains("omnichannel:read")
-                || user.roles().contains("CRM_ADMIN") || user.isPlatformAdmin());
+        if (user.companyId() == null) {
+            return false;
+        }
+        if (teamChat(user.companyId(), user.userId()).equals(destination)) {
+            return can(user, "team-chat:use");
+        }
+        return inbox(user.companyId()).equals(destination) && can(user, "omnichannel:read");
+    }
+
+    private static boolean can(CurrentUser user, String permission) {
+        return user.permissions().contains(permission)
+                || user.roles().contains("CRM_ADMIN") || user.isPlatformAdmin();
     }
 }
