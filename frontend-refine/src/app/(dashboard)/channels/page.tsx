@@ -15,6 +15,7 @@ import { IgnoredContactsCard } from "@/features/communication/omnichannel/compon
 import { CloseReasonsCard } from "@/features/communication/omnichannel/components/CloseReasonsCard";
 import { QuickRepliesCard } from "@/features/communication/omnichannel/components/QuickRepliesCard";
 import { SlaCard } from "@/features/communication/omnichannel/components/SlaCard";
+import { TemplatesCard } from "@/features/communication/omnichannel/components/TemplatesCard";
 import { QueuesCard } from "@/features/communication/omnichannel/components/QueuesCard";
 import {
   useChannels,
@@ -144,6 +145,8 @@ export default function ChannelsPage() {
 
       <QueuesCard canEdit={canUpdate} />
 
+      <TemplatesCard channels={channels ?? []} canEdit={canUpdate} />
+
       <SlaCard canEdit={canUpdate} />
 
       <CloseReasonsCard canEdit={canUpdate} />
@@ -153,6 +156,8 @@ export default function ChannelsPage() {
       <IgnoredContactsCard canEdit={canUpdate} />
 
       <ChannelFormDialog
+        // O formulário lê o canal ao ser montado: cada canal precisa do seu.
+        key={dialogOpen ? (editing?.id ?? "new") : "closed"}
         open={dialogOpen}
         onOpenChange={setDialogOpen}
         channel={editing}

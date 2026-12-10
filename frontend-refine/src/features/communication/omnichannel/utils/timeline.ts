@@ -39,6 +39,8 @@ export function eventText(event: ConversationEvent): string {
   switch (event.type) {
     case "TICKET_OPENED":
       return t("event.ticketOpened", { detail });
+    case "STARTED":
+      return t("event.started", { name });
     case "ACCEPTED":
       return t("event.accepted", { name });
     case "ASSIGNED":

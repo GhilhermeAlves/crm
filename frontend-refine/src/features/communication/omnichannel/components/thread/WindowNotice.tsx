@@ -1,4 +1,6 @@
 import { Clock3 } from "lucide-react";
+import { t } from "@/i18n";
+import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
 import { useNow } from "../../hooks/useOmnichannel";
 import type { MessageWindow } from "../../types/omnichannel.types";
@@ -11,18 +13,39 @@ const COLORS: Record<WindowState, string> = {
 };
 
 /** Aviso da janela de 24h, logo acima do campo de mensagem. */
-export function WindowNotice({ window }: { window: MessageWindow }) {
+export function WindowNotice({
+  window,
+  onUseTemplate,
+}: {
+  window: MessageWindow;
+  /** Sem ele, o botão de modelo aprovado não aparece. */
+  onUseTemplate?: () => void;
+}) {
   const status = windowStatus(window, useNow());
   return (
     status && (
-      <p
-        role="status"
-        data-state={status.state}
-        className={cn("flex items-center gap-2 border-t px-4 py-1.5 text-xs", COLORS[status.state])}
+      <div
+        className={cn(
+          "flex items-center justify-between gap-2 border-t px-4 py-1.5 text-xs",
+          COLORS[status.state],
+        )}
       >
-        <Clock3 className="h-3.5 w-3.5 shrink-0" aria-hidden />
-        {status.text}
-      </p>
+        <p role="status" data-state={status.state} className="flex items-center gap-2">
+          <Clock3 className="h-3.5 w-3.5 shrink-0" aria-hidden />
+          {status.text}
+        </p>
+        {onUseTemplate && (
+          <Button
+            type="button"
+            variant="outline"
+            size="sm"
+            className="h-7 shrink-0 text-xs text-foreground"
+            onClick={onUseTemplate}
+          >
+            {t("template.use")}
+          </Button>
+        )}
+      </div>
     )
   );
 }

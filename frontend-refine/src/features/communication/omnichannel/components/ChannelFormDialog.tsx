@@ -23,6 +23,8 @@ import {
 import { useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { z } from "zod";
+import { t } from "@/i18n";
+import { readWabaId, writeWabaId } from "../utils/templates";
 import {
   CHANNEL_PROVIDER_LABELS,
   CHANNEL_STATUS_LABELS,
@@ -39,17 +41,23 @@ const channelSchema = z.object({
   config: z.string().max(4000).optional(),
   secretsRef: z.string().max(200).optional(),
   ignoreGroups: z.boolean(),
+  wabaId: z
+    .string()
+    .trim()
+    .regex(/^\d{5,30}$/, t("channel.wabaInvalid"))
+    .or(z.literal("")),
   status: z.enum(["ACTIVE", "INACTIVE", "ERROR"] as const).optional(),
 });
 
 type FormValues = z.infer<typeof channelSchema>;
+type SubmitValues = Omit<FormValues, "wabaId">;
 
 type Props = {
   open: boolean;
   onOpenChange: (open: boolean) => void;
   channel?: Channel | null;
   isLoading?: boolean;
-  onSubmit: (values: FormValues) => void;
+  onSubmit: (values: SubmitValues) => void;
 };
 
 export function ChannelFormDialog({ open, onOpenChange, channel, isLoading, onSubmit }: Props) {
@@ -62,6 +70,7 @@ export function ChannelFormDialog({ open, onOpenChange, channel, isLoading, onSu
       externalId: channel?.externalId ?? "",
       config: channel?.config ?? "",
       secretsRef: channel?.secretsRef ?? "",
+      wabaId: readWabaId(channel?.config),
       ignoreGroups: channel?.ignoreGroups ?? true,
       status: channel?.status ?? "ACTIVE",
     },
@@ -75,9 +84,13 @@ export function ChannelFormDialog({ open, onOpenChange, channel, isLoading, onSu
         </DialogHeader>
         <Form {...form}>
           <form
-            onSubmit={form.handleSubmit((values) =>
+            onSubmit={form.handleSubmit(({ wabaId, ...values }) =>
               onSubmit({
                 ...values,
+                config:
+                  values.provider === "META_CLOUD"
+                    ? writeWabaId(values.config, wabaId)
+                    : values.config,
                 type: values.provider === "META_INSTAGRAM" ? "INSTAGRAM" : "WHATSAPP",
               }),
             )}
@@ -151,6 +164,22 @@ export function ChannelFormDialog({ open, onOpenChange, channel, isLoading, onSu
                 </FormItem>
               )}
             />
+            {form.watch("provider") === "META_CLOUD" && (
+              <FormField
+                control={form.control}
+                name="wabaId"
+                render={({ field }) => (
+                  <FormItem>
+                    <FormLabel>{t("channel.waba")}</FormLabel>
+                    <FormControl>
+                      <Input inputMode="numeric" placeholder="Ex.: 102290129340398" {...field} />
+                    </FormControl>
+                    <p className="text-xs text-muted-foreground">{t("channel.wabaHint")}</p>
+                    <FormMessage />
+                  </FormItem>
+                )}
+              />
+            )}
             <FormField
               control={form.control}
               name="config"

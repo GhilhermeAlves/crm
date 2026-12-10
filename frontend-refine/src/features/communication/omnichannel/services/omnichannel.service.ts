@@ -1,7 +1,11 @@
 import { normalizePage } from "@/types/page";
 import api from "@/lib/api";
 import type {
+  ApprovedTemplate,
   Channel,
+  StartConversationRequest,
+  TemplateChoice,
+  TemplateSyncStatus,
   ChannelRequest,
   Conversation,
   BulkRequest,
@@ -143,6 +147,39 @@ export const OmnichannelService = {
     const response = await api.get<MessageSearchResult[]>(
       `${BASE}/inbox/${conversationId}/messages/search`,
       { params: { q } },
+    );
+    return response.data;
+  },
+
+  async startConversation(request: StartConversationRequest): Promise<{ conversationId: string }> {
+    const response = await api.post<{ conversationId: string }>(`${BASE}/inbox`, request);
+    return response.data;
+  },
+
+  async sendTemplate(conversationId: string, choice: TemplateChoice): Promise<void> {
+    await api.post(`${BASE}/inbox/${conversationId}/messages/template`, choice);
+  },
+
+  async listTemplates(companyId: string, channelId: string): Promise<ApprovedTemplate[]> {
+    const response = await api.get<ApprovedTemplate[]>(
+      `/companies/${companyId}/templates/approved`,
+      { params: { channelId } },
+    );
+    return response.data;
+  },
+
+  async templateSync(companyId: string, channelId: string): Promise<TemplateSyncStatus> {
+    const response = await api.get<TemplateSyncStatus>(`/companies/${companyId}/templates/sync`, {
+      params: { channelId },
+    });
+    return response.data;
+  },
+
+  async requestTemplateSync(companyId: string, channelId: string): Promise<TemplateSyncStatus> {
+    const response = await api.post<TemplateSyncStatus>(
+      `/companies/${companyId}/templates/sync`,
+      null,
+      { params: { channelId } },
     );
     return response.data;
   },

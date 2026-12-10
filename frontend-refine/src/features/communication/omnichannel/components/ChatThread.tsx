@@ -54,6 +54,7 @@ import { OriginMarker, OriginTag } from "./thread/OriginMarker";
 import { windowStatus } from "../utils/window";
 import { ScheduleDialog } from "./thread/ScheduleDialog";
 import { ScheduledList } from "./thread/ScheduledList";
+import { TemplateDialog } from "./thread/TemplateDialog";
 import { WindowNotice } from "./thread/WindowNotice";
 import { conversationTitle, firstResponseMinutes, isAutomaticOrigin } from "../utils/inbox";
 import { isMediaLabel } from "../utils/media";
@@ -106,6 +107,7 @@ export function ChatThread({
 }: Props) {
   const [noteToDelete, setNoteToDelete] = useState<ConversationNote | null>(null);
   const [scheduling, setScheduling] = useState<{ body: string; onSaved: () => void } | null>(null);
+  const [templateOpen, setTemplateOpen] = useState(false);
   const [followUpDialogOpen, setFollowUpDialogOpen] = useState(false);
   const [snoozeOpen, setSnoozeOpen] = useState(false);
   const [resolveOpen, setResolveOpen] = useState(false);
@@ -147,7 +149,10 @@ export function ChatThread({
     setFocusId(null);
   };
   const conversationId = detail?.id;
-  useEffect(() => closeSearch(), [conversationId]);
+  useEffect(() => {
+    closeSearch();
+    setTemplateOpen(false);
+  }, [conversationId]);
   // Depois do efeito acima, que limpa a busca ao trocar de conversa.
   useEffect(() => {
     if (!focus) return;
@@ -418,7 +423,12 @@ export function ChatThread({
       </ScrollArea>
 
       <ScheduledList conversationId={detail.id} canSend={canSend} />
-      {detail.window && <WindowNotice window={detail.window} />}
+      {detail.window && (
+        <WindowNotice
+          window={detail.window}
+          onUseTemplate={canSend && !awaitingAccept ? () => setTemplateOpen(true) : undefined}
+        />
+      )}
       {awaitingAccept ? (
         <AcceptBar onAccept={() => accept.mutate(detail.id)} pending={accept.isPending} />
       ) : (
@@ -440,6 +450,14 @@ export function ChatThread({
         />
       )}
 
+      {templateOpen && (
+        <TemplateDialog
+          conversationId={detail.id}
+          channelId={detail.channelId}
+          customerName={detail.contactName?.split(" ")[0] ?? ""}
+          onClose={() => setTemplateOpen(false)}
+        />
+      )}
       {scheduling && (
         <ScheduleDialog
           initialBody={scheduling.body}

@@ -2,7 +2,8 @@
 
 import { t } from "@/i18n";
 import { useEffect, useState } from "react";
-import { ListChecks, MessageSquareText } from "lucide-react";
+import { ListChecks, MessageSquareText, MessageSquarePlus } from "lucide-react";
+import { StartConversationDialog } from "@/features/communication/omnichannel/components/inbox/StartConversationDialog";
 import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
 import { Sheet, SheetContent, SheetTitle } from "@/components/ui/sheet";
@@ -65,6 +66,7 @@ export default function InboxPage() {
   const { user } = useAuth();
   useInboxRealtime(user?.companyId);
   const [selected, setSelected] = useState<Conversation | null>(null);
+  const [starting, setStarting] = useState(false);
   const [toIgnore, setToIgnore] = useState<Conversation | null>(null);
   const [channelFilter, setChannelFilter] = useState<ChannelType>("WHATSAPP");
   const [tab, setTab] = useState<ConversationQueueState>("MINE");
@@ -224,6 +226,19 @@ export default function InboxPage() {
               actions={
                 <span className="flex items-center gap-1">
                   {(canSend || canTakeover) && <PauseButton />}
+                  {canSend && (
+                    <Button
+                      type="button"
+                      variant="outline"
+                      size="icon"
+                      className="h-8 w-8"
+                      aria-label={t("start.title")}
+                      title={t("start.title")}
+                      onClick={() => setStarting(true)}
+                    >
+                      <MessageSquarePlus className="h-4 w-4" />
+                    </Button>
+                  )}
                   {channelSwitch}
                 </span>
               }
@@ -374,6 +389,19 @@ export default function InboxPage() {
           {conversation.data && <SidePanel conversation={conversation.data} />}
         </SheetContent>
       </Sheet>
+
+      {starting && (
+        <StartConversationDialog
+          channels={channels}
+          onClose={() => setStarting(false)}
+          onStarted={(id) => {
+            setStarting(false);
+            setTab("MINE");
+            setSelected(null);
+            setLinked(id);
+          }}
+        />
+      )}
 
       <ConfirmDialog
         open={toIgnore !== null}

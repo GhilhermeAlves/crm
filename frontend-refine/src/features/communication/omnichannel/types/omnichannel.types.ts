@@ -154,6 +154,33 @@ export type Message = {
   media?: MessageMedia | null;
 };
 
+/** Modelo aprovado pela Meta, pronto para enviar. */
+export type ApprovedTemplate = {
+  id: string;
+  name: string;
+  language: string;
+  category: string | null;
+  body: string;
+  variables: string[];
+};
+
+/** `state` nulo = a lista do canal nunca foi atualizada. */
+export type TemplateSyncStatus = {
+  state: "REQUESTED" | "DONE" | "FAILED" | null;
+  finishedAt: string | null;
+  error: string | null;
+};
+
+/** Modelo escolhido e o que foi escrito em cada campo, na ordem. */
+export type TemplateChoice = { templateId: string; values: string[] };
+
+export type StartConversationRequest = {
+  channelId: string;
+  contactId?: string;
+  phone?: string;
+  body?: string;
+} & Partial<TemplateChoice>;
+
 /** Resultado da pesquisa dentro da conversa. */
 export type MessageSearchResult = {
   id: string;
@@ -207,6 +234,7 @@ export type InboxAgent = { id: string; name: string };
 
 export type ConversationEventType =
   | "TICKET_OPENED"
+  | "STARTED"
   | "ACCEPTED"
   | "ASSIGNED"
   | "UNASSIGNED"
