@@ -20,8 +20,12 @@ import { Button } from "@/components/ui/button";
 import {
   CONVERSATION_MODE_LABELS,
   type ConversationMode,
+  type ConversationSla,
   type InboxQueue,
 } from "../../types/omnichannel.types";
+import { useNow } from "../../hooks/useOmnichannel";
+import { slaStatus } from "../../utils/sla";
+import { SlaBadge } from "../inbox/SlaBadge";
 import { QueueSelect } from "../inbox/QueueSelect";
 import { formatWait, initials } from "../../utils/inbox";
 
@@ -43,6 +47,8 @@ type Props = {
   unreadCount: number;
   /** Minutos até a 1ª resposta; null = ainda sem resposta; undefined = não mostra. */
   firstResponseMinutes?: number | null;
+  /** Prazo do protocolo aberto. */
+  sla?: ConversationSla | null;
   /** Mostra o chip do responsável. */
   showOwner?: boolean;
   assigneeName?: string | null;
@@ -69,6 +75,11 @@ type Props = {
   onBack?: () => void;
 };
 
+function LiveSla({ sla }: { sla: ConversationSla }) {
+  const status = slaStatus(sla, useNow());
+  return status && <SlaBadge status={status} className="px-2 py-1 text-xs" />;
+}
+
 export function ThreadHeader({
   title,
   phone,
@@ -83,6 +94,7 @@ export function ThreadHeader({
   mode,
   unreadCount,
   firstResponseMinutes,
+  sla,
   showOwner = false,
   assigneeName,
   hasAssignee = false,
@@ -148,7 +160,8 @@ export function ThreadHeader({
             className="h-8 text-xs"
           />
         )}
-        {firstResponseMinutes !== undefined && (
+        {sla && <LiveSla sla={sla} />}
+        {firstResponseMinutes !== undefined && (firstResponseMinutes !== null || !sla) && (
           <Badge variant="outline" className="gap-1 font-normal">
             <Timer className="h-3 w-3" aria-hidden />
             {firstResponseMinutes === null

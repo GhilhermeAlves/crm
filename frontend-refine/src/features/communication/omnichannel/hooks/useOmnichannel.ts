@@ -14,6 +14,7 @@ import type {
   IgnoredContactRequest,
   MessageSearchParams,
   QuickReplyRequest,
+  SlaPolicy,
   ResolveRequest,
 } from "../types/omnichannel.types";
 
@@ -451,6 +452,34 @@ export function useChangeCloseReason() {
     },
     onError: (error) => {
       toast.error(error.message || t("toast.reason.error"));
+    },
+  });
+}
+
+// Prazos ----------------------------------------------------------------------
+
+const SLA_KEY = ["omnichannel", "sla-policies"];
+
+export function useSlaPolicies() {
+  return useQuery({ queryKey: SLA_KEY, queryFn: () => OmnichannelService.listSlaPolicies() });
+}
+
+type SlaPolicyChange = { type: "save"; policy: SlaPolicy } | { type: "delete"; queueId: string };
+
+export function useChangeSlaPolicy() {
+  const queryClient = useQueryClient();
+  return useMutation<unknown, Error, SlaPolicyChange>({
+    mutationFn: (change) =>
+      change.type === "save"
+        ? OmnichannelService.saveSlaPolicy(change.policy)
+        : OmnichannelService.deleteSlaPolicy(change.queueId),
+    onSuccess: () => {
+      // Os prazos aparecem na lista e no cabeçalho das conversas.
+      queryClient.invalidateQueries({ queryKey: ["omnichannel"] });
+      toast.success(t("toast.sla.ok"));
+    },
+    onError: (error) => {
+      toast.error(error.message || t("toast.sla.error"));
     },
   });
 }

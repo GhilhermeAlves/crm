@@ -209,6 +209,7 @@ export function ChatThread({
         mode={detail.mode}
         unreadCount={detail.unreadCount}
         firstResponseMinutes={firstResponseMinutes(detail.createdAt, detail.firstResponseAt)}
+        sla={detail.sla}
         showOwner
         hasAssignee={!!detail.assigneeId}
         assigneeName={detail.assigneeName}

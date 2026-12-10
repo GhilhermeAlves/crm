@@ -57,6 +57,10 @@ export function eventText(event: ConversationEvent): string {
       return t("event.unread", { name });
     case "RESOLVED":
       return detail ? t("event.resolvedReason", { name, detail }) : t("event.resolved", { name });
+    case "DEADLINE_ATTENTION":
+      return t("event.deadlineAttention", { detail });
+    case "DEADLINE_CRITICAL":
+      return t("event.deadlineCritical", { detail });
     default:
       // Tipo criado numa versão mais nova do servidor.
       return t("event.other", { name });

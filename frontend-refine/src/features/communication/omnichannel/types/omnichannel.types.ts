@@ -68,6 +68,36 @@ export type ConversationInboxFields = {
   firstResponseAt: string | null;
   snoozedUntil: string | null;
   isGroup: boolean;
+  /** Ausente quando a conversa não tem prazo. */
+  sla?: ConversationSla | null;
+};
+
+/** Prazos do protocolo aberto. */
+export type ConversationSla = {
+  firstRespondedAt: string | null;
+  firstAttentionAt: string | null;
+  firstCriticalAt: string | null;
+  resolutionAttentionAt: string | null;
+  resolutionCriticalAt: string | null;
+  /** Contagem parada (em espera ou com o assistente). */
+  paused: boolean;
+};
+
+/** Prazos de um setor; sem setor, o padrão da empresa. */
+export type SlaPolicy = {
+  queueId: string | null;
+  enabled: boolean;
+  firstAttentionMinutes: number | null;
+  firstCriticalMinutes: number | null;
+  resolutionAttentionMinutes: number | null;
+  resolutionCriticalMinutes: number | null;
+  businessHours: boolean;
+  /** "08:00" */
+  workStart: string;
+  workEnd: string;
+  /** 1 = segunda … 7 = domingo. */
+  workDays: number[];
+  countWithAssistant: boolean;
 };
 
 export type Message = {
@@ -149,7 +179,9 @@ export type ConversationEventType =
   | "SNOOZED"
   | "SET_PENDING"
   | "MARKED_UNREAD"
-  | "RESOLVED";
+  | "RESOLVED"
+  | "DEADLINE_ATTENTION"
+  | "DEADLINE_CRITICAL";
 
 /** Registro do que aconteceu na conversa. */
 export type ConversationEvent = {

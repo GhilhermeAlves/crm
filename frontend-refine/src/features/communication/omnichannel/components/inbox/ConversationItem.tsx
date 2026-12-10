@@ -12,6 +12,8 @@ import {
   waitingSince,
 } from "../../utils/inbox";
 import { formatSnooze, isSnoozed } from "../../utils/snooze";
+import { slaStatus } from "../../utils/sla";
+import { SlaBadge } from "./SlaBadge";
 import { WaitTimer } from "./WaitTimer";
 
 type Props = {
@@ -39,6 +41,7 @@ export function ConversationItem({
   const title = conversationTitle(c);
   const unread = c.unreadCount > 0;
   const since = waitingSince(c);
+  const sla = slaStatus(c.sla, now);
   const canAccept = !!onAccept && !c.assigneeId && c.status !== "CLOSED";
   const ChannelIcon = channelType === "INSTAGRAM" ? Instagram : MessageCircle;
   return (
@@ -83,7 +86,7 @@ export function ConversationItem({
             <p className="min-w-0 flex-1 truncate text-sm text-muted-foreground">
               {c.lastMessage ?? t("inbox.noMessages")}
             </p>
-            {since && <WaitTimer since={since} now={now} />}
+            {sla ? <SlaBadge status={sla} /> : since && <WaitTimer since={since} now={now} />}
             {unread && (
               <span
                 className="shrink-0 rounded-full bg-primary px-1.5 py-0.5 text-[11px] font-semibold leading-none text-primary-foreground"

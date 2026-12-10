@@ -7,6 +7,7 @@ import type {
   BulkRequest,
   BulkResult,
   CloseReason,
+  SlaPolicy,
   ConversationAction,
   ConversationNote,
   ConversationDetail,
@@ -260,6 +261,20 @@ export const OmnichannelService = {
 
   async deleteCloseReason(id: string): Promise<void> {
     await api.delete(`${BASE}/close-reasons/${id}`);
+  },
+
+  async listSlaPolicies(): Promise<SlaPolicy[]> {
+    const response = await api.get<SlaPolicy[]>(`${BASE}/sla-policies`);
+    return response.data;
+  },
+
+  async saveSlaPolicy(policy: SlaPolicy): Promise<SlaPolicy> {
+    const response = await api.put<SlaPolicy>(`${BASE}/sla-policies`, policy);
+    return response.data;
+  },
+
+  async deleteSlaPolicy(queueId: string): Promise<void> {
+    await api.delete(`${BASE}/sla-policies/${queueId}`);
   },
 
   async snooze(conversationId: string, until: string): Promise<Conversation> {
