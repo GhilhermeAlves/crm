@@ -28,9 +28,12 @@ public class OmnichannelMessagePersister {
 
     private final OmnichannelMessageRepository messageRepository;
     private final OmnichannelConversationRepository conversationRepository;
+    private final TicketService ticketService;
 
     public OmnichannelMessagePersister(OmnichannelMessageRepository messageRepository,
-                                       OmnichannelConversationRepository conversationRepository) {
+                                       OmnichannelConversationRepository conversationRepository,
+                                       TicketService ticketService) {
+        this.ticketService = ticketService;
         this.messageRepository = messageRepository;
         this.conversationRepository = conversationRepository;
     }
@@ -75,6 +78,7 @@ public class OmnichannelMessagePersister {
         messageRepository.findById(messageId).ifPresent(m -> {
             m.markSent(externalMessageId);
             messageRepository.save(m);
+            ticketService.messageSent(m, m.getSentAt());
         });
         touchConversation(conversationId);
     }

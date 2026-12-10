@@ -4,6 +4,8 @@ import com.becommerce.crm.communication.omnichannel.application.port.output.Conv
 import com.becommerce.crm.communication.omnichannel.application.port.output.TicketRepository;
 import com.becommerce.crm.communication.omnichannel.domain.Conversation;
 import com.becommerce.crm.communication.omnichannel.domain.ConversationEventType;
+import com.becommerce.crm.communication.omnichannel.domain.Message;
+import com.becommerce.crm.communication.omnichannel.domain.MessageOrigin;
 import org.junit.jupiter.api.Test;
 
 import java.time.LocalDateTime;
@@ -19,7 +21,8 @@ class TicketServiceTest {
 
     private final TicketRepository tickets = mock(TicketRepository.class);
     private final ConversationEventRepository events = mock(ConversationEventRepository.class);
-    private final TicketService service = new TicketService(tickets, events);
+    private final SlaService sla = mock(SlaService.class);
+    private final TicketService service = new TicketService(tickets, events, sla);
 
     private final UUID companyId = UUID.randomUUID();
     private final LocalDateTime at = LocalDateTime.of(2026, 12, 10, 9, 0);
@@ -50,6 +53,21 @@ class TicketServiceTest {
         conversation.resolve();
         service.ensureOpen(conversation, at);
 
-        verifyNoInteractions(tickets, events);
+        verifyNoInteractions(tickets, events, sla);
+    }
+
+    @Test
+    void soRespostaDePessoa_contaComoPrimeiraResposta() {
+        Message message = Message.createOutbound(companyId, conversation.getId(), UUID.randomUUID(), "a", "b", "oi",
+                UUID.randomUUID());
+        for (MessageOrigin origin : new MessageOrigin[] {MessageOrigin.AI, MessageOrigin.FLOW, MessageOrigin.SYSTEM}) {
+            message.markOrigin(origin, null);
+            service.messageSent(message, at);
+        }
+        verifyNoInteractions(tickets);
+
+        message.markOrigin(MessageOrigin.AGENT, "Ana");
+        service.messageSent(message, at);
+        verify(tickets).markFirstResponse(companyId, conversation.getId(), at);
     }
 }

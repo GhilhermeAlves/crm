@@ -80,9 +80,20 @@ public class TicketRepositoryImpl implements TicketRepository {
     }
 
     @Override
+    public void markFirstResponse(UUID companyId, UUID conversationId, LocalDateTime at) {
+        jdbc.update("""
+                UPDATE omnichannel_tickets SET first_responded_at = :at
+                 WHERE company_id = :companyId AND conversation_id = :conversationId AND closed_at IS NULL
+                   AND first_responded_at IS NULL
+                """, new MapSqlParameterSource("companyId", companyId)
+                .addValue("conversationId", conversationId).addValue("at", Timestamp.valueOf(at)));
+    }
+
+    @Override
     public List<TicketResponse> findByConversation(UUID companyId, UUID conversationId, int limit) {
         return jdbc.query("""
-                SELECT id, number, opened_at, closed_at, close_reason_name, close_note, closed_by_name
+                SELECT id, number, opened_at, closed_at, close_reason_name, close_note, closed_by_name,
+                       first_responded_at, first_level, resolution_level
                   FROM omnichannel_tickets
                  WHERE company_id = :companyId AND conversation_id = :conversationId
                  ORDER BY number DESC LIMIT :limit
@@ -92,6 +103,9 @@ public class TicketRepositoryImpl implements TicketRepository {
                         rs.getTimestamp("opened_at").toLocalDateTime(),
                         rs.getTimestamp("closed_at") == null ? null : rs.getTimestamp("closed_at").toLocalDateTime(),
                         rs.getString("close_reason_name"), rs.getString("close_note"),
-                        rs.getString("closed_by_name")));
+                        rs.getString("closed_by_name"),
+                        rs.getTimestamp("first_responded_at") == null ? null
+                                : rs.getTimestamp("first_responded_at").toLocalDateTime(),
+                        rs.getInt("first_level"), rs.getInt("resolution_level")));
     }
 }

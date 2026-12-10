@@ -12,6 +12,10 @@ public interface OmnichannelInboxNotifier {
 
     void notifyNewInbound(UUID companyId, UUID conversationId, ChannelType channelType, String fromPhone, String body);
 
+    /** Prazo em atenção ou vencido: avisa o responsável ou, sem ele, toda a equipe. */
+    void notifyDeadline(UUID companyId, UUID conversationId, UUID assigneeId, String customer, String target,
+                        boolean critical);
+
     /** O Leo identificou um robô/resposta automática e colocou o número na lista de ignorados. */
     void notifyAutomatedSenderIgnored(UUID companyId, UUID conversationId, String phone, String reason);
 

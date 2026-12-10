@@ -57,6 +57,25 @@ public class OmnichannelInboxNotifierImpl implements OmnichannelInboxNotifier {
 
     @Override
     @Transactional(propagation = Propagation.REQUIRES_NEW)
+    public void notifyDeadline(UUID companyId, UUID conversationId, UUID assigneeId, String customer, String target,
+                               boolean critical) {
+        String title = critical ? "Prazo vencido no atendimento" : "Prazo perto de vencer no atendimento";
+        String text = customer + ": " + target.toLowerCase(java.util.Locale.ROOT)
+                + (critical ? " passou do limite." : " está perto do limite.");
+        String metadata = "{\"conversationId\":\"" + conversationId + "\"}";
+        for (User user : userRepository.findAllByCompanyId(companyId)) {
+            boolean recipient = assigneeId == null || assigneeId.equals(user.getId());
+            if (!recipient || user.getStatus() == null || !user.getStatus().isActive()) {
+                continue;
+            }
+            notificationUseCase.create(companyId,
+                    new CreateNotificationRequest(user.getId(), NotificationType.MESSAGE, title, text, metadata),
+                    SYSTEM_ACTOR);
+        }
+    }
+
+    @Override
+    @Transactional(propagation = Propagation.REQUIRES_NEW)
     public void notifyAutomatedSenderIgnored(UUID companyId, UUID conversationId, String phone, String reason) {
         String title = "Leo: robô detectado no WhatsApp";
         String text = formatPhone(phone) + " parece ser um atendimento automático (" + reason

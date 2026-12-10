@@ -271,4 +271,45 @@ class InboxRulesIT {
         replies.add(other, again);
         assertEquals(1, replies.findAll(other).size());
     }
+
+    @Test
+    void prazos_politicaRelogioEPrimeiraResposta() {
+        LocalDateTime now = LocalDateTime.now().truncatedTo(java.time.temporal.ChronoUnit.SECONDS);
+        var sla = new SlaRepositoryImpl(RealSchemaDatabase.app());
+        var tickets = new TicketRepositoryImpl(RealSchemaDatabase.app());
+        UUID id = conversation("OPEN", "AUTOMATIC", null, null);
+        tickets.openIfNone(company, id, now.minusHours(1));
+
+        var policy = new com.becommerce.crm.communication.omnichannel.domain.SlaPolicy(null, true, 5, 15, null, null,
+                true, java.time.LocalTime.of(8, 0), java.time.LocalTime.of(18, 30),
+                java.util.EnumSet.of(java.time.DayOfWeek.MONDAY, java.time.DayOfWeek.FRIDAY), false);
+        sla.savePolicy(company, policy, now.minusDays(2));
+        sla.savePolicy(company, policy, now);
+        assertEquals(List.of(policy), sla.findPolicies(company));
+        assertEquals(now.minusDays(2), sla.activeSince(company).orElseThrow());
+        assertEquals(List.of(company), RealSchemaDatabase.app().query(
+                "SELECT company_id FROM app.omnichannel_sla_companies() WHERE company_id = '" + company + "'",
+                (rs, n) -> rs.getObject(1, UUID.class)));
+
+        var ticket = sla.findOpenTicket(company, id, now).orElseThrow();
+        assertTrue(ticket.withAssistant());
+        var after = new com.becommerce.crm.communication.omnichannel.domain.SlaClock(ticket.clock().openedAt(), null,
+                now, 60, new com.becommerce.crm.communication.omnichannel.domain.SlaClock.Deadlines(
+                        now.plusMinutes(5), now.plusMinutes(15), null, null), 1, 0);
+        assertTrue(sla.saveClock(company, ticket.id(), ticket.clock(), after));
+        // Outra instância, com a leitura antiga, não grava nem avisa de novo.
+        assertEquals(false, sla.saveClock(company, ticket.id(), ticket.clock(), after));
+        assertEquals(after, sla.findOpenTicket(company, id, now).orElseThrow().clock());
+
+        tickets.markFirstResponse(company, id, now);
+        tickets.markFirstResponse(company, id, now.plusHours(1));
+        var row = new OmnichannelInboxQueryRepositoryImpl(RealSchemaDatabase.app())
+                .findById(company, id, now).orElseThrow();
+        assertEquals(now, row.sla().firstRespondedAt());
+        assertTrue(row.sla().paused());
+
+        TenantContext.setCompanyId(other);
+        assertTrue(sla.findPolicies(company).isEmpty());
+        assertTrue(sla.findOpenTickets(company, now).isEmpty());
+    }
 }

@@ -1,6 +1,7 @@
 package com.becommerce.crm.communication.omnichannel.infrastructure.persistence;
 
 import com.becommerce.crm.communication.omnichannel.application.dto.ConversationResponse;
+import com.becommerce.crm.communication.omnichannel.application.dto.ConversationSla;
 import com.becommerce.crm.communication.omnichannel.application.dto.InboxFilter;
 import com.becommerce.crm.communication.omnichannel.application.dto.InboxMessageHit;
 import com.becommerce.crm.communication.omnichannel.application.dto.InboxMessageQuery;
@@ -33,7 +34,7 @@ import java.util.UUID;
 public class OmnichannelInboxQueryRepositoryImpl implements OmnichannelInboxQueryRepository {
 
     /** Modo efetivo: pausa humana com prazo vencido já conta como IA. */
-    private static final String HUMAN =
+    static final String HUMAN =
             "(c.handoff_mode = 'HUMAN' AND (c.human_until IS NULL OR c.human_until > :now))";
     private static final String OPEN = "(c.status = 'OPEN')";
     private static final String SNOOZED = "(c.snoozed_until IS NOT NULL AND c.snoozed_until > :now)";
@@ -52,6 +53,7 @@ public class OmnichannelInboxQueryRepositoryImpl implements OmnichannelInboxQuer
             LEFT JOIN contacts ct ON ct.id = c.contact_id AND ct.deleted_at IS NULL
             LEFT JOIN users u ON u.id = c.assignee_id
             LEFT JOIN omnichannel_queues q ON q.id = c.queue_id
+            LEFT JOIN omnichannel_tickets tk ON tk.conversation_id = c.id AND tk.closed_at IS NULL
             WHERE c.company_id = :companyId
               AND NOT EXISTS (SELECT 1 FROM omnichannel_ignored_contacts ig
                                WHERE ig.company_id = c.company_id
@@ -68,7 +70,9 @@ public class OmnichannelInboxQueryRepositoryImpl implements OmnichannelInboxQuer
                    ct.avatar_url AS contact_avatar_url,
                    ch.name AS channel_name, c.queue_id, q.name AS queue_name, c.assignee_id,
                    NULLIF(TRIM(CONCAT_WS(' ', u.first_name, u.last_name)), '') AS assignee_name,
-                   c.waiting_since, c.first_response_at, c.snoozed_until, c.is_group
+                   c.waiting_since, c.first_response_at, c.snoozed_until, c.is_group,
+                   tk.first_responded_at, tk.first_attention_at, tk.first_critical_at,
+                   tk.resolution_attention_at, tk.resolution_critical_at, tk.sla_paused_since
             """.formatted(HUMAN);
 
     private static final RowMapper<ConversationResponse> MAPPER = OmnichannelInboxQueryRepositoryImpl::map;
@@ -149,6 +153,7 @@ public class OmnichannelInboxQueryRepositoryImpl implements OmnichannelInboxQuer
                 LEFT JOIN contacts ct ON ct.id = c.contact_id AND ct.deleted_at IS NULL
                 LEFT JOIN users u ON u.id = c.assignee_id
                 LEFT JOIN omnichannel_queues q ON q.id = c.queue_id
+                LEFT JOIN omnichannel_tickets tk ON tk.conversation_id = c.id AND tk.closed_at IS NULL
                 WHERE c.company_id = :companyId AND c.id = :id
                 """;
         return jdbc.query(sql, params, MAPPER).stream().findFirst();
@@ -295,7 +300,21 @@ public class OmnichannelInboxQueryRepositoryImpl implements OmnichannelInboxQuer
                 toLocal(rs.getTimestamp("waiting_since")),
                 toLocal(rs.getTimestamp("first_response_at")),
                 toLocal(rs.getTimestamp("snoozed_until")),
-                rs.getBoolean("is_group"));
+                rs.getBoolean("is_group"),
+                sla(rs));
+    }
+
+    /** {@code null} quando a conversa não tem prazo. */
+    private static ConversationSla sla(ResultSet rs) throws SQLException {
+        LocalDateTime firstCritical = toLocal(rs.getTimestamp("first_critical_at"));
+        LocalDateTime resolutionCritical = toLocal(rs.getTimestamp("resolution_critical_at"));
+        if (firstCritical == null && resolutionCritical == null) {
+            return null;
+        }
+        return new ConversationSla(toLocal(rs.getTimestamp("first_responded_at")),
+                toLocal(rs.getTimestamp("first_attention_at")), firstCritical,
+                toLocal(rs.getTimestamp("resolution_attention_at")), resolutionCritical,
+                rs.getTimestamp("sla_paused_since") != null);
     }
 
     private static LocalDateTime toLocal(Timestamp ts) {

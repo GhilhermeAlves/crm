@@ -25,7 +25,8 @@ class OmnichannelMessagePersisterTest {
 
     private final OmnichannelMessageRepository messages = mock(OmnichannelMessageRepository.class);
     private final OmnichannelConversationRepository conversations = mock(OmnichannelConversationRepository.class);
-    private final OmnichannelMessagePersister persister = new OmnichannelMessagePersister(messages, conversations);
+    private final OmnichannelMessagePersister persister = new OmnichannelMessagePersister(messages, conversations,
+            mock(TicketService.class));
 
     private final UUID companyId = UUID.randomUUID();
     private final Conversation conversation =

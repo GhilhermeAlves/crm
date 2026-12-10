@@ -18,5 +18,8 @@ public interface TicketRepository {
                    LocalDateTime at);
 
     /** Do mais novo para o mais antigo. */
+    /** Primeira resposta de uma pessoa no protocolo aberto; as seguintes não mudam nada. */
+    void markFirstResponse(UUID companyId, UUID conversationId, LocalDateTime at);
+
     List<TicketResponse> findByConversation(UUID companyId, UUID conversationId, int limit);
 }

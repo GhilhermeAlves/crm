@@ -11,5 +11,7 @@ public enum ConversationEventType {
     SNOOZED,
     SET_PENDING,
     MARKED_UNREAD,
-    RESOLVED
+    RESOLVED,
+    DEADLINE_ATTENTION,
+    DEADLINE_CRITICAL
 }

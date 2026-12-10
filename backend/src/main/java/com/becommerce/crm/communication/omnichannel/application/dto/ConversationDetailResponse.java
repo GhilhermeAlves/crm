@@ -29,7 +29,8 @@ public record ConversationDetailResponse(
         LocalDateTime firstResponseAt,
         LocalDateTime snoozedUntil,
         boolean isGroup,
-        LocalDateTime createdAt
+        LocalDateTime createdAt,
+        ConversationSla sla
 ) {
 
     /** Monta o detalhe a partir da linha da lista e das mensagens. */
@@ -37,6 +38,6 @@ public record ConversationDetailResponse(
         return new ConversationDetailResponse(c.id(), c.channelId(), c.contactId(), c.externalPhone(), c.status(),
                 c.mode(), c.lastMessageAt(), c.unreadCount(), messages, c.contactName(), c.contactAvatarUrl(),
                 c.channelName(), c.queueId(), c.queueName(), c.assigneeId(), c.assigneeName(), c.waitingSince(),
-                c.firstResponseAt(), c.snoozedUntil(), c.isGroup(), c.createdAt());
+                c.firstResponseAt(), c.snoozedUntil(), c.isGroup(), c.createdAt(), c.sla());
     }
 }

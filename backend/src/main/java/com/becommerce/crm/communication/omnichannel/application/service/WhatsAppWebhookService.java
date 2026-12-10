@@ -268,6 +268,8 @@ public class WhatsAppWebhookService implements WhatsAppWebhookUseCase {
         conversation.pauseAutomationUntil(now.plus(ownerReplyPause));
         conversation.touch(now, false);
         conversationRepository.save(conversation);
+        ticketService.messageSent(manual, now);
+        ticketService.ensureOpen(conversation, now);
         log.info("[WHATSAPP][OWNER] company={} conversation={} resposta pelo celular; IA pausada até {}",
                 companyId, conversation.getId(), conversation.getHumanUntil());
     }

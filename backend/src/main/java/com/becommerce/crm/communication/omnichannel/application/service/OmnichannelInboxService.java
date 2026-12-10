@@ -351,7 +351,7 @@ public class OmnichannelInboxService implements OmnichannelInboxUseCase {
         return new ConversationResponse(r.id(), r.channelId(), r.contactId(), r.externalPhone(), r.status(),
                 r.mode(), r.lastMessageAt(), r.lastMessage(), r.unreadCount(), r.createdAt(), r.contactName(),
                 r.contactAvatarUrl(), r.channelName(), queueId, queueName, r.assigneeId(), assigneeName,
-                r.waitingSince(), r.firstResponseAt(), r.snoozedUntil(), r.isGroup());
+                r.waitingSince(), r.firstResponseAt(), r.snoozedUntil(), r.isGroup(), r.sla());
     }
 
     /** Muda a conversa e grava o registro na mesma transação: não há mudança sem autor e hora. */
@@ -407,7 +407,7 @@ public class OmnichannelInboxService implements OmnichannelInboxUseCase {
                 c.getCreatedAt(), row.contactName(), row.contactAvatarUrl(), row.channelName(), c.getQueueId(),
                 java.util.Objects.equals(row.queueId(), c.getQueueId()) ? row.queueName() : null,
                 c.getAssigneeId(), java.util.Objects.equals(row.assigneeId(), c.getAssigneeId()) ? row.assigneeName() : null,
-                c.getWaitingSince(), c.getFirstResponseAt(), c.getSnoozedUntil(), c.isGroup());
+                c.getWaitingSince(), c.getFirstResponseAt(), c.getSnoozedUntil(), c.isGroup(), row.sla());
     }
 
     private Conversation requireOwned(UUID companyId, UUID conversationId) {
