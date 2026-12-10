@@ -1,0 +1,136 @@
+import { AlarmClock, Instagram, MessageCircle, UserCheck, Users, UserX } from "lucide-react";
+import { cn } from "@/lib/utils";
+import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
+import { Button } from "@/components/ui/button";
+import type { ChannelType, Conversation } from "../../types/omnichannel.types";
+import {
+  conversationTitle,
+  DEFAULT_QUEUE_NAME,
+  formatRelativeTime,
+  initials,
+  waitingSince,
+} from "../../utils/inbox";
+import { formatSnooze, isSnoozed } from "../../utils/snooze";
+import { WaitTimer } from "./WaitTimer";
+
+type Props = {
+  conversation: Conversation;
+  active: boolean;
+  now: Date;
+  /** Tipo do canal da conversa (ícone do rodapé). */
+  channelType?: ChannelType;
+  onSelect: (conversation: Conversation) => void;
+  /** Sem ele, a opção de ignorar não aparece (usuário sem permissão). */
+  onIgnore?: (conversation: Conversation) => void;
+  /** Sem ele, o botão Aceitar não aparece (sem permissão). */
+  onAccept?: (conversation: Conversation) => void;
+};
+
+export function ConversationItem({
+  conversation: c,
+  active,
+  now,
+  channelType,
+  onSelect,
+  onIgnore,
+  onAccept,
+}: Props) {
+  const title = conversationTitle(c);
+  const unread = c.unreadCount > 0;
+  const since = waitingSince(c);
+  const canAccept = !!onAccept && !c.assigneeId && c.status !== "CLOSED";
+  const ChannelIcon = channelType === "INSTAGRAM" ? Instagram : MessageCircle;
+  return (
+    <div className="group relative">
+      <button
+        type="button"
+        onClick={() => onSelect(c)}
+        aria-current={active ? "true" : undefined}
+        className={cn(
+          "flex w-full items-start gap-3 px-3 py-3 text-left transition-colors hover:bg-accent/60 focus-visible:bg-accent focus-visible:outline-none",
+          active && "bg-accent",
+        )}
+      >
+        <Avatar className="h-10 w-10 shrink-0">
+          {c.contactAvatarUrl && <AvatarImage src={c.contactAvatarUrl} alt="" />}
+          <AvatarFallback className="bg-primary/10 text-sm font-semibold text-primary">
+            {c.isGroup ? <Users className="h-4 w-4" aria-label="Grupo" /> : initials(title)}
+          </AvatarFallback>
+        </Avatar>
+        <div className="min-w-0 flex-1">
+          <div className="flex items-center justify-between gap-2">
+            <span className={cn("truncate text-sm", unread ? "font-semibold" : "font-medium")}>
+              {title}
+            </span>
+            {c.lastMessageAt && (
+              <time
+                dateTime={c.lastMessageAt}
+                className={cn(
+                  "shrink-0 text-xs",
+                  unread ? "font-medium text-primary" : "text-muted-foreground",
+                )}
+              >
+                {formatRelativeTime(c.lastMessageAt, now)}
+              </time>
+            )}
+          </div>
+          <div className="mt-0.5 flex items-center gap-2">
+            <p className="min-w-0 flex-1 truncate text-sm text-muted-foreground">
+              {c.lastMessage ?? "Sem mensagens"}
+            </p>
+            {since && <WaitTimer since={since} now={now} />}
+            {unread && (
+              <span
+                className="shrink-0 rounded-full bg-primary px-1.5 py-0.5 text-[11px] font-semibold leading-none text-primary-foreground"
+                aria-label={`${c.unreadCount} não lida(s)`}
+              >
+                {c.unreadCount}
+              </span>
+            )}
+          </div>
+          <div
+            className={cn(
+              "mt-1 flex items-center gap-1 text-[11px] text-muted-foreground",
+              canAccept && "pr-16",
+            )}
+          >
+            <ChannelIcon className="h-3 w-3 shrink-0" aria-hidden />
+            <span className="truncate">
+              {[c.channelName, c.queueName || DEFAULT_QUEUE_NAME].filter(Boolean).join(" · ")}
+            </span>
+            {c.snoozedUntil && isSnoozed(c.snoozedUntil, now) && (
+              <span className="flex shrink-0 items-center gap-0.5">
+                <AlarmClock className="h-3 w-3" aria-hidden />
+                até {formatSnooze(c.snoozedUntil, now)}
+              </span>
+            )}
+          </div>
+        </div>
+      </button>
+      {canAccept && (
+        <Button
+          type="button"
+          size="sm"
+          className="absolute bottom-2 right-2 h-6 gap-1 px-2 text-[11px]"
+          aria-label={`Aceitar conversa de ${title}`}
+          onClick={() => onAccept(c)}
+        >
+          <UserCheck className="h-3 w-3" />
+          Aceitar
+        </Button>
+      )}
+      {onIgnore && (
+        <Button
+          variant="ghost"
+          size="icon"
+          className="absolute right-1 top-1 h-7 w-7 text-muted-foreground opacity-0 transition-opacity hover:text-destructive focus-visible:opacity-100 group-hover:opacity-100"
+          aria-label="Ignorar contato"
+          title="Ignorar contato"
+          onClick={() => onIgnore(c)}
+        >
+          <UserX className="h-4 w-4" />
+        </Button>
+      )}
+    </div>
+  );
+}

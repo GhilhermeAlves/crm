@@ -1,10 +1,12 @@
-import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { useEffect, useState } from "react";
+import { keepPreviousData, useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { toast } from "sonner";
 import { useAuthorization } from "@/features/identity/auth/hooks/useAuthorization";
 import { OmnichannelService } from "../services/omnichannel.service";
 import type {
   ChannelRequest,
   FollowUpRequest,
+  InboxFilter,
   IgnoredContactRequest,
 } from "../types/omnichannel.types";
 
@@ -81,20 +83,37 @@ export function useDeleteChannel() {
 // re-busca periodicamente (só com a aba visível) para refletir a conversa.
 const INBOX_POLL_INTERVAL_MS = 5_000;
 
-export function useConversations() {
+export function useConversations(filter: InboxFilter = {}) {
   return useQuery({
-    queryKey: ["omnichannel", "conversations"],
-    queryFn: () => OmnichannelService.listConversations(0, 50),
+    queryKey: ["omnichannel", "conversations", filter],
+    queryFn: () => OmnichannelService.listConversations(filter, 0, 50),
     refetchInterval: INBOX_POLL_INTERVAL_MS,
+    placeholderData: keepPreviousData,
   });
 }
 
-export function useConversation(conversationId: string | null) {
+/** Mensagens carregadas ao abrir a conversa. */
+export const MESSAGES_PAGE_SIZE = 30;
+
+/** {@code messageCount}: quantas mensagens recentes carregar (a pesquisa pode pedir mais). */
+export function useConversation(conversationId: string | null, messageCount = MESSAGES_PAGE_SIZE) {
   return useQuery({
-    queryKey: ["omnichannel", "conversation", conversationId],
-    queryFn: () => OmnichannelService.getConversation(conversationId as string),
+    queryKey: ["omnichannel", "conversation", conversationId, { messageCount }],
+    queryFn: () => OmnichannelService.getConversation(conversationId as string, 0, messageCount),
     enabled: !!conversationId,
     refetchInterval: INBOX_POLL_INTERVAL_MS,
+    // Ao carregar mais da mesma conversa, mantém o que já está na tela.
+    placeholderData: (previous) => (previous?.id === conversationId ? previous : undefined),
+  });
+}
+
+/** Pesquisa nas mensagens da conversa (a partir de 2 letras). */
+export function useMessageSearch(conversationId: string, q: string) {
+  const text = q.trim();
+  return useQuery({
+    queryKey: ["omnichannel", "message-search", conversationId, text],
+    queryFn: () => OmnichannelService.searchMessages(conversationId, text),
+    enabled: text.length >= 2,
   });
 }
 
@@ -168,6 +187,119 @@ export function useReleaseConversation() {
   });
 }
 
+export function useAcceptConversation() {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: (conversationId: string) => OmnichannelService.accept(conversationId),
+    onSuccess: (_, conversationId) => {
+      invalidateConversationScope(queryClient, conversationId);
+      toast.success("Conversa aceita. Ela está em Meus.");
+    },
+    onError: (error: Error) => {
+      toast.error(error.message || "Erro ao aceitar a conversa");
+    },
+  });
+}
+
+export function useResolveConversation() {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: (conversationId: string) => OmnichannelService.resolve(conversationId),
+    onSuccess: (_, conversationId) => {
+      invalidateConversationScope(queryClient, conversationId);
+      toast.success("Conversa resolvida.");
+    },
+    onError: (error: Error) => {
+      toast.error(error.message || "Erro ao resolver a conversa");
+    },
+  });
+}
+
+export function useMoveToQueue() {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: ({ conversationId, queueId }: { conversationId: string; queueId: string | null }) =>
+      OmnichannelService.moveToQueue(conversationId, queueId),
+    onSuccess: (_, { conversationId }) => {
+      invalidateConversationScope(queryClient, conversationId);
+      queryClient.invalidateQueries({ queryKey: QUEUES_KEY });
+      toast.success("Conversa movida de fila.");
+    },
+    onError: (error: Error) => {
+      toast.error(error.message || "Erro ao mover a conversa de fila");
+    },
+  });
+}
+
+// Filas (setores) ------------------------------------------------------------
+
+const QUEUES_KEY = ["omnichannel", "queues"];
+
+export function useQueues() {
+  return useQuery({
+    queryKey: QUEUES_KEY,
+    queryFn: () => OmnichannelService.listQueues(),
+  });
+}
+
+function useQueueMutation<TVars>(
+  mutationFn: (vars: TVars) => Promise<unknown>,
+  successMessage: string,
+  errorMessage: string,
+) {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn,
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: QUEUES_KEY });
+      queryClient.invalidateQueries({ queryKey: ["omnichannel", "conversations"] });
+      toast.success(successMessage);
+    },
+    onError: (error: Error) => {
+      toast.error(error.message || errorMessage);
+    },
+  });
+}
+
+export function useCreateQueue() {
+  return useQueueMutation(
+    (name: string) => OmnichannelService.createQueue(name),
+    "Fila criada.",
+    "Erro ao criar a fila",
+  );
+}
+
+export function useRenameQueue() {
+  return useQueueMutation(
+    ({ id, name }: { id: string; name: string }) => OmnichannelService.renameQueue(id, name),
+    "Fila renomeada.",
+    "Erro ao renomear a fila",
+  );
+}
+
+export function useDeleteQueue() {
+  return useQueueMutation(
+    (id: string) => OmnichannelService.deleteQueue(id),
+    "Fila removida. As conversas dela voltaram para Geral.",
+    "Erro ao remover a fila",
+  );
+}
+
+export function useSnoozeConversation() {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: ({ conversationId, until }: { conversationId: string; until: string }) =>
+      OmnichannelService.snooze(conversationId, until),
+    onSuccess: (_, { conversationId }) => {
+      invalidateConversationScope(queryClient, conversationId);
+      toast.success("Conversa adiada.");
+    },
+    onError: (error: Error) => {
+      toast.error(error.message || "Erro ao adiar a conversa");
+    },
+  });
+}
+
 export function useOmnichannelPermissions() {
   const { can } = useAuthorization();
   return {
@@ -177,6 +309,8 @@ export function useOmnichannelPermissions() {
     canUpdate: can("omnichannel:update"),
     canDelete: can("omnichannel:delete"),
     canTakeover: can("omnichannel:takeover"),
+    /** Aba Todos e cadastro de filas: quem gerencia o Inbox (CRM_ADMIN passa sempre). */
+    canSeeAll: can("omnichannel:update"),
     canFollowUpRead: can("omnichannel:followup:read"),
     canFollowUpManage: can("omnichannel:followup"),
   };
@@ -239,6 +373,8 @@ export function useAddIgnoredContact() {
     mutationFn: (data: IgnoredContactRequest) => OmnichannelService.addIgnoredContact(data),
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ["omnichannel", "ignored-contacts"] });
+      // O servidor tira os ignorados da lista e das contagens.
+      queryClient.invalidateQueries({ queryKey: ["omnichannel", "conversations"] });
       toast.success("Contato adicionado à lista de ignorados");
     },
     onError: (error: Error) => {
@@ -254,6 +390,8 @@ export function useUpdateIgnoredContact() {
       OmnichannelService.updateIgnoredContact(id, data),
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ["omnichannel", "ignored-contacts"] });
+      // O servidor tira os ignorados da lista e das contagens.
+      queryClient.invalidateQueries({ queryKey: ["omnichannel", "conversations"] });
       toast.success("Contato atualizado");
     },
     onError: (error: Error) => {
@@ -268,10 +406,24 @@ export function useRemoveIgnoredContact() {
     mutationFn: (id: string) => OmnichannelService.removeIgnoredContact(id),
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ["omnichannel", "ignored-contacts"] });
+      // O servidor tira os ignorados da lista e das contagens.
+      queryClient.invalidateQueries({ queryKey: ["omnichannel", "conversations"] });
       toast.success("Contato removido da lista");
     },
     onError: (error: Error) => {
       toast.error(error.message || "Erro ao remover contato");
     },
   });
+}
+
+// Relógio do Inbox ----------------------------------------------------------
+
+/** Hora atual que se atualiza sozinha (cronômetro de espera e horário relativo). */
+export function useNow(intervalMs = 30_000): Date {
+  const [now, setNow] = useState(() => new Date());
+  useEffect(() => {
+    const id = setInterval(() => setNow(new Date()), intervalMs);
+    return () => clearInterval(id);
+  }, [intervalMs]);
+  return now;
 }

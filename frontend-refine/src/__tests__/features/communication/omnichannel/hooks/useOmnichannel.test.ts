@@ -7,6 +7,9 @@ import {
   useConversationFollowUps,
   useCreateFollowUp,
   useCancelFollowUp,
+  useAcceptConversation,
+  useResolveConversation,
+  useConversations,
 } from "@/features/communication/omnichannel/hooks/useOmnichannel";
 
 const {
@@ -17,7 +20,13 @@ const {
   toastErrorMock,
   toastSuccessMock,
   invalidateMock,
+  acceptMock,
+  resolveMock,
+  listConversationsMock,
 } = vi.hoisted(() => ({
+  acceptMock: vi.fn(),
+  resolveMock: vi.fn(),
+  listConversationsMock: vi.fn(),
   canMock: vi.fn(),
   listFollowUpsMock: vi.fn(),
   createFollowUpMock: vi.fn(),
@@ -38,7 +47,10 @@ vi.mock("@/features/communication/omnichannel/services/omnichannel.service", () 
     updateChannel: vi.fn(),
     setChannelStatus: vi.fn(),
     deleteChannel: vi.fn(),
-    listConversations: vi.fn(),
+    listConversations: listConversationsMock,
+    accept: acceptMock,
+    resolve: resolveMock,
+    snooze: vi.fn(),
     getConversation: vi.fn(),
     sendMessage: vi.fn(),
     markRead: vi.fn(),
@@ -202,5 +214,59 @@ describe("useCancelFollowUp (Sprint 4)", () => {
       queryKey: ["omnichannel", "conversation", "conv-1", "follow-ups"],
     });
     expect(toastSuccessMock).toHaveBeenCalledWith("Follow-up cancelado");
+  });
+});
+
+describe("Inbox no layout ClickMassa (Fase 2)", () => {
+  beforeEach(() => {
+    acceptMock.mockReset();
+    resolveMock.mockReset();
+    listConversationsMock.mockReset();
+    invalidateMock.mockReset();
+    toastSuccessMock.mockReset();
+    toastErrorMock.mockReset();
+  });
+
+  it("busca a lista com os filtros do servidor", async () => {
+    listConversationsMock.mockResolvedValue({
+      content: [],
+      page: 0,
+      pageSize: 50,
+      totalElements: 0,
+      totalPages: 0,
+      counts: { PENDING: 2 },
+    });
+    const filter = { tab: "PENDING" as const, q: "maria", channelType: "WHATSAPP" as const };
+    const { result } = renderHookWith(() => useConversations(filter));
+
+    await waitFor(() => expect(result.current.isSuccess).toBe(true));
+    expect(listConversationsMock).toHaveBeenCalledWith(filter, 0, 50);
+    expect(result.current.data?.counts.PENDING).toBe(2);
+  });
+
+  it("aceitar chama o servidor e atualiza lista e conversa", async () => {
+    acceptMock.mockResolvedValue({ id: "conv-1" });
+    const { result } = renderHookWith(() => useAcceptConversation());
+
+    result.current.mutate("conv-1");
+
+    await waitFor(() => expect(acceptMock).toHaveBeenCalledWith("conv-1"));
+    await waitFor(() =>
+      expect(invalidateMock).toHaveBeenCalledWith({ queryKey: ["omnichannel", "conversations"] }),
+    );
+    expect(invalidateMock).toHaveBeenCalledWith({
+      queryKey: ["omnichannel", "conversation", "conv-1"],
+    });
+    expect(toastSuccessMock).toHaveBeenCalled();
+  });
+
+  it("resolver chama o servidor e mostra erro quando falha", async () => {
+    resolveMock.mockRejectedValue(new Error("Sem permissão"));
+    const { result } = renderHookWith(() => useResolveConversation());
+
+    result.current.mutate("conv-1");
+
+    await waitFor(() => expect(toastErrorMock).toHaveBeenCalledWith("Sem permissão"));
+    expect(resolveMock).toHaveBeenCalledWith("conv-1");
   });
 });

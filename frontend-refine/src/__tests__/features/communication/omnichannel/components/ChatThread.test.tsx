@@ -1,6 +1,7 @@
 import { describe, it, expect, vi, beforeEach } from "vitest";
 import { render, screen, fireEvent } from "@testing-library/react";
 import { ChatThread } from "@/features/communication/omnichannel/components/ChatThread";
+import { toServerDateTime } from "@/features/communication/omnichannel/utils/messageDates";
 import type { ConversationDetail } from "@/features/communication/omnichannel/types/omnichannel.types";
 
 if (!Element.prototype.scrollIntoView) {
@@ -18,7 +19,17 @@ const {
   followUpsDataMock,
   createFollowUpMutateMock,
   cancelFollowUpMutateMock,
+  acceptMutateMock,
+  resolveMutateMock,
+  moveQueueMutateMock,
+  snoozeMutateMock,
+  searchMock,
 } = vi.hoisted(() => ({
+  moveQueueMutateMock: vi.fn(),
+  snoozeMutateMock: vi.fn(),
+  searchMock: vi.fn(),
+  acceptMutateMock: vi.fn(),
+  resolveMutateMock: vi.fn(),
   canSuggestMock: vi.fn(() => true),
   canTakeoverMock: vi.fn(() => true),
   canFollowUpReadMock: vi.fn(() => true),
@@ -52,10 +63,36 @@ vi.mock("@/features/communication/omnichannel/hooks/useOmnichannel", () => ({
   useConversationFollowUps: () => ({ data: followUpsDataMock() }),
   useCreateFollowUp: () => ({ mutate: createFollowUpMutateMock, isPending: false }),
   useCancelFollowUp: () => ({ mutate: cancelFollowUpMutateMock, isPending: false }),
+  useAcceptConversation: () => ({ mutate: acceptMutateMock, isPending: false }),
+  useResolveConversation: () => ({ mutate: resolveMutateMock, isPending: false }),
+  useMessageSearch: (id: string, q: string) => searchMock(id, q),
+  useSnoozeConversation: () => ({ mutate: snoozeMutateMock, isPending: false }),
+  useMoveToQueue: () => ({ mutate: moveQueueMutateMock, isPending: false }),
+  useQueues: () => ({
+    data: [
+      { id: "q-1", name: "Comercial", openConversations: 2 },
+      { id: "q-2", name: "Suporte", openConversations: 0 },
+    ],
+  }),
 }));
 
-function detail(mode: ConversationDetail["mode"]): ConversationDetail {
+function detail(
+  mode: ConversationDetail["mode"],
+  over: Partial<ConversationDetail> = {},
+): ConversationDetail {
   return {
+    createdAt: "2026-09-05T09:55:00",
+    contactName: null,
+    contactAvatarUrl: null,
+    channelName: null,
+    queueId: null,
+    queueName: null,
+    assigneeId: "user-1",
+    assigneeName: "Ana Lima",
+    waitingSince: null,
+    firstResponseAt: null,
+    snoozedUntil: null,
+    isGroup: false,
     id: "conv-1",
     channelId: "ch-1",
     contactId: "ct-1",
@@ -79,6 +116,8 @@ function detail(mode: ConversationDetail["mode"]): ConversationDetail {
           providerError: null,
           sentAt: "2026-09-05T10:00:00",
           createdAt: "2026-09-05T10:00:00",
+          origin: "CONTACT",
+          senderName: null,
         },
       ],
       page: 0,
@@ -86,6 +125,7 @@ function detail(mode: ConversationDetail["mode"]): ConversationDetail {
       totalElements: 1,
       totalPages: 1,
     },
+    ...over,
   };
 }
 
@@ -190,6 +230,88 @@ describe("ChatThread (Sprint 3 - Human Takeover / Sprint 4 - Follow-ups)", () =>
     fireEvent.click(screen.getByRole("button", { name: /Ignorar contato/i }));
 
     expect(onIgnore).toHaveBeenCalled();
+  });
+});
+
+describe("ChatThread (layout ClickMassa - cabeçalho)", () => {
+  beforeEach(() => {
+    canTakeoverMock.mockReturnValue(true);
+    canFollowUpReadMock.mockReturnValue(true);
+    canFollowUpManageMock.mockReturnValue(true);
+    followUpsDataMock.mockReturnValue(undefined);
+  });
+
+  it("mostra iniciais, telefone, canal e o modo Com a IA", () => {
+    render(
+      <ChatThread
+        detail={detail("AUTOMATIC")}
+        isLoading={false}
+        canSend={true}
+        onSend={vi.fn()}
+        sending={false}
+        channelName="suporte"
+      />,
+    );
+
+    expect(screen.getByText("+5511999998888")).toBeTruthy();
+    expect(screen.getByText("suporte · Contato vinculado")).toBeTruthy();
+    expect(screen.getByText("Com a IA")).toBeTruthy();
+    expect(screen.getByText("88")).toBeTruthy();
+  });
+
+  it("usa o nome do contato no título e o telefone embaixo", () => {
+    render(
+      <ChatThread
+        detail={{ ...detail("HUMAN"), contactName: "Maria Souza" }}
+        isLoading={false}
+        canSend={true}
+        onSend={vi.fn()}
+        sending={false}
+        channelName="suporte"
+      />,
+    );
+
+    expect(screen.getByText("Maria Souza")).toBeTruthy();
+    expect(screen.getByText("MS")).toBeTruthy();
+    expect(screen.getByText("suporte · +5511999998888 · Contato vinculado")).toBeTruthy();
+  });
+
+  it("volta para a lista pelo botão do celular", () => {
+    const onBack = vi.fn();
+    render(
+      <ChatThread
+        detail={detail("AUTOMATIC")}
+        isLoading={false}
+        canSend={true}
+        onSend={vi.fn()}
+        sending={false}
+        onBack={onBack}
+      />,
+    );
+
+    fireEvent.click(screen.getByRole("button", { name: "Voltar para a lista" }));
+    expect(onBack).toHaveBeenCalled();
+  });
+
+  it("mantém a sugestão de resposta com IA no campo", () => {
+    suggestMutateMock.mockImplementation((_id, opts) =>
+      opts.onSuccess({ suggestion: "Atendemos das 8h às 18h." }),
+    );
+    canSuggestMock.mockReturnValue(true);
+    render(
+      <ChatThread
+        detail={detail("HUMAN")}
+        isLoading={false}
+        canSend={true}
+        onSend={vi.fn()}
+        sending={false}
+      />,
+    );
+
+    fireEvent.click(screen.getByRole("button", { name: "Sugerir resposta com IA" }));
+    expect((screen.getByPlaceholderText("Digite sua mensagem…") as HTMLInputElement).value).toBe(
+      "Atendemos das 8h às 18h.",
+    );
   });
 });
 
@@ -335,5 +457,238 @@ describe("ChatThread (Sprint 4 - Follow-ups)", () => {
       content: "Seguir com o contato",
       executeAt: "2030-01-01T10:00",
     });
+  });
+});
+
+describe("ChatThread (layout ClickMassa - Fase 2)", () => {
+  const props = { isLoading: false, canSend: true, onSend: vi.fn(), sending: false };
+
+  beforeEach(() => {
+    acceptMutateMock.mockReset();
+    resolveMutateMock.mockReset();
+    canTakeoverMock.mockReturnValue(true);
+    canSuggestMock.mockReturnValue(true);
+    canFollowUpReadMock.mockReturnValue(false);
+    canFollowUpManageMock.mockReturnValue(false);
+    followUpsDataMock.mockReturnValue(undefined);
+  });
+
+  it("sem dono troca o campo de digitação pela barra Aceitar", () => {
+    render(<ChatThread {...props} detail={detail("AUTOMATIC", { assigneeId: null })} />);
+
+    expect(screen.getByText("Conversa aguardando atendimento")).toBeTruthy();
+    expect(screen.queryByPlaceholderText("Digite sua mensagem…")).toBeNull();
+    expect(screen.getByText("Sem dono")).toBeTruthy();
+
+    fireEvent.click(screen.getByRole("button", { name: "Aceitar" }));
+    expect(acceptMutateMock).toHaveBeenCalledWith("conv-1");
+  });
+
+  it("com dono libera o campo e mostra o atendente", () => {
+    render(<ChatThread {...props} detail={detail("HUMAN")} />);
+
+    expect(screen.getByPlaceholderText("Digite sua mensagem…")).toBeTruthy();
+    expect(screen.queryByText("Conversa aguardando atendimento")).toBeNull();
+    expect(screen.getByText("Ana Lima")).toBeTruthy();
+  });
+
+  it("Resolver chama o servidor e some quando já resolvida", () => {
+    const { unmount } = render(<ChatThread {...props} detail={detail("HUMAN")} />);
+    fireEvent.click(screen.getByRole("button", { name: /Resolver/ }));
+    expect(resolveMutateMock).toHaveBeenCalledWith("conv-1");
+    unmount();
+
+    render(<ChatThread {...props} detail={detail("HUMAN", { status: "CLOSED" })} />);
+    expect(screen.queryByRole("button", { name: /Resolver/ })).toBeNull();
+  });
+
+  it("mostra o chip de 1ª resposta", () => {
+    render(
+      <ChatThread
+        {...props}
+        detail={detail("HUMAN", { firstResponseAt: "2026-09-05T10:02:00" })}
+      />,
+    );
+    expect(screen.getByText("1ª resposta 7 min")).toBeTruthy();
+  });
+
+  it("marca mensagens da IA e do fluxo e mostra o nome do atendente", () => {
+    const base = detail("AUTOMATIC").messages.content[0];
+    const messages = [
+      base,
+      { ...base, id: "m-2", direction: "OUTBOUND" as const, origin: "AI" as const, body: "Olá!" },
+      {
+        ...base,
+        id: "m-3",
+        direction: "OUTBOUND" as const,
+        origin: "AI" as const,
+        body: "Posso ajudar?",
+      },
+      {
+        ...base,
+        id: "m-4",
+        direction: "OUTBOUND" as const,
+        origin: "FLOW" as const,
+        senderName: "Follow-up",
+        body: "Lembrete",
+      },
+      {
+        ...base,
+        id: "m-5",
+        direction: "OUTBOUND" as const,
+        origin: "AGENT" as const,
+        senderName: "Bruno",
+        body: "Oi, aqui é o Bruno",
+      },
+    ];
+    render(
+      <ChatThread
+        {...props}
+        detail={detail("AUTOMATIC", {
+          messages: { content: messages, page: 0, pageSize: 30, totalElements: 5, totalPages: 1 },
+        })}
+      />,
+    );
+
+    // Etiqueta em cada bolha automática + um marcador por bloco (IA e fluxo).
+    expect(screen.getAllByText("IA")).toHaveLength(3);
+    expect(screen.getAllByText("Fluxo")).toHaveLength(2);
+    expect(screen.getAllByText(/^Atendimento · /)).toHaveLength(2);
+    expect(screen.getByText("Follow-up")).toBeTruthy();
+    expect(screen.getByText("Bruno")).toBeTruthy();
+  });
+});
+
+describe("ChatThread (filas)", () => {
+  const props = { isLoading: false, canSend: true, onSend: vi.fn(), sending: false };
+
+  beforeEach(() => {
+    moveQueueMutateMock.mockReset();
+    canFollowUpReadMock.mockReturnValue(false);
+    canFollowUpManageMock.mockReturnValue(false);
+  });
+
+  it("transfere a conversa de fila e volta para Geral", () => {
+    render(
+      <ChatThread
+        {...props}
+        detail={detail("HUMAN", { queueId: "q-1", queueName: "Comercial" })}
+      />,
+    );
+    const select = screen.getByLabelText("Fila da conversa") as HTMLSelectElement;
+    expect(select.value).toBe("q-1");
+
+    fireEvent.change(select, { target: { value: "q-2" } });
+    expect(moveQueueMutateMock).toHaveBeenCalledWith({ conversationId: "conv-1", queueId: "q-2" });
+
+    fireEvent.change(select, { target: { value: "" } });
+    expect(moveQueueMutateMock).toHaveBeenLastCalledWith({
+      conversationId: "conv-1",
+      queueId: null,
+    });
+  });
+});
+
+describe("ChatThread (adiar)", () => {
+  const props = { isLoading: false, canSend: true, onSend: vi.fn(), sending: false };
+
+  beforeEach(() => {
+    snoozeMutateMock.mockReset();
+    canFollowUpReadMock.mockReturnValue(false);
+    canFollowUpManageMock.mockReturnValue(false);
+  });
+
+  it("recusa horário no passado e adia para a data escolhida", () => {
+    render(<ChatThread {...props} detail={detail("HUMAN")} />);
+    fireEvent.click(screen.getByRole("button", { name: "Adiar" }));
+    const submit = () => fireEvent.submit(screen.getByLabelText("Outra data e hora"));
+
+    fireEvent.change(screen.getByLabelText("Outra data e hora"), {
+      target: { value: "2020-01-01T10:00" },
+    });
+    submit();
+    expect(screen.getByRole("alert").textContent).toBe("Escolha um horário no futuro.");
+    expect(snoozeMutateMock).not.toHaveBeenCalled();
+
+    fireEvent.change(screen.getByLabelText("Outra data e hora"), {
+      target: { value: "2099-01-01T10:00" },
+    });
+    submit();
+    expect(snoozeMutateMock.mock.calls[0][0]).toEqual({
+      conversationId: "conv-1",
+      until: toServerDateTime(new Date("2099-01-01T10:00")),
+    });
+  });
+
+  it("oferece atalhos e mostra o prazo da conversa adiada", () => {
+    render(
+      <ChatThread {...props} detail={detail("HUMAN", { snoozedUntil: "2099-01-01T10:00:00" })} />,
+    );
+    expect(screen.getByText(/Adiada até/)).toBeTruthy();
+
+    fireEvent.click(screen.getByRole("button", { name: "Adiar" }));
+    fireEvent.click(screen.getByRole("button", { name: "Em 1 hora" }));
+    expect(snoozeMutateMock).toHaveBeenCalledTimes(1);
+  });
+});
+
+describe("ChatThread (grupo)", () => {
+  it("identifica o grupo e não oferece IA nem follow-up", () => {
+    canTakeoverMock.mockReturnValue(true);
+    canFollowUpManageMock.mockReturnValue(true);
+    render(
+      <ChatThread
+        isLoading={false}
+        canSend
+        onSend={vi.fn()}
+        sending={false}
+        detail={detail("HUMAN", { isGroup: true, externalPhone: "120363000000@g.us" })}
+      />,
+    );
+    expect(screen.getByText("Grupo 0000")).toBeTruthy();
+    expect(screen.getByLabelText("Grupo")).toBeTruthy();
+    expect(screen.queryByRole("button", { name: /Retomar IA/ })).toBeNull();
+    expect(screen.queryByRole("button", { name: /Agendar follow-up/ })).toBeNull();
+  });
+});
+
+describe("ChatThread (pesquisa nas mensagens)", () => {
+  it("destaca o termo, navega e pede as mensagens antigas", async () => {
+    const results = [
+      { id: "m-1", createdAt: "2026-09-05T10:00:00", position: 0 },
+      { id: "m-old", createdAt: "2026-08-01T10:00:00", position: 80 },
+    ];
+    searchMock.mockImplementation((_id: string, q: string) => ({
+      data: q === "horário" ? results : undefined,
+      isFetching: false,
+      isError: false,
+    }));
+    const onNeedMessages = vi.fn();
+    render(
+      <ChatThread
+        isLoading={false}
+        canSend
+        onSend={vi.fn()}
+        sending={false}
+        onNeedMessages={onNeedMessages}
+        detail={detail("HUMAN")}
+      />,
+    );
+
+    fireEvent.click(screen.getByRole("button", { name: "Pesquisar na conversa" }));
+    fireEvent.change(screen.getByLabelText("Pesquisar nesta conversa"), {
+      target: { value: "horário" },
+    });
+
+    expect(await screen.findByText("1 de 2")).toBeTruthy();
+    expect(screen.getByText("horário").tagName).toBe("MARK");
+
+    fireEvent.click(screen.getByRole("button", { name: "Resultado mais antigo" }));
+    expect(screen.getByText("2 de 2")).toBeTruthy();
+    expect(onNeedMessages).toHaveBeenLastCalledWith(90);
+
+    fireEvent.click(screen.getByRole("button", { name: "Fechar pesquisa" }));
+    expect(screen.queryByLabelText("Pesquisar nesta conversa")).toBeNull();
+    expect(document.querySelector("mark")).toBeNull();
   });
 });

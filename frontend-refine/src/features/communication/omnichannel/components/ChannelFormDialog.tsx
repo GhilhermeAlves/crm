@@ -10,6 +10,7 @@ import {
   FormLabel,
   FormMessage,
 } from "@/components/ui/form";
+import { Switch } from "@/components/ui/switch";
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
 import {
@@ -37,6 +38,7 @@ const channelSchema = z.object({
   externalId: z.string().max(120).optional(),
   config: z.string().max(4000).optional(),
   secretsRef: z.string().max(200).optional(),
+  ignoreGroups: z.boolean(),
   status: z.enum(["ACTIVE", "INACTIVE", "ERROR"] as const).optional(),
 });
 
@@ -60,6 +62,7 @@ export function ChannelFormDialog({ open, onOpenChange, channel, isLoading, onSu
       externalId: channel?.externalId ?? "",
       config: channel?.config ?? "",
       secretsRef: channel?.secretsRef ?? "",
+      ignoreGroups: channel?.ignoreGroups ?? true,
       status: channel?.status ?? "ACTIVE",
     },
   });
@@ -177,6 +180,26 @@ export function ChannelFormDialog({ open, onOpenChange, channel, isLoading, onSu
                 </FormItem>
               )}
             />
+            {form.watch("provider") === "EVOLUTION" && (
+              <FormField
+                control={form.control}
+                name="ignoreGroups"
+                render={({ field }) => (
+                  <FormItem className="flex items-center justify-between gap-4">
+                    <div>
+                      <FormLabel>Ignorar grupos</FormLabel>
+                      <p className="text-xs text-muted-foreground">
+                        Desligado, as mensagens de grupo aparecem no Inbox. A IA, os fluxos e os
+                        follow-ups nunca respondem em grupo.
+                      </p>
+                    </div>
+                    <FormControl>
+                      <Switch checked={field.value} onCheckedChange={field.onChange} />
+                    </FormControl>
+                  </FormItem>
+                )}
+              />
+            )}
             {channel && (
               <FormField
                 control={form.control}

@@ -18,6 +18,7 @@ import com.becommerce.crm.communication.omnichannel.domain.Conversation;
 import com.becommerce.crm.communication.omnichannel.domain.IgnoredContact;
 import com.becommerce.crm.communication.omnichannel.domain.Message;
 import com.becommerce.crm.communication.omnichannel.domain.MessageAuthor;
+import com.becommerce.crm.communication.omnichannel.domain.MessageOrigin;
 import com.becommerce.crm.communication.omnichannel.domain.MessageType;
 import com.becommerce.crm.automation.workflow.domain.event.WorkflowTriggerEvent;
 import com.becommerce.crm.shared.tenant.context.TenantContext;
@@ -155,6 +156,10 @@ public class WhatsAppWebhookService implements WhatsAppWebhookUseCase {
             log.warn("Canal não encontrado para (company={}, ref={}); ignorando", companyId, data.to());
             return;
         }
+        if (data.group() && channel.isIgnoreGroups()) {
+            log.debug("Mensagem de grupo ignorada (company={}, channel={})", companyId, channel.getId());
+            return;
+        }
         // Contato ignorado (família/amigos no número pessoal): nada é gravado nem respondido.
         if (IgnoredContact.phoneVariants(data.from()).stream()
                 .anyMatch(p -> ignoredContactRepository.existsByCompanyAndPhone(companyId, p))) {
@@ -168,6 +173,10 @@ public class WhatsAppWebhookService implements WhatsAppWebhookUseCase {
         Conversation conversation = conversationRepository
                 .findByCompanyAndChannelAndPhone(companyId, channel.getId(), data.from())
                 .orElseGet(() -> {
+                    if (data.group()) {
+                        return conversationRepository.save(
+                                Conversation.createGroup(companyId, channel.getId(), data.from()));
+                    }
                     Contact contact = contactRepository.findByCompanyIdAndPhone(companyId, data.from()).orElse(null);
                     Conversation created = Conversation.create(companyId, channel.getId(),
                             contact != null ? contact.getId() : null, data.from());
@@ -177,6 +186,9 @@ public class WhatsAppWebhookService implements WhatsAppWebhookUseCase {
         Message message = Message.createInbound(companyId, conversation.getId(), channel.getId(),
                 data.from(), data.to(), data.body(), data.externalMessageId());
         message.markType(data.type());
+        if (data.group()) {
+            message.markOrigin(MessageOrigin.CONTACT, data.senderName());
+        }
         // saveByExternalId: upsert ON CONFLICT(external_message_id) — idempotente no banco.
         Message persisted = messageRepository.saveByExternalId(message);
 
@@ -193,6 +205,11 @@ public class WhatsAppWebhookService implements WhatsAppWebhookUseCase {
                 log.warn("Falha ao notificar mensagem nova (company={}, conversation={}): {}",
                         companyId, conversation.getId(), e.getMessage());
             }
+        }
+
+        // Em grupo, nem o fluxo nem a IA são acionados.
+        if (conversation.isGroup()) {
+            return;
         }
 
         eventPublisher.publish(WorkflowTriggerEvent.whatsAppMessageReceived(
@@ -239,6 +256,7 @@ public class WhatsAppWebhookService implements WhatsAppWebhookUseCase {
                 channel.getExternalId(), data.from(), data.body(), UUID.randomUUID());
         manual.markSent(data.externalMessageId());
         manual.markSentBy(MessageAuthor.HUMAN);
+        manual.markOrigin(MessageOrigin.AGENT, "Celular");
         messageRepository.saveByExternalId(manual);
 
         conversation.pauseAutomationUntil(now.plus(ownerReplyPause));

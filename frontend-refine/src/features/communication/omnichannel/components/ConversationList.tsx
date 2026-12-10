@@ -1,12 +1,11 @@
 "use client";
 
-import { Loader2, UserX } from "lucide-react";
-import { cn } from "@/lib/utils";
-import { Button } from "@/components/ui/button";
+import { CheckCheck, Loader2 } from "lucide-react";
 import { ScrollArea } from "@/components/ui/scroll-area";
 import { EmptyState } from "@/components/common/EmptyState";
-import type { Conversation } from "../types/omnichannel.types";
-import { formatConversationTimestamp } from "../utils/messageDates";
+import { useNow } from "../hooks/useOmnichannel";
+import type { ChannelType, Conversation } from "../types/omnichannel.types";
+import { ConversationItem } from "./inbox/ConversationItem";
 
 type Props = {
   conversations: Conversation[];
@@ -15,6 +14,13 @@ type Props = {
   onSelect: (conversation: Conversation) => void;
   /** Sem ele, a opção de ignorar não aparece (usuário sem permissão). */
   onIgnore?: (conversation: Conversation) => void;
+  /** Texto do estado vazio (muda por aba e busca). */
+  emptyTitle?: string;
+  emptyDescription?: string;
+  /** Sem ele, o botão Aceitar não aparece nos itens sem dono. */
+  onAccept?: (conversation: Conversation) => void;
+  /** Tipo do canal listado (ícone no rodapé do item). */
+  channelType?: ChannelType;
 };
 
 export function ConversationList({
@@ -23,7 +29,13 @@ export function ConversationList({
   activeId,
   onSelect,
   onIgnore,
+  emptyTitle = "Tudo limpo por aqui",
+  emptyDescription = "Quando um cliente enviar mensagem, a conversa aparecerá aqui.",
+  channelType,
+  onAccept,
 }: Props) {
+  const now = useNow();
+
   if (isLoading) {
     return (
       <div className="flex items-center justify-center gap-2 py-16 text-muted-foreground">
@@ -35,8 +47,9 @@ export function ConversationList({
   if (conversations.length === 0) {
     return (
       <EmptyState
-        title="Nenhuma conversa"
-        description="Quando um cliente enviar mensagem, a conversa aparecerá aqui."
+        icon={<CheckCheck className="h-8 w-8 text-muted-foreground" />}
+        title={emptyTitle}
+        description={emptyDescription}
       />
     );
   }
@@ -45,48 +58,16 @@ export function ConversationList({
     <ScrollArea className="h-full" type="always">
       <div className="divide-y">
         {conversations.map((c) => (
-          <div key={c.id} className="relative">
-            <Button
-              variant="ghost"
-              className={cn(
-                "h-auto w-full flex-col items-stretch gap-1 rounded-none px-4 py-3",
-                onIgnore && "pr-12",
-                activeId === c.id && "bg-accent",
-              )}
-              onClick={() => onSelect(c)}
-            >
-              <div className="flex w-full items-center justify-between">
-                <span className="font-medium">{c.externalPhone}</span>
-                {c.lastMessageAt && (
-                  <span className="text-xs text-muted-foreground">
-                    {formatConversationTimestamp(c.lastMessageAt)}
-                  </span>
-                )}
-              </div>
-              <div className="flex w-full items-center justify-between gap-2">
-                <p className="line-clamp-1 text-left text-sm text-muted-foreground">
-                  {c.lastMessage ?? "Sem mensagens"}
-                </p>
-                {c.unreadCount > 0 && (
-                  <span className="shrink-0 rounded-full bg-primary px-2 py-0.5 text-xs font-medium text-primary-foreground">
-                    {c.unreadCount}
-                  </span>
-                )}
-              </div>
-            </Button>
-            {onIgnore && (
-              <Button
-                variant="ghost"
-                size="icon"
-                className="absolute right-2 top-1/2 h-8 w-8 -translate-y-1/2 text-muted-foreground hover:text-destructive"
-                aria-label="Ignorar contato"
-                title="Ignorar contato"
-                onClick={() => onIgnore(c)}
-              >
-                <UserX className="h-4 w-4" />
-              </Button>
-            )}
-          </div>
+          <ConversationItem
+            key={c.id}
+            conversation={c}
+            active={activeId === c.id}
+            now={now}
+            channelType={channelType}
+            onSelect={onSelect}
+            onIgnore={onIgnore}
+            onAccept={onAccept}
+          />
         ))}
       </div>
     </ScrollArea>

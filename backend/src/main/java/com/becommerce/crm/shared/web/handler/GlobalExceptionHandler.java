@@ -219,6 +219,17 @@ public class GlobalExceptionHandler {
             ));
     }
 
+    @ExceptionHandler(com.becommerce.crm.communication.omnichannel.domain.OmnichannelQueueConflictException.class)
+    public ResponseEntity<Map<String, Object>> handleOmnichannelQueueConflict(RuntimeException ex) {
+        return ResponseEntity.status(HttpStatus.CONFLICT)
+            .body(Map.of(
+                "status", 409,
+                "error", "Conflict",
+                "message", ex.getMessage(),
+                "timestamp", LocalDateTime.now().toString()
+            ));
+    }
+
     @ExceptionHandler(OmnichannelChannelConflictException.class)
     public ResponseEntity<Map<String, Object>> handleOmnichannelChannelConflict(OmnichannelChannelConflictException ex) {
         return ResponseEntity.status(HttpStatus.CONFLICT)

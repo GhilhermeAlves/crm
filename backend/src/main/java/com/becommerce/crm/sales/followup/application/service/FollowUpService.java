@@ -60,6 +60,9 @@ public class FollowUpService implements FollowUpUseCase {
                 throw new FollowUpValidationException("conversationId, executeAt e content são obrigatórios");
             }
             Conversation conversation = requireOwnedConversation(companyId, request.conversationId());
+            if (conversation.isGroup()) {
+                throw new FollowUpValidationException("Não é possível agendar follow-up em conversa de grupo");
+            }
             if (conversation.isInHumanMode()) {
                 throw new FollowUpValidationException(
                         "Não é possível agendar follow-up automático em conversa com atendimento humano ativo");

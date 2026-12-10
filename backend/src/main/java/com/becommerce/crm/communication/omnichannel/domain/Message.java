@@ -26,6 +26,8 @@ public class Message {
     private final java.time.LocalDateTime createdAt;
     private java.time.LocalDateTime updatedAt;
     private MessageAuthor sentBy;
+    private MessageOrigin origin;
+    private String senderName;
 
     private Message(java.util.UUID id, java.util.UUID companyId, java.util.UUID conversationId,
                     java.util.UUID channelId, MessageDirection direction, String senderPhone,
@@ -50,6 +52,7 @@ public class Message {
         this.receivedAt = receivedAt;
         this.createdAt = createdAt;
         this.updatedAt = updatedAt;
+        this.origin = direction == MessageDirection.INBOUND ? MessageOrigin.CONTACT : MessageOrigin.SYSTEM;
     }
 
     public static Message createInbound(java.util.UUID companyId, java.util.UUID conversationId,
@@ -87,6 +90,17 @@ public class Message {
     /** Autoria de uma mensagem enviada (IA ou equipe); {@code null} quando desconhecida. */
     public void markSentBy(MessageAuthor sentBy) {
         this.sentBy = sentBy;
+        if (sentBy != null && direction == MessageDirection.OUTBOUND) {
+            this.origin = sentBy == MessageAuthor.AI ? MessageOrigin.AI : MessageOrigin.AGENT;
+        }
+    }
+
+    /** Define a origem (ex.: FLOW para follow-ups) e o nome de quem enviou. */
+    public void markOrigin(MessageOrigin origin, String senderName) {
+        if (origin != null) {
+            this.origin = origin;
+        }
+        this.senderName = senderName;
     }
 
     /** Define o tipo de conteúdo (mensagens de mídia recebidas). */
@@ -127,4 +141,6 @@ public class Message {
     public java.time.LocalDateTime getCreatedAt() { return createdAt; }
     public java.time.LocalDateTime getUpdatedAt() { return updatedAt; }
     public MessageAuthor getSentBy() { return sentBy; }
+    public MessageOrigin getOrigin() { return origin; }
+    public String getSenderName() { return senderName; }
 }

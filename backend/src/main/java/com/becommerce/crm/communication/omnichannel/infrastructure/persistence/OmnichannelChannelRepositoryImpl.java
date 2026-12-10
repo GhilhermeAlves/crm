@@ -61,13 +61,16 @@ public class OmnichannelChannelRepositoryImpl implements OmnichannelChannelRepos
         e.setSecretsRef(c.getSecretsRef());
         e.setCreatedAt(c.getCreatedAt());
         e.setUpdatedAt(c.getUpdatedAt());
+        e.setIgnoreGroups(c.isIgnoreGroups());
         return e;
     }
 
     private static Channel toDomain(OmnichannelChannelJpaEntity e) {
-        return Channel.reconstitute(e.getId(), e.getCompanyId(),
+        Channel c = Channel.reconstitute(e.getId(), e.getCompanyId(),
                 ChannelType.valueOf(e.getType()), ChannelProvider.valueOf(e.getProvider()),
                 e.getName(), ChannelStatus.valueOf(e.getStatus()), e.getExternalId(),
                 e.getConfig(), e.getSecretsRef(), e.getCreatedAt(), e.getUpdatedAt());
+        c.setIgnoreGroups(e.isIgnoreGroups());
+        return c;
     }
 }

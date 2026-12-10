@@ -17,6 +17,17 @@ public record ConversationResponse(
         LocalDateTime lastMessageAt,
         String lastMessage,
         int unreadCount,
-        LocalDateTime createdAt
+        LocalDateTime createdAt,
+        String contactName,
+        String contactAvatarUrl,
+        String channelName,
+        UUID queueId,
+        String queueName,
+        UUID assigneeId,
+        String assigneeName,
+        LocalDateTime waitingSince,
+        LocalDateTime firstResponseAt,
+        LocalDateTime snoozedUntil,
+        boolean isGroup
 ) {
 }

@@ -12,6 +12,7 @@ import { SkeletonTable } from "@/components/feedback/SkeletonTable";
 import { ChannelFormDialog } from "@/features/communication/omnichannel/components/ChannelFormDialog";
 import { ChannelStatusBadge } from "@/features/communication/omnichannel/components/ChannelStatusBadge";
 import { IgnoredContactsCard } from "@/features/communication/omnichannel/components/IgnoredContactsCard";
+import { QueuesCard } from "@/features/communication/omnichannel/components/QueuesCard";
 import {
   useChannels,
   useCreateChannel,
@@ -137,6 +138,8 @@ export default function ChannelsPage() {
           </CardContent>
         </Card>
       )}
+
+      <QueuesCard canEdit={canUpdate} />
 
       <IgnoredContactsCard canEdit={canUpdate} />
 

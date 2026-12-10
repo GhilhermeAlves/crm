@@ -36,7 +36,7 @@ class WhatsAppConnectionServiceTest {
 
     private ChannelResponse channel(ChannelStatus status) {
         return new ChannelResponse(UUID.randomUUID(), companyId, ChannelType.WHATSAPP, ChannelProvider.EVOLUTION,
-                "WhatsApp", status, instance, null, null, LocalDateTime.now(), LocalDateTime.now());
+                "WhatsApp", status, instance, null, null, LocalDateTime.now(), LocalDateTime.now(), true);
     }
 
     @Test

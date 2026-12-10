@@ -5,11 +5,15 @@ import type {
   ChannelRequest,
   Conversation,
   ConversationDetail,
+  InboxFilter,
+  InboxListResponse,
+  InboxQueue,
   FollowUp,
   FollowUpRequest,
   IgnoredContact,
   IgnoredContactRequest,
   Message,
+  MessageSearchResult,
   Page,
 } from "../types/omnichannel.types";
 
@@ -44,11 +48,20 @@ export const OmnichannelService = {
   },
 
   // Inbox
-  async listConversations(page = 0, pageSize = 20): Promise<Page<Conversation>> {
-    const response = await api.get<Page<Conversation>>(`${BASE}/inbox`, {
-      params: { page, pageSize },
-    });
-    return normalizePage(response.data);
+  async listConversations(
+    filter: InboxFilter = {},
+    page = 0,
+    pageSize = 50,
+  ): Promise<InboxListResponse> {
+    const params: Record<string, string | number> = { page, pageSize };
+    if (filter.tab) params.tab = filter.tab;
+    if (filter.q?.trim()) params.q = filter.q.trim();
+    if (filter.channelId) params.channelId = filter.channelId;
+    if (filter.channelType) params.channelType = filter.channelType;
+    if (filter.queueId) params.queueId = filter.queueId;
+    if (filter.sort) params.sort = filter.sort;
+    const response = await api.get<InboxListResponse>(`${BASE}/inbox`, { params });
+    return response.data;
   },
 
   async getConversation(
@@ -60,6 +73,14 @@ export const OmnichannelService = {
       params: { page, pageSize },
     });
     return { ...response.data, messages: normalizePage(response.data.messages) };
+  },
+
+  async searchMessages(conversationId: string, q: string): Promise<MessageSearchResult[]> {
+    const response = await api.get<MessageSearchResult[]>(
+      `${BASE}/inbox/${conversationId}/messages/search`,
+      { params: { q } },
+    );
+    return response.data;
   },
 
   async sendMessage(conversationId: string, body: string): Promise<Message> {
@@ -78,6 +99,49 @@ export const OmnichannelService = {
   },
 
   /** Restabelece o atendimento automático (Sprint 3-B). */
+  async moveToQueue(conversationId: string, queueId: string | null): Promise<Conversation> {
+    const response = await api.post<Conversation>(`${BASE}/inbox/${conversationId}/queue`, {
+      queueId,
+    });
+    return response.data;
+  },
+
+  async listQueues(): Promise<InboxQueue[]> {
+    const response = await api.get<InboxQueue[]>(`${BASE}/queues`);
+    return response.data;
+  },
+
+  async createQueue(name: string): Promise<InboxQueue> {
+    const response = await api.post<InboxQueue>(`${BASE}/queues`, { name });
+    return response.data;
+  },
+
+  async renameQueue(id: string, name: string): Promise<InboxQueue> {
+    const response = await api.put<InboxQueue>(`${BASE}/queues/${id}`, { name });
+    return response.data;
+  },
+
+  async deleteQueue(id: string): Promise<void> {
+    await api.delete(`${BASE}/queues/${id}`);
+  },
+
+  async accept(conversationId: string): Promise<Conversation> {
+    const response = await api.post<Conversation>(`${BASE}/inbox/${conversationId}/accept`);
+    return response.data;
+  },
+
+  async resolve(conversationId: string): Promise<Conversation> {
+    const response = await api.post<Conversation>(`${BASE}/inbox/${conversationId}/resolve`);
+    return response.data;
+  },
+
+  async snooze(conversationId: string, until: string): Promise<Conversation> {
+    const response = await api.post<Conversation>(`${BASE}/inbox/${conversationId}/snooze`, {
+      until,
+    });
+    return response.data;
+  },
+
   async release(conversationId: string): Promise<Conversation> {
     const response = await api.post<Conversation>(`${BASE}/inbox/${conversationId}/release`);
     return response.data;

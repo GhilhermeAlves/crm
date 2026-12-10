@@ -65,6 +65,12 @@ public class OmnichannelConversationRepositoryImpl implements OmnichannelConvers
         e.setUnreadCount(c.getUnreadCount());
         e.setCreatedAt(c.getCreatedAt());
         e.setUpdatedAt(c.getUpdatedAt());
+        e.setAssigneeId(c.getAssigneeId());
+        e.setQueueId(c.getQueueId());
+        e.setWaitingSince(c.getWaitingSince());
+        e.setFirstResponseAt(c.getFirstResponseAt());
+        e.setSnoozedUntil(c.getSnoozedUntil());
+        e.setGroup(c.isGroup());
         return e;
     }
 
@@ -74,6 +80,8 @@ public class OmnichannelConversationRepositoryImpl implements OmnichannelConvers
                 ConversationMode.valueOf(e.getHandoffMode()), e.getLastMessageAt(),
                 e.getUnreadCount(), e.getCreatedAt(), e.getUpdatedAt());
         c.restoreHumanUntil(e.getHumanUntil());
+        c.restoreInbox(e.getAssigneeId(), e.getQueueId(), e.getWaitingSince(), e.getFirstResponseAt(),
+                e.getSnoozedUntil(), e.isGroup());
         return c;
     }
 }

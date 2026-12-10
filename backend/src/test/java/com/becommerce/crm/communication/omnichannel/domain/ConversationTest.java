@@ -184,4 +184,109 @@ class ConversationTest {
 
         assertEquals(ConversationMode.AUTOMATIC, c.getMode());
     }
+
+    @Test
+    void accept_defineDonoModoHumanoEReabre() {
+        Conversation c = Conversation.create(companyId, channelId, contactId, "5511999998888");
+        UUID userId = UUID.randomUUID();
+        c.resolve();
+        c.snooze(LocalDateTime.now().plusHours(1));
+
+        c.accept(userId);
+
+        assertEquals(userId, c.getAssigneeId());
+        assertEquals(ConversationMode.HUMAN, c.getMode());
+        assertEquals(ConversationStatus.OPEN, c.getStatus());
+        assertNull(c.getSnoozedUntil());
+    }
+
+    @Test
+    void releaseAutomation_tiraODono() {
+        Conversation c = Conversation.create(companyId, channelId, contactId, "5511999998888");
+        c.accept(UUID.randomUUID());
+
+        c.releaseAutomation();
+
+        assertNull(c.getAssigneeId());
+    }
+
+    @Test
+    void touch_controlaEsperaEPrimeiraResposta() {
+        Conversation c = Conversation.create(companyId, channelId, contactId, "5511999998888");
+        LocalDateTime first = LocalDateTime.now().minusMinutes(10);
+        LocalDateTime second = first.plusMinutes(2);
+        LocalDateTime reply = first.plusMinutes(5);
+
+        c.touch(first, true);
+        c.touch(second, true);
+        assertEquals(first, c.getWaitingSince());
+        assertNull(c.getFirstResponseAt());
+
+        c.touch(reply, false);
+        assertNull(c.getWaitingSince());
+        assertEquals(reply, c.getFirstResponseAt());
+
+        c.touch(reply.plusMinutes(1), false);
+        assertEquals(reply, c.getFirstResponseAt());
+    }
+
+    @Test
+    void resolve_eMensagemDoContatoReabre() {
+        Conversation c = Conversation.create(companyId, channelId, contactId, "5511999998888");
+        c.touch(LocalDateTime.now(), true);
+
+        c.resolve();
+        assertEquals(ConversationStatus.CLOSED, c.getStatus());
+        assertNull(c.getWaitingSince());
+
+        c.touch(LocalDateTime.now(), true);
+        assertEquals(ConversationStatus.OPEN, c.getStatus());
+    }
+
+    @Test
+    void snooze_valeAteOPrazo() {
+        Conversation c = Conversation.create(companyId, channelId, contactId, "5511999998888");
+
+        c.snooze(LocalDateTime.now().plusMinutes(30));
+        assertTrue(c.isSnoozed());
+
+        c.snooze(LocalDateTime.now().minusMinutes(1));
+        assertFalse(c.isSnoozed());
+    }
+
+    @Test
+    void snooze_ficaSemDonoEForaDaIa_paraVoltarEmPendentes() {
+        Conversation c = Conversation.create(companyId, channelId, contactId, "5511999998888");
+        c.accept(UUID.randomUUID());
+
+        c.snooze(LocalDateTime.now().plusHours(1));
+
+        assertNull(c.getAssigneeId());
+        assertEquals(ConversationMode.HUMAN, c.getMode());
+        assertEquals(ConversationStatus.OPEN, c.getStatus());
+    }
+
+    @Test
+    void grupo_nuncaVoltaParaAIa() {
+        Conversation c = Conversation.createGroup(companyId, channelId, "120363000000@g.us");
+        assertTrue(c.isGroup());
+        assertTrue(c.isInHumanMode());
+
+        c.releaseAutomation();
+        assertTrue(c.isInHumanMode());
+
+        c.pauseAutomationUntil(LocalDateTime.now().minusMinutes(1));
+        assertTrue(c.isInHumanMode());
+        assertNull(c.getHumanUntil());
+    }
+
+    @Test
+    void snooze_terminaQuandoOContatoEscreve() {
+        Conversation c = Conversation.create(companyId, channelId, contactId, "5511999998888");
+        c.snooze(LocalDateTime.now().plusHours(1));
+
+        c.touch(LocalDateTime.now(), true);
+
+        assertFalse(c.isSnoozed());
+    }
 }

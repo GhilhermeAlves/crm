@@ -31,6 +31,8 @@ export type Channel = {
   externalId: string | null;
   config: string | null;
   secretsRef: string | null;
+  /** Descarta mensagens de grupo (padrão). */
+  ignoreGroups?: boolean;
   createdAt: string;
   updatedAt: string;
 };
@@ -46,6 +48,25 @@ export type Conversation = {
   lastMessage: string | null;
   unreadCount: number;
   createdAt: string;
+} & ConversationInboxFields;
+
+/** Campos do Inbox (layout ClickMassa) comuns à lista e ao detalhe. */
+export type ConversationInboxFields = {
+  /** Nome do contato vinculado; sem ele a UI usa o telefone. */
+  contactName: string | null;
+  contactAvatarUrl: string | null;
+  channelName: string | null;
+  /** Setor/fila; sem ela a UI mostra "Geral". */
+  queueId: string | null;
+  queueName: string | null;
+  /** Dono da conversa; null = "Sem dono". */
+  assigneeId: string | null;
+  assigneeName: string | null;
+  /** Desde quando o contato espera resposta; null = respondido. */
+  waitingSince: string | null;
+  firstResponseAt: string | null;
+  snoozedUntil: string | null;
+  isGroup: boolean;
 };
 
 export type Message = {
@@ -61,6 +82,17 @@ export type Message = {
   providerError: string | null;
   sentAt: string | null;
   createdAt: string;
+  origin: MessageOrigin;
+  /** Nome do atendente ou do fluxo que enviou. */
+  senderName: string | null;
+};
+
+/** Resultado da pesquisa dentro da conversa. */
+export type MessageSearchResult = {
+  id: string;
+  createdAt: string;
+  /** Quantas mensagens são mais novas que ela. */
+  position: number;
 };
 
 export type ConversationDetail = {
@@ -73,7 +105,8 @@ export type ConversationDetail = {
   lastMessageAt: string | null;
   unreadCount: number;
   messages: Page<Message>;
-};
+  createdAt: string;
+} & ConversationInboxFields;
 
 export type Page<T> = PageResponse<T>;
 
@@ -85,6 +118,40 @@ export type ChannelRequest = {
   config?: string;
   secretsRef?: string;
   status?: ChannelStatus;
+  ignoreGroups?: boolean;
+};
+
+/** Abas do Inbox (layout ClickMassa). */
+export type ConversationQueueState = "MINE" | "PENDING" | "AI" | "SNOOZED" | "RESOLVED" | "ALL";
+
+/** Fila (setor) de atendimento. */
+export type InboxQueue = {
+  id: string;
+  name: string;
+  /** Conversas abertas nesta fila. */
+  openConversations: number;
+};
+
+/** Quem gerou a mensagem. */
+export type MessageOrigin = "CONTACT" | "AGENT" | "AI" | "FLOW" | "SYSTEM";
+
+export type InboxTabCounts = Record<ConversationQueueState, number>;
+
+export type InboxSort = "RECENT" | "OLDEST";
+
+/** Filtros da lista do Inbox (aplicados no servidor). */
+export type InboxFilter = {
+  tab?: ConversationQueueState;
+  q?: string;
+  channelId?: string;
+  channelType?: ChannelType;
+  queueId?: string;
+  sort?: InboxSort;
+};
+
+/** Página do Inbox com a contagem de cada aba (mesmos filtros, sem a aba). */
+export type InboxListResponse = Page<Conversation> & {
+  counts: Partial<InboxTabCounts>;
 };
 
 // ---------------------------------------------------------------------------
@@ -112,6 +179,23 @@ export const CONVERSATION_STATUS_LABELS: Record<ConversationStatus, string> = {
 export const CONVERSATION_MODE_LABELS: Record<ConversationMode, string> = {
   AUTOMATIC: "IA autônoma",
   HUMAN: "Atendimento humano",
+};
+
+export const INBOX_TAB_LABELS: Record<ConversationQueueState, string> = {
+  MINE: "Meus",
+  PENDING: "Pendentes",
+  AI: "Com a IA",
+  SNOOZED: "Adiadas",
+  RESOLVED: "Resolvidos",
+  ALL: "Todos",
+};
+
+export const MESSAGE_ORIGIN_LABELS: Record<MessageOrigin, string> = {
+  CONTACT: "Contato",
+  AGENT: "Atendente",
+  AI: "IA",
+  FLOW: "Fluxo",
+  SYSTEM: "Sistema",
 };
 
 export const MESSAGE_STATUS_LABELS: Record<MessageStatus, string> = {

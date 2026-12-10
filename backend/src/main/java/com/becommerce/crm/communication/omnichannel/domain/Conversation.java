@@ -19,6 +19,12 @@ public class Conversation {
     private int unreadCount;
     private final java.time.LocalDateTime createdAt;
     private java.time.LocalDateTime updatedAt;
+    private java.util.UUID assigneeId;
+    private java.util.UUID queueId;
+    private java.time.LocalDateTime waitingSince;
+    private java.time.LocalDateTime firstResponseAt;
+    private java.time.LocalDateTime snoozedUntil;
+    private boolean group;
 
     private Conversation(java.util.UUID id, java.util.UUID companyId, java.util.UUID channelId,
                          java.util.UUID contactId, String externalPhone, ConversationStatus status,
@@ -45,6 +51,17 @@ public class Conversation {
     }
 
     /**
+     * Conversa de grupo: fica sempre em modo humano (ver {@link #getMode()}) e
+     * {@code externalPhone} guarda o id do grupo ({@code ...@g.us}), usado no envio.
+     */
+    public static Conversation createGroup(java.util.UUID companyId, java.util.UUID channelId, String groupId) {
+        Conversation c = create(companyId, channelId, null, groupId);
+        c.mode = ConversationMode.HUMAN;
+        c.group = true;
+        return c;
+    }
+
+    /**
      * Reconstitue uma conversa existente preservando o modo padrão
      * {@code AUTOMATIC} (compatibilidade com dados pré-V072).
      */
@@ -68,6 +85,59 @@ public class Conversation {
                 lastMessageAt, unreadCount, createdAt, updatedAt);
     }
 
+    /** Restaura os campos do Inbox (usado só pelo repositório). */
+    public void restoreInbox(java.util.UUID assigneeId, java.util.UUID queueId,
+                             java.time.LocalDateTime waitingSince, java.time.LocalDateTime firstResponseAt,
+                             java.time.LocalDateTime snoozedUntil, boolean group) {
+        this.assigneeId = assigneeId;
+        this.queueId = queueId;
+        this.waitingSince = waitingSince;
+        this.firstResponseAt = firstResponseAt;
+        this.snoozedUntil = snoozedUntil;
+        this.group = group;
+    }
+
+    /**
+     * Um atendente aceita a conversa: vira dono dela e a IA fica suspensa.
+     * Também reabre e tira do adiamento.
+     */
+    public void accept(java.util.UUID userId) {
+        takeover();
+        this.assigneeId = userId;
+        this.status = ConversationStatus.OPEN;
+        this.snoozedUntil = null;
+    }
+
+    /** Move a conversa para uma fila (setor); {@code null} = Geral. */
+    public void moveToQueue(java.util.UUID queueId) {
+        this.queueId = queueId;
+        this.updatedAt = java.time.LocalDateTime.now();
+    }
+
+    /** Encerra o atendimento: vai para Resolvidos. */
+    public void resolve() {
+        this.status = ConversationStatus.CLOSED;
+        this.snoozedUntil = null;
+        this.waitingSince = null;
+        this.updatedAt = java.time.LocalDateTime.now();
+    }
+
+    /**
+     * Adia a conversa até {@code until}. Ela já sai sem dono e fora da IA, então
+     * quando o prazo vence aparece em Pendentes sem depender de nenhum job.
+     */
+    public void snooze(java.time.LocalDateTime until) {
+        takeover();
+        this.assigneeId = null;
+        this.status = ConversationStatus.OPEN;
+        this.snoozedUntil = until;
+        this.updatedAt = java.time.LocalDateTime.now();
+    }
+
+    public boolean isSnoozed() {
+        return snoozedUntil != null && java.time.LocalDateTime.now().isBefore(snoozedUntil);
+    }
+
     /** Um humano assume a conversa: a IA autônoma fica suspensa até {@link #releaseAutomation()}. */
     public void takeover() {
         this.mode = ConversationMode.HUMAN;
@@ -89,6 +159,8 @@ public class Conversation {
     public void releaseAutomation() {
         this.mode = ConversationMode.AUTOMATIC;
         this.humanUntil = null;
+        this.assigneeId = null;
+        this.snoozedUntil = null;
         this.updatedAt = java.time.LocalDateTime.now();
     }
 
@@ -109,6 +181,17 @@ public class Conversation {
         this.lastMessageAt = at;
         if (inbound) {
             this.unreadCount++;
+            if (this.waitingSince == null) {
+                this.waitingSince = at;
+            }
+            // Contato voltou a escrever: a conversa resolvida ou adiada reabre.
+            this.status = ConversationStatus.OPEN;
+            this.snoozedUntil = null;
+        } else {
+            this.waitingSince = null;
+            if (this.firstResponseAt == null) {
+                this.firstResponseAt = at;
+            }
         }
         this.updatedAt = java.time.LocalDateTime.now();
     }
@@ -139,12 +222,26 @@ public class Conversation {
     public java.util.UUID getContactId() { return contactId; }
     public String getExternalPhone() { return externalPhone; }
     public ConversationStatus getStatus() { return status; }
-    /** Modo efetivo: uma pausa com prazo vencido já conta como AUTOMATIC. */
-    public ConversationMode getMode() { return pauseExpired() ? ConversationMode.AUTOMATIC : mode; }
+    /**
+     * Modo efetivo: uma pausa com prazo vencido já conta como AUTOMATIC. Grupo é sempre
+     * HUMAN, o que barra IA e follow-ups em todas as guardas de modo.
+     */
+    public ConversationMode getMode() {
+        if (group) {
+            return ConversationMode.HUMAN;
+        }
+        return pauseExpired() ? ConversationMode.AUTOMATIC : mode;
+    }
     /** Prazo da pausa ativa; {@code null} sem prazo ou já vencida. */
-    public java.time.LocalDateTime getHumanUntil() { return pauseExpired() ? null : humanUntil; }
+    public java.time.LocalDateTime getHumanUntil() { return group || pauseExpired() ? null : humanUntil; }
     public java.time.LocalDateTime getLastMessageAt() { return lastMessageAt; }
     public int getUnreadCount() { return unreadCount; }
     public java.time.LocalDateTime getCreatedAt() { return createdAt; }
     public java.time.LocalDateTime getUpdatedAt() { return updatedAt; }
+    public java.util.UUID getAssigneeId() { return assigneeId; }
+    public java.util.UUID getQueueId() { return queueId; }
+    public java.time.LocalDateTime getWaitingSince() { return waitingSince; }
+    public java.time.LocalDateTime getFirstResponseAt() { return firstResponseAt; }
+    public java.time.LocalDateTime getSnoozedUntil() { return snoozedUntil; }
+    public boolean isGroup() { return group; }
 }

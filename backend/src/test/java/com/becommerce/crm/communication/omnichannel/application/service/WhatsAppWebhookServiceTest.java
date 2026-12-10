@@ -107,6 +107,41 @@ class WhatsAppWebhookServiceTest {
                 java.time.LocalDateTime.now(), 0, java.time.LocalDateTime.now(), java.time.LocalDateTime.now());
     }
 
+    private WhatsAppWebhookParser.InboundMessageData groupMessage() {
+        return new WhatsAppWebhookParser.InboundMessageData("wamid-g", "120363000000@g.us", "espaco-a",
+                "oi grupo", "Joana", false,
+                com.becommerce.crm.communication.omnichannel.domain.MessageType.TEXT, true);
+    }
+
+    @Test
+    void handleEvent_grupoComCanalIgnorandoGrupos_naoGravaNada() {
+        stubChannelAndMessage(groupMessage());
+
+        service.handleEvent(inboundPayload());
+
+        verify(conversationRepository, never()).save(any());
+        verify(messageRepository, never()).saveByExternalId(any());
+    }
+
+    @Test
+    void handleEvent_grupoPermitido_gravaMasNuncaAcionaIaNemFluxo() {
+        stubChannelAndMessage(groupMessage());
+        Channel channel = channel();
+        channel.setIgnoreGroups(false);
+        when(channelRepository.findByCompanyAndExternalId(companyId, "espaco-a")).thenReturn(Optional.of(channel));
+        when(conversationRepository.findByCompanyAndChannelAndPhone(any(), any(), any())).thenReturn(Optional.empty());
+        when(conversationRepository.save(any(Conversation.class))).thenAnswer(inv -> inv.getArgument(0));
+        when(messageRepository.saveByExternalId(any(Message.class))).thenAnswer(inv -> inv.getArgument(0));
+
+        service.handleEvent(inboundPayload());
+
+        org.mockito.ArgumentCaptor<Message> saved = org.mockito.ArgumentCaptor.forClass(Message.class);
+        verify(messageRepository).saveByExternalId(saved.capture());
+        org.junit.jupiter.api.Assertions.assertEquals("Joana", saved.getValue().getSenderName());
+        verify(eventPublisher, never()).publish(any(WorkflowTriggerEvent.class));
+        verify(whatsAppEventPublisher, never()).publishInbound(any());
+    }
+
     @Test
     void handleEvent_contatoIgnorado_naoGravaNada() {
         stubChannelAndMessage(new WhatsAppWebhookParser.InboundMessageData(

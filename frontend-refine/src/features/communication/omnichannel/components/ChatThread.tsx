@@ -1,7 +1,7 @@
 "use client";
 
 import { Fragment, useEffect, useRef, useState, type FormEvent } from "react";
-import { Bot, CalendarClock, Loader2, Send, Sparkles, UserCheck, UserX } from "lucide-react";
+import { CalendarClock, Loader2, Send, Sparkles } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -16,14 +16,26 @@ import {
   useConversationFollowUps,
   useCreateFollowUp,
   useCancelFollowUp,
+  useAcceptConversation,
+  useResolveConversation,
+  useMoveToQueue,
+  useSnoozeConversation,
+  useQueues,
 } from "../hooks/useOmnichannel";
 import {
-  CONVERSATION_MODE_LABELS,
   FOLLOW_UP_STATUS_LABELS,
   MESSAGE_STATUS_LABELS,
   type ConversationDetail,
 } from "../types/omnichannel.types";
 import { FollowUpDialog } from "./FollowUpDialog";
+import { ThreadHeader } from "./thread/ThreadHeader";
+import { HighlightedText } from "./thread/HighlightedText";
+import { ThreadSearch } from "./thread/ThreadSearch";
+import { SnoozeDialog } from "./thread/SnoozeDialog";
+import { AcceptBar } from "./thread/AcceptBar";
+import { OriginMarker, OriginTag } from "./thread/OriginMarker";
+import { conversationTitle, firstResponseMinutes, isAutomaticOrigin } from "../utils/inbox";
+import { formatSnooze, isSnoozed } from "../utils/snooze";
 import { formatDaySeparator, formatMessageTime, messageDayKey } from "../utils/messageDates";
 
 function formatFollowUpDate(value: string): string {
@@ -44,15 +56,44 @@ type Props = {
   sending: boolean;
   /** Sem ele, a opção de ignorar não aparece (usuário sem permissão). */
   onIgnore?: () => void;
+  /** Nome do canal mostrado no cabeçalho. */
+  channelName?: string | null;
+  /** Pede pelo menos esta quantidade de mensagens recentes (resultado antigo da pesquisa). */
+  onNeedMessages?: (count: number) => void;
+  /** Mostra ou recolhe o painel do contato. */
+  onToggleContact?: () => void;
+  /** No celular, volta para a lista. */
+  onBack?: () => void;
 };
 
-export function ChatThread({ detail, isLoading, canSend, onSend, sending, onIgnore }: Props) {
+export function ChatThread({
+  detail,
+  isLoading,
+  canSend,
+  onSend,
+  sending,
+  onIgnore,
+  channelName,
+  onBack,
+  onNeedMessages,
+  onToggleContact,
+}: Props) {
   const [body, setBody] = useState("");
   const [followUpDialogOpen, setFollowUpDialogOpen] = useState(false);
+  const [snoozeOpen, setSnoozeOpen] = useState(false);
+  const [searchOpen, setSearchOpen] = useState(false);
+  const [searchTerm, setSearchTerm] = useState("");
+  const [focusId, setFocusId] = useState<string | null>(null);
   const bottomRef = useRef<HTMLDivElement>(null);
   const suggestReply = useSuggestReply();
   const { canSuggest } = useAiPermissions();
-  const { canTakeover, canFollowUpRead, canFollowUpManage } = useOmnichannelPermissions();
+  const { canTakeover, canUpdate, canFollowUpRead, canFollowUpManage } =
+    useOmnichannelPermissions();
+  const accept = useAcceptConversation();
+  const resolve = useResolveConversation();
+  const moveToQueue = useMoveToQueue();
+  const snooze = useSnoozeConversation();
+  const { data: queues = [] } = useQueues();
   const takeover = useTakeoverConversation();
   const release = useReleaseConversation();
   const followUps = useConversationFollowUps(detail ? detail.id : null);
@@ -65,6 +106,22 @@ export function ChatThread({ detail, isLoading, canSend, onSend, sending, onIgno
   useEffect(() => {
     bottomRef.current?.scrollIntoView({ behavior: "smooth" });
   }, [lastMessageId]);
+
+  const closeSearch = () => {
+    setSearchOpen(false);
+    setSearchTerm("");
+    setFocusId(null);
+  };
+  const conversationId = detail?.id;
+  useEffect(() => closeSearch(), [conversationId]);
+
+  // Rola até o resultado da pesquisa assim que ele estiver carregado.
+  const focusLoaded = !!focusId && !!detail?.messages.content.some((m) => m.id === focusId);
+  useEffect(() => {
+    if (focusId && focusLoaded) {
+      document.getElementById(`message-${focusId}`)?.scrollIntoView({ block: "center" });
+    }
+  }, [focusId, focusLoaded]);
 
   if (isLoading) {
     return (
@@ -93,57 +150,65 @@ export function ChatThread({ detail, isLoading, canSend, onSend, sending, onIgno
 
   const humanMode = detail.mode === "HUMAN";
   const handoffPending = takeover.isPending || release.isPending;
-  const showFollowUps = canFollowUpRead || canFollowUpManage;
+  const showFollowUps = !detail.isGroup && (canFollowUpRead || canFollowUpManage);
   const nextFollowUp = followUps.data?.content.find((f) => f.status === "PENDING");
+  const resolved = detail.status === "CLOSED";
+  // Sem dono, quem pode responder precisa aceitar antes (layout ClickMassa).
+  const awaitingAccept = !detail.assigneeId && (canSend || canTakeover);
 
   return (
     <div className="flex h-full flex-col">
-      <div className="flex items-center justify-between gap-2 border-b px-4 py-3">
-        <div>
-          <p className="font-semibold">{detail.externalPhone}</p>
-          <div className="flex items-center gap-2">
-            <p className="text-xs text-muted-foreground">
-              {detail.contactId ? "Contato vinculado" : "Contato não vinculado"}
-            </p>
-            {humanMode && <Badge variant="destructive">{CONVERSATION_MODE_LABELS.HUMAN}</Badge>}
-          </div>
-        </div>
-        <div className="flex items-center gap-2">
-          <Badge variant="secondary">
-            {detail.unreadCount > 0 ? `${detail.unreadCount} não lida(s)` : "Em dia"}
-          </Badge>
-          {canTakeover && (
-            <Button
-              type="button"
-              variant={humanMode ? "outline" : "default"}
-              size="sm"
-              disabled={handoffPending}
-              onClick={() => {
-                if (humanMode) {
-                  release.mutate(detail.id);
-                } else {
-                  takeover.mutate(detail.id);
-                }
-              }}
-            >
-              {handoffPending ? (
-                <Loader2 className="h-4 w-4 animate-spin" />
-              ) : humanMode ? (
-                <Bot className="h-4 w-4" />
-              ) : (
-                <UserCheck className="h-4 w-4" />
-              )}
-              {humanMode ? "Retomar IA" : "Assumir manualmente"}
-            </Button>
-          )}
-          {onIgnore && (
-            <Button type="button" variant="outline" size="sm" onClick={onIgnore}>
-              <UserX className="h-4 w-4" />
-              Ignorar contato
-            </Button>
-          )}
-        </div>
-      </div>
+      <ThreadHeader
+        title={conversationTitle(detail)}
+        phone={detail.externalPhone}
+        avatarUrl={detail.contactAvatarUrl}
+        channelName={channelName ?? detail.channelName}
+        queueName={detail.queueName}
+        queues={queues}
+        queueId={detail.queueId}
+        onMoveQueue={
+          canSend || canUpdate
+            ? (queueId) => moveToQueue.mutate({ conversationId: detail.id, queueId })
+            : undefined
+        }
+        contactLinked={!!detail.contactId}
+        isGroup={detail.isGroup}
+        mode={detail.mode}
+        unreadCount={detail.unreadCount}
+        firstResponseMinutes={firstResponseMinutes(detail.createdAt, detail.firstResponseAt)}
+        showOwner
+        hasAssignee={!!detail.assigneeId}
+        assigneeName={detail.assigneeName}
+        onResolve={canUpdate && !resolved ? () => resolve.mutate(detail.id) : undefined}
+        resolvePending={resolve.isPending}
+        onSnooze={canUpdate && !resolved ? () => setSnoozeOpen(true) : undefined}
+        snoozedLabel={isSnoozed(detail.snoozedUntil) ? formatSnooze(detail.snoozedUntil!) : null}
+        modePending={handoffPending}
+        onToggleMode={
+          canTakeover && !detail.isGroup
+            ? () => (humanMode ? release.mutate(detail.id) : takeover.mutate(detail.id))
+            : undefined
+        }
+        onToggleSearch={() => (searchOpen ? closeSearch() : setSearchOpen(true))}
+        searchOpen={searchOpen}
+        onToggleContact={onToggleContact}
+        onIgnore={onIgnore}
+        onBack={onBack}
+      />
+
+      {searchOpen && (
+        <ThreadSearch
+          key={detail.id}
+          conversationId={detail.id}
+          onClose={closeSearch}
+          onFocus={(match, term) => {
+            setSearchTerm(term);
+            setFocusId(match?.id ?? null);
+            // Folga de 10 para o resultado aparecer com contexto.
+            if (match) onNeedMessages?.(match.position + 10);
+          }}
+        />
+      )}
 
       {showFollowUps && (
         <div className="flex flex-wrap items-center justify-between gap-2 border-b px-4 py-2">
@@ -204,6 +269,9 @@ export function ChatThread({ detail, isLoading, canSend, onSend, sending, onIgno
             const outbound = m.direction === "OUTBOUND";
             const newDay =
               i === 0 || messageDayKey(all[i - 1].createdAt) !== messageDayKey(m.createdAt);
+            const automatic = isAutomaticOrigin(m.origin) ? m.origin : null;
+            // Marcador no início de cada bloco de mensagens automáticas da mesma origem.
+            const startsBlock = !!automatic && (newDay || all[i - 1]?.origin !== automatic);
             return (
               <Fragment key={m.id}>
                 {newDay && (
@@ -213,14 +281,36 @@ export function ChatThread({ detail, isLoading, canSend, onSend, sending, onIgno
                     </span>
                   </div>
                 )}
-                <div className={cn("flex", outbound ? "justify-end" : "justify-start")}>
+                {automatic && startsBlock && <OriginMarker origin={automatic} at={m.createdAt} />}
+                <div
+                  id={`message-${m.id}`}
+                  className={cn("flex", outbound ? "justify-end" : "justify-start")}
+                >
                   <div
                     className={cn(
                       "max-w-[75%] rounded-2xl px-4 py-2 text-sm shadow-sm",
                       outbound ? "bg-primary text-primary-foreground" : "bg-muted",
+                      focusId === m.id && "ring-2 ring-yellow-400 ring-offset-2",
                     )}
                   >
-                    <p className="whitespace-pre-wrap break-words">{m.body}</p>
+                    {(automatic || (m.origin === "AGENT" && m.senderName)) && (
+                      <div className="mb-1 flex items-center gap-1.5">
+                        {automatic && <OriginTag origin={automatic} />}
+                        {m.senderName && (
+                          <span
+                            className={cn(
+                              "text-[11px] font-medium",
+                              outbound ? "text-primary-foreground/80" : "text-muted-foreground",
+                            )}
+                          >
+                            {m.senderName}
+                          </span>
+                        )}
+                      </div>
+                    )}
+                    <p className="whitespace-pre-wrap break-words">
+                      <HighlightedText text={m.body} term={searchTerm} />
+                    </p>
                     <div
                       className={cn(
                         "mt-1 flex items-center gap-2 text-[11px]",
@@ -240,40 +330,55 @@ export function ChatThread({ detail, isLoading, canSend, onSend, sending, onIgno
         </div>
       </ScrollArea>
 
-      <form onSubmit={handleSubmit} className="flex items-center gap-2 border-t p-3">
-        {canSuggest && (
-          <Button
-            type="button"
-            variant="outline"
-            size="icon"
-            className="shrink-0"
-            aria-label="Sugerir resposta com IA"
-            title="Sugerir resposta com IA"
-            disabled={suggestReply.isPending || !detail}
-            onClick={() => {
-              suggestReply.mutate(detail.id, {
-                onSuccess: (res) => setBody(res.suggestion),
-              });
-            }}
-          >
-            {suggestReply.isPending ? (
-              <Loader2 className="h-4 w-4 animate-spin" />
-            ) : (
-              <Sparkles className="h-4 w-4" />
-            )}
+      {awaitingAccept ? (
+        <AcceptBar onAccept={() => accept.mutate(detail.id)} pending={accept.isPending} />
+      ) : (
+        <form onSubmit={handleSubmit} className="flex items-center gap-2 border-t p-3">
+          {canSuggest && (
+            <Button
+              type="button"
+              variant="outline"
+              size="icon"
+              className="shrink-0"
+              aria-label="Sugerir resposta com IA"
+              title="Sugerir resposta com IA"
+              disabled={suggestReply.isPending || !detail}
+              onClick={() => {
+                suggestReply.mutate(detail.id, {
+                  onSuccess: (res) => setBody(res.suggestion),
+                });
+              }}
+            >
+              {suggestReply.isPending ? (
+                <Loader2 className="h-4 w-4 animate-spin" />
+              ) : (
+                <Sparkles className="h-4 w-4" />
+              )}
+            </Button>
+          )}
+          <Input
+            value={body}
+            onChange={(e) => setBody(e.target.value)}
+            placeholder="Digite sua mensagem…"
+            disabled={!canSend || sending}
+          />
+          <Button type="submit" size="icon" disabled={!canSend || sending || !body.trim()}>
+            <Send className="h-4 w-4" />
           </Button>
-        )}
-        <Input
-          value={body}
-          onChange={(e) => setBody(e.target.value)}
-          placeholder="Digite sua mensagem…"
-          disabled={!canSend || sending}
-        />
-        <Button type="submit" size="icon" disabled={!canSend || sending || !body.trim()}>
-          <Send className="h-4 w-4" />
-        </Button>
-      </form>
+        </form>
+      )}
 
+      <SnoozeDialog
+        open={snoozeOpen}
+        onOpenChange={setSnoozeOpen}
+        isSubmitting={snooze.isPending}
+        onSubmit={(until) =>
+          snooze.mutate(
+            { conversationId: detail.id, until },
+            { onSuccess: () => setSnoozeOpen(false) },
+          )
+        }
+      />
       <FollowUpDialog
         open={followUpDialogOpen}
         onOpenChange={setFollowUpDialogOpen}

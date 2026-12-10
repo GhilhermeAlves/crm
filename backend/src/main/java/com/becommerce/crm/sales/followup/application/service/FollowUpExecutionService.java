@@ -15,6 +15,7 @@ import com.becommerce.crm.sales.followup.domain.FollowUpCancellationReason;
 import com.becommerce.crm.communication.omnichannel.domain.Channel;
 import com.becommerce.crm.communication.omnichannel.domain.Conversation;
 import com.becommerce.crm.communication.omnichannel.domain.Message;
+import com.becommerce.crm.communication.omnichannel.domain.MessageOrigin;
 import com.becommerce.crm.communication.omnichannel.domain.MessageStatus;
 import com.becommerce.crm.communication.omnichannel.domain.OmnichannelNotFoundException;
 import com.becommerce.crm.shared.tenant.context.TenantContext;
@@ -134,6 +135,7 @@ public class FollowUpExecutionService {
 
         Message message = Message.createOutbound(companyId, conversation.getId(), channel.getId(),
                 channel.getExternalId(), conversation.getExternalPhone(), followUp.getActionContent(), clientMessageId);
+        message.markOrigin(MessageOrigin.FLOW, "Follow-up");
         Message persisted;
         try {
             persisted = messagePersister.persistPending(message);

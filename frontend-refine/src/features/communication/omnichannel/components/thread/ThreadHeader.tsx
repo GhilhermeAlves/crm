@@ -1,0 +1,256 @@
+import {
+  AlarmClock,
+  ArrowLeft,
+  Bot,
+  CheckCircle2,
+  Loader2,
+  PanelRight,
+  Search,
+  Timer,
+  User,
+  UserCheck,
+  Users,
+  UserX,
+} from "lucide-react";
+import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
+import { Badge } from "@/components/ui/badge";
+import { Button } from "@/components/ui/button";
+import {
+  CONVERSATION_MODE_LABELS,
+  type ConversationMode,
+  type InboxQueue,
+} from "../../types/omnichannel.types";
+import { QueueSelect } from "../inbox/QueueSelect";
+import { formatWait, initials } from "../../utils/inbox";
+
+type Props = {
+  title: string;
+  /** Telefone, mostrado embaixo quando o título é o nome. */
+  phone: string;
+  avatarUrl?: string | null;
+  channelName?: string | null;
+  queueName?: string | null;
+  /** Com filas e onMoveQueue, a fila vira um seletor para transferir a conversa. */
+  queues?: InboxQueue[];
+  queueId?: string | null;
+  onMoveQueue?: (queueId: string | null) => void;
+  contactLinked: boolean;
+  /** Conversa de grupo: ícone próprio e sem os botões da IA. */
+  isGroup?: boolean;
+  mode: ConversationMode;
+  unreadCount: number;
+  /** Minutos até a 1ª resposta; null = ainda sem resposta; undefined = não mostra. */
+  firstResponseMinutes?: number | null;
+  /** Mostra o chip de dono ("Sem dono" ou o nome). */
+  showOwner?: boolean;
+  assigneeName?: string | null;
+  hasAssignee?: boolean;
+  /** Sem ele, os botões de assumir/retomar não aparecem (sem permissão). */
+  onToggleMode?: () => void;
+  modePending?: boolean;
+  /** Sem ele, o botão Resolver não aparece (sem permissão ou já resolvida). */
+  onResolve?: () => void;
+  resolvePending?: boolean;
+  /** Sem ele, o botão Adiar não aparece (sem permissão ou resolvida). */
+  onSnooze?: () => void;
+  /** Texto do prazo quando a conversa está adiada. */
+  snoozedLabel?: string | null;
+  /** Abre ou fecha a pesquisa nas mensagens. */
+  onToggleSearch?: () => void;
+  searchOpen?: boolean;
+  /** Mostra ou recolhe o painel do contato. */
+  onToggleContact?: () => void;
+  onIgnore?: () => void;
+  /** No celular, volta para a lista. */
+  onBack?: () => void;
+};
+
+export function ThreadHeader({
+  title,
+  phone,
+  avatarUrl,
+  channelName,
+  queueName,
+  queues = [],
+  queueId,
+  onMoveQueue,
+  contactLinked,
+  isGroup = false,
+  mode,
+  unreadCount,
+  firstResponseMinutes,
+  showOwner = false,
+  assigneeName,
+  hasAssignee = false,
+  onToggleMode,
+  modePending = false,
+  onResolve,
+  resolvePending = false,
+  onSnooze,
+  snoozedLabel,
+  onToggleSearch,
+  onToggleContact,
+  searchOpen = false,
+  onIgnore,
+  onBack,
+}: Props) {
+  const humanMode = mode === "HUMAN";
+  const queuePicker = !!onMoveQueue && queues.length > 0;
+  const details = [
+    channelName,
+    queuePicker ? null : queueName,
+    !isGroup && title !== phone ? phone : null,
+    isGroup
+      ? "A IA não responde em grupo"
+      : contactLinked
+        ? "Contato vinculado"
+        : "Contato não vinculado",
+  ].filter(Boolean);
+
+  return (
+    <div className="flex flex-wrap items-center justify-between gap-2 border-b px-3 py-2.5 sm:px-4">
+      <div className="flex min-w-0 items-center gap-3">
+        {onBack && (
+          <Button
+            type="button"
+            variant="ghost"
+            size="icon"
+            className="h-8 w-8 shrink-0 md:hidden"
+            aria-label="Voltar para a lista"
+            onClick={onBack}
+          >
+            <ArrowLeft className="h-4 w-4" />
+          </Button>
+        )}
+        <Avatar className="h-10 w-10 shrink-0">
+          {avatarUrl && <AvatarImage src={avatarUrl} alt="" />}
+          <AvatarFallback className="bg-primary/10 text-sm font-semibold text-primary">
+            {isGroup ? <Users className="h-4 w-4" aria-label="Grupo" /> : initials(title)}
+          </AvatarFallback>
+        </Avatar>
+        <div className="min-w-0">
+          <p className="truncate font-semibold">{title}</p>
+          <p className="truncate text-xs text-muted-foreground">{details.join(" · ")}</p>
+        </div>
+      </div>
+      <div className="flex flex-wrap items-center gap-2">
+        {queuePicker && (
+          <QueueSelect
+            queues={queues}
+            value={queueId ?? ""}
+            onChange={(id) => onMoveQueue(id || null)}
+            ariaLabel="Fila da conversa"
+            className="h-8 text-xs"
+          />
+        )}
+        {firstResponseMinutes !== undefined && (
+          <Badge variant="outline" className="gap-1 font-normal">
+            <Timer className="h-3 w-3" aria-hidden />
+            {firstResponseMinutes === null
+              ? "Sem resposta"
+              : `1ª resposta ${formatWait(firstResponseMinutes)}`}
+          </Badge>
+        )}
+        {showOwner && (
+          <Badge
+            variant={hasAssignee ? "secondary" : "outline"}
+            className={hasAssignee ? "gap-1" : "gap-1 border-orange-300 text-orange-700"}
+          >
+            <User className="h-3 w-3" aria-hidden />
+            {hasAssignee ? assigneeName || "Atendente" : "Sem dono"}
+          </Badge>
+        )}
+        {snoozedLabel && (
+          <Badge variant="secondary" className="gap-1">
+            <AlarmClock className="h-3 w-3" aria-hidden />
+            Adiada até {snoozedLabel}
+          </Badge>
+        )}
+        {humanMode ? (
+          <Badge variant="destructive">{CONVERSATION_MODE_LABELS.HUMAN}</Badge>
+        ) : (
+          <Badge variant="outline" className="gap-1">
+            <Bot className="h-3 w-3" aria-hidden />
+            Com a IA
+          </Badge>
+        )}
+        <Badge variant="secondary">
+          {unreadCount > 0 ? `${unreadCount} não lida(s)` : "Em dia"}
+        </Badge>
+        {onToggleMode && (
+          <Button
+            type="button"
+            variant={humanMode ? "outline" : "default"}
+            size="sm"
+            disabled={modePending}
+            onClick={onToggleMode}
+          >
+            {modePending ? (
+              <Loader2 className="h-4 w-4 animate-spin" />
+            ) : humanMode ? (
+              <Bot className="h-4 w-4" />
+            ) : (
+              <UserCheck className="h-4 w-4" />
+            )}
+            {humanMode ? "Retomar IA" : "Assumir manualmente"}
+          </Button>
+        )}
+        {onSnooze && (
+          <Button type="button" variant="outline" size="sm" onClick={onSnooze}>
+            <AlarmClock className="h-4 w-4" />
+            Adiar
+          </Button>
+        )}
+        {onResolve && (
+          <Button
+            type="button"
+            variant="outline"
+            size="sm"
+            disabled={resolvePending}
+            onClick={onResolve}
+          >
+            {resolvePending ? (
+              <Loader2 className="h-4 w-4 animate-spin" />
+            ) : (
+              <CheckCircle2 className="h-4 w-4" />
+            )}
+            Resolver
+          </Button>
+        )}
+        {onToggleSearch && (
+          <Button
+            type="button"
+            variant="outline"
+            size="icon"
+            className="h-8 w-8"
+            aria-label="Pesquisar na conversa"
+            title="Pesquisar na conversa"
+            aria-pressed={searchOpen}
+            onClick={onToggleSearch}
+          >
+            <Search className="h-4 w-4" />
+          </Button>
+        )}
+        {onToggleContact && (
+          <Button
+            type="button"
+            variant="outline"
+            size="icon"
+            className="h-8 w-8"
+            aria-label="Dados do contato"
+            title="Dados do contato"
+            onClick={onToggleContact}
+          >
+            <PanelRight className="h-4 w-4" />
+          </Button>
+        )}
+        {onIgnore && (
+          <Button type="button" variant="outline" size="sm" onClick={onIgnore}>
+            <UserX className="h-4 w-4" />
+            Ignorar contato
+          </Button>
+        )}
+      </div>
+    </div>
+  );
+}

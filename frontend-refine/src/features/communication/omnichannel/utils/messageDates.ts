@@ -1,11 +1,18 @@
-// Datas do Inbox. O backend grava em UTC e serializa sem fuso
-// ("2026-10-19T02:11:49.764"); sem o "Z", o navegador leria como horário
-// local e mostraria 3h a mais.
+// Datas do Inbox. Desde a V169 o backend grava e serializa no horário de
+// Brasília, sem fuso ("2026-10-19T02:11:49.764"). O Brasil não tem horário de
+// verão desde 2019, então o deslocamento é fixo.
+const SERVER_OFFSET = "-03:00";
+const SERVER_OFFSET_MS = 3 * 60 * 60 * 1000;
 
 const HAS_ZONE = /(Z|[+-]\d{2}:?\d{2})$/i;
 
 export function parseServerDate(value: string): Date {
-  return new Date(HAS_ZONE.test(value) ? value : `${value}Z`);
+  return new Date(HAS_ZONE.test(value) ? value : `${value}${SERVER_OFFSET}`);
+}
+
+/** Data no formato que o servidor espera: horário de Brasília, sem fuso ("2026-12-10T09:00:00"). */
+export function toServerDateTime(date: Date): string {
+  return new Date(date.getTime() - SERVER_OFFSET_MS).toISOString().slice(0, 19);
 }
 
 function startOfDay(date: Date): number {
