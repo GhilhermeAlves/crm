@@ -9,6 +9,7 @@ import com.becommerce.crm.sales.pipeline.application.dto.MoveDirection;
 import com.becommerce.crm.sales.pipeline.application.dto.MoveOpportunityRequest;
 import com.becommerce.crm.sales.pipeline.application.dto.OpportunityReason;
 import com.becommerce.crm.sales.pipeline.application.dto.UpdateOpportunityRequest;
+import com.becommerce.crm.sales.pipeline.application.port.out.OpportunityDetailsRepository;
 import com.becommerce.crm.sales.pipeline.application.port.out.OpportunityEventRepository;
 import com.becommerce.crm.sales.pipeline.application.port.out.OpportunityReasonRepository;
 import com.becommerce.crm.sales.pipeline.application.port.out.OpportunityRepository;
@@ -60,6 +61,7 @@ class OpportunityServiceTest {
     @Mock PipelineBoardRepository board;
     @Mock OpportunityEventRepository events;
     @Mock OpportunityReasonRepository reasons;
+    @Mock OpportunityDetailsRepository details;
     @Mock TenantAuditRecorder auditor;
     @Mock com.becommerce.crm.identity.application.port.output.EventPublisher eventPublisher;
 

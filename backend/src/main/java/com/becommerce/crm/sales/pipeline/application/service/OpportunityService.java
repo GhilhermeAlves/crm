@@ -14,6 +14,7 @@ import com.becommerce.crm.sales.pipeline.application.dto.OpportunityReason;
 import com.becommerce.crm.sales.pipeline.application.dto.OpportunityResponse;
 import com.becommerce.crm.sales.pipeline.application.dto.UpdateOpportunityRequest;
 import com.becommerce.crm.sales.pipeline.application.port.in.OpportunityUseCase;
+import com.becommerce.crm.sales.pipeline.application.port.out.OpportunityDetailsRepository;
 import com.becommerce.crm.sales.pipeline.application.port.out.OpportunityEventRepository;
 import com.becommerce.crm.sales.pipeline.application.port.out.OpportunityEventRepository.Entry;
 import com.becommerce.crm.sales.pipeline.application.port.out.OpportunityReasonRepository;
@@ -66,6 +67,7 @@ public class OpportunityService implements OpportunityUseCase {
     private final PipelineBoardRepository board;
     private final OpportunityEventRepository events;
     private final OpportunityReasonRepository reasons;
+    private final OpportunityDetailsRepository details;
     private final TenantAuditRecorder auditor;
     private final EventPublisher eventPublisher;
 
@@ -76,6 +78,7 @@ public class OpportunityService implements OpportunityUseCase {
                               PipelineBoardRepository board,
                               OpportunityEventRepository events,
                               OpportunityReasonRepository reasons,
+                              OpportunityDetailsRepository details,
                               TenantAuditRecorder auditor,
                               EventPublisher eventPublisher) {
         this.opportunityRepository = opportunityRepository;
@@ -85,6 +88,7 @@ public class OpportunityService implements OpportunityUseCase {
         this.board = board;
         this.events = events;
         this.reasons = reasons;
+        this.details = details;
         this.auditor = auditor;
         this.eventPublisher = eventPublisher;
     }
@@ -149,6 +153,11 @@ public class OpportunityService implements OpportunityUseCase {
             BigDecimal value = opportunity.getValue();
             UUID assignee = opportunity.getAssignedTo();
             LocalDateTime closeDate = opportunity.getExpectedCloseDate();
+            if (request.value() != null && request.value().compareTo(value) != 0
+                    && !details.items(companyId, opportunityId).isEmpty()) {
+                throw new PipelineValidationException(
+                        "O valor desta oportunidade é a soma dos produtos. Altere os produtos.");
+            }
             opportunity.update(request.title(), request.value(), request.assignedTo(),
                     request.expectedCloseDate(), request.notes());
             opportunityRepository.save(opportunity);

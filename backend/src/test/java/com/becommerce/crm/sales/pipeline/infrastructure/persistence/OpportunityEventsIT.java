@@ -1,5 +1,6 @@
 package com.becommerce.crm.sales.pipeline.infrastructure.persistence;
 
+import com.becommerce.crm.sales.pipeline.application.dto.OpportunityItem;
 import com.becommerce.crm.sales.pipeline.application.port.out.OpportunityEventRepository.Entry;
 import com.becommerce.crm.sales.pipeline.domain.OpportunityEventType;
 import com.becommerce.crm.sales.pipeline.domain.ReasonKind;
@@ -11,6 +12,7 @@ import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.testcontainers.junit.jupiter.Testcontainers;
 
+import java.math.BigDecimal;
 import java.util.List;
 import java.util.UUID;
 
@@ -100,5 +102,39 @@ class OpportunityEventsIT {
 
         TenantContext.setCompanyId(other);
         assertFalse(reasons.existsAny(company));
+    }
+
+    @Test
+    void ficha_mostraTrilhaEProdutos_eOPrecoNaoMudaComOCatalogo() {
+        var admin = RealSchemaDatabase.admin();
+        var details = new OpportunityDetailsRepositoryImpl(RealSchemaDatabase.app());
+        var events = new OpportunityEventRepositoryImpl(RealSchemaDatabase.app());
+        UUID stage = admin.queryForObject("SELECT stage_id FROM opportunities WHERE id = ?", UUID.class, deal);
+        events.add(company, deal, ana, new Entry(OpportunityEventType.CREATED, null, "Novo", null, stage, null));
+        assertEquals("Vendas", details.summary(company, deal).pipelineName());
+        assertEquals("João", details.summary(company, deal).contactName());
+        assertEquals(1, details.stages(company, deal).size());
+        assertTrue(details.stages(company, deal).getFirst().enteredAt() != null);
+        assertTrue(details.lastConversation(company, UUID.randomUUID()).isEmpty());
+
+        UUID catalog = UUID.randomUUID();
+        admin.update("INSERT INTO catalog_items (id, company_id, item_type, name, price) "
+                + "VALUES (?, ?, 'SERVICE', 'Limpeza', 100)", catalog, company);
+        var price = details.catalogItem(company, catalog).orElseThrow();
+        UUID item = UUID.randomUUID();
+        details.addItem(company, deal, new OpportunityItem(item, catalog, price.name(), new BigDecimal("1.5"),
+                price.price()));
+        admin.update("UPDATE catalog_items SET price = 200, name = 'Outra' WHERE id = ?", catalog);
+        var saved = details.items(company, deal).getFirst();
+        assertEquals("Limpeza", saved.name());
+        assertEquals(new BigDecimal("150.00"), saved.total());
+
+        details.updateItem(company, item, BigDecimal.ONE, new BigDecimal("90"));
+        assertEquals(new BigDecimal("90.00"), details.items(company, deal).getFirst().total());
+        TenantContext.setCompanyId(other);
+        assertTrue(details.items(company, deal).isEmpty());
+        TenantContext.setCompanyId(company);
+        details.removeItem(company, item);
+        assertTrue(details.items(company, deal).isEmpty());
     }
 }
