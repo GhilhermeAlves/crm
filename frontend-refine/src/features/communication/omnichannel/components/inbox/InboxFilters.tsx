@@ -13,13 +13,15 @@ type Props = {
   value: InboxExtraFilters;
   onChange: (value: InboxExtraFilters) => void;
   agents: InboxAgent[];
+  /** Etiquetas de clientes em uso. */
+  tags?: { id: string; name: string }[];
   onOpenChange?: (open: boolean) => void;
 };
 
 const SELECT_CLASS = "h-9 w-full rounded-md border border-input bg-background px-2 text-sm";
 
 /** Filtros aplicados ao mesmo tempo; os contadores das abas também os respeitam. */
-export function InboxFilters({ value, onChange, agents, onOpenChange }: Props) {
+export function InboxFilters({ value, onChange, agents, tags = [], onOpenChange }: Props) {
   const [open, setOpen] = useState(false);
   const active = Object.keys(value).length;
   // Filtro vazio sai do objeto, para não contar como ativo.
@@ -69,6 +71,24 @@ export function InboxFilters({ value, onChange, agents, onOpenChange }: Props) {
               {agents.map((a) => (
                 <option key={a.id} value={a.id}>
                   {a.name}
+                </option>
+              ))}
+            </select>
+          </div>
+        )}
+        {tags.length > 0 && (
+          <div className="space-y-1">
+            <Label htmlFor="filter-tag">{t("filter.tag")}</Label>
+            <select
+              id="filter-tag"
+              className={SELECT_CLASS}
+              value={value.tagId ?? ""}
+              onChange={(e) => set({ tagId: e.target.value })}
+            >
+              <option value="">{t("filter.any")}</option>
+              {tags.map((tag) => (
+                <option key={tag.id} value={tag.id}>
+                  {tag.name}
                 </option>
               ))}
             </select>

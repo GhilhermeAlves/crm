@@ -4,13 +4,30 @@ import { usePageEntityName } from "@/components/navigation/usePageEntityName";
 import { useEffect } from "react";
 import Link from "next/link";
 import { useParams } from "next/navigation";
-import { CalendarPlus, ChevronRight, Loader2, PhoneCall, TrendingUp } from "lucide-react";
+import {
+  CalendarPlus,
+  ChevronRight,
+  Loader2,
+  MessageSquare,
+  PhoneCall,
+  TrendingUp,
+} from "lucide-react";
 import { useQueryClient } from "@tanstack/react-query";
-import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
+import { t } from "@/i18n";
+import { Card, CardContent } from "@/components/ui/card";
+import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Button } from "@/components/ui/button";
 import { useAuth } from "@/features/identity/auth/hooks/useAuth";
 import { ROUTES } from "@/lib/constants";
-import { useContact, useCustomer360 } from "@/features/masterdata/contacts/hooks/useContacts";
+import { useAuthorization } from "@/features/identity/auth/hooks/useAuthorization";
+import {
+  useContact,
+  useContactProfile,
+  useCustomer360,
+} from "@/features/masterdata/contacts/hooks/useContacts";
+import { RelationshipCard } from "@/features/masterdata/contacts/components/RelationshipCard";
+import { ContactDealDialog } from "@/features/sales/pipeline/components/ContactDealDialog";
+import { formatCurrency } from "@/features/sales/pipeline/schemas/pipeline.schema";
 import { ContactPatientAction } from "@/features/clinical/patients/components/ContactPatientAction";
 import { ContactSummaryCard } from "@/features/masterdata/contacts/components/ContactSummaryCard";
 import { NextActionCard } from "@/features/masterdata/contacts/components/NextActionCard";
@@ -34,6 +51,9 @@ export default function Customer360Page() {
 
   const { data: c360, isLoading, isError } = useCustomer360(companyId, contactId);
   const { data: contact } = useContact(companyId, contactId);
+  const { data: profile } = useContactProfile(companyId, contactId);
+  const { can } = useAuthorization();
+  const [dealOpen, setDealOpen] = useState(false);
   usePageEntityName(contactId, [contact?.firstName, contact?.lastName].filter(Boolean).join(" "));
   const queryClient = useQueryClient();
 
@@ -94,6 +114,18 @@ export default function Customer360Page() {
             isPatient={!!contact?.isPatient}
           />
         )}
+        {profile?.conversationId && can("omnichannel:read") && (
+          <Button size="sm" variant="outline" asChild>
+            <Link href={`/inbox?conversation=${profile.conversationId}`}>
+              <MessageSquare className="mr-1 h-4 w-4" /> {t("profile.openConversation")}
+            </Link>
+          </Button>
+        )}
+        {can("opportunity:create") && can("pipeline:view") && (
+          <Button size="sm" variant="outline" onClick={() => setDealOpen(true)}>
+            <TrendingUp className="mr-1 h-4 w-4" /> {t("panel.deal.new")}
+          </Button>
+        )}
         {activityPerms.canCreate && (
           <Button size="sm" onClick={() => setActivityOpen(true)}>
             <PhoneCall className="mr-1 h-4 w-4" /> Registrar atividade
@@ -104,49 +136,64 @@ export default function Customer360Page() {
             <CalendarPlus className="mr-1 h-4 w-4" /> Nova tarefa
           </Button>
         )}
-        <Button size="sm" variant="outline" asChild>
-          <Link href={ROUTES.PIPELINE}>
-            <TrendingUp className="mr-1 h-4 w-4" /> Pipeline
-          </Link>
-        </Button>
       </div>
 
       <ContactSummaryCard contact={c360.contact} />
 
       <NextActionCard nextAction={c360.nextAction} />
 
-      <div className="grid gap-6 lg:grid-cols-2">
-        <Card>
-          <CardHeader className="pb-4">
-            <CardTitle className="text-base font-semibold">Oportunidades</CardTitle>
-          </CardHeader>
-          <CardContent>
-            <OpportunitiesPanel
-              opportunities={c360.opportunities}
-              openCount={c360.openOpportunities}
-              openValue={c360.openValue}
-            />
-          </CardContent>
-        </Card>
-
-        <Card>
-          <CardHeader className="pb-4">
-            <CardTitle className="text-base font-semibold">Tarefas</CardTitle>
-          </CardHeader>
-          <CardContent>
-            <TasksPanel tasks={c360.tasks} />
-          </CardContent>
-        </Card>
+      <div className="grid items-start gap-6 lg:grid-cols-[minmax(0,1fr)_340px]">
+        <div className="space-y-6">
+          {profile && (
+            <dl className="grid grid-cols-2 gap-3 sm:grid-cols-4">
+              {[
+                [t("profile.stat.tickets"), String(profile.tickets)],
+                [t("profile.stat.closed"), String(profile.closedTickets)],
+                [t("profile.stat.open"), formatCurrency(c360.openValue)],
+                [t("profile.stat.won"), formatCurrency(profile.wonValue)],
+              ].map(([label, value]) => (
+                <div key={label} className="rounded-lg border bg-card p-4">
+                  <dt className="text-xs text-muted-foreground">{label}</dt>
+                  <dd className="text-lg font-semibold tabular-nums">{value}</dd>
+                </div>
+              ))}
+            </dl>
+          )}
+          <Card>
+            <CardContent className="pt-6">
+              <Tabs defaultValue="deals">
+                <TabsList>
+                  <TabsTrigger value="deals">{t("profile.tab.deals")}</TabsTrigger>
+                  <TabsTrigger value="tasks">{t("profile.tab.tasks")}</TabsTrigger>
+                  <TabsTrigger value="timeline">{t("profile.tab.timeline")}</TabsTrigger>
+                </TabsList>
+                <TabsContent value="deals">
+                  <OpportunitiesPanel
+                    opportunities={c360.opportunities}
+                    openCount={c360.openOpportunities}
+                    openValue={c360.openValue}
+                  />
+                </TabsContent>
+                <TabsContent value="tasks">
+                  <TasksPanel tasks={c360.tasks} />
+                </TabsContent>
+                <TabsContent value="timeline">
+                  <TimelinePanel events={c360.timeline} />
+                </TabsContent>
+              </Tabs>
+            </CardContent>
+          </Card>
+        </div>
+        {companyId && contactId && <RelationshipCard companyId={companyId} contactId={contactId} />}
       </div>
 
-      <Card>
-        <CardHeader className="pb-4">
-          <CardTitle className="text-base font-semibold">Linha do tempo</CardTitle>
-        </CardHeader>
-        <CardContent>
-          <TimelinePanel events={c360.timeline} />
-        </CardContent>
-      </Card>
+      {dealOpen && companyId && contactId && (
+        <ContactDealDialog
+          companyId={companyId}
+          contactId={contactId}
+          onClose={() => setDealOpen(false)}
+        />
+      )}
 
       <CreateActivityDialog
         open={activityOpen}
@@ -160,7 +207,9 @@ export default function Customer360Page() {
         open={taskOpen}
         onOpenChange={setTaskOpen}
         isLoading={createTask.isPending}
-        onSubmit={(values) => createTask.mutate({ ...values, contactId })}
+        onSubmit={(values) =>
+          createTask.mutate({ ...values, contactId }, { onSuccess: () => setTaskOpen(false) })
+        }
       />
     </div>
   );

@@ -80,6 +80,7 @@ export const OmnichannelService = {
     if (filter.group !== undefined) params.group = filter.group;
     if (filter.unreadOnly) params.unreadOnly = true;
     if (filter.window) params.window = filter.window;
+    if (filter.tagId) params.tagId = filter.tagId;
     if (filter.lastFrom) params.lastFrom = filter.lastFrom;
     if (filter.lastTo) params.lastTo = filter.lastTo;
     const response = await api.get<InboxListResponse>(`${BASE}/inbox`, { params });

@@ -295,6 +295,8 @@ export type InboxExtraFilters = {
   lastFrom?: string;
   lastTo?: string;
   window?: "OPEN" | "CLOSING" | "CLOSED";
+  /** Etiqueta do cliente. */
+  tagId?: string;
 };
 
 export type MessageSearchParams = {

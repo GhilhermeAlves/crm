@@ -38,6 +38,9 @@ vi.mock("@/features/masterdata/contacts/hooks/useContacts", () => ({
   useContact: (_companyId: string, id: string) =>
     ok({ id, phone: null, email: "maria@exemplo.com", birthDate: "1990-05-20" }),
   useCustomer360: customer360,
+  useContactProfile: () => ok({ tags: [{ id: "g-1", name: "VIP", color: "#000" }] }),
+  useContactTags: () => ok([]),
+  useSetContactTags: () => ({ mutate: vi.fn(), isPending: false }),
 }));
 vi.mock("@/features/sales/tasks/hooks/useTasks", () => ({
   useCreateTask: () => ({ mutate: createTask, isPending: false }),
@@ -123,6 +126,7 @@ describe("SidePanel", () => {
     render(<SidePanel conversation={conversation()} onClose={onClose} />);
     expect(screen.getByText("maria@exemplo.com")).toBeTruthy();
     expect(screen.getByText("20/05/1990")).toBeTruthy();
+    expect(screen.getByText("VIP")).toBeTruthy();
     expect(screen.queryByText("Convênio")).toBeNull();
     expect(screen.getByText("Ligação de retorno")).toBeTruthy();
     expect(screen.getByRole("link", { name: "Abrir cadastro" }).getAttribute("href")).toBe(

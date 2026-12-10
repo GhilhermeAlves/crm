@@ -2,7 +2,12 @@ import { useQuery, useMutation } from "@tanstack/react-query";
 import { useMutationDefaults } from "@/lib/query/mutation-utils";
 import { useAuthorization } from "@/features/identity/auth/hooks/useAuthorization";
 import { ContactService } from "../services/contact.service";
-import type { CreateContactRequest, UpdateContactRequest } from "../types/contact.types";
+import { t } from "@/i18n";
+import type {
+  ContactProfileRequest,
+  CreateContactRequest,
+  UpdateContactRequest,
+} from "../types/contact.types";
 
 export function useSearchContacts(companyId: string | null, query: string) {
   return useQuery({
@@ -36,8 +41,57 @@ export function useCustomer360(companyId: string | null, contactId: string | nul
   });
 }
 
+/** Ficha de relacionamento: autorização, carteira, número preferido e etiquetas. */
+export function useContactProfile(companyId: string | null, contactId: string | null) {
+  return useQuery({
+    queryKey: ["contact-profile", companyId, contactId],
+    queryFn: () => ContactService.profile(companyId as string, contactId as string),
+    enabled: !!companyId && !!contactId,
+  });
+}
+
+/** Etiquetas em uso na empresa. */
+export function useContactTags(companyId: string | null) {
+  return useQuery({
+    queryKey: ["contact-tags", companyId],
+    queryFn: () => ContactService.listTags(companyId as string),
+    enabled: !!companyId,
+    staleTime: 60_000,
+  });
+}
+
+export function useUpdateContactProfile(companyId: string | null, contactId: string) {
+  const { onSuccess, onError } = useMutationDefaults();
+  return useMutation({
+    mutationFn: (data: ContactProfileRequest) =>
+      ContactService.updateProfile(companyId as string, contactId, data),
+    onSuccess: onSuccess({
+      successMessage: t("toast.profile.ok"),
+      invalidateKeys: invalidateContactsKeys(companyId),
+    }),
+    onError: onError({ errorMessage: t("toast.profile.error") }),
+  });
+}
+
+export function useSetContactTags(companyId: string | null, contactId: string) {
+  const { onSuccess, onError } = useMutationDefaults();
+  return useMutation({
+    mutationFn: (names: string[]) => ContactService.setTags(companyId as string, contactId, names),
+    onSuccess: onSuccess({
+      // A lista de conversas pode estar filtrada por etiqueta.
+      invalidateKeys: [
+        ...invalidateContactsKeys(companyId),
+        ["contact-tags", companyId],
+        ["omnichannel", "conversations"],
+      ],
+    }),
+    onError: onError({ errorMessage: t("toast.tags.error") }),
+  });
+}
+
 function invalidateContactsKeys(companyId: string | null): unknown[][] {
   return [
+    ["contact-profile", companyId],
     ["contacts", companyId],
     ["contact", companyId],
     ["customer360", companyId],

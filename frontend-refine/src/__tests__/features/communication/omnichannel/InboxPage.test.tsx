@@ -106,6 +106,12 @@ vi.mock("@/features/communication/omnichannel/hooks/useOmnichannel", () => ({
 vi.mock("@/features/communication/omnichannel/hooks/useInboxRealtime", () => ({
   useInboxRealtime: vi.fn(),
 }));
+vi.mock("@/features/identity/auth/hooks/useAuthorization", () => ({
+  useAuthorization: () => ({ can: () => true }),
+}));
+vi.mock("@/features/masterdata/contacts/hooks/useContacts", () => ({
+  useContactTags: () => ({ data: [{ id: "g-1", name: "VIP", color: "#000" }] }),
+}));
 vi.mock("@/features/identity/auth/hooks/useAuth", () => ({ useAuth: () => ({ user: null }) }));
 
 vi.mock("@/features/automation/ai/hooks/useAi", () => ({
@@ -134,6 +140,32 @@ describe("Inbox (layout ClickMassa, servidor)", () => {
   });
 
   afterEach(() => vi.useRealTimers());
+
+  it("abre a conversa pedida no endereço, no canal dela", () => {
+    localStorage.setItem("inbox:contact-panel", "false");
+    window.history.replaceState(null, "", "/inbox?conversation=07");
+    const detail = {
+      ...conv("07", { channelId: "ch-ig", contactName: "Paula" }),
+      messages: { content: [], page: 0, pageSize: 30, totalElements: 0, totalPages: 0 },
+    };
+    useConversationMock.mockImplementation((id) => ({
+      data: (id === "07" ? detail : undefined) as undefined,
+      isLoading: false,
+    }));
+    render(<InboxPage />);
+    expect(screen.getAllByText("Paula").length).toBeGreaterThan(0);
+    expect(lastFilter().channelType).toBe("INSTAGRAM");
+    expect(window.location.search).toBe("");
+    useConversationMock.mockImplementation(() => ({ data: undefined, isLoading: false }));
+    localStorage.clear();
+  });
+
+  it("filtra pela etiqueta do cliente", () => {
+    render(<InboxPage />);
+    fireEvent.click(screen.getByRole("button", { name: "Filtrar" }));
+    fireEvent.change(screen.getByLabelText("Etiqueta do cliente"), { target: { value: "g-1" } });
+    expect(lastFilter().tagId).toBe("g-1");
+  });
 
   it("mostra o resumo e os contadores vindos do servidor", () => {
     render(<InboxPage />);

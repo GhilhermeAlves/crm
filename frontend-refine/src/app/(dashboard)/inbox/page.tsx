@@ -1,7 +1,7 @@
 "use client";
 
 import { t } from "@/i18n";
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { ListChecks, MessageSquareText } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
@@ -18,6 +18,8 @@ import { InboxFilters } from "@/features/communication/omnichannel/components/in
 import { MessageSearch } from "@/features/communication/omnichannel/components/inbox/MessageSearch";
 import { useInboxRealtime } from "@/features/communication/omnichannel/hooks/useInboxRealtime";
 import { useAuth } from "@/features/identity/auth/hooks/useAuth";
+import { useAuthorization } from "@/features/identity/auth/hooks/useAuthorization";
+import { useContactTags } from "@/features/masterdata/contacts/hooks/useContacts";
 import { InboxHeader } from "@/features/communication/omnichannel/components/inbox/InboxHeader";
 import { InboxSearchBar } from "@/features/communication/omnichannel/components/inbox/InboxSearchBar";
 import { InboxTabs } from "@/features/communication/omnichannel/components/inbox/InboxTabs";
@@ -85,9 +87,29 @@ export default function InboxPage() {
   });
   const { data: queues = [] } = useQueues();
   const { data: channels = [] } = useChannels();
+  const { can } = useAuthorization();
+  const { data: tags = [] } = useContactTags(
+    can("contact:read") ? (user?.companyId ?? null) : null,
+  );
 
   const [messageCount, setMessageCount] = useState(MESSAGES_PAGE_SIZE);
-  const conversation = useConversation(selected?.id ?? null, messageCount);
+  // "/inbox?conversation=<id>": abre a conversa pedida (botão Abrir conversa da ficha).
+  const [linked, setLinked] = useState<string | null>(null);
+  useEffect(() => {
+    const id = new URLSearchParams(window.location.search).get("conversation");
+    if (!id) return;
+    setLinked(id);
+    window.history.replaceState(null, "", window.location.pathname);
+  }, []);
+  const conversation = useConversation(selected?.id ?? linked, messageCount);
+  const linkedData = linked && conversation.data?.id === linked ? conversation.data : null;
+  useEffect(() => {
+    if (!linkedData || channels.length === 0) return;
+    setLinked(null);
+    setSelected({ ...linkedData, lastMessage: null });
+    const type = channels.find((ch) => ch.id === linkedData.channelId)?.type;
+    if (type) setChannelFilter(type);
+  }, [linkedData, channels]);
   // Em tela larga o painel é uma coluna (a escolha fica salva); nas menores, abre por cima.
   const [panelOpen, setPanelOpen] = useLocalStorage("inbox:contact-panel", true);
   const [sheetOpen, setSheetOpen] = useState(false);
@@ -219,7 +241,7 @@ export default function InboxPage() {
                   onQueueChange={setQueueId}
                   actions={
                     <>
-                      <InboxFilters value={extra} onChange={setExtra} agents={agents} />
+                      <InboxFilters value={extra} onChange={setExtra} agents={agents} tags={tags} />
                       <Button
                         type="button"
                         variant="outline"

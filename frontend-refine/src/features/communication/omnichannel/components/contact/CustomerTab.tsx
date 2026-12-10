@@ -1,4 +1,5 @@
 import { t } from "@/i18n";
+import { ContactTags } from "@/features/masterdata/contacts/components/ContactTags";
 import { TimelinePanel } from "@/features/masterdata/contacts/components/TimelinePanel";
 import { useContact, useCustomer360 } from "@/features/masterdata/contacts/hooks/useContacts";
 import type { Contact } from "@/features/masterdata/contacts/types/contact.types";
@@ -29,6 +30,7 @@ export function CustomerTab({ companyId, contactId }: { companyId: string; conta
   const customer = useCustomer360(companyId, contactId);
   return (
     <div className="space-y-6">
+      <ContactTags companyId={companyId} contactId={contactId} />
       <section aria-label={t("panel.data")}>
         <PanelState query={contact}>
           {contact.data && (
