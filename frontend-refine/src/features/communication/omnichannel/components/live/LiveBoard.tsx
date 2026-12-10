@@ -4,18 +4,13 @@ import { useState, type ReactNode } from "react";
 import Link from "next/link";
 import { t } from "@/i18n";
 import { cn } from "@/lib/utils";
+import { PresenceDot } from "../PresenceDot";
 import { SlaBadge } from "../inbox/SlaBadge";
 import { WaitTimer } from "../inbox/WaitTimer";
 import type { Conversation, MonitorBoard, PresenceState } from "../../types/omnichannel.types";
 import { conversationTitle, DEFAULT_QUEUE_NAME } from "../../utils/inbox";
 import { slaStatus } from "../../utils/sla";
 import { windowStatus } from "../../utils/window";
-
-const PRESENCE: Record<PresenceState, { label: string; dot: string }> = {
-  ONLINE: { label: t("live.presence.online"), dot: "bg-emerald-500" },
-  PAUSED: { label: t("live.presence.paused"), dot: "bg-orange-400" },
-  OFFLINE: { label: t("live.presence.offline"), dot: "bg-muted-foreground/40" },
-};
 
 type Props = {
   board: MonitorBoard;
@@ -151,14 +146,7 @@ function Column({
       }}
     >
       <header className="flex items-center gap-2 border-b px-3 py-2 text-sm font-semibold">
-        {presence && (
-          <span
-            className={cn("h-2 w-2 shrink-0 rounded-full", PRESENCE[presence].dot)}
-            role="img"
-            aria-label={PRESENCE[presence].label}
-            title={PRESENCE[presence].label}
-          />
-        )}
+        {presence && <PresenceDot presence={presence} />}
         <span className="min-w-0 flex-1 truncate">{title}</span>
         <span className="text-xs font-normal tabular-nums text-muted-foreground">
           {conversations.length}

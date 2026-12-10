@@ -2,6 +2,7 @@ import { normalizePage } from "@/types/page";
 import api from "@/lib/api";
 import type {
   ApprovedTemplate,
+  RealtimeTicket,
   Channel,
   StartConversationRequest,
   TemplateChoice,
@@ -293,8 +294,8 @@ export const OmnichannelService = {
   },
 
   /** Bilhete de uso único para abrir a conexão em tempo real. */
-  async realtimeTicket(): Promise<{ ticket: string; inboxTopic: string }> {
-    const response = await api.post<{ ticket: string; inboxTopic: string }>("/realtime/ticket");
+  async realtimeTicket(): Promise<RealtimeTicket> {
+    const response = await api.post<RealtimeTicket>("/realtime/ticket");
     return response.data;
   },
 

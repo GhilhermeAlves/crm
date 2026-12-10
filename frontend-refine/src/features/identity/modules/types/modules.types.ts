@@ -303,6 +303,7 @@ export const PERMISSION_RESOURCE_MODULES: Record<string, CompanyModuleName> = {
   "agent-config": "ASSISTANT",
   conversation: "INBOX",
   omnichannel: "INBOX",
+  "team-chat": "INBOX",
   template: "INBOX",
   followup: "FOLLOW_UPS",
   "followup-sequence": "FOLLOW_UPS",

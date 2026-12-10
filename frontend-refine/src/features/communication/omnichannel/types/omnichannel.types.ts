@@ -289,6 +289,9 @@ export type Ticket = {
   resolutionLevel: number;
 };
 
+/** Abre uma conexão em tempo real; cada tópico só aceita quem tem a permissão dele. */
+export type RealtimeTicket = { ticket: string; inboxTopic: string; teamChatTopic: string };
+
 /** Aviso em tempo real. Sem conversationId, a mudança não diz de qual conversa é. */
 export type InboxRealtimeEvent = {
   type: "message.new" | "message.status" | "conversation.updated";
