@@ -13,6 +13,7 @@ import { ChannelFormDialog } from "@/features/communication/omnichannel/componen
 import { ChannelStatusBadge } from "@/features/communication/omnichannel/components/ChannelStatusBadge";
 import { IgnoredContactsCard } from "@/features/communication/omnichannel/components/IgnoredContactsCard";
 import { CloseReasonsCard } from "@/features/communication/omnichannel/components/CloseReasonsCard";
+import { QuickRepliesCard } from "@/features/communication/omnichannel/components/QuickRepliesCard";
 import { QueuesCard } from "@/features/communication/omnichannel/components/QueuesCard";
 import {
   useChannels,
@@ -143,6 +144,8 @@ export default function ChannelsPage() {
       <QueuesCard canEdit={canUpdate} />
 
       <CloseReasonsCard canEdit={canUpdate} />
+
+      <QuickRepliesCard canEdit={canUpdate} />
 
       <IgnoredContactsCard canEdit={canUpdate} />
 

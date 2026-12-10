@@ -1,5 +1,5 @@
 import { describe, it, expect, vi, beforeEach } from "vitest";
-import { render, screen, fireEvent } from "@testing-library/react";
+import { act, render, screen, fireEvent, within } from "@testing-library/react";
 import { ChatThread } from "@/features/communication/omnichannel/components/ChatThread";
 import { toServerDateTime } from "@/features/communication/omnichannel/utils/messageDates";
 import type { ConversationDetail } from "@/features/communication/omnichannel/types/omnichannel.types";
@@ -27,6 +27,8 @@ const {
   retryMutateMock,
   actionMutateMock,
   eventsMock,
+  notesMock,
+  changeNoteMutateMock,
 } = vi.hoisted(() => ({
   moveQueueMutateMock: vi.fn(),
   snoozeMutateMock: vi.fn(),
@@ -34,6 +36,8 @@ const {
   retryMutateMock: vi.fn(),
   actionMutateMock: vi.fn(),
   eventsMock: vi.fn((): unknown[] => []),
+  notesMock: vi.fn((): unknown[] => []),
+  changeNoteMutateMock: vi.fn(),
   acceptMutateMock: vi.fn(),
   resolveMutateMock: vi.fn(),
   canSuggestMock: vi.fn(() => true),
@@ -71,6 +75,14 @@ vi.mock("@/features/communication/omnichannel/hooks/useOmnichannel", () => ({
   useCancelFollowUp: () => ({ mutate: cancelFollowUpMutateMock, isPending: false }),
   useRetryMessage: () => ({ mutate: retryMutateMock, isPending: false }),
   useConversationAction: () => ({ mutate: actionMutateMock, isPending: false }),
+  useConversationNotes: () => ({ data: notesMock() }),
+  useChangeNote: () => ({ mutate: changeNoteMutateMock, isPending: false }),
+  useQuickReplies: () => ({
+    data: [
+      { id: "qr-1", shortcut: "endereco", body: "Olá {{nome}}, ficamos na Rua A." },
+      { id: "qr-2", shortcut: "pix", body: "Nossa chave Pix" },
+    ],
+  }),
   useConversationEvents: () => ({ data: eventsMock() }),
   useInboxAgents: () => ({
     data: [
@@ -777,5 +789,97 @@ describe("ChatThread (pesquisa nas mensagens)", () => {
     fireEvent.click(screen.getByRole("button", { name: "Fechar busca" }));
     expect(screen.queryByLabelText("Texto a buscar")).toBeNull();
     expect(document.querySelector("mark")).toBeNull();
+  });
+});
+
+describe("Campo de mensagem: anotação e atalhos", () => {
+  const onSend = vi.fn();
+  const view = (over: Partial<ConversationDetail> = {}, canSend = true) => (
+    <ChatThread
+      isLoading={false}
+      sending={false}
+      canSend={canSend}
+      onSend={onSend}
+      detail={detail("HUMAN", { contactName: "Maria Souza", ...over })}
+    />
+  );
+  const input = () => screen.getByPlaceholderText("Escreva sua mensagem…") as HTMLTextAreaElement;
+
+  beforeEach(() => {
+    onSend.mockReset();
+    changeNoteMutateMock.mockReset();
+    notesMock.mockReturnValue([]);
+    canFollowUpReadMock.mockReturnValue(false);
+    canFollowUpManageMock.mockReturnValue(false);
+  });
+
+  it("Enter envia e Shift+Enter não", () => {
+    render(view());
+    fireEvent.change(input(), { target: { value: "oi" } });
+    fireEvent.keyDown(input(), { key: "Enter", shiftKey: true });
+    expect(onSend).not.toHaveBeenCalled();
+    fireEvent.keyDown(input(), { key: "Enter" });
+    expect(onSend).toHaveBeenCalledWith("oi");
+    expect(input().value).toBe("");
+  });
+
+  it("anotação vai só para a equipe e só limpa depois de gravar", () => {
+    render(view());
+    fireEvent.click(screen.getByRole("button", { name: "Anotação da equipe" }));
+    const note = screen.getByPlaceholderText(
+      "Escreva uma anotação para a equipe…",
+    ) as HTMLTextAreaElement;
+    fireEvent.change(note, { target: { value: "/pix combinado" } });
+    fireEvent.keyDown(note, { key: "Enter" });
+
+    expect(onSend).not.toHaveBeenCalled();
+    expect(changeNoteMutateMock.mock.lastCall?.[0]).toEqual({
+      type: "add",
+      body: "/pix combinado",
+    });
+    expect(note.value).toBe("/pix combinado");
+    act(() => changeNoteMutateMock.mock.lastCall?.[1].onSuccess());
+    expect(note.value).toBe("");
+  });
+
+  it("a barra abre os atalhos; Enter preenche com o nome e não envia", () => {
+    render(view());
+    fireEvent.change(input(), { target: { value: "/" } });
+    expect(within(screen.getByRole("listbox")).getAllByRole("option")).toHaveLength(2);
+    fireEvent.keyDown(input(), { key: "ArrowDown" });
+    expect(
+      within(screen.getByRole("listbox")).getByRole("option", { selected: true }).textContent,
+    ).toContain("/pix");
+    fireEvent.change(input(), { target: { value: "/end" } });
+    fireEvent.keyDown(input(), { key: "Enter" });
+
+    expect(input().value).toBe("Olá Maria, ficamos na Rua A.");
+    expect(onSend).not.toHaveBeenCalled();
+    expect(screen.queryByRole("listbox")).toBeNull();
+  });
+
+  it("o rascunho não passa para outra conversa", () => {
+    const { rerender } = render(view());
+    fireEvent.change(input(), { target: { value: "para a Maria" } });
+    rerender(view({ id: "conv-2" }));
+    expect(input().value).toBe("");
+  });
+
+  it("mostra a anotação e apaga só com confirmação", () => {
+    notesMock.mockReturnValue([
+      {
+        id: "n-1",
+        body: "Prefere manhã",
+        authorName: "Ana",
+        createdAt: "2026-09-05T11:00:00",
+        canDelete: true,
+      },
+    ]);
+    render(view());
+    expect(screen.getByText("Prefere manhã")).toBeTruthy();
+    fireEvent.click(screen.getByRole("button", { name: "Apagar anotação" }));
+    expect(changeNoteMutateMock).not.toHaveBeenCalled();
+    fireEvent.click(screen.getByRole("button", { name: "Remover" }));
+    expect(changeNoteMutateMock.mock.lastCall?.[0]).toEqual({ type: "delete", id: "n-1" });
   });
 });

@@ -12,6 +12,7 @@ import type {
   InboxFilter,
   IgnoredContactRequest,
   MessageSearchParams,
+  QuickReplyRequest,
   ResolveRequest,
 } from "../types/omnichannel.types";
 
@@ -340,6 +341,67 @@ export function useMoveToQueue() {
     },
     onError: (error: Error) => {
       toast.error(error.message || t("toast.move.error"));
+    },
+  });
+}
+
+// Anotações da equipe e atalhos de mensagem ------------------------------------
+
+export function useConversationNotes(conversationId: string | null) {
+  return useQuery({
+    queryKey: ["omnichannel", "conversation", conversationId, "notes"],
+    queryFn: () => OmnichannelService.listNotes(conversationId as string),
+    enabled: !!conversationId,
+    refetchInterval: EVENTS_POLL_INTERVAL_MS,
+  });
+}
+
+type NoteChange = { type: "add"; body: string } | { type: "delete"; id: string };
+
+export function useChangeNote(conversationId: string) {
+  const queryClient = useQueryClient();
+  return useMutation<unknown, Error, NoteChange>({
+    mutationFn: (change) =>
+      change.type === "add"
+        ? OmnichannelService.addNote(conversationId, change.body)
+        : OmnichannelService.deleteNote(conversationId, change.id),
+    onSuccess: () => {
+      queryClient.invalidateQueries({
+        queryKey: ["omnichannel", "conversation", conversationId, "notes"],
+      });
+    },
+    onError: (error) => {
+      toast.error(error.message || t("toast.note.error"));
+    },
+  });
+}
+
+const QUICK_REPLIES_KEY = ["omnichannel", "quick-replies"];
+
+export function useQuickReplies() {
+  return useQuery({
+    queryKey: QUICK_REPLIES_KEY,
+    queryFn: () => OmnichannelService.listQuickReplies(),
+    staleTime: 60_000,
+  });
+}
+
+type QuickReplyChange =
+  { type: "save"; id?: string; request: QuickReplyRequest } | { type: "delete"; id: string };
+
+export function useChangeQuickReply() {
+  const queryClient = useQueryClient();
+  return useMutation<unknown, Error, QuickReplyChange>({
+    mutationFn: (change) =>
+      change.type === "save"
+        ? OmnichannelService.saveQuickReply(change.request, change.id)
+        : OmnichannelService.deleteQuickReply(change.id),
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: QUICK_REPLIES_KEY });
+      toast.success(t("toast.quick.ok"));
+    },
+    onError: (error) => {
+      toast.error(error.message || t("toast.quick.error"));
     },
   });
 }

@@ -8,13 +8,13 @@ const time = (value: string) => parseServerDate(value).getTime();
  * Encaixa os marcos entre as mensagens. Com mensagens antigas ainda não carregadas,
  * os marcos anteriores à primeira da tela ficam de fora (apareceriam fora do lugar).
  */
-export function placeEvents(
+export function placeEvents<T extends { createdAt: string }>(
   messages: Message[],
-  events: ConversationEvent[],
+  events: T[],
   hasOlderMessages: boolean,
-): { before: Map<string, ConversationEvent[]>; after: ConversationEvent[] } {
-  const before = new Map<string, ConversationEvent[]>();
-  const after: ConversationEvent[] = [];
+): { before: Map<string, T[]>; after: T[] } {
+  const before = new Map<string, T[]>();
+  const after: T[] = [];
   for (const event of events) {
     const next = messages.findIndex((m) => time(m.createdAt) >= time(event.createdAt));
     if (next === -1) {
@@ -25,6 +25,11 @@ export function placeEvents(
     }
   }
   return { before, after };
+}
+
+/** Junta marcos e anotações na ordem do tempo. */
+export function byTime<T extends { createdAt: string }>(items: T[]): T[] {
+  return [...items].sort((a, b) => time(a.createdAt) - time(b.createdAt));
 }
 
 /** "Ana encaminhou para Bruno". */

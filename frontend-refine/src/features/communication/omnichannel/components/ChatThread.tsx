@@ -1,15 +1,14 @@
 "use client";
 
 import { t } from "@/i18n";
-import { Fragment, useEffect, useRef, useState, type FormEvent } from "react";
-import { CalendarClock, Clock, Loader2, RotateCcw, Send, Sparkles } from "lucide-react";
+import { Fragment, useEffect, useRef, useState } from "react";
+import { CalendarClock, Clock, Loader2, RotateCcw } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { Button } from "@/components/ui/button";
-import { Input } from "@/components/ui/input";
 import { ScrollArea } from "@/components/ui/scroll-area";
 import { Badge } from "@/components/ui/badge";
+import { ConfirmDialog } from "@/components/common/ConfirmDialog";
 import { EmptyState } from "@/components/common/EmptyState";
-import { useSuggestReply, useAiPermissions } from "@/features/automation/ai/hooks/useAi";
 import {
   useOmnichannelPermissions,
   useTakeoverConversation,
@@ -20,6 +19,8 @@ import {
   useAcceptConversation,
   useConversationAction,
   useConversationEvents,
+  useConversationNotes,
+  useChangeNote,
   useRetryMessage,
   useResolveConversation,
   useMoveToQueue,
@@ -31,6 +32,8 @@ import {
   MESSAGE_STATUS_LABELS,
   type ConversationAction,
   type ConversationDetail,
+  type ConversationEvent,
+  type ConversationNote,
 } from "../types/omnichannel.types";
 import { FollowUpDialog } from "./FollowUpDialog";
 import { ThreadHeader } from "./thread/ThreadHeader";
@@ -39,13 +42,15 @@ import { ThreadSearch } from "./thread/ThreadSearch";
 import { ResolveDialog } from "./thread/ResolveDialog";
 import { SnoozeDialog } from "./thread/SnoozeDialog";
 import { AcceptBar } from "./thread/AcceptBar";
+import { Composer } from "./thread/Composer";
 import { EventMarker } from "./thread/EventMarker";
+import { NoteMarker } from "./thread/NoteMarker";
 import { StatusMenu } from "./thread/StatusMenu";
 import { TransferMenu } from "./thread/TransferMenu";
 import { OriginMarker, OriginTag } from "./thread/OriginMarker";
 import { conversationTitle, firstResponseMinutes, isAutomaticOrigin } from "../utils/inbox";
 import { formatSnooze, isSnoozed } from "../utils/snooze";
-import { placeEvents } from "../utils/timeline";
+import { byTime, placeEvents } from "../utils/timeline";
 import { formatDaySeparator, formatMessageTime, messageDayKey } from "../utils/messageDates";
 
 function formatFollowUpDate(value: string): string {
@@ -91,7 +96,7 @@ export function ChatThread({
   onToggleContact,
   focus,
 }: Props) {
-  const [body, setBody] = useState("");
+  const [noteToDelete, setNoteToDelete] = useState<ConversationNote | null>(null);
   const [followUpDialogOpen, setFollowUpDialogOpen] = useState(false);
   const [snoozeOpen, setSnoozeOpen] = useState(false);
   const [resolveOpen, setResolveOpen] = useState(false);
@@ -99,13 +104,13 @@ export function ChatThread({
   const [searchTerm, setSearchTerm] = useState("");
   const [focusId, setFocusId] = useState<string | null>(null);
   const bottomRef = useRef<HTMLDivElement>(null);
-  const suggestReply = useSuggestReply();
-  const { canSuggest } = useAiPermissions();
   const { canTakeover, canUpdate, canFollowUpRead, canFollowUpManage } =
     useOmnichannelPermissions();
   const accept = useAcceptConversation();
   const action = useConversationAction();
   const { data: events = [] } = useConversationEvents(detail ? detail.id : null);
+  const { data: notes = [] } = useConversationNotes(detail ? detail.id : null);
+  const changeNote = useChangeNote(detail?.id ?? "");
   const retry = useRetryMessage();
   const resolve = useResolveConversation();
   const moveToQueue = useMoveToQueue();
@@ -120,9 +125,10 @@ export function ChatThread({
   // A página tem tamanho fixo: com conversa longa a quantidade não muda quando
   // chega mensagem nova, então rola pela última mensagem, não pelo total.
   const lastMessageId = detail?.messages.content.at(-1)?.id;
+  const lastNoteId = notes.at(-1)?.id;
   useEffect(() => {
     bottomRef.current?.scrollIntoView({ behavior: "smooth" });
-  }, [lastMessageId]);
+  }, [lastMessageId, lastNoteId]);
 
   const closeSearch = () => {
     setSearchOpen(false);
@@ -158,14 +164,6 @@ export function ChatThread({
     return <EmptyState title={t("conv.select.title")} description={t("conv.select.text")} />;
   }
 
-  const handleSubmit = (e: FormEvent) => {
-    e.preventDefault();
-    const trimmed = body.trim();
-    if (!trimmed) return;
-    onSend(trimmed);
-    setBody("");
-  };
-
   const humanMode = detail.mode === "HUMAN";
   const handoffPending = takeover.isPending || release.isPending;
   const showFollowUps = !detail.isGroup && (canFollowUpRead || canFollowUpManage);
@@ -180,9 +178,16 @@ export function ChatThread({
   const waiting = !detail.assigneeId && humanMode && !resolved && !isSnoozed(detail.snoozedUntil);
   const timeline = placeEvents(
     detail.messages.content,
-    events,
+    byTime<ConversationEvent | ConversationNote>([...events, ...notes]),
     detail.messages.totalElements > detail.messages.content.length,
   );
+
+  const marker = (item: ConversationEvent | ConversationNote) =>
+    "type" in item ? (
+      <EventMarker key={item.id} event={item} />
+    ) : (
+      <NoteMarker key={item.id} note={item} onDelete={setNoteToDelete} />
+    );
 
   return (
     <div className="flex h-full flex-col">
@@ -323,9 +328,7 @@ export function ChatThread({
                     </span>
                   </div>
                 )}
-                {timeline.before.get(m.id)?.map((e) => (
-                  <EventMarker key={e.id} event={e} />
-                ))}
+                {timeline.before.get(m.id)?.map(marker)}
                 {automatic && startsBlock && <OriginMarker origin={automatic} at={m.createdAt} />}
                 <div
                   id={`message-${m.id}`}
@@ -387,9 +390,7 @@ export function ChatThread({
               </Fragment>
             );
           })}
-          {timeline.after.map((e) => (
-            <EventMarker key={e.id} event={e} />
-          ))}
+          {timeline.after.map(marker)}
           <div ref={bottomRef} />
         </div>
       </ScrollArea>
@@ -397,41 +398,36 @@ export function ChatThread({
       {awaitingAccept ? (
         <AcceptBar onAccept={() => accept.mutate(detail.id)} pending={accept.isPending} />
       ) : (
-        <form onSubmit={handleSubmit} className="flex items-center gap-2 border-t p-3">
-          {canSuggest && (
-            <Button
-              type="button"
-              variant="outline"
-              size="icon"
-              className="shrink-0"
-              aria-label={t("conv.suggest")}
-              title={t("conv.suggest")}
-              disabled={suggestReply.isPending || !detail}
-              onClick={() => {
-                suggestReply.mutate(detail.id, {
-                  onSuccess: (res) => setBody(res.suggestion),
-                });
-              }}
-            >
-              {suggestReply.isPending ? (
-                <Loader2 className="h-4 w-4 animate-spin" />
-              ) : (
-                <Sparkles className="h-4 w-4" />
-              )}
-            </Button>
-          )}
-          <Input
-            value={body}
-            onChange={(e) => setBody(e.target.value)}
-            placeholder={t("conv.composer")}
-            disabled={!canSend || sending}
-          />
-          <Button type="submit" size="icon" disabled={!canSend || sending || !body.trim()}>
-            <Send className="h-4 w-4" />
-          </Button>
-        </form>
+        <Composer
+          key={`composer-${detail.id}`}
+          conversationId={detail.id}
+          customer={{
+            name: detail.isGroup ? "" : (detail.contactName ?? ""),
+            phone: detail.externalPhone,
+          }}
+          canSend={canSend}
+          canNote={canSend || canUpdate}
+          sending={sending}
+          onSend={onSend}
+        />
       )}
 
+      <ConfirmDialog
+        open={noteToDelete !== null}
+        onOpenChange={(open) => !open && setNoteToDelete(null)}
+        title={t("note.deleteTitle")}
+        description={t("note.deleteText")}
+        confirmLabel={t("common.remove")}
+        variant="destructive"
+        isLoading={changeNote.isPending}
+        onConfirm={() =>
+          noteToDelete &&
+          changeNote.mutate(
+            { type: "delete", id: noteToDelete.id },
+            { onSuccess: () => setNoteToDelete(null) },
+          )
+        }
+      />
       <ResolveDialog
         open={resolveOpen}
         onOpenChange={setResolveOpen}

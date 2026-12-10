@@ -186,6 +186,20 @@ export type Ticket = {
   closedByName: string | null;
 };
 
+/** Anotação da equipe: nunca é enviada ao cliente. */
+export type ConversationNote = {
+  id: string;
+  body: string;
+  authorName: string | null;
+  createdAt: string;
+  canDelete: boolean;
+};
+
+/** Atalho de mensagem; shortcut sem a barra. */
+export type QuickReply = { id: string; shortcut: string; body: string };
+
+export type QuickReplyRequest = { shortcut: string; body: string };
+
 export type InboxTabCounts = Record<ConversationQueueState, number>;
 
 export type InboxSort = "RECENT" | "OLDEST";

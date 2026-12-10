@@ -8,11 +8,14 @@ import type {
   BulkResult,
   CloseReason,
   ConversationAction,
+  ConversationNote,
   ConversationDetail,
   ConversationEvent,
   InboxAgent,
   InboxMessageHit,
   MessageSearchParams,
+  QuickReply,
+  QuickReplyRequest,
   ResolveRequest,
   Ticket,
   InboxFilter,
@@ -199,6 +202,39 @@ export const OmnichannelService = {
   async listTickets(conversationId: string): Promise<Ticket[]> {
     const response = await api.get<Ticket[]>(`${BASE}/inbox/${conversationId}/tickets`);
     return response.data;
+  },
+
+  async listNotes(conversationId: string): Promise<ConversationNote[]> {
+    const response = await api.get<ConversationNote[]>(`${BASE}/inbox/${conversationId}/notes`);
+    return response.data;
+  },
+
+  async addNote(conversationId: string, body: string): Promise<ConversationNote> {
+    const response = await api.post<ConversationNote>(`${BASE}/inbox/${conversationId}/notes`, {
+      body,
+    });
+    return response.data;
+  },
+
+  async deleteNote(conversationId: string, noteId: string): Promise<void> {
+    await api.delete(`${BASE}/inbox/${conversationId}/notes/${noteId}`);
+  },
+
+  async listQuickReplies(): Promise<QuickReply[]> {
+    const response = await api.get<QuickReply[]>(`${BASE}/quick-replies`);
+    return response.data;
+  },
+
+  /** Sem id, cria. */
+  async saveQuickReply(request: QuickReplyRequest, id?: string): Promise<QuickReply> {
+    const response = id
+      ? await api.put<QuickReply>(`${BASE}/quick-replies/${id}`, request)
+      : await api.post<QuickReply>(`${BASE}/quick-replies`, request);
+    return response.data;
+  },
+
+  async deleteQuickReply(id: string): Promise<void> {
+    await api.delete(`${BASE}/quick-replies/${id}`);
   },
 
   async listCloseReasons(): Promise<CloseReason[]> {
