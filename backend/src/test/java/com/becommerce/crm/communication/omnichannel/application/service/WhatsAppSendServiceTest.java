@@ -325,7 +325,7 @@ class WhatsAppSendServiceTest {
     void mensagemComArquivo_enviaOArquivo() {
         var files = org.mockito.Mockito.mock(com.becommerce.crm.communication.omnichannel.application.port.output.MessageMediaRepository.class);
         service = new WhatsAppSendService(messageRepository, conversationRepository, channelRepository,
-                whatsAppProvider, messagePersister, followUpOutcome, windowPolicy, null, files);
+                whatsAppProvider, messagePersister, followUpOutcome, windowPolicy, null, files, null);
         when(messageRepository.findById(messageId)).thenReturn(Optional.of(pendingMessage()));
         when(files.find(any(), any())).thenReturn(Optional.of(new com.becommerce.crm.communication.omnichannel.application.dto.MessageMedia("a.pdf",
                 "application/pdf", 3L, com.becommerce.crm.communication.omnichannel.application.dto.MediaStatus.STORED)));
@@ -341,6 +341,26 @@ class WhatsAppSendServiceTest {
 
         verify(messagePersister).markSent(messageId, conversationId, "wamid-arq");
         verify(messagePersister).markFailed(messageId, conversationId, "O arquivo não está mais guardado");
+        verify(whatsAppProvider, never()).send(any());
+    }
+
+    @Test
+    void modeloAprovado_saiMesmoComAJanelaFechada() {
+        var templates = org.mockito.Mockito.mock(com.becommerce.crm.communication.omnichannel.application.port.output.ChannelTemplateRepository.class);
+        service = new WhatsAppSendService(messageRepository, conversationRepository, channelRepository,
+                whatsAppProvider, messagePersister, followUpOutcome, windowPolicy, null, null, templates);
+        var template = new WhatsAppProvider.TemplateMessage("retorno", "pt_BR", java.util.List.of());
+        when(messageRepository.findById(messageId)).thenReturn(Optional.of(pendingMessage()));
+        when(templates.findByMessage(any(), any())).thenReturn(Optional.of(template), Optional.empty());
+        when(windowPolicy.blocked(any(), any(UUID.class))).thenReturn(Optional.of("fechada"));
+        when(whatsAppProvider.sendTemplate(any(), any())).thenReturn(new WhatsAppProvider.SendResult("wamid-t"));
+
+        service.send(voiceEvent("Olá!"));
+        // A segunda mensagem é texto livre: a janela fechada a impede.
+        service.send(voiceEvent("Olá!"));
+
+        verify(messagePersister).markSent(messageId, conversationId, "wamid-t");
+        verify(messagePersister).markFailed(messageId, conversationId, "fechada");
         verify(whatsAppProvider, never()).send(any());
     }
 }

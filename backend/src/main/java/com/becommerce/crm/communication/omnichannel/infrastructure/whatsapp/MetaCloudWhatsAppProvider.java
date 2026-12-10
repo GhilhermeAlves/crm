@@ -1,5 +1,6 @@
 package com.becommerce.crm.communication.omnichannel.infrastructure.whatsapp;
 
+import com.becommerce.crm.communication.omnichannel.application.port.output.TemplateCatalog;
 import com.becommerce.crm.communication.omnichannel.infrastructure.ProviderHttp;
 import com.becommerce.crm.communication.omnichannel.application.port.output.WhatsAppProvider;
 import com.becommerce.crm.communication.omnichannel.domain.OmnichannelProviderException;
@@ -16,9 +17,11 @@ import org.springframework.stereotype.Component;
 import org.springframework.util.LinkedMultiValueMap;
 import org.springframework.util.MultiValueMap;
 import org.springframework.web.client.RestClient;
+import org.springframework.web.util.UriComponentsBuilder;
 
 import java.io.IOException;
 import java.net.URI;
+import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
@@ -46,7 +49,10 @@ import java.util.function.Supplier;
  * recebimento troca o id por um endereço temporário. Voz ainda não é suportada.
  */
 @Component
-public class MetaCloudWhatsAppProvider implements WhatsAppProvider {
+public class MetaCloudWhatsAppProvider implements WhatsAppProvider, TemplateCatalog {
+
+    private static final int TEMPLATE_PAGE_SIZE = 100;
+    private static final int TEMPLATE_MAX_PAGES = 10;
 
     static final String DEFAULT_TOKEN_ENV = "META_WHATSAPP_ACCESS_TOKEN";
 
@@ -111,6 +117,47 @@ public class MetaCloudWhatsAppProvider implements WhatsAppProvider {
         Object mime = info.get("mime_type");
         return data == null ? Optional.empty()
                 : Optional.of(new MediaContent(data, mime == null ? null : String.valueOf(mime), null));
+    }
+
+    @Override
+    public SendResult sendTemplate(SendRequest request, TemplateMessage template) {
+        List<Map<String, Object>> parameters = new ArrayList<>();
+        for (TemplateParameter p : template.parameters()) {
+            Map<String, Object> parameter = new LinkedHashMap<>();
+            parameter.put("type", "text");
+            if (p.name() != null) {
+                parameter.put("parameter_name", p.name());
+            }
+            parameter.put("text", p.value());
+            parameters.add(parameter);
+        }
+        return sendMessage(request, "template", Map.of(
+                "name", template.name(),
+                "language", Map.of("code", template.language()),
+                "components", parameters.isEmpty() ? List.of()
+                        : List.of(Map.of("type", "body", "parameters", parameters))));
+    }
+
+    /** {@code accountId} é a conta do WhatsApp (WABA), dona dos modelos. */
+    @Override
+    public List<RemoteTemplate> list(String accountId, String secretsRef) {
+        String token = resolveToken(secretsRef);
+        List<RemoteTemplate> templates = new ArrayList<>();
+        URI next = UriComponentsBuilder.fromUriString(baseUrl)
+                .pathSegment(apiVersion, accountId, "message_templates")
+                .queryParam("fields", "name,language,status,category,components").queryParam("limit", TEMPLATE_PAGE_SIZE)
+                .build().encode().toUri();
+        for (int page = 0; next != null && page < TEMPLATE_MAX_PAGES; page++) {
+            URI uri = next;
+            Map<?, ?> response = call(() -> restClient.get().uri(uri)
+                    .header("Authorization", "Bearer " + token)
+                    .retrieve()
+                    .onStatus(HttpStatusCode::isError, MetaCloudWhatsAppProvider::fail)
+                    .body(Map.class));
+            templates.addAll(MetaTemplateParser.parse(response));
+            next = MetaTemplateParser.nextPage(response);
+        }
+        return templates;
     }
 
     private String upload(SendRequest request, OutboundMedia media) {

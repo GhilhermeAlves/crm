@@ -75,6 +75,7 @@ class OmnichannelInboxServiceTest {
     @Mock CloseReasonRepository closeReasonRepository;
     @Mock TicketService ticketService;
     @Mock MessageWindowPolicy windowPolicy;
+    @Mock com.becommerce.crm.communication.omnichannel.application.port.output.ChannelTemplateRepository templateRepository;
     @Mock com.becommerce.crm.communication.omnichannel.application.port.output.MessageMediaRepository mediaRepository;
     @Mock com.becommerce.crm.masterdata.company.application.service.CompanyQuotaService quota;
     private final UUID userId = UUID.randomUUID();

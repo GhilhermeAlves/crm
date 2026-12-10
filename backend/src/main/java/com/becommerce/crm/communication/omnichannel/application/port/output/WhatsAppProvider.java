@@ -64,4 +64,18 @@ public interface WhatsAppProvider {
         throw new com.becommerce.crm.communication.omnichannel.domain.OmnichannelProviderException(
                 "Este canal não envia arquivos");
     }
+
+    /** Campo do modelo; {@code name} nulo = campo numerado, que vale pela posição. */
+    record TemplateParameter(String name, String value) {
+    }
+
+    /** Modelo aprovado, com os campos preenchidos. */
+    record TemplateMessage(String name, String language, java.util.List<TemplateParameter> parameters) {
+    }
+
+    /** Envia um modelo aprovado: é o único envio aceito fora da janela de 24h. */
+    default SendResult sendTemplate(SendRequest request, TemplateMessage template) {
+        throw new com.becommerce.crm.communication.omnichannel.domain.OmnichannelProviderException(
+                "Este canal não usa modelos aprovados");
+    }
 }

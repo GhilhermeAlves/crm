@@ -1,5 +1,6 @@
 package com.becommerce.crm.communication.omnichannel.application.service;
 
+import com.becommerce.crm.communication.omnichannel.application.port.output.ChannelTemplateRepository;
 import com.becommerce.crm.communication.omnichannel.application.dto.MediaStatus;
 import com.becommerce.crm.communication.omnichannel.application.dto.MessageMedia;
 import com.becommerce.crm.communication.omnichannel.application.dto.OutboundFile;
@@ -12,7 +13,6 @@ import com.becommerce.crm.communication.omnichannel.domain.OmnichannelValidation
 import com.becommerce.crm.masterdata.company.application.service.CompanyQuotaService;
 import com.becommerce.crm.shared.application.dto.PageResponse;
 import com.becommerce.crm.analytics.audit.application.service.TenantAuditRecorder;
-import com.becommerce.crm.communication.omnichannel.application.event.WhatsAppSendEvent;
 import com.becommerce.crm.communication.omnichannel.application.dto.Actor;
 import com.becommerce.crm.communication.omnichannel.application.dto.AgentOption;
 import com.becommerce.crm.communication.omnichannel.application.dto.ConversationDetailResponse;
@@ -82,6 +82,7 @@ public class OmnichannelInboxService implements OmnichannelInboxUseCase {
     private final MessageWindowPolicy windowPolicy;
     private final MessageMediaRepository mediaRepository;
     private final CompanyQuotaService quota;
+    private final ChannelTemplateRepository templateRepository;
 
     public OmnichannelInboxService(OmnichannelConversationRepository conversationRepository,
                                    OmnichannelMessageRepository messageRepository,
@@ -97,7 +98,9 @@ public class OmnichannelInboxService implements OmnichannelInboxUseCase {
                                    TicketService ticketService,
                                    MessageWindowPolicy windowPolicy,
                                    MessageMediaRepository mediaRepository,
-                                   CompanyQuotaService quota) {
+                                   CompanyQuotaService quota,
+                                   ChannelTemplateRepository templateRepository) {
+        this.templateRepository = templateRepository;
         this.mediaRepository = mediaRepository;
         this.quota = quota;
         this.windowPolicy = windowPolicy;
@@ -210,8 +213,10 @@ public class OmnichannelInboxService implements OmnichannelInboxUseCase {
             TenantContext.setCompanyId(companyId);
             Conversation conversation = requireOwned(companyId, conversationId);
             Message message = requireMessage(conversationId, messageId);
-            channelRepository.findById(conversation.getChannelId())
-                    .ifPresent(channel -> windowPolicy.requireOpen(channel, conversationId));
+            if (templateRepository.findByMessage(companyId, messageId).isEmpty()) {
+                channelRepository.findById(conversation.getChannelId())
+                        .ifPresent(channel -> windowPolicy.requireOpen(channel, conversationId));
+            }
             if (!messagePersister.requeueFailed(companyId, messageId)) {
                 // Clique repetido: a mensagem já voltou para a fila ou já saiu.
                 return toMessageResponse(message);
@@ -283,13 +288,7 @@ public class OmnichannelInboxService implements OmnichannelInboxUseCase {
 
     /** Se a fila estiver fora do ar, a mensagem fica PENDING e a recuperação a republica. */
     private void enqueue(Message m) {
-        try {
-            eventPublisher.publishSend(WhatsAppSendEvent.of(m.getCompanyId(), m.getConversationId(), m.getId(),
-                    m.getChannelId(), m.getRecipientPhone(), m.getBody()));
-        } catch (RuntimeException e) {
-            log.warn("Falha ao enfileirar envio (company={}, message={}): {}",
-                    m.getCompanyId(), m.getId(), e.getMessage());
-        }
+        SendQueue.enqueue(eventPublisher, m);
     }
 
     @Override

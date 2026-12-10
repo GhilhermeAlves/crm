@@ -133,4 +133,50 @@ class MetaCloudWhatsAppProviderTest {
         assertEquals(2, media.data().length);
         server.verify();
     }
+
+    @Test
+    void sendTemplate_mandaNomeIdiomaECampos() {
+        server.expect(requestTo(BASE_URL + "/v25.0/123456/messages"))
+                .andExpect(content().json("""
+                        {"type":"template","template":{"name":"retorno","language":{"code":"pt_BR"},
+                         "components":[{"type":"body","parameters":[{"type":"text","text":"Ana"},
+                            {"type":"text","parameter_name":"dia","text":"10h"}]}]}}
+                        """))
+                .andRespond(withSuccess("{\"messages\":[{\"id\":\"wamid.T\"}]}", MediaType.APPLICATION_JSON));
+
+        provider(Map.of("META_WHATSAPP_ACCESS_TOKEN", "t")).sendTemplate(request("123456", null),
+                new WhatsAppProvider.TemplateMessage("retorno", "pt_BR", java.util.List.of(
+                        new WhatsAppProvider.TemplateParameter(null, "Ana"),
+                        new WhatsAppProvider.TemplateParameter("dia", "10h"))));
+        server.verify();
+    }
+
+    @Test
+    void listaDeModelos_segueAsPaginasEMarcaOQueNaoSabemosEnviar() {
+        server.expect(requestTo(BASE_URL
+                        + "/v25.0/999/message_templates?fields=name,language,status,category,components&limit=100"))
+                .andRespond(withSuccess("""
+                        {"data":[
+                          {"name":"simples","language":"pt_BR","status":"APPROVED","category":"UTILITY","components":[
+                            {"type":"HEADER","format":"TEXT","text":"Aviso"},{"type":"BODY","text":"Oi {{1}}"},
+                            {"type":"BUTTONS","buttons":[{"type":"QUICK_REPLY","text":"Ok"}]}]},
+                          {"name":"com_foto","language":"pt_BR","status":"APPROVED","category":"MARKETING","components":[
+                            {"type":"HEADER","format":"IMAGE"},{"type":"BODY","text":"Oi"}]}],
+                         "paging":{"next":"https://graph.test/pagina2?after=x%3D"}}
+                        """, MediaType.APPLICATION_JSON));
+        server.expect(requestTo("https://graph.test/pagina2?after=x%3D"))
+                .andRespond(withSuccess("""
+                        {"data":[{"name":"codigo","language":"pt_BR","status":"APPROVED","category":"AUTHENTICATION",
+                          "components":[{"type":"BODY","text":"{{1}}"}]},
+                         {"name":"link","language":"pt_BR","status":"PENDING","category":"UTILITY","components":[
+                          {"type":"BODY","text":"Veja"},
+                          {"type":"BUTTONS","buttons":[{"type":"URL","url":"https://x/{{1}}"}]}]}]}
+                        """, MediaType.APPLICATION_JSON));
+
+        var found = provider(Map.of("META_WHATSAPP_ACCESS_TOKEN", "t")).list("999", null);
+
+        assertEquals(java.util.List.of(true, false, false, false), found.stream().map(t -> t.sendable()).toList());
+        assertEquals("Oi {{1}}", found.get(0).body());
+        server.verify();
+    }
 }

@@ -1,5 +1,6 @@
 package com.becommerce.crm.communication.omnichannel.application.service;
 
+import com.becommerce.crm.communication.omnichannel.application.port.output.ChannelTemplateRepository;
 import com.becommerce.crm.communication.omnichannel.application.port.output.MessageMediaRepository;
 import com.becommerce.crm.sales.followup.application.service.FollowUpSendOutcomeHandler;
 import com.becommerce.crm.automation.ai.application.port.output.AiMediaProvider;
@@ -59,6 +60,8 @@ public class WhatsAppSendService {
     private final AiMediaProvider mediaProvider;
     /** Arquivos das mensagens; nulo (testes) envia sempre texto. */
     private final MessageMediaRepository mediaRepository;
+    /** Modelos aprovados das mensagens; nulo (testes) trata tudo como texto livre. */
+    private final ChannelTemplateRepository templateRepository;
 
     public WhatsAppSendService(OmnichannelMessageRepository messageRepository,
                                OmnichannelConversationRepository conversationRepository,
@@ -80,7 +83,7 @@ public class WhatsAppSendService {
                                MessageWindowPolicy windowPolicy,
                                AiMediaProvider speechProvider) {
         this(messageRepository, conversationRepository, channelRepository, whatsAppProvider, messagePersister,
-                followUpOutcome, windowPolicy, speechProvider, null);
+                followUpOutcome, windowPolicy, speechProvider, null, null);
     }
 
     @Autowired
@@ -92,7 +95,9 @@ public class WhatsAppSendService {
                                FollowUpSendOutcomeHandler followUpOutcome,
                                MessageWindowPolicy windowPolicy,
                                AiMediaProvider mediaProvider,
-                               MessageMediaRepository mediaRepository) {
+                               MessageMediaRepository mediaRepository,
+                               ChannelTemplateRepository templateRepository) {
+        this.templateRepository = templateRepository;
         this.mediaRepository = mediaRepository;
         this.windowPolicy = windowPolicy;
         this.mediaProvider = mediaProvider;
@@ -168,7 +173,11 @@ public class WhatsAppSendService {
             return;
         }
         // Conferida de novo aqui: a janela pode ter fechado enquanto a mensagem esperava na fila.
-        Optional<String> blocked = windowPolicy.blocked(channel, conversation.getId());
+        // Modelo aprovado é o único que sai com ela fechada.
+        Optional<WhatsAppProvider.TemplateMessage> template = templateRepository == null ? Optional.empty()
+                : templateRepository.findByMessage(companyId, message.getId());
+        Optional<String> blocked = template.isPresent() ? Optional.empty()
+                : windowPolicy.blocked(channel, conversation.getId());
         if (blocked.isPresent()) {
             log.info("[WHATSAPP][SENDER] companyId={} messageId={} janela de 24h fechada; não enviada",
                     companyId, message.getId());
@@ -180,7 +189,9 @@ public class WhatsAppSendService {
             WhatsAppProvider.SendRequest request = new WhatsAppProvider.SendRequest(companyId, channel.getId(),
                     channel.getExternalId(), conversation.getExternalPhone(),
                     message.getBody(), channel.getSecretsRef());
-            WhatsAppProvider.SendResult result = dispatch(request, message, channel, event.voice());
+            WhatsAppProvider.SendResult result = template.isPresent()
+                    ? whatsAppProvider.sendTemplate(request, template.get())
+                    : dispatch(request, message, channel, event.voice());
             messagePersister.markSent(message.getId(), event.conversationId(), result.externalMessageId());
             if (event.followUpId() != null) {
                 followUpOutcome.markSent(companyId, event.followUpId(), result.externalMessageId());

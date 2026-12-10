@@ -42,6 +42,10 @@ public class MessageTemplateJpaEntity {
     @Column(name = "external_template_id")
     private String externalTemplateId;
 
+    /** Canal dos modelos vindos da Meta; quem grava é o atendimento. */
+    @Column(name = "channel_id", insertable = false, updatable = false)
+    private UUID channelId;
+
     @Column(name = "created_at")
     private LocalDateTime createdAt;
 

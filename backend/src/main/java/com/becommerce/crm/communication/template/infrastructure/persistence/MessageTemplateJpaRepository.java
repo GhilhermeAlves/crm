@@ -12,7 +12,7 @@ import java.util.UUID;
 @Repository
 public interface MessageTemplateJpaRepository extends JpaRepository<MessageTemplateJpaEntity, UUID> {
 
-    @Query("SELECT t FROM MessageTemplateJpaEntity t WHERE t.companyId = :companyId " +
+    @Query("SELECT t FROM MessageTemplateJpaEntity t WHERE t.companyId = :companyId AND t.channelId IS NULL " +
             "AND (:channelType IS NULL OR :channelType = '' OR t.channelType = :channelType) " +
             "AND (:status IS NULL OR :status = '' OR t.status = :status)")
     Page<MessageTemplateJpaEntity> findByCompanyWithFilters(
