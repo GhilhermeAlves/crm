@@ -99,7 +99,7 @@ public class RoleSeedService {
             "ai:agent-config",
             "dashboard:operational",
             "omnichannel:read", "omnichannel:create", "omnichannel:update",
-            "omnichannel:delete", "omnichannel:send", "omnichannel:takeover",
+            "omnichannel:delete", "omnichannel:send", "omnichannel:takeover", "omnichannel:monitor",
             "omnichannel:followup", "omnichannel:followup:read",
             "contact:page:view", "contact:field:email:update", "contact:field:phone:update",
             "security:page:view"
@@ -135,6 +135,7 @@ public class RoleSeedService {
             "trichology:read", "trichology:write", "trichology:approve",
             "dashboard:operational",
             "omnichannel:read", "omnichannel:update", "omnichannel:send", "omnichannel:takeover",
+            "omnichannel:monitor",
             "omnichannel:followup", "omnichannel:followup:read",
             "contact:page:view", "contact:field:email:update", "contact:field:phone:update"
         ), "audit:page:view"));

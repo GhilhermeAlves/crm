@@ -38,10 +38,10 @@ public class OmnichannelInboxQueryRepositoryImpl implements OmnichannelInboxQuer
     /** Modo efetivo: pausa humana com prazo vencido já conta como IA. */
     static final String HUMAN =
             "(c.handoff_mode = 'HUMAN' AND (c.human_until IS NULL OR c.human_until > :now))";
-    private static final String OPEN = "(c.status = 'OPEN')";
-    private static final String SNOOZED = "(c.snoozed_until IS NOT NULL AND c.snoozed_until > :now)";
+    static final String OPEN = "(c.status = 'OPEN')";
+    static final String SNOOZED = "(c.snoozed_until IS NOT NULL AND c.snoozed_until > :now)";
 
-    private static final Map<InboxTab, String> TAB_PREDICATES = Map.of(
+    static final Map<InboxTab, String> TAB_PREDICATES = Map.of(
             InboxTab.RESOLVED, "c.status = 'CLOSED'",
             InboxTab.SNOOZED, OPEN + " AND " + SNOOZED,
             InboxTab.AI, OPEN + " AND NOT " + SNOOZED + " AND NOT " + HUMAN,
@@ -49,7 +49,7 @@ public class OmnichannelInboxQueryRepositoryImpl implements OmnichannelInboxQuer
             InboxTab.MINE, OPEN + " AND NOT " + SNOOZED + " AND " + HUMAN + " AND c.assignee_id = :userId",
             InboxTab.ALL, "TRUE");
 
-    private static final String FROM = """
+    static final String FROM = """
             FROM omnichannel_conversations c
             JOIN omnichannel_channels ch ON ch.id = c.channel_id
             LEFT JOIN contacts ct ON ct.id = c.contact_id AND ct.deleted_at IS NULL
@@ -63,11 +63,11 @@ public class OmnichannelInboxQueryRepositoryImpl implements OmnichannelInboxQuer
             """;
 
     /** Canais com janela de 24h; ver {@link MessageWindow#appliesTo}. */
-    private static final String WINDOWED = "ch.provider IN ('META_CLOUD', 'META_INSTAGRAM')";
-    private static final String LAST_INBOUND = "(SELECT MAX(li.created_at) FROM omnichannel_messages li"
+    static final String WINDOWED = "ch.provider IN ('META_CLOUD', 'META_INSTAGRAM')";
+    static final String LAST_INBOUND = "(SELECT MAX(li.created_at) FROM omnichannel_messages li"
             + " WHERE li.conversation_id = c.id AND li.direction = 'INBOUND')";
 
-    private static final String SELECT = """
+    static final String SELECT = """
             SELECT c.id, c.channel_id, c.contact_id, c.external_phone, c.status,
                    CASE WHEN %s THEN 'HUMAN' ELSE 'AUTOMATIC' END AS mode,
                    c.last_message_at, c.unread_count, c.created_at,
@@ -83,7 +83,7 @@ public class OmnichannelInboxQueryRepositoryImpl implements OmnichannelInboxQuer
                    ch.provider, CASE WHEN %s THEN %s END AS last_inbound_at
             """.formatted(HUMAN, WINDOWED, LAST_INBOUND);
 
-    private static final RowMapper<ConversationResponse> MAPPER = OmnichannelInboxQueryRepositoryImpl::map;
+    static final RowMapper<ConversationResponse> MAPPER = OmnichannelInboxQueryRepositoryImpl::map;
 
     private final NamedParameterJdbcTemplate jdbc;
 
