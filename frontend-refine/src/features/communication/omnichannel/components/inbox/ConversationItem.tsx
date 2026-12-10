@@ -1,3 +1,4 @@
+import { t } from "@/i18n";
 import { AlarmClock, Instagram, MessageCircle, UserCheck, Users, UserX } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
@@ -54,7 +55,11 @@ export function ConversationItem({
         <Avatar className="h-10 w-10 shrink-0">
           {c.contactAvatarUrl && <AvatarImage src={c.contactAvatarUrl} alt="" />}
           <AvatarFallback className="bg-primary/10 text-sm font-semibold text-primary">
-            {c.isGroup ? <Users className="h-4 w-4" aria-label="Grupo" /> : initials(title)}
+            {c.isGroup ? (
+              <Users className="h-4 w-4" aria-label={t("conv.group")} />
+            ) : (
+              initials(title)
+            )}
           </AvatarFallback>
         </Avatar>
         <div className="min-w-0 flex-1">
@@ -76,13 +81,13 @@ export function ConversationItem({
           </div>
           <div className="mt-0.5 flex items-center gap-2">
             <p className="min-w-0 flex-1 truncate text-sm text-muted-foreground">
-              {c.lastMessage ?? "Sem mensagens"}
+              {c.lastMessage ?? t("inbox.noMessages")}
             </p>
             {since && <WaitTimer since={since} now={now} />}
             {unread && (
               <span
                 className="shrink-0 rounded-full bg-primary px-1.5 py-0.5 text-[11px] font-semibold leading-none text-primary-foreground"
-                aria-label={`${c.unreadCount} não lida(s)`}
+                aria-label={t("inbox.unread", { n: c.unreadCount })}
               >
                 {c.unreadCount}
               </span>
@@ -101,7 +106,7 @@ export function ConversationItem({
             {c.snoozedUntil && isSnoozed(c.snoozedUntil, now) && (
               <span className="flex shrink-0 items-center gap-0.5">
                 <AlarmClock className="h-3 w-3" aria-hidden />
-                até {formatSnooze(c.snoozedUntil, now)}
+                {t("inbox.snoozedUntil", { time: formatSnooze(c.snoozedUntil, now) })}
               </span>
             )}
           </div>
@@ -112,11 +117,11 @@ export function ConversationItem({
           type="button"
           size="sm"
           className="absolute bottom-2 right-2 h-6 gap-1 px-2 text-[11px]"
-          aria-label={`Aceitar conversa de ${title}`}
+          aria-label={t("conv.acceptOf", { name: title })}
           onClick={() => onAccept(c)}
         >
           <UserCheck className="h-3 w-3" />
-          Aceitar
+          {t("conv.accept")}
         </Button>
       )}
       {onIgnore && (
@@ -124,8 +129,8 @@ export function ConversationItem({
           variant="ghost"
           size="icon"
           className="absolute right-1 top-1 h-7 w-7 text-muted-foreground opacity-0 transition-opacity hover:text-destructive focus-visible:opacity-100 group-hover:opacity-100"
-          aria-label="Ignorar contato"
-          title="Ignorar contato"
+          aria-label={t("conv.ignore")}
+          title={t("conv.ignore")}
           onClick={() => onIgnore(c)}
         >
           <UserX className="h-4 w-4" />

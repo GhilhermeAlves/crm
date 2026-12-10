@@ -15,14 +15,14 @@ describe("InboxTabs", () => {
     );
     const tabs = screen.getAllByRole("tab");
     expect(tabs.map((t) => t.textContent)).toEqual([
-      "Meus2",
-      "Pendentes1",
-      "Com a IA4",
-      "Adiadas0",
-      "Resolvidos7",
+      "Minhas2",
+      "Aguardando1",
+      "Com o assistente4",
+      "Em espera0",
+      "Finalizadas7",
     ]);
     // Radix troca a aba no mousedown.
-    fireEvent.mouseDown(screen.getByRole("tab", { name: /Resolvidos/ }));
+    fireEvent.mouseDown(screen.getByRole("tab", { name: /Finalizadas/ }));
     expect(onChange).toHaveBeenCalledWith("RESOLVED");
   });
 });
@@ -31,7 +31,7 @@ describe("InboxTabs (Todos)", () => {
   it("mostra a aba Todos só quando ela vem na lista", () => {
     const counts = { MINE: 2, PENDING: 1, AI: 4, SNOOZED: 0, RESOLVED: 7, ALL: 14 };
     const { unmount } = render(<InboxTabs value="MINE" counts={counts} onChange={vi.fn()} />);
-    expect(screen.queryByRole("tab", { name: /Todos/ })).toBeNull();
+    expect(screen.queryByRole("tab", { name: /Todas/ })).toBeNull();
     unmount();
 
     render(
@@ -42,7 +42,7 @@ describe("InboxTabs (Todos)", () => {
         tabs={["MINE", "PENDING", "AI", "SNOOZED", "RESOLVED", "ALL"]}
       />,
     );
-    expect(screen.getByRole("tab", { name: /Todos/ }).textContent).toBe("Todos14");
+    expect(screen.getByRole("tab", { name: /Todas/ }).textContent).toBe("Todas14");
   });
 });
 
@@ -50,8 +50,8 @@ describe("InboxHeader", () => {
   it("mostra o resumo e destaca a fila", () => {
     render(<InboxHeader mine={0} queue={2} withAi={3} />);
     expect(screen.getByTestId("inbox-summary").textContent).toBe(
-      "0 com você · 2 na fila · 3 com a IA",
+      "0 suas · 2 aguardando · 3 com o assistente",
     );
-    expect(screen.getByText("2 na fila").className).toContain("orange");
+    expect(screen.getByText("2 aguardando").className).toContain("orange");
   });
 });

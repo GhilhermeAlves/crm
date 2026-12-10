@@ -1,5 +1,6 @@
 "use client";
 
+import { t } from "@/i18n";
 import { useState } from "react";
 import { cn } from "@/lib/utils";
 import { Sheet, SheetContent, SheetTitle } from "@/components/ui/sheet";
@@ -38,12 +39,12 @@ const CHANNEL_LABEL: Record<ChannelType, string> = { WHATSAPP: "WhatsApp", INSTA
 const CHANNEL_TYPES: ChannelType[] = ["WHATSAPP", "INSTAGRAM"];
 
 const EMPTY_TEXT: Record<ConversationQueueState, string> = {
-  MINE: "Nenhuma conversa com você. Aceite uma em Pendentes.",
-  PENDING: "Nenhuma conversa aguardando atendimento.",
-  AI: "Nenhuma conversa sendo atendida pela IA.",
-  SNOOZED: "Nenhuma conversa adiada.",
-  RESOLVED: "Nenhuma conversa resolvida.",
-  ALL: "Nenhuma conversa.",
+  MINE: t("inbox.empty.mine"),
+  PENDING: t("inbox.empty.pending"),
+  AI: t("inbox.empty.ai"),
+  SNOOZED: t("inbox.empty.snoozed"),
+  RESOLVED: t("inbox.empty.resolved"),
+  ALL: t("inbox.empty.all"),
 };
 
 export default function InboxPage() {
@@ -113,7 +114,11 @@ export default function InboxPage() {
   };
 
   const channelSwitch = (
-    <div className="inline-flex rounded-md border p-0.5" role="group" aria-label="Canal">
+    <div
+      className="inline-flex rounded-md border p-0.5"
+      role="group"
+      aria-label={t("inbox.channel")}
+    >
       {CHANNEL_TYPES.map((type) => (
         <button
           key={type}
@@ -184,9 +189,11 @@ export default function InboxPage() {
                 activeId={selected?.id ?? null}
                 onSelect={handleSelect}
                 onIgnore={canUpdate ? setToIgnore : undefined}
-                emptyTitle={query ? "Nenhuma conversa encontrada" : "Tudo limpo por aqui"}
+                emptyTitle={query ? t("inbox.empty.searchTitle") : t("inbox.empty.title")}
                 emptyDescription={
-                  query ? `Nada em ${INBOX_TAB_LABELS[tab]} para "${query}".` : EMPTY_TEXT[tab]
+                  query
+                    ? t("inbox.empty.searchText", { tab: INBOX_TAB_LABELS[tab], query })
+                    : EMPTY_TEXT[tab]
                 }
               />
             </div>
@@ -224,7 +231,7 @@ export default function InboxPage() {
 
       <Sheet open={sheetOpen && !!conversation.data} onOpenChange={setSheetOpen}>
         <SheetContent side="right" className="p-0" aria-describedby={undefined}>
-          <SheetTitle className="sr-only">Dados do contato</SheetTitle>
+          <SheetTitle className="sr-only">{t("panel.contactData")}</SheetTitle>
           {conversation.data && <ContactPanel conversation={conversation.data} />}
         </SheetContent>
       </Sheet>
@@ -232,9 +239,9 @@ export default function InboxPage() {
       <ConfirmDialog
         open={toIgnore !== null}
         onOpenChange={(open) => !open && setToIgnore(null)}
-        title="Ignorar contato?"
-        description={`A IA deixa de responder ${toIgnore?.externalPhone ?? ""} e as novas mensagens dele não serão gravadas. A conversa sai do Inbox. Para desfazer, remova o número em Canais → Contatos ignorados.`}
-        confirmLabel="Ignorar"
+        title={t("conv.ignore.title")}
+        description={t("conv.ignore.text", { phone: toIgnore?.externalPhone ?? "" })}
+        confirmLabel={t("conv.ignore.confirm")}
         variant="destructive"
         onConfirm={handleConfirmIgnore}
         isLoading={addIgnored.isPending}

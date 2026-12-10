@@ -180,7 +180,7 @@ describe("ChatThread (Sprint 3 - Human Takeover / Sprint 4 - Follow-ups)", () =>
     expect(screen.queryByText("Atendimento humano")).toBeNull();
   });
 
-  it("mostra badge de atendimento humano e botão Retomar IA em modo HUMAN", () => {
+  it("mostra badge de atendimento humano e botão Devolver ao assistente em modo HUMAN", () => {
     render(
       <ChatThread
         detail={detail("HUMAN")}
@@ -192,7 +192,7 @@ describe("ChatThread (Sprint 3 - Human Takeover / Sprint 4 - Follow-ups)", () =>
     );
 
     expect(screen.getByText("Atendimento humano")).toBeTruthy();
-    const button = screen.getByRole("button", { name: /Retomar IA/i });
+    const button = screen.getByRole("button", { name: /Devolver ao assistente/i });
     fireEvent.click(button);
 
     expect(releaseMutateMock).toHaveBeenCalledWith("conv-1");
@@ -254,8 +254,8 @@ describe("ChatThread (layout ClickMassa - cabeçalho)", () => {
     );
 
     expect(screen.getByText("+5511999998888")).toBeTruthy();
-    expect(screen.getByText("suporte · Contato vinculado")).toBeTruthy();
-    expect(screen.getByText("Com a IA")).toBeTruthy();
+    expect(screen.getByText("suporte · Cliente vinculado")).toBeTruthy();
+    expect(screen.getByText("Com o assistente")).toBeTruthy();
     expect(screen.getByText("88")).toBeTruthy();
   });
 
@@ -273,7 +273,7 @@ describe("ChatThread (layout ClickMassa - cabeçalho)", () => {
 
     expect(screen.getByText("Maria Souza")).toBeTruthy();
     expect(screen.getByText("MS")).toBeTruthy();
-    expect(screen.getByText("suporte · +5511999998888 · Contato vinculado")).toBeTruthy();
+    expect(screen.getByText("suporte · +5511999998888 · Cliente vinculado")).toBeTruthy();
   });
 
   it("volta para a lista pelo botão do celular", () => {
@@ -308,8 +308,8 @@ describe("ChatThread (layout ClickMassa - cabeçalho)", () => {
       />,
     );
 
-    fireEvent.click(screen.getByRole("button", { name: "Sugerir resposta com IA" }));
-    expect((screen.getByPlaceholderText("Digite sua mensagem…") as HTMLInputElement).value).toBe(
+    fireEvent.click(screen.getByRole("button", { name: "Sugerir resposta com o assistente" }));
+    expect((screen.getByPlaceholderText("Escreva sua mensagem…") as HTMLInputElement).value).toBe(
       "Atendemos das 8h às 18h.",
     );
   });
@@ -477,8 +477,8 @@ describe("ChatThread (layout ClickMassa - Fase 2)", () => {
     render(<ChatThread {...props} detail={detail("AUTOMATIC", { assigneeId: null })} />);
 
     expect(screen.getByText("Conversa aguardando atendimento")).toBeTruthy();
-    expect(screen.queryByPlaceholderText("Digite sua mensagem…")).toBeNull();
-    expect(screen.getByText("Sem dono")).toBeTruthy();
+    expect(screen.queryByPlaceholderText("Escreva sua mensagem…")).toBeNull();
+    expect(screen.getByText("Sem responsável")).toBeTruthy();
 
     fireEvent.click(screen.getByRole("button", { name: "Aceitar" }));
     expect(acceptMutateMock).toHaveBeenCalledWith("conv-1");
@@ -487,19 +487,19 @@ describe("ChatThread (layout ClickMassa - Fase 2)", () => {
   it("com dono libera o campo e mostra o atendente", () => {
     render(<ChatThread {...props} detail={detail("HUMAN")} />);
 
-    expect(screen.getByPlaceholderText("Digite sua mensagem…")).toBeTruthy();
+    expect(screen.getByPlaceholderText("Escreva sua mensagem…")).toBeTruthy();
     expect(screen.queryByText("Conversa aguardando atendimento")).toBeNull();
     expect(screen.getByText("Ana Lima")).toBeTruthy();
   });
 
   it("Resolver chama o servidor e some quando já resolvida", () => {
     const { unmount } = render(<ChatThread {...props} detail={detail("HUMAN")} />);
-    fireEvent.click(screen.getByRole("button", { name: /Resolver/ }));
+    fireEvent.click(screen.getByRole("button", { name: /Finalizar/ }));
     expect(resolveMutateMock).toHaveBeenCalledWith("conv-1");
     unmount();
 
     render(<ChatThread {...props} detail={detail("HUMAN", { status: "CLOSED" })} />);
-    expect(screen.queryByRole("button", { name: /Resolver/ })).toBeNull();
+    expect(screen.queryByRole("button", { name: /Finalizar/ })).toBeNull();
   });
 
   it("mostra o chip de 1ª resposta", () => {
@@ -509,7 +509,7 @@ describe("ChatThread (layout ClickMassa - Fase 2)", () => {
         detail={detail("HUMAN", { firstResponseAt: "2026-09-05T10:02:00" })}
       />,
     );
-    expect(screen.getByText("1ª resposta 7 min")).toBeTruthy();
+    expect(screen.getByText("Tempo até responder: 7 min")).toBeTruthy();
   });
 
   it("marca mensagens da IA e do fluxo e mostra o nome do atendente", () => {
@@ -551,8 +551,8 @@ describe("ChatThread (layout ClickMassa - Fase 2)", () => {
     );
 
     // Etiqueta em cada bolha automática + um marcador por bloco (IA e fluxo).
-    expect(screen.getAllByText("IA")).toHaveLength(3);
-    expect(screen.getAllByText("Fluxo")).toHaveLength(2);
+    expect(screen.getAllByText("Assistente")).toHaveLength(3);
+    expect(screen.getAllByText("Chatbot")).toHaveLength(2);
     expect(screen.getAllByText(/^Atendimento · /)).toHaveLength(2);
     expect(screen.getByText("Follow-up")).toBeTruthy();
     expect(screen.getByText("Bruno")).toBeTruthy();
@@ -575,7 +575,7 @@ describe("ChatThread (filas)", () => {
         detail={detail("HUMAN", { queueId: "q-1", queueName: "Comercial" })}
       />,
     );
-    const select = screen.getByLabelText("Fila da conversa") as HTMLSelectElement;
+    const select = screen.getByLabelText("Setor da conversa") as HTMLSelectElement;
     expect(select.value).toBe("q-1");
 
     fireEvent.change(select, { target: { value: "q-2" } });
@@ -600,7 +600,7 @@ describe("ChatThread (adiar)", () => {
 
   it("recusa horário no passado e adia para a data escolhida", () => {
     render(<ChatThread {...props} detail={detail("HUMAN")} />);
-    fireEvent.click(screen.getByRole("button", { name: "Adiar" }));
+    fireEvent.click(screen.getByRole("button", { name: "Colocar em espera" }));
     const submit = () => fireEvent.submit(screen.getByLabelText("Outra data e hora"));
 
     fireEvent.change(screen.getByLabelText("Outra data e hora"), {
@@ -624,9 +624,9 @@ describe("ChatThread (adiar)", () => {
     render(
       <ChatThread {...props} detail={detail("HUMAN", { snoozedUntil: "2099-01-01T10:00:00" })} />,
     );
-    expect(screen.getByText(/Adiada até/)).toBeTruthy();
+    expect(screen.getByText(/Em espera até/)).toBeTruthy();
 
-    fireEvent.click(screen.getByRole("button", { name: "Adiar" }));
+    fireEvent.click(screen.getByRole("button", { name: "Colocar em espera" }));
     fireEvent.click(screen.getByRole("button", { name: "Em 1 hora" }));
     expect(snoozeMutateMock).toHaveBeenCalledTimes(1);
   });
@@ -647,7 +647,7 @@ describe("ChatThread (grupo)", () => {
     );
     expect(screen.getByText("Grupo 0000")).toBeTruthy();
     expect(screen.getByLabelText("Grupo")).toBeTruthy();
-    expect(screen.queryByRole("button", { name: /Retomar IA/ })).toBeNull();
+    expect(screen.queryByRole("button", { name: /Devolver ao assistente/ })).toBeNull();
     expect(screen.queryByRole("button", { name: /Agendar follow-up/ })).toBeNull();
   });
 });
@@ -675,8 +675,8 @@ describe("ChatThread (pesquisa nas mensagens)", () => {
       />,
     );
 
-    fireEvent.click(screen.getByRole("button", { name: "Pesquisar na conversa" }));
-    fireEvent.change(screen.getByLabelText("Pesquisar nesta conversa"), {
+    fireEvent.click(screen.getByRole("button", { name: "Buscar nesta conversa" }));
+    fireEvent.change(screen.getByLabelText("Texto a buscar"), {
       target: { value: "horário" },
     });
 
@@ -687,8 +687,8 @@ describe("ChatThread (pesquisa nas mensagens)", () => {
     expect(screen.getByText("2 de 2")).toBeTruthy();
     expect(onNeedMessages).toHaveBeenLastCalledWith(90);
 
-    fireEvent.click(screen.getByRole("button", { name: "Fechar pesquisa" }));
-    expect(screen.queryByLabelText("Pesquisar nesta conversa")).toBeNull();
+    fireEvent.click(screen.getByRole("button", { name: "Fechar busca" }));
+    expect(screen.queryByLabelText("Texto a buscar")).toBeNull();
     expect(document.querySelector("mark")).toBeNull();
   });
 });

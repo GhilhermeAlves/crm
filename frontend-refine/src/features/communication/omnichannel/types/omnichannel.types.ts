@@ -1,3 +1,4 @@
+import { t } from "@/i18n";
 import type { PageResponse } from "@/types/page";
 // ---------------------------------------------------------------------------
 // Domínio omnichannel (Sprint 16) — tipos espelhando as respostas da API.
@@ -172,38 +173,38 @@ export const CHANNEL_PROVIDER_LABELS: Record<ChannelProvider, string> = {
 };
 
 export const CONVERSATION_STATUS_LABELS: Record<ConversationStatus, string> = {
-  OPEN: "Aberta",
-  CLOSED: "Fechada",
+  OPEN: t("conv.state.open"),
+  CLOSED: t("conv.state.closed"),
 };
 
 export const CONVERSATION_MODE_LABELS: Record<ConversationMode, string> = {
-  AUTOMATIC: "IA autônoma",
-  HUMAN: "Atendimento humano",
+  AUTOMATIC: t("conv.mode.automatic"),
+  HUMAN: t("conv.mode.human"),
 };
 
 export const INBOX_TAB_LABELS: Record<ConversationQueueState, string> = {
-  MINE: "Meus",
-  PENDING: "Pendentes",
-  AI: "Com a IA",
-  SNOOZED: "Adiadas",
-  RESOLVED: "Resolvidos",
-  ALL: "Todos",
+  MINE: t("inbox.tab.mine"),
+  PENDING: t("inbox.tab.pending"),
+  AI: t("inbox.tab.ai"),
+  SNOOZED: t("inbox.tab.snoozed"),
+  RESOLVED: t("inbox.tab.resolved"),
+  ALL: t("inbox.tab.all"),
 };
 
 export const MESSAGE_ORIGIN_LABELS: Record<MessageOrigin, string> = {
-  CONTACT: "Contato",
-  AGENT: "Atendente",
-  AI: "IA",
-  FLOW: "Fluxo",
-  SYSTEM: "Sistema",
+  CONTACT: t("conv.origin.contact"),
+  AGENT: t("conv.origin.agent"),
+  AI: t("conv.badge.ai"),
+  FLOW: t("conv.badge.flow"),
+  SYSTEM: t("conv.origin.system"),
 };
 
 export const MESSAGE_STATUS_LABELS: Record<MessageStatus, string> = {
-  PENDING: "Pendente",
-  SENT: "Enviada",
-  DELIVERED: "Entregue",
-  READ: "Lida",
-  FAILED: "Falhou",
+  PENDING: t("msg.status.pending"),
+  SENT: t("msg.status.sent"),
+  DELIVERED: t("msg.status.delivered"),
+  READ: t("msg.status.read"),
+  FAILED: t("msg.status.failed"),
 };
 
 // ---------------------------------------------------------------------------
@@ -240,11 +241,11 @@ export type FollowUpRequest = {
 };
 
 export const FOLLOW_UP_STATUS_LABELS: Record<FollowUpStatus, string> = {
-  PENDING: "Pendente",
-  PROCESSING: "Processando",
-  SENT: "Enviado",
-  CANCELLED: "Cancelado",
-  FAILED: "Falhou",
+  PENDING: t("followup.status.pending"),
+  PROCESSING: t("followup.status.processing"),
+  SENT: t("followup.status.sent"),
+  CANCELLED: t("followup.status.cancelled"),
+  FAILED: t("followup.status.failed"),
 };
 
 // Contatos ignorados pela IA (número pessoal compartilhado) ------------------

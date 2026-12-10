@@ -1,5 +1,6 @@
 "use client";
 
+import { t } from "@/i18n";
 import { useState } from "react";
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { Button } from "@/components/ui/button";
@@ -41,7 +42,7 @@ export function FollowUpDialog({
     e.preventDefault();
     const normalized = normalizeLocalDateTime(executeAt);
     if (!normalized || !content.trim()) {
-      toast.error("Preencha a data/hora e o conteúdo do follow-up.");
+      toast.error(t("followup.required"));
       return;
     }
     onSubmit({ conversationId, content: content.trim(), executeAt: normalized });
@@ -58,11 +59,11 @@ export function FollowUpDialog({
     >
       <DialogContent>
         <DialogHeader>
-          <DialogTitle>Agendar follow-up</DialogTitle>
+          <DialogTitle>{t("followup.schedule")}</DialogTitle>
         </DialogHeader>
         <form onSubmit={handleSubmit} className="space-y-4">
           <div className="space-y-1.5">
-            <Label htmlFor="followup-datetime">Data e hora do envio</Label>
+            <Label htmlFor="followup-datetime">{t("followup.when")}</Label>
             <Input
               id="followup-datetime"
               type="datetime-local"
@@ -71,10 +72,10 @@ export function FollowUpDialog({
             />
           </div>
           <div className="space-y-1.5">
-            <Label htmlFor="followup-content">Mensagem do follow-up</Label>
+            <Label htmlFor="followup-content">{t("followup.content")}</Label>
             <Textarea
               id="followup-content"
-              placeholder="Ex.: Olá! Só passando pra saber se ficou alguma dúvida…"
+              placeholder={t("followup.example")}
               value={content}
               onChange={(e) => setContent(e.target.value)}
               rows={4}
@@ -83,10 +84,10 @@ export function FollowUpDialog({
           </div>
           <div className="flex justify-end gap-2">
             <Button type="button" variant="outline" onClick={() => onOpenChange(false)}>
-              Cancelar
+              {t("common.cancel")}
             </Button>
             <Button type="submit" disabled={isSubmitting}>
-              {isSubmitting ? "Agendando…" : "Agendar"}
+              {isSubmitting ? t("followup.saving") : t("followup.submit")}
             </Button>
           </div>
         </form>

@@ -1,5 +1,6 @@
 "use client";
 
+import { t } from "@/i18n";
 import { useState, type FormEvent } from "react";
 import { Check, Layers, Pencil, Plus, Trash2, X } from "lucide-react";
 import { Button } from "@/components/ui/button";
@@ -40,17 +41,15 @@ export function QueuesCard({ canEdit }: { canEdit: boolean }) {
       <CardHeader>
         <CardTitle className="flex items-center gap-2 text-base">
           <Layers className="h-4 w-4" />
-          Filas de atendimento
+          {t("sector.title")}
         </CardTitle>
-        <p className="text-sm text-muted-foreground">
-          Separe as conversas por setor. As que não têm fila aparecem como “Geral”.
-        </p>
+        <p className="text-sm text-muted-foreground">{t("sector.text")}</p>
       </CardHeader>
       <CardContent className="space-y-3">
         {isLoading ? (
-          <p className="text-sm text-muted-foreground">Carregando…</p>
+          <p className="text-sm text-muted-foreground">{t("common.loading")}</p>
         ) : queues.length === 0 ? (
-          <p className="text-sm text-muted-foreground">Nenhuma fila cadastrada.</p>
+          <p className="text-sm text-muted-foreground">{t("sector.none")}</p>
         ) : (
           <ul className="divide-y rounded-md border">
             {queues.map((q) => (
@@ -60,12 +59,17 @@ export function QueuesCard({ canEdit }: { canEdit: boolean }) {
                     <Input
                       value={editName}
                       onChange={(e) => setEditName(e.target.value)}
-                      aria-label="Novo nome da fila"
+                      aria-label={t("sector.editName")}
                       maxLength={80}
                       className="h-8"
                       autoFocus
                     />
-                    <Button type="submit" size="icon" className="h-8 w-8" aria-label="Salvar">
+                    <Button
+                      type="submit"
+                      size="icon"
+                      className="h-8 w-8"
+                      aria-label={t("common.save")}
+                    >
                       <Check className="h-4 w-4" />
                     </Button>
                     <Button
@@ -73,7 +77,7 @@ export function QueuesCard({ canEdit }: { canEdit: boolean }) {
                       variant="ghost"
                       size="icon"
                       className="h-8 w-8"
-                      aria-label="Cancelar"
+                      aria-label={t("common.cancel")}
                       onClick={() => setEditingId(null)}
                     >
                       <X className="h-4 w-4" />
@@ -84,7 +88,7 @@ export function QueuesCard({ canEdit }: { canEdit: boolean }) {
                     <div className="min-w-0">
                       <p className="truncate text-sm font-medium">{q.name}</p>
                       <p className="text-xs text-muted-foreground">
-                        {q.openConversations} conversa(s) aberta(s)
+                        {t("sector.open", { n: q.openConversations })}
                       </p>
                     </div>
                     {canEdit && (
@@ -93,7 +97,7 @@ export function QueuesCard({ canEdit }: { canEdit: boolean }) {
                           variant="ghost"
                           size="icon"
                           className="h-8 w-8"
-                          aria-label={`Renomear ${q.name}`}
+                          aria-label={t("sector.rename", { name: q.name })}
                           onClick={() => {
                             setEditingId(q.id);
                             setEditName(q.name);
@@ -105,7 +109,7 @@ export function QueuesCard({ canEdit }: { canEdit: boolean }) {
                           variant="ghost"
                           size="icon"
                           className="h-8 w-8 hover:text-destructive"
-                          aria-label={`Remover ${q.name}`}
+                          aria-label={t("sector.remove", { name: q.name })}
                           onClick={() => setToDelete(q)}
                         >
                           <Trash2 className="h-4 w-4" />
@@ -124,13 +128,13 @@ export function QueuesCard({ canEdit }: { canEdit: boolean }) {
             <Input
               value={name}
               onChange={(e) => setName(e.target.value)}
-              placeholder="Nome da fila (ex.: Comercial)"
-              aria-label="Nome da nova fila"
+              placeholder={t("sector.newExample")}
+              aria-label={t("sector.newName")}
               maxLength={80}
             />
             <Button type="submit" disabled={!name.trim() || createQueue.isPending}>
               <Plus className="h-4 w-4" />
-              Adicionar
+              {t("common.add")}
             </Button>
           </form>
         )}
@@ -139,9 +143,9 @@ export function QueuesCard({ canEdit }: { canEdit: boolean }) {
       <ConfirmDialog
         open={toDelete !== null}
         onOpenChange={(open) => !open && setToDelete(null)}
-        title="Remover fila?"
-        description={`As conversas de "${toDelete?.name ?? ""}" voltam para Geral.`}
-        confirmLabel="Remover"
+        title={t("sector.removeTitle")}
+        description={t("sector.removeText", { name: toDelete?.name ?? "" })}
+        confirmLabel={t("common.remove")}
         variant="destructive"
         onConfirm={() =>
           toDelete && deleteQueue.mutate(toDelete.id, { onSuccess: () => setToDelete(null) })

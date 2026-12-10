@@ -1,5 +1,6 @@
 "use client";
 
+import { t } from "@/i18n";
 import { Fragment, useEffect, useRef, useState, type FormEvent } from "react";
 import { CalendarClock, Loader2, Send, Sparkles } from "lucide-react";
 import { cn } from "@/lib/utils";
@@ -126,18 +127,13 @@ export function ChatThread({
   if (isLoading) {
     return (
       <div className="flex items-center justify-center gap-2 text-muted-foreground">
-        <Loader2 className="h-4 w-4 animate-spin" /> Carregando conversa…
+        <Loader2 className="h-4 w-4 animate-spin" /> {t("conv.loading")}
       </div>
     );
   }
 
   if (!detail) {
-    return (
-      <EmptyState
-        title="Selecione uma conversa"
-        description="Escolha uma conversa à esquerda para visualizar e responder."
-      />
-    );
+    return <EmptyState title={t("conv.select.title")} description={t("conv.select.text")} />;
   }
 
   const handleSubmit = (e: FormEvent) => {
@@ -216,11 +212,11 @@ export function ChatThread({
             <CalendarClock className="h-4 w-4 text-muted-foreground" />
             {nextFollowUp ? (
               <>
-                <span className="font-medium">Próximo follow-up</span>
+                <span className="font-medium">{t("followup.next")}</span>
                 <span>{formatFollowUpDate(nextFollowUp.executeAt)}</span>
                 <Badge variant="secondary">{FOLLOW_UP_STATUS_LABELS[nextFollowUp.status]}</Badge>
                 <span className="max-w-[40ch] truncate text-muted-foreground">
-                  {nextFollowUp.actionContent || "Mensagem"}
+                  {nextFollowUp.actionContent || t("followup.message")}
                 </span>
                 {canFollowUpManage && (
                   <Button
@@ -230,12 +226,12 @@ export function ChatThread({
                     disabled={cancelFollowUp.isPending}
                     onClick={() => cancelFollowUp.mutate(nextFollowUp.id)}
                   >
-                    Cancelar
+                    {t("common.cancel")}
                   </Button>
                 )}
               </>
             ) : (
-              <span className="text-muted-foreground">Nenhum follow-up agendado.</span>
+              <span className="text-muted-foreground">{t("followup.none")}</span>
             )}
           </div>
           {canFollowUpManage && (
@@ -244,15 +240,11 @@ export function ChatThread({
               variant="outline"
               size="sm"
               disabled={humanMode || createFollowUp.isPending}
-              title={
-                humanMode
-                  ? "Follow-ups automáticos ficam suspensos em atendimento humano"
-                  : undefined
-              }
+              title={humanMode ? t("followup.suspended") : undefined}
               onClick={() => setFollowUpDialogOpen(true)}
             >
               <CalendarClock className="h-4 w-4" />
-              Agendar follow-up
+              {t("followup.schedule")}
             </Button>
           )}
         </div>
@@ -261,9 +253,7 @@ export function ChatThread({
       <ScrollArea className="min-h-0 flex-1" type="always">
         <div className="space-y-2 p-4">
           {detail.messages.content.length === 0 && (
-            <p className="text-center text-sm text-muted-foreground">
-              Nenhuma mensagem nesta conversa.
-            </p>
+            <p className="text-center text-sm text-muted-foreground">{t("conv.noMessages")}</p>
           )}
           {detail.messages.content.map((m, i, all) => {
             const outbound = m.direction === "OUTBOUND";
@@ -340,8 +330,8 @@ export function ChatThread({
               variant="outline"
               size="icon"
               className="shrink-0"
-              aria-label="Sugerir resposta com IA"
-              title="Sugerir resposta com IA"
+              aria-label={t("conv.suggest")}
+              title={t("conv.suggest")}
               disabled={suggestReply.isPending || !detail}
               onClick={() => {
                 suggestReply.mutate(detail.id, {
@@ -359,7 +349,7 @@ export function ChatThread({
           <Input
             value={body}
             onChange={(e) => setBody(e.target.value)}
-            placeholder="Digite sua mensagem…"
+            placeholder={t("conv.composer")}
             disabled={!canSend || sending}
           />
           <Button type="submit" size="icon" disabled={!canSend || sending || !body.trim()}>

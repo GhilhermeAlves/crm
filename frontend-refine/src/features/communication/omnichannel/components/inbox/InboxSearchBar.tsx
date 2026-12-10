@@ -1,3 +1,4 @@
+import { t } from "@/i18n";
 import { ArrowDownWideNarrow, ArrowUpNarrowWide, Search, X } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -32,14 +33,14 @@ export function InboxSearchBar({
         <Input
           value={query}
           onChange={(e) => onQueryChange(e.target.value)}
-          placeholder="Nome ou telefone"
-          aria-label="Buscar conversas por nome ou telefone"
+          placeholder={t("inbox.search")}
+          aria-label={t("inbox.searchLabel")}
           className="h-9 pl-8 pr-8"
         />
         {query && (
           <button
             type="button"
-            aria-label="Limpar busca"
+            aria-label={t("inbox.searchClear")}
             className="absolute right-2 top-1/2 -translate-y-1/2 text-muted-foreground hover:text-foreground"
             onClick={() => onQueryChange("")}
           >
@@ -52,8 +53,8 @@ export function InboxSearchBar({
           queues={queues}
           value={queueId}
           onChange={onQueueChange}
-          emptyLabel="Todas as filas"
-          ariaLabel="Filtrar por fila"
+          emptyLabel={t("inbox.filter.allSectors")}
+          ariaLabel={t("inbox.filter.sector")}
           className="w-28 shrink-0"
         />
       )}
@@ -62,8 +63,8 @@ export function InboxSearchBar({
         variant="outline"
         size="icon"
         className="h-9 w-9 shrink-0"
-        aria-label={recent ? "Mais recentes primeiro" : "Mais antigas primeiro"}
-        title={recent ? "Mais recentes primeiro" : "Mais antigas primeiro"}
+        aria-label={recent ? t("inbox.sort.recent") : t("inbox.sort.oldest")}
+        title={recent ? t("inbox.sort.recent") : t("inbox.sort.oldest")}
         onClick={() => onSortChange(recent ? "OLDEST" : "RECENT")}
       >
         {recent ? (

@@ -1,4 +1,5 @@
 // Atalhos e formatos do adiamento de conversas.
+import { t } from "@/i18n";
 import { formatDaySeparator, formatMessageTime, parseServerDate } from "./messageDates";
 
 export type SnoozePreset = { label: string; until: Date };
@@ -13,12 +14,13 @@ function atNine(now: Date, daysAhead: number): Date {
 export function snoozePresets(now: Date = new Date()): SnoozePreset[] {
   const toMonday = (8 - now.getDay()) % 7 || 7;
   const presets = [
-    { label: "Em 1 hora", until: new Date(now.getTime() + HOUR_MS) },
-    { label: "Em 3 horas", until: new Date(now.getTime() + 3 * HOUR_MS) },
-    { label: "Amanhã às 9h", until: atNine(now, 1) },
+    { label: t("snooze.preset.oneHour"), until: new Date(now.getTime() + HOUR_MS) },
+    { label: t("snooze.preset.threeHours"), until: new Date(now.getTime() + 3 * HOUR_MS) },
+    { label: t("snooze.preset.tomorrow"), until: atNine(now, 1) },
   ];
   // No domingo, "amanhã" já é segunda.
-  if (toMonday > 1) presets.push({ label: "Segunda às 9h", until: atNine(now, toMonday) });
+  if (toMonday > 1)
+    presets.push({ label: t("snooze.preset.monday"), until: atNine(now, toMonday) });
   return presets;
 }
 

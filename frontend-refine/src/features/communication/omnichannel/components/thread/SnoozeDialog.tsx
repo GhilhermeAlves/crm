@@ -1,5 +1,6 @@
 "use client";
 
+import { t } from "@/i18n";
 import { useState, type FormEvent } from "react";
 import { Button } from "@/components/ui/button";
 import {
@@ -35,11 +36,11 @@ export function SnoozeDialog({ open, onOpenChange, isSubmitting, onSubmit }: Pro
     e.preventDefault();
     const until = new Date(value);
     if (!value || Number.isNaN(until.getTime())) {
-      setError("Informe a data e a hora.");
+      setError(t("snooze.required"));
       return;
     }
     if (until.getTime() <= Date.now()) {
-      setError("Escolha um horário no futuro.");
+      setError(t("snooze.future"));
       return;
     }
     onSubmit(toServerDateTime(until));
@@ -55,11 +56,8 @@ export function SnoozeDialog({ open, onOpenChange, isSubmitting, onSubmit }: Pro
     >
       <DialogContent>
         <DialogHeader>
-          <DialogTitle>Adiar conversa</DialogTitle>
-          <DialogDescription>
-            A conversa fica em Adiadas, sem dono e sem a IA. No horário marcado, ou se o contato
-            escrever antes, ela volta para Pendentes.
-          </DialogDescription>
+          <DialogTitle>{t("snooze.title")}</DialogTitle>
+          <DialogDescription>{t("snooze.text")}</DialogDescription>
         </DialogHeader>
         <div className="flex flex-wrap gap-2">
           {open &&
@@ -78,7 +76,7 @@ export function SnoozeDialog({ open, onOpenChange, isSubmitting, onSubmit }: Pro
         </div>
         <form onSubmit={handleSubmit} className="space-y-4" noValidate>
           <div className="space-y-1.5">
-            <Label htmlFor="snooze-until">Outra data e hora</Label>
+            <Label htmlFor="snooze-until">{t("snooze.other")}</Label>
             <Input
               id="snooze-until"
               type="datetime-local"
@@ -98,10 +96,10 @@ export function SnoozeDialog({ open, onOpenChange, isSubmitting, onSubmit }: Pro
           </div>
           <div className="flex justify-end gap-2">
             <Button type="button" variant="outline" onClick={() => onOpenChange(false)}>
-              Cancelar
+              {t("common.cancel")}
             </Button>
             <Button type="submit" disabled={isSubmitting}>
-              {isSubmitting ? "Adiando…" : "Adiar"}
+              {isSubmitting ? t("snooze.saving") : t("conv.status.snooze")}
             </Button>
           </div>
         </form>

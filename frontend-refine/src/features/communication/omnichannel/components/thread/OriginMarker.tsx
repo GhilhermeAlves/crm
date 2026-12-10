@@ -1,3 +1,4 @@
+import { t } from "@/i18n";
 import { Bot, Workflow } from "lucide-react";
 import { MESSAGE_ORIGIN_LABELS } from "../../types/omnichannel.types";
 import { parseServerDate } from "../../utils/messageDates";
@@ -24,14 +25,14 @@ export function OriginMarker({ origin, at }: Props) {
   return (
     <div className="flex items-center gap-2 py-1 text-[11px] text-muted-foreground">
       <span className="h-px flex-1 bg-border" aria-hidden />
-      <span>Atendimento · {formatMarkerDate(at)}</span>
+      <span>{t("conv.event.auto", { date: formatMarkerDate(at) })}</span>
       <OriginTag origin={origin} />
       <span className="h-px flex-1 bg-border" aria-hidden />
     </div>
   );
 }
 
-/** Etiqueta "IA" ou "Fluxo" para bolhas de mensagens automáticas. */
+/** Etiqueta do assistente ou do chatbot para bolhas de mensagens automáticas. */
 export function OriginTag({ origin }: { origin: AutomaticOrigin }) {
   const Icon = origin === "AI" ? Bot : Workflow;
   return (

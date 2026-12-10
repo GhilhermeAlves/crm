@@ -1,5 +1,6 @@
 // Apresentação do Inbox no layout ClickMassa. Abas, busca e ordenação são do
 // servidor; aqui ficam nomes, iniciais e tempos.
+import { t } from "@/i18n";
 import type {
   Conversation,
   ConversationQueueState,
@@ -20,7 +21,7 @@ export const INBOX_TABS: ConversationQueueState[] = [
 export const WAIT_WARNING_MINUTES = 5;
 
 /** Setor padrão quando a conversa não tem fila. */
-export const DEFAULT_QUEUE_NAME = "Geral";
+export const DEFAULT_QUEUE_NAME = t("sector.default");
 
 const digitsOnly = (value: string) => value.replace(/\D/g, "");
 
@@ -40,7 +41,7 @@ export function normalizeCounts(counts?: Partial<InboxTabCounts>): InboxTabCount
 export function conversationTitle(
   c: Pick<Conversation, "contactName" | "externalPhone"> & { isGroup?: boolean },
 ): string {
-  if (c.isGroup) return `Grupo ${digitsOnly(c.externalPhone).slice(-4)}`;
+  if (c.isGroup) return t("conv.groupName", { id: digitsOnly(c.externalPhone).slice(-4) });
   return c.contactName?.trim() || c.externalPhone;
 }
 

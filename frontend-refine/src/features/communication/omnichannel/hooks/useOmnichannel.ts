@@ -1,3 +1,4 @@
+import { t } from "@/i18n";
 import { useEffect, useState } from "react";
 import { keepPreviousData, useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { toast } from "sonner";
@@ -131,7 +132,7 @@ export function useSendMessage() {
       });
     },
     onError: (error: Error) => {
-      toast.error(error.message || "Erro ao enviar mensagem");
+      toast.error(error.message || t("toast.send.error"));
     },
   });
 }
@@ -165,10 +166,10 @@ export function useTakeoverConversation() {
     mutationFn: (conversationId: string) => OmnichannelService.takeover(conversationId),
     onSuccess: (_, conversationId) => {
       invalidateConversationScope(queryClient, conversationId);
-      toast.success("Você assumiu a conversa. A IA autônoma foi suspensa.");
+      toast.success(t("toast.takeover.ok"));
     },
     onError: (error: Error) => {
-      toast.error(error.message || "Erro ao assumir a conversa");
+      toast.error(error.message || t("toast.takeover.error"));
     },
   });
 }
@@ -179,10 +180,10 @@ export function useReleaseConversation() {
     mutationFn: (conversationId: string) => OmnichannelService.release(conversationId),
     onSuccess: (_, conversationId) => {
       invalidateConversationScope(queryClient, conversationId);
-      toast.success("Atendimento automático (IA) restabelecido.");
+      toast.success(t("toast.release.ok"));
     },
     onError: (error: Error) => {
-      toast.error(error.message || "Erro ao restabelecer o atendimento automático");
+      toast.error(error.message || t("toast.release.error"));
     },
   });
 }
@@ -193,10 +194,10 @@ export function useAcceptConversation() {
     mutationFn: (conversationId: string) => OmnichannelService.accept(conversationId),
     onSuccess: (_, conversationId) => {
       invalidateConversationScope(queryClient, conversationId);
-      toast.success("Conversa aceita. Ela está em Meus.");
+      toast.success(t("toast.accept.ok"));
     },
     onError: (error: Error) => {
-      toast.error(error.message || "Erro ao aceitar a conversa");
+      toast.error(error.message || t("toast.accept.error"));
     },
   });
 }
@@ -207,10 +208,10 @@ export function useResolveConversation() {
     mutationFn: (conversationId: string) => OmnichannelService.resolve(conversationId),
     onSuccess: (_, conversationId) => {
       invalidateConversationScope(queryClient, conversationId);
-      toast.success("Conversa resolvida.");
+      toast.success(t("toast.resolve.ok"));
     },
     onError: (error: Error) => {
-      toast.error(error.message || "Erro ao resolver a conversa");
+      toast.error(error.message || t("toast.resolve.error"));
     },
   });
 }
@@ -223,10 +224,10 @@ export function useMoveToQueue() {
     onSuccess: (_, { conversationId }) => {
       invalidateConversationScope(queryClient, conversationId);
       queryClient.invalidateQueries({ queryKey: QUEUES_KEY });
-      toast.success("Conversa movida de fila.");
+      toast.success(t("toast.move.ok"));
     },
     onError: (error: Error) => {
-      toast.error(error.message || "Erro ao mover a conversa de fila");
+      toast.error(error.message || t("toast.move.error"));
     },
   });
 }
@@ -264,24 +265,24 @@ function useQueueMutation<TVars>(
 export function useCreateQueue() {
   return useQueueMutation(
     (name: string) => OmnichannelService.createQueue(name),
-    "Fila criada.",
-    "Erro ao criar a fila",
+    t("toast.sector.created"),
+    t("toast.sector.createError"),
   );
 }
 
 export function useRenameQueue() {
   return useQueueMutation(
     ({ id, name }: { id: string; name: string }) => OmnichannelService.renameQueue(id, name),
-    "Fila renomeada.",
-    "Erro ao renomear a fila",
+    t("toast.sector.renamed"),
+    t("toast.sector.renameError"),
   );
 }
 
 export function useDeleteQueue() {
   return useQueueMutation(
     (id: string) => OmnichannelService.deleteQueue(id),
-    "Fila removida. As conversas dela voltaram para Geral.",
-    "Erro ao remover a fila",
+    t("toast.sector.removed"),
+    t("toast.sector.removeError"),
   );
 }
 
@@ -292,10 +293,10 @@ export function useSnoozeConversation() {
       OmnichannelService.snooze(conversationId, until),
     onSuccess: (_, { conversationId }) => {
       invalidateConversationScope(queryClient, conversationId);
-      toast.success("Conversa adiada.");
+      toast.success(t("toast.snooze.ok"));
     },
     onError: (error: Error) => {
-      toast.error(error.message || "Erro ao adiar a conversa");
+      toast.error(error.message || t("toast.snooze.error"));
     },
   });
 }
@@ -334,10 +335,10 @@ export function useCreateFollowUp(conversationId: string | null) {
       queryClient.invalidateQueries({
         queryKey: ["omnichannel", "conversation", conversationId, "follow-ups"],
       });
-      toast.success("Follow-up agendado");
+      toast.success(t("toast.followup.created"));
     },
     onError: (error: Error) => {
-      toast.error(error.message || "Erro ao agendar follow-up");
+      toast.error(error.message || t("toast.followup.createError"));
     },
   });
 }
@@ -350,10 +351,10 @@ export function useCancelFollowUp(conversationId: string | null) {
       queryClient.invalidateQueries({
         queryKey: ["omnichannel", "conversation", conversationId, "follow-ups"],
       });
-      toast.success("Follow-up cancelado");
+      toast.success(t("toast.followup.cancelled"));
     },
     onError: (error: Error) => {
-      toast.error(error.message || "Erro ao cancelar follow-up");
+      toast.error(error.message || t("toast.followup.cancelError"));
     },
   });
 }

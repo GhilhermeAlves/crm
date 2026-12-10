@@ -69,13 +69,13 @@ describe("ContactPanel", () => {
       "/contacts/ct-1",
     );
 
-    fireEvent.click(screen.getByRole("button", { name: "Recolher painel do contato" }));
+    fireEvent.click(screen.getByRole("button", { name: "Recolher painel do cliente" }));
     expect(onClose).toHaveBeenCalled();
   });
 
   it("avisa quando não há contato vinculado", () => {
     render(<ContactPanel conversation={conversation({ contactId: null })} />);
-    expect(screen.getByText("Nenhum contato vinculado a esta conversa.")).toBeTruthy();
+    expect(screen.getByText("Nenhum cliente vinculado a esta conversa.")).toBeTruthy();
   });
 
   it("sem permissão não busca os dados do contato", () => {

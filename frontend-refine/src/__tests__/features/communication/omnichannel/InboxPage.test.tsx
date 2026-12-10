@@ -107,9 +107,9 @@ describe("Inbox (layout ClickMassa, servidor)", () => {
     render(<InboxPage />);
 
     expect(screen.getByTestId("inbox-summary").textContent).toBe(
-      "2 com você · 3 na fila · 4 com a IA",
+      "2 suas · 3 aguardando · 4 com o assistente",
     );
-    expect(screen.getByRole("tab", { name: /Adiadas/ }).textContent).toBe("Adiadas0");
+    expect(screen.getByRole("tab", { name: /Em espera/ }).textContent).toBe("Em espera0");
     expect(screen.getByText("Maria Souza")).toBeTruthy();
     expect(lastFilter()).toEqual({ tab: "MINE", q: "", channelType: "WHATSAPP", sort: "RECENT" });
   });
@@ -117,10 +117,10 @@ describe("Inbox (layout ClickMassa, servidor)", () => {
   it("pede ao servidor a aba escolhida", () => {
     render(<InboxPage />);
 
-    fireEvent.mouseDown(screen.getByRole("tab", { name: /Pendentes/ }));
+    fireEvent.mouseDown(screen.getByRole("tab", { name: /Aguardando/ }));
     expect(lastFilter().tab).toBe("PENDING");
 
-    fireEvent.mouseDown(screen.getByRole("tab", { name: /Resolvidos/ }));
+    fireEvent.mouseDown(screen.getByRole("tab", { name: /Finalizadas/ }));
     expect(lastFilter().tab).toBe("RESOLVED");
   });
 
@@ -128,7 +128,7 @@ describe("Inbox (layout ClickMassa, servidor)", () => {
     vi.useFakeTimers();
     render(<InboxPage />);
 
-    fireEvent.change(screen.getByLabelText("Buscar conversas por nome ou telefone"), {
+    fireEvent.change(screen.getByLabelText("Buscar cliente por nome ou telefone"), {
       target: { value: "maria" },
     });
     expect(lastFilter().q).toBe("");
@@ -149,28 +149,28 @@ describe("Inbox (layout ClickMassa, servidor)", () => {
     );
     expect(lastFilter().channelType).toBe("INSTAGRAM");
 
-    fireEvent.click(screen.getByRole("button", { name: "Mais recentes primeiro" }));
+    fireEvent.click(screen.getByRole("button", { name: "Mais novas primeiro" }));
     expect(lastFilter().sort).toBe("OLDEST");
   });
 
   it("filtra por fila no servidor", () => {
     render(<InboxPage />);
 
-    fireEvent.change(screen.getByLabelText("Filtrar por fila"), { target: { value: "q-1" } });
+    fireEvent.change(screen.getByLabelText("Filtrar por setor"), { target: { value: "q-1" } });
     expect(lastFilter().queueId).toBe("q-1");
 
-    fireEvent.change(screen.getByLabelText("Filtrar por fila"), { target: { value: "" } });
+    fireEvent.change(screen.getByLabelText("Filtrar por setor"), { target: { value: "" } });
     expect(lastFilter().queueId).toBeUndefined();
   });
 
   it("mostra a aba Todos só para quem gerencia o Inbox", () => {
     const { unmount } = render(<InboxPage />);
-    expect(screen.queryByRole("tab", { name: /Todos/ })).toBeNull();
+    expect(screen.queryByRole("tab", { name: /Todas/ })).toBeNull();
     unmount();
 
     canSeeAllMock.mockReturnValue(true);
     render(<InboxPage />);
-    fireEvent.mouseDown(screen.getByRole("tab", { name: /Todos/ }));
+    fireEvent.mouseDown(screen.getByRole("tab", { name: /Todas/ }));
     expect(lastFilter().tab).toBe("ALL");
   });
 
@@ -181,6 +181,6 @@ describe("Inbox (layout ClickMassa, servidor)", () => {
     render(<InboxPage />);
 
     expect(screen.getByText("Tudo limpo por aqui")).toBeTruthy();
-    expect(screen.getByText("Nenhuma conversa com você. Aceite uma em Pendentes.")).toBeTruthy();
+    expect(screen.getByText("Nenhuma conversa sua. Aceite uma em Aguardando.")).toBeTruthy();
   });
 });

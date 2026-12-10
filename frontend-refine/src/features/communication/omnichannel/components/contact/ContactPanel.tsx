@@ -1,5 +1,6 @@
 "use client";
 
+import { t } from "@/i18n";
 import Link from "next/link";
 import { ExternalLink, Users, X } from "lucide-react";
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
@@ -28,14 +29,14 @@ function formatBirthDate(value: string | null): string | null {
 
 function contactFields(contact: Contact): [string, string | null][] {
   return [
-    ["Telefone", contact.phone],
-    ["Celular", contact.mobile],
-    ["E-mail", contact.email],
-    ["Nascimento", formatBirthDate(contact.birthDate)],
-    ["Cidade", [contact.city, contact.state].filter(Boolean).join(" / ") || null],
-    ["Convênio", contact.healthPlan],
-    ["Prontuário", contact.recordNumber],
-    ["Observações", contact.notes],
+    [t("panel.field.phone"), contact.phone],
+    [t("panel.field.mobile"), contact.mobile],
+    [t("panel.field.email"), contact.email],
+    [t("panel.field.birthDate"), formatBirthDate(contact.birthDate)],
+    [t("panel.field.city"), [contact.city, contact.state].filter(Boolean).join(" / ") || null],
+    [t("panel.field.healthPlan"), contact.healthPlan],
+    [t("panel.field.recordNumber"), contact.recordNumber],
+    [t("panel.field.notes"), contact.notes],
   ];
 }
 
@@ -50,24 +51,24 @@ export function ContactPanel({ conversation, onClose }: Props) {
   const title = conversationTitle(conversation);
 
   const message = conversation.isGroup
-    ? "Conversa de grupo: não há um contato vinculado."
+    ? t("panel.group")
     : !conversation.contactId
-      ? "Nenhum contato vinculado a esta conversa."
+      ? t("panel.none")
       : !canRead
-        ? "Você não tem permissão para ver os dados do contato."
+        ? t("panel.forbidden")
         : null;
 
   return (
-    <aside aria-label="Dados do contato" className="flex h-full min-h-0 flex-col">
+    <aside aria-label={t("panel.contactData")} className="flex h-full min-h-0 flex-col">
       <div className="flex items-center justify-between border-b px-4 py-2.5">
-        <h2 className="text-sm font-semibold">Contato</h2>
+        <h2 className="text-sm font-semibold">{t("panel.contact")}</h2>
         {onClose && (
           <Button
             type="button"
             variant="ghost"
             size="icon"
             className="h-8 w-8"
-            aria-label="Recolher painel do contato"
+            aria-label={t("panel.close")}
             onClick={onClose}
           >
             <X className="h-4 w-4" />
@@ -94,7 +95,7 @@ export function ContactPanel({ conversation, onClose }: Props) {
             <Button asChild variant="outline" size="sm">
               <Link href={`/contacts/${contactId}`}>
                 <ExternalLink className="h-4 w-4" />
-                Abrir cadastro
+                {t("panel.open")}
               </Link>
             </Button>
           )}
@@ -104,7 +105,7 @@ export function ContactPanel({ conversation, onClose }: Props) {
           <p className="text-center text-sm text-muted-foreground">{message}</p>
         ) : (
           <>
-            <section aria-label="Dados">
+            <section aria-label={t("panel.data")}>
               {contact.isLoading ? (
                 <Skeleton className="h-24 w-full" />
               ) : contact.data ? (
@@ -119,21 +120,17 @@ export function ContactPanel({ conversation, onClose }: Props) {
                     ))}
                 </dl>
               ) : (
-                <p className="text-sm text-muted-foreground">
-                  Não foi possível carregar os dados do contato.
-                </p>
+                <p className="text-sm text-muted-foreground">{t("panel.dataError")}</p>
               )}
             </section>
-            <section aria-label="Histórico" className="space-y-3">
-              <h3 className="text-sm font-semibold">Histórico</h3>
+            <section aria-label={t("panel.history")} className="space-y-3">
+              <h3 className="text-sm font-semibold">{t("panel.history")}</h3>
               {customer.isLoading ? (
                 <Skeleton className="h-32 w-full" />
               ) : customer.data ? (
                 <TimelinePanel events={customer.data.timeline.slice(0, HISTORY_LIMIT)} />
               ) : (
-                <p className="text-sm text-muted-foreground">
-                  Não foi possível carregar o histórico.
-                </p>
+                <p className="text-sm text-muted-foreground">{t("panel.historyError")}</p>
               )}
             </section>
           </>
