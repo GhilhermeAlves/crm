@@ -7,7 +7,7 @@ import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
 import { Sheet, SheetContent, SheetTitle } from "@/components/ui/sheet";
 import { useLocalStorage } from "@/hooks/useLocalStorage";
-import { ContactPanel } from "@/features/communication/omnichannel/components/contact/ContactPanel";
+import { SidePanel } from "@/features/communication/omnichannel/components/contact/SidePanel";
 import { useDebouncedValue } from "@/hooks/useDebouncedValue";
 import { Card } from "@/components/ui/card";
 import { ConfirmDialog } from "@/components/common/ConfirmDialog";
@@ -185,7 +185,7 @@ export default function InboxPage() {
         <div
           className={cn(
             "grid h-full grid-cols-1 md:grid-cols-[340px_minmax(0,1fr)]",
-            showPanel && "xl:grid-cols-[340px_minmax(0,1fr)_300px]",
+            showPanel && "xl:grid-cols-[340px_minmax(0,1fr)_340px]",
           )}
         >
           <div
@@ -334,7 +334,7 @@ export default function InboxPage() {
           </div>
           {showPanel && conversation.data && (
             <div className="hidden min-h-0 border-l xl:block">
-              <ContactPanel conversation={conversation.data} onClose={() => setPanelOpen(false)} />
+              <SidePanel conversation={conversation.data} onClose={() => setPanelOpen(false)} />
             </div>
           )}
         </div>
@@ -343,7 +343,7 @@ export default function InboxPage() {
       <Sheet open={sheetOpen && !!conversation.data} onOpenChange={setSheetOpen}>
         <SheetContent side="right" className="p-0" aria-describedby={undefined}>
           <SheetTitle className="sr-only">{t("panel.contactData")}</SheetTitle>
-          {conversation.data && <ContactPanel conversation={conversation.data} />}
+          {conversation.data && <SidePanel conversation={conversation.data} />}
         </SheetContent>
       </Sheet>
 

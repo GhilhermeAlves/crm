@@ -342,6 +342,15 @@ export function useConversationEvents(conversationId: string | null) {
   });
 }
 
+/** Protocolos da conversa, do mais novo para o mais antigo. */
+export function useConversationTickets(conversationId: string | null) {
+  return useQuery({
+    queryKey: ["omnichannel", "conversation", conversationId, "tickets"],
+    queryFn: () => OmnichannelService.listTickets(conversationId as string),
+    enabled: !!conversationId,
+  });
+}
+
 export function useMoveToQueue() {
   const queryClient = useQueryClient();
   return useMutation({

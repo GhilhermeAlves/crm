@@ -247,6 +247,10 @@ export type Ticket = {
   closeReason: string | null;
   closeNote: string | null;
   closedByName: string | null;
+  firstRespondedAt: string | null;
+  /** 0 = no prazo, 1 = atenção, 2 = crítico. */
+  firstLevel: number;
+  resolutionLevel: number;
 };
 
 /** Aviso em tempo real. Sem conversationId, a mudança não diz de qual conversa é. */
