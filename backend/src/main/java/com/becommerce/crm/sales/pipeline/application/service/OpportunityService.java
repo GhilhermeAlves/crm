@@ -39,6 +39,7 @@ import com.becommerce.crm.sales.pipeline.domain.exception.PipelineNotFoundExcept
 import com.becommerce.crm.sales.pipeline.domain.exception.PipelineValidationException;
 import com.becommerce.crm.sales.pipeline.domain.exception.StageNotFoundException;
 import com.becommerce.crm.automation.workflow.domain.event.WorkflowTriggerEvent;
+import com.becommerce.crm.sales.playbook.application.port.out.PlaybookRepository;
 import com.becommerce.crm.shared.tenant.context.TenantContext;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -50,6 +51,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.Objects;
 import java.util.UUID;
+import java.util.stream.Collectors;
 
 /**
  * Oportunidades (Sprint 11). Regras: contato da própria empresa e ativo
@@ -60,6 +62,8 @@ import java.util.UUID;
 @Service
 public class OpportunityService implements OpportunityUseCase {
 
+    private static final int MAX_PENDING_SHOWN = 5;
+
     private final OpportunityRepository opportunityRepository;
     private final PipelineRepository pipelineRepository;
     private final StageRepository stageRepository;
@@ -68,6 +72,7 @@ public class OpportunityService implements OpportunityUseCase {
     private final OpportunityEventRepository events;
     private final OpportunityReasonRepository reasons;
     private final OpportunityDetailsRepository details;
+    private final PlaybookRepository playbooks;
     private final TenantAuditRecorder auditor;
     private final EventPublisher eventPublisher;
 
@@ -79,6 +84,7 @@ public class OpportunityService implements OpportunityUseCase {
                               OpportunityEventRepository events,
                               OpportunityReasonRepository reasons,
                               OpportunityDetailsRepository details,
+                              PlaybookRepository playbooks,
                               TenantAuditRecorder auditor,
                               EventPublisher eventPublisher) {
         this.opportunityRepository = opportunityRepository;
@@ -89,6 +95,7 @@ public class OpportunityService implements OpportunityUseCase {
         this.events = events;
         this.reasons = reasons;
         this.details = details;
+        this.playbooks = playbooks;
         this.auditor = auditor;
         this.eventPublisher = eventPublisher;
     }
@@ -198,6 +205,10 @@ public class OpportunityService implements OpportunityUseCase {
             int targetIndex = targetIndex(request, stages, currentIndex);
             Stage current = stages.get(currentIndex);
             Stage target = stages.get(targetIndex);
+            if (targetIndex > currentIndex) {
+                // Pular etapas não dispensa os passos obrigatórios delas.
+                requireStepsDone(companyId, opportunity, stages.subList(currentIndex, targetIndex), "avançar");
+            }
             opportunity.moveTo(target.getId());
             if (targetIndex == currentIndex) {
                 // Só mudou de lugar na coluna: não é movimentação do funil.
@@ -234,6 +245,7 @@ public class OpportunityService implements OpportunityUseCase {
             Opportunity opportunity = requireOwned(companyId, opportunityId);
             requireLastStage(opportunity);
             Stage current = stageOf(companyId, opportunity.getStageId());
+            requireStepsDone(companyId, opportunity, List.of(current), "ganhar");
             OpportunityReason reason = request == null ? null : reason(companyId, ReasonKind.WON, request.reasonId());
             opportunity.markWon(LocalDateTime.now());
             opportunityRepository.save(opportunity);
@@ -468,6 +480,19 @@ public class OpportunityService implements OpportunityUseCase {
             throw new StageNotFoundException(stageId);
         }
         return stage;
+    }
+
+    private void requireStepsDone(UUID companyId, Opportunity opportunity, List<Stage> stages, String action) {
+        if (opportunity.getStatus() != OpportunityStatus.OPEN) {
+            return;
+        }
+        List<String> pending = playbooks.pendingSteps(companyId, opportunity.getId(),
+                stages.stream().map(Stage::getId).toList());
+        if (!pending.isEmpty()) {
+            String more = pending.size() > MAX_PENDING_SHOWN ? " e mais " + (pending.size() - MAX_PENDING_SHOWN) : "";
+            throw new PipelineValidationException("Falta cumprir antes de " + action + ": "
+                    + pending.stream().limit(MAX_PENDING_SHOWN).collect(Collectors.joining("; ")) + more + ".");
+        }
     }
 
     private OpportunityReason reason(UUID companyId, ReasonKind kind, UUID reasonId) {

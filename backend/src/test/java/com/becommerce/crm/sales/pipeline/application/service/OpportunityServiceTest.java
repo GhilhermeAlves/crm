@@ -27,6 +27,7 @@ import com.becommerce.crm.sales.pipeline.domain.ReasonKind;
 import com.becommerce.crm.sales.pipeline.domain.Stage;
 import com.becommerce.crm.sales.pipeline.domain.exception.PipelineConflictException;
 import com.becommerce.crm.sales.pipeline.domain.exception.PipelineValidationException;
+import com.becommerce.crm.sales.playbook.application.port.out.PlaybookRepository;
 import com.becommerce.crm.shared.tenant.context.TenantContext;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
@@ -62,6 +63,7 @@ class OpportunityServiceTest {
     @Mock OpportunityEventRepository events;
     @Mock OpportunityReasonRepository reasons;
     @Mock OpportunityDetailsRepository details;
+    @Mock PlaybookRepository playbooks;
     @Mock TenantAuditRecorder auditor;
     @Mock com.becommerce.crm.identity.application.port.output.EventPublisher eventPublisher;
 
@@ -374,5 +376,35 @@ class OpportunityServiceTest {
                 new BigDecimal("200"), ana, null, null), UUID.randomUUID());
         verify(events).add(eq(companyId), eq(opp.getId()), any(), argThat(e ->
                 e.type() == OpportunityEventType.VALUE && "150.00".equals(e.from()) && "200.00".equals(e.to())));
+    }
+
+    @Test
+    void passoObrigatorioPendente_impedeAvancarEGanhar_masNaoVoltarNemPerder() {
+        UUID pipelineId = UUID.randomUUID();
+        Stage first = stage(pipelineId, "Novo", 1);
+        Stage second = stage(pipelineId, "Proposta", 2);
+        Stage third = stage(pipelineId, "Fechamento", 3);
+        Opportunity opp = opportunity(pipelineId, first.getId());
+        when(opportunityRepository.findById(opp.getId())).thenReturn(Optional.of(opp));
+        when(stageRepository.findByPipelineIdOrdered(pipelineId)).thenReturn(List.of(first, second, third));
+        lenient().when(stageRepository.findById(third.getId())).thenReturn(Optional.of(third));
+        lenient().when(playbooks.pendingSteps(any(), any(), any())).thenReturn(List.of("Confirmar orçamento"));
+        UUID user = UUID.randomUUID();
+        UUID id = opp.getId();
+
+        var error = assertThrows(PipelineValidationException.class, () -> opportunityService.move(companyId, id,
+                new MoveOpportunityRequest(null, null, third.getId(), null, null), user));
+        assertEquals("Falta cumprir antes de avançar: Confirmar orçamento.", error.getMessage());
+        assertEquals(first.getId(), opp.getStageId());
+        // Pular etapas cobra também os passos das que ficaram no meio.
+        verify(playbooks).pendingSteps(companyId, id, List.of(first.getId(), second.getId()));
+
+        opp.moveTo(third.getId());
+        assertThrows(PipelineValidationException.class, () -> opportunityService.markWon(companyId, id, null, user));
+        assertEquals(second.getId(), opportunityService.move(companyId, id,
+                new MoveOpportunityRequest(null, null, second.getId(), null, null), user).stageId());
+        lenient().when(stageRepository.findById(second.getId())).thenReturn(Optional.of(second));
+        assertEquals(OpportunityStatus.LOST, opportunityService.markLost(companyId, id,
+                new MarkLostRequest("Desistiu"), user).status());
     }
 }
