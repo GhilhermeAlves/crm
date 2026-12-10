@@ -7,6 +7,7 @@ import {
   Timer,
   User,
   UserCheck,
+  Users,
   UserX,
 } from "lucide-react";
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
@@ -32,6 +33,8 @@ type Props = {
   queueId?: string | null;
   onMoveQueue?: (queueId: string | null) => void;
   contactLinked: boolean;
+  /** Conversa de grupo: ícone próprio e sem os botões da IA. */
+  isGroup?: boolean;
   mode: ConversationMode;
   unreadCount: number;
   /** Minutos até a 1ª resposta; null = ainda sem resposta; undefined = não mostra. */
@@ -65,6 +68,7 @@ export function ThreadHeader({
   queueId,
   onMoveQueue,
   contactLinked,
+  isGroup = false,
   mode,
   unreadCount,
   firstResponseMinutes,
@@ -85,8 +89,12 @@ export function ThreadHeader({
   const details = [
     channelName,
     queuePicker ? null : queueName,
-    title !== phone ? phone : null,
-    contactLinked ? "Contato vinculado" : "Contato não vinculado",
+    !isGroup && title !== phone ? phone : null,
+    isGroup
+      ? "A IA não responde em grupo"
+      : contactLinked
+        ? "Contato vinculado"
+        : "Contato não vinculado",
   ].filter(Boolean);
 
   return (
@@ -107,7 +115,7 @@ export function ThreadHeader({
         <Avatar className="h-10 w-10 shrink-0">
           {avatarUrl && <AvatarImage src={avatarUrl} alt="" />}
           <AvatarFallback className="bg-primary/10 text-sm font-semibold text-primary">
-            {initials(title)}
+            {isGroup ? <Users className="h-4 w-4" aria-label="Grupo" /> : initials(title)}
           </AvatarFallback>
         </Avatar>
         <div className="min-w-0">

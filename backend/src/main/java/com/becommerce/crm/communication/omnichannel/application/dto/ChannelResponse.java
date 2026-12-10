@@ -19,6 +19,7 @@ public record ChannelResponse(
         String config,
         String secretsRef,
         LocalDateTime createdAt,
-        LocalDateTime updatedAt
+        LocalDateTime updatedAt,
+        boolean ignoreGroups
 ) {
 }

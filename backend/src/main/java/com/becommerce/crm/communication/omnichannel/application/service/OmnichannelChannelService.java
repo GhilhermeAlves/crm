@@ -42,6 +42,7 @@ public class OmnichannelChannelService implements OmnichannelChannelUseCase {
             requireExternalIdAvailable(request.externalId());
             Channel channel = Channel.create(companyId, request.type(), request.provider(),
                     request.name(), request.externalId(), request.config(), request.secretsRef());
+            applyIgnoreGroups(channel, request);
             return toResponse(channelRepository.save(channel));
         } finally {
             TenantContext.clear();
@@ -82,6 +83,7 @@ public class OmnichannelChannelService implements OmnichannelChannelUseCase {
             }
             ChannelStatus status = request.status() != null ? request.status() : channel.getStatus();
             channel.update(request.name(), status, request.externalId(), request.config(), request.secretsRef());
+            applyIgnoreGroups(channel, request);
             return toResponse(channelRepository.save(channel));
         } finally {
             TenantContext.clear();
@@ -135,9 +137,15 @@ public class OmnichannelChannelService implements OmnichannelChannelUseCase {
         return channel;
     }
 
+    private static void applyIgnoreGroups(Channel channel, ChannelRequest request) {
+        if (request.ignoreGroups() != null) {
+            channel.setIgnoreGroups(request.ignoreGroups());
+        }
+    }
+
     private static ChannelResponse toResponse(Channel c) {
         return new ChannelResponse(c.getId(), c.getCompanyId(), c.getType(), c.getProvider(),
                 c.getName(), c.getStatus(), c.getExternalId(), c.getConfig(), c.getSecretsRef(),
-                c.getCreatedAt(), c.getUpdatedAt());
+                c.getCreatedAt(), c.getUpdatedAt(), c.isIgnoreGroups());
     }
 }

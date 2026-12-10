@@ -51,6 +51,17 @@ public class Conversation {
     }
 
     /**
+     * Conversa de grupo: fica sempre em modo humano (ver {@link #getMode()}) e
+     * {@code externalPhone} guarda o id do grupo ({@code ...@g.us}), usado no envio.
+     */
+    public static Conversation createGroup(java.util.UUID companyId, java.util.UUID channelId, String groupId) {
+        Conversation c = create(companyId, channelId, null, groupId);
+        c.mode = ConversationMode.HUMAN;
+        c.group = true;
+        return c;
+    }
+
+    /**
      * Reconstitue uma conversa existente preservando o modo padrão
      * {@code AUTOMATIC} (compatibilidade com dados pré-V072).
      */
@@ -211,10 +222,18 @@ public class Conversation {
     public java.util.UUID getContactId() { return contactId; }
     public String getExternalPhone() { return externalPhone; }
     public ConversationStatus getStatus() { return status; }
-    /** Modo efetivo: uma pausa com prazo vencido já conta como AUTOMATIC. */
-    public ConversationMode getMode() { return pauseExpired() ? ConversationMode.AUTOMATIC : mode; }
+    /**
+     * Modo efetivo: uma pausa com prazo vencido já conta como AUTOMATIC. Grupo é sempre
+     * HUMAN, o que barra IA e follow-ups em todas as guardas de modo.
+     */
+    public ConversationMode getMode() {
+        if (group) {
+            return ConversationMode.HUMAN;
+        }
+        return pauseExpired() ? ConversationMode.AUTOMATIC : mode;
+    }
     /** Prazo da pausa ativa; {@code null} sem prazo ou já vencida. */
-    public java.time.LocalDateTime getHumanUntil() { return pauseExpired() ? null : humanUntil; }
+    public java.time.LocalDateTime getHumanUntil() { return group || pauseExpired() ? null : humanUntil; }
     public java.time.LocalDateTime getLastMessageAt() { return lastMessageAt; }
     public int getUnreadCount() { return unreadCount; }
     public java.time.LocalDateTime getCreatedAt() { return createdAt; }

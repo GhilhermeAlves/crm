@@ -31,6 +31,8 @@ export type Channel = {
   externalId: string | null;
   config: string | null;
   secretsRef: string | null;
+  /** Descarta mensagens de grupo (padrão). */
+  ignoreGroups?: boolean;
   createdAt: string;
   updatedAt: string;
 };
@@ -108,6 +110,7 @@ export type ChannelRequest = {
   config?: string;
   secretsRef?: string;
   status?: ChannelStatus;
+  ignoreGroups?: boolean;
 };
 
 /** Abas do Inbox (layout ClickMassa). */

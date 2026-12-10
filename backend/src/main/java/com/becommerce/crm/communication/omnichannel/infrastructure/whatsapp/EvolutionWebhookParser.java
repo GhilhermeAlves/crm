@@ -19,7 +19,8 @@ import java.util.Optional;
  * </ul>
  * A referência de canal é o nome da instância (= {@code externalId} do canal).
  * Mensagens próprias ({@code fromMe}) são devolvidas marcadas, para o serviço
- * distinguir envio do CRM de resposta manual; grupo e status/broadcast são ignorados.
+ * distinguir envio do CRM de resposta manual. Grupo vem marcado
+ * (o serviço decide pelo canal); status/broadcast são ignorados.
  */
 @Component
 public class EvolutionWebhookParser implements WhatsAppWebhookParser {
@@ -41,14 +42,15 @@ public class EvolutionWebhookParser implements WhatsAppWebhookParser {
         Map<?, ?> key = map(data.get("key"));
         boolean fromMe = Boolean.TRUE.equals(key.get("fromMe"));
         String id = str(key.get("id"));
-        String from = senderPhone(key, data);
+        boolean group = isGroup(key);
+        String from = group ? str(key.get("remoteJid")) : senderPhone(key, data);
         if (id == null || from == null) {
             return Optional.empty();
         }
         // Em fromMe o pushName é o do próprio dono do número, não do contato.
         String senderName = fromMe ? null : str(data.get("pushName"));
         return Optional.of(new InboundMessageData(id, from, instance(raw), text(data), senderName, fromMe,
-                mediaType(data)));
+                mediaType(data), group));
     }
 
     @Override
@@ -123,6 +125,11 @@ public class EvolutionWebhookParser implements WhatsAppWebhookParser {
 
     private static String instance(Map<String, Object> raw) {
         return str(raw.get("instance"));
+    }
+
+    private static boolean isGroup(Map<?, ?> key) {
+        String jid = str(key.get("remoteJid"));
+        return jid != null && jid.endsWith("@g.us");
     }
 
     /**

@@ -267,6 +267,20 @@ class ConversationTest {
     }
 
     @Test
+    void grupo_nuncaVoltaParaAIa() {
+        Conversation c = Conversation.createGroup(companyId, channelId, "120363000000@g.us");
+        assertTrue(c.isGroup());
+        assertTrue(c.isInHumanMode());
+
+        c.releaseAutomation();
+        assertTrue(c.isInHumanMode());
+
+        c.pauseAutomationUntil(LocalDateTime.now().minusMinutes(1));
+        assertTrue(c.isInHumanMode());
+        assertNull(c.getHumanUntil());
+    }
+
+    @Test
     void snooze_terminaQuandoOContatoEscreve() {
         Conversation c = Conversation.create(companyId, channelId, contactId, "5511999998888");
         c.snooze(LocalDateTime.now().plusHours(1));

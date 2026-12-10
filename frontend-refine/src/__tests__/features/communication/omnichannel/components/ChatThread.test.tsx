@@ -628,3 +628,23 @@ describe("ChatThread (adiar)", () => {
     expect(snoozeMutateMock).toHaveBeenCalledTimes(1);
   });
 });
+
+describe("ChatThread (grupo)", () => {
+  it("identifica o grupo e não oferece IA nem follow-up", () => {
+    canTakeoverMock.mockReturnValue(true);
+    canFollowUpManageMock.mockReturnValue(true);
+    render(
+      <ChatThread
+        isLoading={false}
+        canSend
+        onSend={vi.fn()}
+        sending={false}
+        detail={detail("HUMAN", { isGroup: true, externalPhone: "120363000000@g.us" })}
+      />,
+    );
+    expect(screen.getByText("Grupo 0000")).toBeTruthy();
+    expect(screen.getByLabelText("Grupo")).toBeTruthy();
+    expect(screen.queryByRole("button", { name: /Retomar IA/ })).toBeNull();
+    expect(screen.queryByRole("button", { name: /Agendar follow-up/ })).toBeNull();
+  });
+});

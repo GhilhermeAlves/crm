@@ -45,6 +45,11 @@ public class OmnichannelChannelJpaEntity {
     @Column(name = "updated_at")
     private LocalDateTime updatedAt;
 
+    @Column(name = "ignore_groups")
+    private boolean ignoreGroups = true;
+
+    public boolean isIgnoreGroups() { return ignoreGroups; }
+    public void setIgnoreGroups(boolean ignoreGroups) { this.ignoreGroups = ignoreGroups; }
     public UUID getId() { return id; }
     public void setId(UUID id) { this.id = id; }
     public UUID getCompanyId() { return companyId; }

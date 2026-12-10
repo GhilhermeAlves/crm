@@ -100,7 +100,7 @@ public class WhatsAppConnectionService {
         }
         ChannelResponse channel = evolutionChannel(companyId).orElseGet(() -> channels.create(companyId,
                 new ChannelRequest("WhatsApp", ChannelType.WHATSAPP, ChannelProvider.EVOLUTION,
-                        instanceName(companyId), null, null, ChannelStatus.ACTIVE)));
+                        instanceName(companyId), null, null, ChannelStatus.ACTIVE, null)));
         String instance = channel.externalId();
         String state = evolution.state(instance);
         if ("not_found".equals(state)) {

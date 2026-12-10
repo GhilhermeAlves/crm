@@ -45,7 +45,7 @@ class OmnichannelChannelServiceTest {
 
     private ChannelRequest request(ChannelStatus status) {
         return new ChannelRequest("Comercial", ChannelType.WHATSAPP, ChannelProvider.FAKE,
-                "espaco-123", null, "vault:token", status);
+                "espaco-123", null, "vault:token", status, null);
     }
 
     private Channel channel() {
@@ -79,7 +79,7 @@ class OmnichannelChannelServiceTest {
         when(companyResolver.resolveCompanyByChannelReference("outra-instancia"))
                 .thenReturn(Optional.of(UUID.randomUUID()));
         ChannelRequest req = new ChannelRequest("Comercial", ChannelType.WHATSAPP, ChannelProvider.FAKE,
-                "outra-instancia", null, "vault:token", ChannelStatus.ACTIVE);
+                "outra-instancia", null, "vault:token", ChannelStatus.ACTIVE, null);
         assertThrows(OmnichannelChannelConflictException.class, () -> service.update(companyId, c.getId(), req));
         verify(channelRepository, never()).save(any());
     }
@@ -105,6 +105,19 @@ class OmnichannelChannelServiceTest {
         Channel c = channel();
         when(channelRepository.findByCompanyId(companyId)).thenReturn(List.of(c));
         assertEquals(1, service.listByCompany(companyId).size());
+    }
+
+    @Test
+    void ignoreGroups_ligadoPorPadrao_eMudaSoQuandoInformado() {
+        Channel c = channel();
+        when(channelRepository.findById(c.getId())).thenReturn(Optional.of(c));
+        when(channelRepository.save(any(Channel.class))).thenAnswer(inv -> inv.getArgument(0));
+        assertTrue(service.update(companyId, c.getId(), request(null)).ignoreGroups());
+
+        ChannelRequest off = new ChannelRequest("Comercial", ChannelType.WHATSAPP, ChannelProvider.FAKE,
+                "espaco-123", null, "vault:token", null, false);
+        assertFalse(service.update(companyId, c.getId(), off).ignoreGroups());
+        assertFalse(service.update(companyId, c.getId(), request(null)).ignoreGroups());
     }
 
     @Test

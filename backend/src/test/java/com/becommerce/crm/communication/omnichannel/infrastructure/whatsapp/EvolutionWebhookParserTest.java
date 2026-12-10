@@ -105,10 +105,12 @@ class EvolutionWebhookParserTest {
     }
 
     @Test
-    void upsert_ignoraGrupoEBroadcast() throws Exception {
-        assertTrue(parser.parseInboundMessage(json(upsert(
+    void upsert_marcaGrupoEIgnoraBroadcast() throws Exception {
+        WhatsAppWebhookParser.InboundMessageData d = parser.parseInboundMessage(json(upsert(
                 "{\"remoteJid\":\"120363000000@g.us\",\"fromMe\":false,\"id\":\"G\"}",
-                "{\"conversation\":\"grupo\"}"))).isEmpty());
+                "{\"conversation\":\"grupo\"}"))).orElseThrow();
+        assertTrue(d.group());
+        assertEquals("120363000000@g.us", d.from());
         assertTrue(parser.parseInboundMessage(json(upsert(
                 "{\"remoteJid\":\"status@broadcast\",\"fromMe\":false,\"id\":\"S\"}",
                 "{\"conversation\":\"story\"}"))).isEmpty());

@@ -123,7 +123,7 @@ export function ChatThread({
 
   const humanMode = detail.mode === "HUMAN";
   const handoffPending = takeover.isPending || release.isPending;
-  const showFollowUps = canFollowUpRead || canFollowUpManage;
+  const showFollowUps = !detail.isGroup && (canFollowUpRead || canFollowUpManage);
   const nextFollowUp = followUps.data?.content.find((f) => f.status === "PENDING");
   const resolved = detail.status === "CLOSED";
   // Sem dono, quem pode responder precisa aceitar antes (layout ClickMassa).
@@ -145,6 +145,7 @@ export function ChatThread({
             : undefined
         }
         contactLinked={!!detail.contactId}
+        isGroup={detail.isGroup}
         mode={detail.mode}
         unreadCount={detail.unreadCount}
         firstResponseMinutes={firstResponseMinutes(detail.createdAt, detail.firstResponseAt)}
@@ -157,7 +158,7 @@ export function ChatThread({
         snoozedLabel={isSnoozed(detail.snoozedUntil) ? formatSnooze(detail.snoozedUntil!) : null}
         modePending={handoffPending}
         onToggleMode={
-          canTakeover
+          canTakeover && !detail.isGroup
             ? () => (humanMode ? release.mutate(detail.id) : takeover.mutate(detail.id))
             : undefined
         }

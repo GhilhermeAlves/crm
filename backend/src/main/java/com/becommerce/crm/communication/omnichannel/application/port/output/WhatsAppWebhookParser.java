@@ -17,10 +17,16 @@ public interface WhatsAppWebhookParser {
     /**
      * Mensagem normalizada. {@code from} é sempre o telefone do contato externo;
      * {@code fromMe} indica que ela saiu do próprio número do canal (enviada
-     * pelo CRM ou digitada no celular do dono do número).
+     * pelo CRM ou digitada no celular do dono do número). Em grupo ({@code group}),
+     * {@code from} é o id do grupo e {@code senderName} quem escreveu.
      */
     record InboundMessageData(String externalMessageId, String from, String to, String body,
-                              String senderName, boolean fromMe, MessageType type) {
+                              String senderName, boolean fromMe, MessageType type, boolean group) {
+        public InboundMessageData(String externalMessageId, String from, String to, String body,
+                                  String senderName, boolean fromMe, MessageType type) {
+            this(externalMessageId, from, to, body, senderName, fromMe, type, false);
+        }
+
         public InboundMessageData(String externalMessageId, String from, String to, String body) {
             this(externalMessageId, from, to, body, null, false, MessageType.TEXT);
         }

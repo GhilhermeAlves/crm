@@ -22,6 +22,8 @@ export const WAIT_WARNING_MINUTES = 5;
 /** Setor padrão quando a conversa não tem fila. */
 export const DEFAULT_QUEUE_NAME = "Geral";
 
+const digitsOnly = (value: string) => value.replace(/\D/g, "");
+
 /** Contagens completas (o servidor pode omitir abas zeradas). */
 export function normalizeCounts(counts?: Partial<InboxTabCounts>): InboxTabCounts {
   return {
@@ -34,12 +36,13 @@ export function normalizeCounts(counts?: Partial<InboxTabCounts>): InboxTabCount
   };
 }
 
-/** Nome do contato, quando existir; senão o telefone. */
-export function conversationTitle(c: Pick<Conversation, "contactName" | "externalPhone">): string {
+/** Nome do contato, quando existir; senão o telefone (ou "Grupo" e o fim do id). */
+export function conversationTitle(
+  c: Pick<Conversation, "contactName" | "externalPhone"> & { isGroup?: boolean },
+): string {
+  if (c.isGroup) return `Grupo ${digitsOnly(c.externalPhone).slice(-4)}`;
   return c.contactName?.trim() || c.externalPhone;
 }
-
-const digitsOnly = (value: string) => value.replace(/\D/g, "");
 
 /** Iniciais para o avatar: "Maria Souza" → "MS"; telefone → últimos 2 dígitos. */
 export function initials(name: string): string {

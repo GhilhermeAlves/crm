@@ -53,6 +53,7 @@ public class LeadFollowUpJob {
                AND l.status IN ('NEW', 'CONTACTED', 'QUALIFIED')
                AND l.source IN ('INSTAGRAM', 'WHATSAPP')
                AND conv.handoff_mode = 'AUTOMATIC'
+               AND NOT conv.is_group
                AND last_in.at IS NOT NULL
                AND EXISTS (SELECT 1 FROM omnichannel_messages o
                             WHERE o.conversation_id = conv.id AND o.direction = 'OUTBOUND'

@@ -7,7 +7,10 @@ import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.NotNull;
 import jakarta.validation.constraints.Size;
 
-/** Criação/atualização de canal. {@code secretsRef} é uma referência (nunca o valor do token). */
+/**
+ * Criação/atualização de canal. {@code secretsRef} é uma referência (nunca o valor do token).
+ * {@code ignoreGroups} nulo mantém o valor atual (ligado em canal novo).
+ */
 public record ChannelRequest(
         @NotBlank @Size(max = 120) String name,
         @NotNull ChannelType type,
@@ -15,6 +18,7 @@ public record ChannelRequest(
         String externalId,
         String config,
         String secretsRef,
-        ChannelStatus status
+        ChannelStatus status,
+        Boolean ignoreGroups
 ) {
 }

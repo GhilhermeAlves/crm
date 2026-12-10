@@ -18,6 +18,8 @@ public class Channel {
     private String externalId;
     private String config;
     private String secretsRef;
+    /** Descarta mensagens de grupo (padrão). */
+    private boolean ignoreGroups = true;
     private final java.time.LocalDateTime createdAt;
     private java.time.LocalDateTime updatedAt;
 
@@ -62,6 +64,11 @@ public class Channel {
         this.updatedAt = java.time.LocalDateTime.now();
     }
 
+    public void setIgnoreGroups(boolean ignoreGroups) {
+        this.ignoreGroups = ignoreGroups;
+    }
+
+    public boolean isIgnoreGroups() { return ignoreGroups; }
     public java.util.UUID getId() { return id; }
     public java.util.UUID getCompanyId() { return companyId; }
     public ChannelType getType() { return type; }
