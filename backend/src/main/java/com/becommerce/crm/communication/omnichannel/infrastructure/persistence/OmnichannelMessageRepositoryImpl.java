@@ -1,6 +1,8 @@
 package com.becommerce.crm.communication.omnichannel.infrastructure.persistence;
 
 import com.becommerce.crm.shared.application.dto.PageResponse;
+import com.becommerce.crm.communication.omnichannel.application.port.output.InboxRealtimePublisher;
+import com.becommerce.crm.communication.omnichannel.application.port.output.InboxRealtimePublisher.Change;
 import com.becommerce.crm.communication.omnichannel.application.port.output.OmnichannelMessageRepository;
 import com.becommerce.crm.communication.omnichannel.domain.Message;
 import com.becommerce.crm.communication.omnichannel.domain.MessageAuthor;
@@ -21,13 +23,20 @@ public class OmnichannelMessageRepositoryImpl implements OmnichannelMessageRepos
 
     private final OmnichannelMessageJpaRepository jpaRepository;
 
-    public OmnichannelMessageRepositoryImpl(OmnichannelMessageJpaRepository jpaRepository) {
+    private final InboxRealtimePublisher realtime;
+
+    public OmnichannelMessageRepositoryImpl(OmnichannelMessageJpaRepository jpaRepository,
+                                            InboxRealtimePublisher realtime) {
         this.jpaRepository = jpaRepository;
+        this.realtime = realtime;
     }
 
     @Override
     public Message save(Message message) {
-        return toDomain(jpaRepository.save(toEntity(message)));
+        Message saved = toDomain(jpaRepository.save(toEntity(message)));
+        realtime.publish(saved.getCompanyId(), saved.getConversationId(),
+                saved.getStatus() == MessageStatus.PENDING ? Change.MESSAGE_NEW : Change.MESSAGE_STATUS);
+        return saved;
     }
 
     @Override
@@ -39,6 +48,7 @@ public class OmnichannelMessageRepositoryImpl implements OmnichannelMessageRepos
                 e.getExternalMessageId(), e.getClientMessageId(), e.getProviderError(),
                 e.getSentAt(), e.getReceivedAt(), e.getCreatedAt(), e.getUpdatedAt(), e.getSentBy(),
                 e.getOrigin(), e.getSenderName());
+        realtime.publish(message.getCompanyId(), message.getConversationId(), Change.MESSAGE_NEW);
         // Devolve a linha persistida (a existente se houve conflito) pela chave externa.
         return toDomain(jpaRepository.findByExternalMessageId(message.getExternalMessageId())
                 .orElseGet(() -> jpaRepository.save(e)));
@@ -105,6 +115,7 @@ public class OmnichannelMessageRepositoryImpl implements OmnichannelMessageRepos
             e.setBody(body);
             e.setUpdatedAt(LocalDateTime.now());
             jpaRepository.save(e);
+            realtime.publish(e.getCompanyId(), e.getConversationId(), Change.MESSAGE_STATUS);
         });
     }
 
@@ -126,20 +137,29 @@ public class OmnichannelMessageRepositoryImpl implements OmnichannelMessageRepos
 
     @Override
     public boolean requeueFailed(UUID companyId, UUID messageId, LocalDateTime now) {
-        return jpaRepository.requeueFailed(companyId, messageId, now) > 0;
+        return statusChanged(companyId, jpaRepository.requeueFailed(companyId, messageId, now));
     }
 
     @Override
     public boolean expirePending(UUID companyId, UUID messageId, LocalDateTime claimedBefore, String error,
                                  LocalDateTime now) {
-        return jpaRepository.expirePending(companyId, messageId, claimedBefore, error, now) > 0;
+        return statusChanged(companyId,
+                jpaRepository.expirePending(companyId, messageId, claimedBefore, error, now));
     }
 
     @Override
     public boolean updateStatusByExternalId(UUID companyId, String externalId, MessageStatus status, String error) {
         java.util.List<String> allowedFrom = status.allowedFrom().stream().map(Enum::name).toList();
-        return !allowedFrom.isEmpty() && jpaRepository.updateStatusByExternalId(companyId, externalId,
-                status.name(), error, LocalDateTime.now(), allowedFrom) > 0;
+        return !allowedFrom.isEmpty() && statusChanged(companyId, jpaRepository.updateStatusByExternalId(companyId,
+                externalId, status.name(), error, LocalDateTime.now(), allowedFrom));
+    }
+
+    /** Estas atualizações não carregam a conversa: o aviso vai sem ela. */
+    private boolean statusChanged(UUID companyId, int rows) {
+        if (rows > 0) {
+            realtime.publish(companyId, null, Change.MESSAGE_STATUS);
+        }
+        return rows > 0;
     }
 
     private static OmnichannelMessageJpaEntity toEntity(Message m) {

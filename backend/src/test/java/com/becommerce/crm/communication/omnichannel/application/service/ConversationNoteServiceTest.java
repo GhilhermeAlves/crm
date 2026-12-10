@@ -31,7 +31,8 @@ class ConversationNoteServiceTest {
 
     private final ConversationNoteRepository notes = mock(ConversationNoteRepository.class);
     private final OmnichannelConversationRepository conversations = mock(OmnichannelConversationRepository.class);
-    private final ConversationNoteService service = new ConversationNoteService(notes, conversations);
+    private final ConversationNoteService service = new ConversationNoteService(notes, conversations,
+            mock(com.becommerce.crm.communication.omnichannel.application.port.output.InboxRealtimePublisher.class));
 
     private final UUID companyId = UUID.randomUUID();
     private final Conversation conversation =

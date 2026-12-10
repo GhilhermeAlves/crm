@@ -82,6 +82,8 @@ public class SecurityConfig {
                 .requestMatchers("/api/v1/omnichannel/instagram/webhook").permitAll()
                 .requestMatchers(HttpMethod.POST, "/api/v1/telegram/webhook/**").permitAll()
                 .requestMatchers(HttpMethod.POST, "/api/v1/public/billing/asaas/webhook").permitAll()
+                // Handshake do WebSocket: a autenticação é no CONNECT (StompAuthChannelInterceptor).
+                .requestMatchers(HttpMethod.GET, "/api/v1/ws").permitAll()
                 .requestMatchers("/actuator/**", "/docs/**").permitAll()
                 .requestMatchers(HttpMethod.OPTIONS, "/**").permitAll()
                 .requestMatchers("/api/v1/permissions/**").authenticated()

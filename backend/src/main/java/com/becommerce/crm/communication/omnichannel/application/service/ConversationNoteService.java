@@ -4,6 +4,8 @@ import com.becommerce.crm.communication.omnichannel.application.dto.Actor;
 import com.becommerce.crm.communication.omnichannel.application.dto.ConversationNoteResponse;
 import com.becommerce.crm.communication.omnichannel.application.port.output.ConversationNoteRepository;
 import com.becommerce.crm.communication.omnichannel.application.port.output.ConversationNoteRepository.Note;
+import com.becommerce.crm.communication.omnichannel.application.port.output.InboxRealtimePublisher;
+import com.becommerce.crm.communication.omnichannel.application.port.output.InboxRealtimePublisher.Change;
 import com.becommerce.crm.communication.omnichannel.application.port.output.OmnichannelConversationRepository;
 import com.becommerce.crm.communication.omnichannel.domain.OmnichannelNotFoundException;
 import com.becommerce.crm.shared.tenant.context.TenantContext;
@@ -28,8 +30,12 @@ public class ConversationNoteService {
     private final ConversationNoteRepository notes;
     private final OmnichannelConversationRepository conversations;
 
+    private final InboxRealtimePublisher realtime;
+
     public ConversationNoteService(ConversationNoteRepository notes,
-                                   OmnichannelConversationRepository conversations) {
+                                   OmnichannelConversationRepository conversations,
+                                   InboxRealtimePublisher realtime) {
+        this.realtime = realtime;
         this.notes = notes;
         this.conversations = conversations;
     }
@@ -49,6 +55,7 @@ public class ConversationNoteService {
             requireConversation(companyId, conversationId);
             Note note = new Note(UUID.randomUUID(), body.trim(), actor.userId(), actor.name(), LocalDateTime.now());
             notes.add(companyId, conversationId, note);
+            realtime.publish(companyId, conversationId, Change.CONVERSATION_UPDATED);
             return toResponse(note, true);
         });
     }
@@ -62,6 +69,7 @@ public class ConversationNoteService {
                 throw new AccessDeniedException("Só quem escreveu a anotação ou um gestor pode apagá-la.");
             }
             notes.delete(companyId, noteId);
+            realtime.publish(companyId, conversationId, Change.CONVERSATION_UPDATED);
             return null;
         });
     }
