@@ -84,6 +84,19 @@ class OmnichannelSendQueueIT {
             OmnichannelMessagePersister.class})
     static class JpaConfig {
 
+        /** Os avisos às telas não fazem parte deste teste. */
+        @Bean
+        com.becommerce.crm.communication.omnichannel.application.port.output.InboxRealtimePublisher realtime() {
+            return (companyId, conversationId, change) -> { };
+        }
+
+        /** Os protocolos também não: têm testes próprios. */
+        @Bean
+        com.becommerce.crm.communication.omnichannel.application.service.TicketService tickets() {
+            return org.mockito.Mockito.mock(
+                    com.becommerce.crm.communication.omnichannel.application.service.TicketService.class);
+        }
+
         @Bean
         DataSource dataSource() {
             return new TenantAwareDataSource(pool);

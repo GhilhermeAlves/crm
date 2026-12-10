@@ -38,6 +38,5 @@ CREATE POLICY tenant_isolation_policy ON contact_consent_events
 GRANT SELECT, INSERT ON contact_consent_events TO crm_app;
 
 -- Etiquetas (V015): já tinham tabela e RLS, mas nenhuma tela gravava nelas.
-CREATE INDEX idx_contact_tags_tag_id ON contact_tags (tag_id);
 GRANT SELECT, INSERT, UPDATE, DELETE ON tags TO crm_app;
 GRANT SELECT, INSERT, DELETE ON contact_tags TO crm_app;
