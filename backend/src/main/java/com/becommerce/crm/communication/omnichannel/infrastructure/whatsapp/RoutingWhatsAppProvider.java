@@ -52,6 +52,12 @@ public class RoutingWhatsAppProvider implements WhatsAppProvider {
     }
 
     @Override
+    public SendResult sendMedia(SendRequest request, OutboundMedia media) {
+        return byChannel(request.channelId() == null ? Optional.empty()
+                : channelRepository.findById(request.channelId())).sendMedia(request, media);
+    }
+
+    @Override
     public Optional<MediaContent> downloadMedia(String instance, String externalMessageId, String secretsRef) {
         Optional<Channel> channel = TenantContext.hasCompanyId() && instance != null
                 ? channelRepository.findByCompanyAndExternalId(TenantContext.getCompanyId(), instance)

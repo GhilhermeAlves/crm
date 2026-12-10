@@ -73,6 +73,18 @@ public class EvolutionWhatsAppProvider implements WhatsAppProvider {
                 "audio", Base64.getEncoder().encodeToString(audio), "delay", 1_500));
     }
 
+    /** {@code POST /message/sendMedia/{instance}}; áudio sai como nota de voz. */
+    @Override
+    public SendResult sendMedia(SendRequest request, OutboundMedia media) {
+        if ("audio".equals(media.kind())) {
+            return sendVoice(request, media.data());
+        }
+        return sendMessage("/message/sendMedia/{instance}", request, Map.of("number", request.to(),
+                "mediatype", media.kind(), "mimetype", media.mimeType(),
+                "caption", media.caption() == null ? "" : media.caption(),
+                "fileName", media.fileName(), "media", Base64.getEncoder().encodeToString(media.data())));
+    }
+
     /** {@code POST /chat/getBase64FromMediaMessage/{instance}} → {@code {base64, mimetype, fileName?}}. */
     @Override
     public Optional<MediaContent> downloadMedia(String instance, String externalMessageId, String secretsRef) {

@@ -31,8 +31,8 @@ public interface WhatsAppProvider {
     }
 
     /**
-     * Baixa a mídia de uma mensagem recebida. {@code instance} é o externalId do
-     * canal. Vazio quando o provider não suporta ou a mídia não está disponível.
+     * Baixa a mídia de uma mensagem recebida. {@code instance} é o externalId do canal;
+     * {@code externalMessageId}, o id da mensagem ou, na Meta, o do arquivo. Vazio quando o provider não suporta ou a mídia não está disponível.
      */
     default java.util.Optional<MediaContent> downloadMedia(String instance, String externalMessageId,
                                                            String secretsRef) {
@@ -47,5 +47,21 @@ public interface WhatsAppProvider {
     default SendResult sendVoice(SendRequest request, byte[] audio) {
         throw new com.becommerce.crm.communication.omnichannel.domain.OmnichannelProviderException(
                 providerName() + " não envia voz");
+    }
+
+    /** Arquivo a enviar; {@code caption} nulo = sem legenda. */
+    record OutboundMedia(byte[] data, String mimeType, String fileName, String caption) {
+
+        /** {@code image}, {@code audio}, {@code video} ou {@code document}, como os provedores chamam. */
+        public String kind() {
+            String kind = mimeType.substring(0, mimeType.indexOf('/'));
+            return "image".equals(kind) || "audio".equals(kind) || "video".equals(kind) ? kind : "document";
+        }
+    }
+
+    /** Envia um arquivo. */
+    default SendResult sendMedia(SendRequest request, OutboundMedia media) {
+        throw new com.becommerce.crm.communication.omnichannel.domain.OmnichannelProviderException(
+                "Este canal não envia arquivos");
     }
 }

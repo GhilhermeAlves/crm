@@ -77,6 +77,7 @@ vi.mock("@/features/communication/omnichannel/hooks/useOmnichannel", () => ({
   useTakeoverConversation: () => ({ mutate: vi.fn(), isPending: false }),
   useReleaseConversation: () => ({ mutate: vi.fn(), isPending: false }),
   useRetryMessage: () => ({ mutate: vi.fn(), isPending: false }),
+  useSendMedia: () => ({ mutate: vi.fn(), isPending: false }),
   useConversationAction: () => ({ mutate: vi.fn(), isPending: false }),
   useBulkAction: () => ({ mutate: bulkMutateMock, isPending: false }),
   useSearchAllMessages: () => ({

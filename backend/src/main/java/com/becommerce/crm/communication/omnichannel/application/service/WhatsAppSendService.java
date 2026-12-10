@@ -1,5 +1,6 @@
 package com.becommerce.crm.communication.omnichannel.application.service;
 
+import com.becommerce.crm.communication.omnichannel.application.port.output.MessageMediaRepository;
 import com.becommerce.crm.sales.followup.application.service.FollowUpSendOutcomeHandler;
 import com.becommerce.crm.automation.ai.application.port.output.AiMediaProvider;
 import com.becommerce.crm.automation.ai.domain.AiProviderException;
@@ -56,6 +57,8 @@ public class WhatsAppSendService {
     private final MessageWindowPolicy windowPolicy;
     /** Gera a fala das respostas em voz; nulo (testes) envia sempre texto. */
     private final AiMediaProvider mediaProvider;
+    /** Arquivos das mensagens; nulo (testes) envia sempre texto. */
+    private final MessageMediaRepository mediaRepository;
 
     public WhatsAppSendService(OmnichannelMessageRepository messageRepository,
                                OmnichannelConversationRepository conversationRepository,
@@ -68,6 +71,18 @@ public class WhatsAppSendService {
                 followUpOutcome, windowPolicy, null);
     }
 
+    public WhatsAppSendService(OmnichannelMessageRepository messageRepository,
+                               OmnichannelConversationRepository conversationRepository,
+                               OmnichannelChannelRepository channelRepository,
+                               WhatsAppProvider whatsAppProvider,
+                               OmnichannelMessagePersister messagePersister,
+                               FollowUpSendOutcomeHandler followUpOutcome,
+                               MessageWindowPolicy windowPolicy,
+                               AiMediaProvider speechProvider) {
+        this(messageRepository, conversationRepository, channelRepository, whatsAppProvider, messagePersister,
+                followUpOutcome, windowPolicy, speechProvider, null);
+    }
+
     @Autowired
     public WhatsAppSendService(OmnichannelMessageRepository messageRepository,
                                OmnichannelConversationRepository conversationRepository,
@@ -76,7 +91,9 @@ public class WhatsAppSendService {
                                OmnichannelMessagePersister messagePersister,
                                FollowUpSendOutcomeHandler followUpOutcome,
                                MessageWindowPolicy windowPolicy,
-                               AiMediaProvider mediaProvider) {
+                               AiMediaProvider mediaProvider,
+                               MessageMediaRepository mediaRepository) {
+        this.mediaRepository = mediaRepository;
         this.windowPolicy = windowPolicy;
         this.mediaProvider = mediaProvider;
         this.messageRepository = messageRepository;
@@ -163,9 +180,7 @@ public class WhatsAppSendService {
             WhatsAppProvider.SendRequest request = new WhatsAppProvider.SendRequest(companyId, channel.getId(),
                     channel.getExternalId(), conversation.getExternalPhone(),
                     message.getBody(), channel.getSecretsRef());
-            WhatsAppProvider.SendResult result = event.voice() && mediaProvider != null
-                    ? sendAsVoice(request, message, channel)
-                    : whatsAppProvider.send(request);
+            WhatsAppProvider.SendResult result = dispatch(request, message, channel, event.voice());
             messagePersister.markSent(message.getId(), event.conversationId(), result.externalMessageId());
             if (event.followUpId() != null) {
                 followUpOutcome.markSent(companyId, event.followUpId(), result.externalMessageId());
@@ -182,6 +197,18 @@ public class WhatsAppSendService {
             log.warn("[WHATSAPP][SENDER] eventId={} companyId={} conversationId={} falha provider: {}",
                     event.eventId(), companyId, event.conversationId(), error);
         }
+    }
+
+    private WhatsAppProvider.SendResult dispatch(WhatsAppProvider.SendRequest request, Message message,
+                                                 Channel channel, boolean voice) {
+        if (mediaRepository != null && mediaRepository.find(message.getCompanyId(), message.getId()).isPresent()) {
+            return mediaRepository.load(message.getCompanyId(), message.getConversationId(), message.getId())
+                    .map(f -> whatsAppProvider.sendMedia(request, new WhatsAppProvider.OutboundMedia(
+                            f.data(), f.mimeType(), f.fileName(), f.caption())))
+                    .orElseThrow(() -> new OmnichannelProviderException("O arquivo não está mais guardado"));
+        }
+        return voice && mediaProvider != null ? sendAsVoice(request, message, channel)
+                : whatsAppProvider.send(request);
     }
 
     /**

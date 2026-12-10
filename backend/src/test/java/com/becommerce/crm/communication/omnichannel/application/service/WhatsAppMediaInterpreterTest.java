@@ -30,7 +30,10 @@ class WhatsAppMediaInterpreterTest {
     private final AiMediaProvider mediaProvider = mock(AiMediaProvider.class);
     private final OmnichannelMessageRepository messageRepository = mock(OmnichannelMessageRepository.class);
     private final WhatsAppMediaInterpreter interpreter =
-            new WhatsAppMediaInterpreter(whatsAppProvider, mediaProvider, messageRepository);
+            new WhatsAppMediaInterpreter(new MessageMediaService(mock(com.becommerce.crm.communication.omnichannel.application.port.output.MessageMediaRepository.class),
+                    whatsAppProvider, mock(com.becommerce.crm.masterdata.company.application.service.CompanyQuotaService.class),
+                    mock(com.becommerce.crm.communication.omnichannel.application.port.output.InboxRealtimePublisher.class)),
+                    mediaProvider, messageRepository);
 
     private final UUID companyId = UUID.randomUUID();
     private final Channel channel = Channel.create(companyId, ChannelType.WHATSAPP, ChannelProvider.EVOLUTION,

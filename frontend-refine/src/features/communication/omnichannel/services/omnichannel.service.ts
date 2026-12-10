@@ -147,6 +147,27 @@ export const OmnichannelService = {
     return response.data;
   },
 
+  async sendMedia(conversationId: string, file: File, caption: string): Promise<Message> {
+    const form = new FormData();
+    form.append("file", file);
+    if (caption) form.append("caption", caption);
+    const response = await api.post<Message>(
+      `${BASE}/inbox/${conversationId}/messages/media`,
+      form,
+      // `null` deixa o navegador montar o multipart com o boundary.
+      { headers: { "Content-Type": null } },
+    );
+    return response.data;
+  },
+
+  async getMedia(conversationId: string, messageId: string): Promise<Blob> {
+    const response = await api.get<Blob>(
+      `${BASE}/inbox/${conversationId}/messages/${messageId}/media`,
+      { responseType: "blob" },
+    );
+    return response.data;
+  },
+
   async sendMessage(conversationId: string, body: string): Promise<Message> {
     const response = await api.post<Message>(`${BASE}/inbox/${conversationId}/messages`, { body });
     return response.data;

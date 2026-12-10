@@ -1,5 +1,15 @@
 package com.becommerce.crm.communication.omnichannel.application.service;
 
+import com.becommerce.crm.communication.omnichannel.application.dto.MediaStatus;
+import com.becommerce.crm.communication.omnichannel.application.dto.MessageMedia;
+import com.becommerce.crm.communication.omnichannel.application.dto.OutboundFile;
+import com.becommerce.crm.communication.omnichannel.application.port.output.MessageMediaRepository;
+import com.becommerce.crm.communication.omnichannel.application.port.output.MessageMediaRepository.MediaFile;
+import com.becommerce.crm.communication.omnichannel.domain.ChannelType;
+import com.becommerce.crm.communication.omnichannel.domain.MediaRules;
+import com.becommerce.crm.communication.omnichannel.domain.MessageType;
+import com.becommerce.crm.communication.omnichannel.domain.OmnichannelValidationException;
+import com.becommerce.crm.masterdata.company.application.service.CompanyQuotaService;
 import com.becommerce.crm.shared.application.dto.PageResponse;
 import com.becommerce.crm.analytics.audit.application.service.TenantAuditRecorder;
 import com.becommerce.crm.communication.omnichannel.application.event.WhatsAppSendEvent;
@@ -70,6 +80,8 @@ public class OmnichannelInboxService implements OmnichannelInboxUseCase {
     private final CloseReasonRepository closeReasonRepository;
     private final TicketService ticketService;
     private final MessageWindowPolicy windowPolicy;
+    private final MessageMediaRepository mediaRepository;
+    private final CompanyQuotaService quota;
 
     public OmnichannelInboxService(OmnichannelConversationRepository conversationRepository,
                                    OmnichannelMessageRepository messageRepository,
@@ -83,7 +95,11 @@ public class OmnichannelInboxService implements OmnichannelInboxUseCase {
                                    InboxAgentRepository agentRepository,
                                    CloseReasonRepository closeReasonRepository,
                                    TicketService ticketService,
-                                   MessageWindowPolicy windowPolicy) {
+                                   MessageWindowPolicy windowPolicy,
+                                   MessageMediaRepository mediaRepository,
+                                   CompanyQuotaService quota) {
+        this.mediaRepository = mediaRepository;
+        this.quota = quota;
         this.windowPolicy = windowPolicy;
         this.conversationRepository = conversationRepository;
         this.messageRepository = messageRepository;
@@ -123,8 +139,10 @@ public class OmnichannelInboxService implements OmnichannelInboxUseCase {
             TenantContext.setCompanyId(companyId);
             Conversation c = requireOwned(companyId, conversationId);
             PageResponse<Message> messages = messageRepository.findByConversation(conversationId, page, pageSize);
+            Map<UUID, MessageMedia> media = mediaRepository.findByMessages(companyId,
+                    messages.content().stream().map(Message::getId).toList());
             PageResponse<MessageResponse> messageContent = PageResponse.of(
-                    messages.content().stream().map(OmnichannelInboxService::toMessageResponse).toList(),
+                    messages.content().stream().map(m -> toMessageResponse(m, media.get(m.getId()))).toList(),
                     page, pageSize, messages.totalElements());
             return ConversationDetailResponse.of(toConversationResponse(c), messageContent);
         } finally {
@@ -204,6 +222,57 @@ public class OmnichannelInboxService implements OmnichannelInboxUseCase {
         } finally {
             TenantContext.clear();
         }
+    }
+
+    /** Limite da Meta para legendas. */
+    private static final int CAPTION_MAX = 1024;
+
+    @Override
+    public MessageResponse sendMedia(UUID companyId, UUID conversationId, OutboundFile file, Actor actor) {
+        String mimeType = MediaRules.requireSendable(file.data(), file.fileName());
+        String caption = file.caption() == null || file.caption().isBlank() ? null : file.caption().trim();
+        MessageType type = MediaRules.messageType(mimeType);
+        if (caption != null && caption.length() > CAPTION_MAX) {
+            throw new OmnichannelValidationException("A legenda pode ter até " + CAPTION_MAX + " caracteres.");
+        }
+        if (caption != null && type == MessageType.AUDIO) {
+            throw new OmnichannelValidationException("Áudio não leva legenda. Envie o texto em outra mensagem.");
+        }
+        try {
+            TenantContext.setCompanyId(companyId);
+            Conversation conversation = requireOwned(companyId, conversationId);
+            Channel channel = channelRepository.findById(conversation.getChannelId())
+                    .orElseThrow(() -> new OmnichannelNotFoundException(conversation.getChannelId(), "Canal"));
+            if (channel.getType() == ChannelType.INSTAGRAM) {
+                throw new OmnichannelValidationException("Ainda não é possível enviar arquivos pelo Instagram.");
+            }
+            windowPolicy.requireOpen(channel, conversationId);
+            quota.assertCanAddSpace(companyId, file.data().length);
+
+            String fileName = file.fileName() == null || file.fileName().isBlank() ? "arquivo" : file.fileName();
+            Message message = Message.createOutbound(companyId, conversationId, channel.getId(),
+                    channel.getExternalId(), conversation.getExternalPhone(),
+                    caption != null ? caption : fileLabel(type, fileName), UUID.randomUUID());
+            message.markType(type);
+            message.markSentBy(MessageAuthor.HUMAN);
+            message.markOrigin(MessageOrigin.AGENT, actor.name());
+            Message persisted = messagePersister.persistPending(message, saved -> mediaRepository.store(companyId,
+                    saved.getId(), new MediaFile(file.data(), mimeType, fileName, caption), actor.userId()));
+            enqueue(persisted);
+            return toMessageResponse(persisted,
+                    new MessageMedia(fileName, mimeType, (long) file.data().length, MediaStatus.STORED));
+        } finally {
+            TenantContext.clear();
+        }
+    }
+
+    /** Texto da mensagem sem legenda: é o que aparece na lista de conversas e na busca. */
+    private static String fileLabel(MessageType type, String fileName) {
+        return switch (type) {
+            case IMAGE -> "🖼️ Imagem";
+            case AUDIO -> "🎤 Áudio";
+            default -> "📎 " + fileName;
+        };
     }
 
     private Message requireMessage(UUID conversationId, UUID messageId) {
@@ -426,9 +495,13 @@ public class OmnichannelInboxService implements OmnichannelInboxUseCase {
     }
 
     private static MessageResponse toMessageResponse(Message m) {
+        return toMessageResponse(m, null);
+    }
+
+    private static MessageResponse toMessageResponse(Message m, MessageMedia media) {
         return new MessageResponse(m.getId(), m.getConversationId(), m.getDirection(),
                 m.getSenderPhone(), m.getRecipientPhone(), m.getType(), m.getBody(),
                 m.getStatus(), m.getExternalMessageId(), m.getProviderError(), m.getSentAt(), m.getCreatedAt(),
-                m.getOrigin(), m.getSenderName());
+                m.getOrigin(), m.getSenderName(), media);
     }
 }

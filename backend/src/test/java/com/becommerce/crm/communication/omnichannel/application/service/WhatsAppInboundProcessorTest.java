@@ -47,9 +47,16 @@ class WhatsAppInboundProcessorTest {
 
     private Conversation conversation;
 
+    private final com.becommerce.crm.communication.omnichannel.application.port.output.OmnichannelChannelRepository channelRepository =
+            org.mockito.Mockito.mock(com.becommerce.crm.communication.omnichannel.application.port.output.OmnichannelChannelRepository.class);
+    private final com.becommerce.crm.communication.omnichannel.application.port.output.OmnichannelMessageRepository messageRepository =
+            org.mockito.Mockito.mock(com.becommerce.crm.communication.omnichannel.application.port.output.OmnichannelMessageRepository.class);
+    private final MessageMediaService mediaService = org.mockito.Mockito.mock(MessageMediaService.class);
+
     @BeforeEach
     void setUp() {
-        processor = new WhatsAppInboundProcessor(conversationRepository, eventPublisher);
+        processor = new WhatsAppInboundProcessor(conversationRepository, eventPublisher, channelRepository,
+                messageRepository, mediaService);
         conversation = Conversation.reconstitute(conversationId, companyId, UUID.randomUUID(), null,
                 "+5511999998888", ConversationStatus.OPEN, ConversationMode.AUTOMATIC, null, 0,
                 LocalDateTime.now(), LocalDateTime.now());
@@ -124,5 +131,22 @@ class WhatsAppInboundProcessorTest {
         processor.execute(event());
 
         assertNull(TenantContext.getCompanyId(), "TenantContext deve ser limpo");
+    }
+
+    @Test
+    void atendimentoHumano_tambemGuardaOArquivo() {
+        conversation.takeover();
+        var message = com.becommerce.crm.communication.omnichannel.domain.Message.createInbound(companyId, conversationId, UUID.randomUUID(),
+                "+5511999998888", "espaco-a", "[image]", "wamid-1");
+        var channel = com.becommerce.crm.communication.omnichannel.domain.Channel.create(companyId,
+                com.becommerce.crm.communication.omnichannel.domain.ChannelType.WHATSAPP, com.becommerce.crm.communication.omnichannel.domain.ChannelProvider.FAKE, "Comercial", "espaco-a", null, null);
+        when(messageRepository.findById(org.mockito.ArgumentMatchers.any())).thenReturn(Optional.of(message));
+        when(channelRepository.findById(org.mockito.ArgumentMatchers.any())).thenReturn(Optional.of(channel));
+
+        processor.execute(event());
+
+        org.mockito.Mockito.verify(mediaService).keepReceived(channel, message);
+        org.mockito.Mockito.verify(eventPublisher, org.mockito.Mockito.never())
+                .publishAutoAi(org.mockito.ArgumentMatchers.any());
     }
 }

@@ -12,6 +12,7 @@ import java.time.Duration;
 import java.time.LocalDateTime;
 import java.util.Optional;
 import java.util.UUID;
+import java.util.function.Consumer;
 
 /**
  * Persistência do ciclo de vida da mensagem enviada (Sprint 16).
@@ -97,5 +98,13 @@ public class OmnichannelMessagePersister {
             c.touch(LocalDateTime.now(), false);
             conversationRepository.save(c);
         });
+    }
+
+    /** Grava a mensagem e o arquivo dela juntos: sem o arquivo, a mensagem não pode entrar na fila. */
+    @Transactional(propagation = Propagation.REQUIRES_NEW)
+    public Message persistPending(Message message, Consumer<Message> withFile) {
+        Message saved = messageRepository.save(message);
+        withFile.accept(saved);
+        return saved;
     }
 }

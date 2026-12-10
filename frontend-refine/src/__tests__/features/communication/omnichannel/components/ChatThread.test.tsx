@@ -54,6 +54,7 @@ const {
   cancelFollowUpMutateMock: vi.fn(),
 }));
 
+const sendMediaMutateMock = vi.hoisted(() => vi.fn());
 vi.mock("@/features/automation/ai/hooks/useAi", () => ({
   useSuggestReply: () => ({ mutate: suggestMutateMock, isPending: false }),
   useAiPermissions: () => ({ canSuggest: canSuggestMock() }),
@@ -76,6 +77,7 @@ vi.mock("@/features/communication/omnichannel/hooks/useOmnichannel", () => ({
   useCreateFollowUp: () => ({ mutate: createFollowUpMutateMock, isPending: false }),
   useCancelFollowUp: () => ({ mutate: cancelFollowUpMutateMock, isPending: false }),
   useRetryMessage: () => ({ mutate: retryMutateMock, isPending: false }),
+  useSendMedia: () => ({ mutate: sendMediaMutateMock, isPending: false }),
   useConversationAction: () => ({ mutate: actionMutateMock, isPending: false }),
   useConversationNotes: () => ({ data: notesMock() }),
   useChangeNote: () => ({ mutate: changeNoteMutateMock, isPending: false }),
@@ -826,6 +828,22 @@ describe("Campo de mensagem: anotação e atalhos", () => {
     fireEvent.keyDown(input(), { key: "Enter" });
     expect(onSend).toHaveBeenCalledWith("oi");
     expect(input().value).toBe("");
+  });
+
+  it("envia o arquivo com o texto como legenda e só limpa depois de enviar", () => {
+    render(view());
+    const file = new File(["x"], "orcamento.pdf", { type: "application/pdf" });
+    fireEvent.change(screen.getByLabelText("Escolher arquivo"), { target: { files: [file] } });
+    const field = screen.getByLabelText("Escreva sua mensagem…") as HTMLTextAreaElement;
+    fireEvent.change(field, { target: { value: "Segue o orçamento" } });
+    fireEvent.keyDown(field, { key: "Enter" });
+
+    const [vars, options] = sendMediaMutateMock.mock.calls[0];
+    expect(vars).toEqual({ file, caption: "Segue o orçamento" });
+    expect(screen.getByText("orcamento.pdf")).toBeTruthy();
+    act(() => options.onSuccess());
+    expect(screen.queryByText("orcamento.pdf")).toBeNull();
+    expect(field.value).toBe("");
   });
 
   it("anotação vai só para a equipe e só limpa depois de gravar", () => {

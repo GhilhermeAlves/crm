@@ -75,6 +75,8 @@ class OmnichannelInboxServiceTest {
     @Mock CloseReasonRepository closeReasonRepository;
     @Mock TicketService ticketService;
     @Mock MessageWindowPolicy windowPolicy;
+    @Mock com.becommerce.crm.communication.omnichannel.application.port.output.MessageMediaRepository mediaRepository;
+    @Mock com.becommerce.crm.masterdata.company.application.service.CompanyQuotaService quota;
     private final UUID userId = UUID.randomUUID();
     private final Actor actor = new Actor(userId, "Ana Lima");
 
@@ -515,5 +517,41 @@ class OmnichannelInboxServiceTest {
         assertThrows(com.becommerce.crm.communication.omnichannel.domain.OmnichannelConflictException.class,
                 () -> service.send(companyId, c.getId(), "Bom dia!"));
         verifyNoInteractions(messagePersister, eventPublisher);
+    }
+
+    private static final byte[] PNG = {(byte) 0x89, 'P', 'N', 'G', 1};
+
+    @Test
+    void sendMedia_gravaArquivoEMensagemEEnfileira() {
+        Conversation c = conversation();
+        when(conversationRepository.findById(c.getId())).thenReturn(Optional.of(c));
+        when(channelRepository.findById(channelId)).thenReturn(Optional.of(channel()));
+        when(messagePersister.persistPending(any(Message.class), any())).thenAnswer(inv -> {
+            Message m = inv.getArgument(0);
+            inv.<java.util.function.Consumer<Message>>getArgument(1).accept(m);
+            return m;
+        });
+
+        MessageResponse response = service.sendMedia(companyId, c.getId(),
+                new com.becommerce.crm.communication.omnichannel.application.dto.OutboundFile(PNG, "foto.png", " "), actor);
+
+        assertEquals("🖼️ Imagem", response.body());
+        assertEquals("image/png", response.media().mimeType());
+        verify(mediaRepository).store(eq(companyId), eq(response.id()),
+                argThat(f -> f.caption() == null && "foto.png".equals(f.fileName())), eq(userId));
+        verify(eventPublisher).publishSend(any());
+    }
+
+    @Test
+    void sendMedia_janelaFechada_naoGrava() {
+        Conversation c = conversation();
+        when(conversationRepository.findById(c.getId())).thenReturn(Optional.of(c));
+        when(channelRepository.findById(channelId)).thenReturn(Optional.of(channel()));
+        doThrow(new com.becommerce.crm.communication.omnichannel.domain.OmnichannelConflictException("fechada")).when(windowPolicy).requireOpen(any(), any());
+
+        assertThrows(com.becommerce.crm.communication.omnichannel.domain.OmnichannelConflictException.class, () -> service.sendMedia(companyId, c.getId(),
+                new com.becommerce.crm.communication.omnichannel.application.dto.OutboundFile(PNG, "foto.png", null), actor));
+
+        verify(messagePersister, never()).persistPending(any(), any());
     }
 }

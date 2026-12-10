@@ -22,6 +22,7 @@ import {
   useConversationNotes,
   useChangeNote,
   useRetryMessage,
+  useSendMedia,
   useChangeScheduled,
   useResolveConversation,
   useMoveToQueue,
@@ -45,6 +46,7 @@ import { SnoozeDialog } from "./thread/SnoozeDialog";
 import { AcceptBar } from "./thread/AcceptBar";
 import { Composer } from "./thread/Composer";
 import { EventMarker } from "./thread/EventMarker";
+import { MessageAttachment } from "./thread/MessageAttachment";
 import { NoteMarker } from "./thread/NoteMarker";
 import { StatusMenu } from "./thread/StatusMenu";
 import { TransferMenu } from "./thread/TransferMenu";
@@ -54,6 +56,7 @@ import { ScheduleDialog } from "./thread/ScheduleDialog";
 import { ScheduledList } from "./thread/ScheduledList";
 import { WindowNotice } from "./thread/WindowNotice";
 import { conversationTitle, firstResponseMinutes, isAutomaticOrigin } from "../utils/inbox";
+import { isMediaLabel } from "../utils/media";
 import { formatSnooze, isSnoozed } from "../utils/snooze";
 import { byTime, placeEvents } from "../utils/timeline";
 import { formatDaySeparator, formatMessageTime, messageDayKey } from "../utils/messageDates";
@@ -119,6 +122,7 @@ export function ChatThread({
   const changeNote = useChangeNote(detail?.id ?? "");
   const changeScheduled = useChangeScheduled(detail?.id ?? "");
   const retry = useRetryMessage();
+  const sendMedia = useSendMedia(detail?.id ?? "");
   const resolve = useResolveConversation();
   const moveToQueue = useMoveToQueue();
   const snooze = useSnoozeConversation();
@@ -365,9 +369,18 @@ export function ChatThread({
                         )}
                       </div>
                     )}
-                    <p className="whitespace-pre-wrap break-words">
-                      <HighlightedText text={m.body} term={searchTerm} />
-                    </p>
+                    {m.media && (
+                      <MessageAttachment
+                        conversationId={detail.id}
+                        messageId={m.id}
+                        media={m.media}
+                      />
+                    )}
+                    {!isMediaLabel(m) && (
+                      <p className="whitespace-pre-wrap break-words">
+                        <HighlightedText text={m.body} term={searchTerm} />
+                      </p>
+                    )}
                     <div
                       className={cn(
                         "mt-1 flex items-center gap-2 text-[11px]",
@@ -418,8 +431,11 @@ export function ChatThread({
           }}
           canSend={canSend && !windowClosed}
           canNote={canSend || canUpdate}
-          sending={sending}
+          sending={sending || sendMedia.isPending}
           onSend={onSend}
+          onSendFile={(file, caption, onSent) =>
+            sendMedia.mutate({ file, caption }, { onSuccess: onSent })
+          }
           onSchedule={canSend ? (body, onSaved) => setScheduling({ body, onSaved }) : undefined}
         />
       )}

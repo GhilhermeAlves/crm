@@ -20,7 +20,14 @@ export type MessageDirection = "INBOUND" | "OUTBOUND";
 
 export type MessageStatus = "PENDING" | "SENT" | "DELIVERED" | "READ" | "FAILED";
 
-export type MessageType = "TEXT";
+export type MessageType = "TEXT" | "AUDIO" | "IMAGE" | "DOCUMENT";
+
+export type MessageMedia = {
+  fileName: string | null;
+  mimeType: string | null;
+  sizeBytes: number | null;
+  status: "PENDING" | "STORED" | "TOO_LARGE" | "NO_SPACE" | "UNAVAILABLE";
+};
 
 export type Channel = {
   id: string;
@@ -144,6 +151,7 @@ export type Message = {
   origin: MessageOrigin;
   /** Nome do atendente ou do fluxo que enviou. */
   senderName: string | null;
+  media?: MessageMedia | null;
 };
 
 /** Resultado da pesquisa dentro da conversa. */

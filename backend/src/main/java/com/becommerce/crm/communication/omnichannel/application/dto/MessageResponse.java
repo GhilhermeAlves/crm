@@ -23,6 +23,15 @@ public record MessageResponse(
         LocalDateTime sentAt,
         LocalDateTime createdAt,
         MessageOrigin origin,
-        String senderName
+        String senderName,
+        /** Nulo quando a mensagem não tem arquivo. */
+        MessageMedia media
 ) {
+    public MessageResponse(UUID id, UUID conversationId, MessageDirection direction, String senderPhone,
+                           String recipientPhone, MessageType type, String body, MessageStatus status,
+                           String externalMessageId, String providerError, LocalDateTime sentAt,
+                           LocalDateTime createdAt, MessageOrigin origin, String senderName) {
+        this(id, conversationId, direction, senderPhone, recipientPhone, type, body, status, externalMessageId,
+                providerError, sentAt, createdAt, origin, senderName, null);
+    }
 }

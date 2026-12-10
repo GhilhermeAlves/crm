@@ -320,4 +320,27 @@ class WhatsAppSendServiceTest {
         verify(whatsAppProvider, never()).send(any());
         verify(messagePersister).markFailed(messageId, conversationId, "fechada");
     }
+
+    @Test
+    void mensagemComArquivo_enviaOArquivo() {
+        var files = org.mockito.Mockito.mock(com.becommerce.crm.communication.omnichannel.application.port.output.MessageMediaRepository.class);
+        service = new WhatsAppSendService(messageRepository, conversationRepository, channelRepository,
+                whatsAppProvider, messagePersister, followUpOutcome, windowPolicy, null, files);
+        when(messageRepository.findById(messageId)).thenReturn(Optional.of(pendingMessage()));
+        when(files.find(any(), any())).thenReturn(Optional.of(new com.becommerce.crm.communication.omnichannel.application.dto.MessageMedia("a.pdf",
+                "application/pdf", 3L, com.becommerce.crm.communication.omnichannel.application.dto.MediaStatus.STORED)));
+        when(files.load(any(), any(), any())).thenReturn(
+                Optional.of(new com.becommerce.crm.communication.omnichannel.application.port.output.MessageMediaRepository.MediaFile(new byte[]{1},
+                        "application/pdf", "a.pdf", "Segue")),
+                Optional.empty());
+        when(whatsAppProvider.sendMedia(any(), any())).thenReturn(new WhatsAppProvider.SendResult("wamid-arq"));
+
+        service.send(voiceEvent("Olá!"));
+        // Na segunda vez o arquivo já não existe: falha, em vez de mandar só o texto.
+        service.send(voiceEvent("Olá!"));
+
+        verify(messagePersister).markSent(messageId, conversationId, "wamid-arq");
+        verify(messagePersister).markFailed(messageId, conversationId, "O arquivo não está mais guardado");
+        verify(whatsAppProvider, never()).send(any());
+    }
 }

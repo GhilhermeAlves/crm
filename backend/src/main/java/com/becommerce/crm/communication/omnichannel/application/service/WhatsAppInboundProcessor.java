@@ -1,5 +1,7 @@
 package com.becommerce.crm.communication.omnichannel.application.service;
 
+import com.becommerce.crm.communication.omnichannel.application.port.output.OmnichannelChannelRepository;
+import com.becommerce.crm.communication.omnichannel.application.port.output.OmnichannelMessageRepository;
 import com.becommerce.crm.communication.omnichannel.application.event.WhatsAppAutoAiEvent;
 import com.becommerce.crm.communication.omnichannel.application.event.WhatsAppInboundEvent;
 import com.becommerce.crm.communication.omnichannel.application.port.output.OmnichannelConversationRepository;
@@ -34,9 +36,18 @@ public class WhatsAppInboundProcessor {
 
     private final OmnichannelConversationRepository conversationRepository;
     private final WhatsAppEventPublisher eventPublisher;
+    private final OmnichannelChannelRepository channelRepository;
+    private final OmnichannelMessageRepository messageRepository;
+    private final MessageMediaService mediaService;
 
     public WhatsAppInboundProcessor(OmnichannelConversationRepository conversationRepository,
-                                    WhatsAppEventPublisher eventPublisher) {
+                                    WhatsAppEventPublisher eventPublisher,
+                                    OmnichannelChannelRepository channelRepository,
+                                    OmnichannelMessageRepository messageRepository,
+                                    MessageMediaService mediaService) {
+        this.channelRepository = channelRepository;
+        this.messageRepository = messageRepository;
+        this.mediaService = mediaService;
         this.conversationRepository = conversationRepository;
         this.eventPublisher = eventPublisher;
     }
@@ -56,6 +67,10 @@ public class WhatsAppInboundProcessor {
                         event.eventId(), companyId, event.conversationId());
                 return;
             }
+            // Antes de decidir quem atende: o arquivo fica guardado também no atendimento por pessoas.
+            messageRepository.findById(event.messageId()).ifPresent(message ->
+                    channelRepository.findById(conversation.getChannelId())
+                            .ifPresent(channel -> mediaService.keepReceived(channel, message)));
             if (conversation.isInHumanMode()) {
                 log.info("[WHATSAPP][INBOUND] eventId={} companyId={} conversationId={} HUMAN; IA não acionada",
                         event.eventId(), companyId, event.conversationId());

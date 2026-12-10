@@ -1,5 +1,15 @@
 import { useRef, useState, type FormEvent, type KeyboardEvent } from "react";
-import { CalendarClock, Loader2, Send, Sparkles, StickyNote, Zap } from "lucide-react";
+import {
+  CalendarClock,
+  Loader2,
+  Paperclip,
+  Send,
+  Sparkles,
+  StickyNote,
+  X,
+  Zap,
+} from "lucide-react";
+import { toast } from "sonner";
 import { t } from "@/i18n";
 import { cn } from "@/lib/utils";
 import { Button } from "@/components/ui/button";
@@ -7,6 +17,7 @@ import { Textarea } from "@/components/ui/textarea";
 import { useAiPermissions, useSuggestReply } from "@/features/automation/ai/hooks/useAi";
 import { useChangeNote, useQuickReplies } from "../../hooks/useOmnichannel";
 import type { QuickReply } from "../../types/omnichannel.types";
+import { ATTACH_ACCEPT, ATTACH_MAX_BYTES, formatFileSize } from "../../utils/media";
 import { fillVariables, matchQuickReplies } from "../../utils/quickReplies";
 
 type Props = {
@@ -17,6 +28,8 @@ type Props = {
   canNote: boolean;
   sending: boolean;
   onSend: (body: string) => void;
+  /** Sem ele, não dá para anexar. `onSent` limpa o campo só depois de enviar. */
+  onSendFile?: (file: File, caption: string, onSent: () => void) => void;
   /** Sem ele, o botão Programar envio não aparece. */
   onSchedule?: (body: string, onSaved: () => void) => void;
 };
@@ -36,13 +49,16 @@ export function Composer({
   canNote,
   sending,
   onSend,
+  onSendFile,
   onSchedule,
 }: Props) {
   const [body, setBody] = useState("");
   const [noteMode, setNoteMode] = useState(false);
   const [highlighted, setHighlighted] = useState(0);
   const [pickerClosed, setPickerClosed] = useState(false);
+  const [file, setFile] = useState<File | null>(null);
   const inputRef = useRef<HTMLTextAreaElement>(null);
+  const fileRef = useRef<HTMLInputElement>(null);
   const suggestReply = useSuggestReply();
   const { canSuggest } = useAiPermissions();
   const changeNote = useChangeNote(conversationId);
@@ -66,9 +82,28 @@ export function Composer({
     inputRef.current?.focus();
   };
 
+  const canAttach = !!onSendFile && canSend && !isNote;
+  const attached = canAttach ? file : null;
+  const attach = (next: File | undefined) => {
+    if (!next) return;
+    if (next.size > ATTACH_MAX_BYTES) {
+      toast.error(t("media.limit"));
+      return;
+    }
+    setFile(next);
+    inputRef.current?.focus();
+  };
+
   const submit = () => {
     const trimmed = body.trim();
-    if (!trimmed || busy) return;
+    if ((!trimmed && !attached) || busy) return;
+    if (attached && onSendFile) {
+      onSendFile(attached, trimmed, () => {
+        setFile(null);
+        change("");
+      });
+      return;
+    }
     if (isNote) {
       // Só limpa depois de gravar: se falhar, o texto continua no campo.
       changeNote.mutate({ type: "add", body: trimmed }, { onSuccess: () => change("") });
@@ -150,7 +185,55 @@ export function Composer({
           {t("note.hint")}
         </p>
       )}
+      {attached && (
+        <div className="mb-2 flex items-center gap-2 rounded-md border bg-muted px-3 py-1.5 text-sm">
+          <Paperclip className="h-4 w-4 shrink-0" aria-hidden />
+          <span className="min-w-0 truncate">{attached.name}</span>
+          <span className="shrink-0 text-xs text-muted-foreground">
+            {formatFileSize(attached.size)}
+          </span>
+          <Button
+            type="button"
+            variant="ghost"
+            size="icon"
+            className="ml-auto h-6 w-6 shrink-0"
+            aria-label={t("media.remove")}
+            disabled={sending}
+            onClick={() => setFile(null)}
+          >
+            <X className="h-4 w-4" />
+          </Button>
+        </div>
+      )}
       <div className="flex items-end gap-2">
+        {canAttach && (
+          <>
+            <input
+              ref={fileRef}
+              type="file"
+              className="hidden"
+              accept={ATTACH_ACCEPT}
+              aria-label={t("media.choose")}
+              onChange={(e) => {
+                attach(e.target.files?.[0]);
+                // Permite escolher o mesmo arquivo de novo.
+                e.target.value = "";
+              }}
+            />
+            <Button
+              type="button"
+              variant="outline"
+              size="icon"
+              className="shrink-0"
+              aria-label={t("media.attach")}
+              title={t("media.attach")}
+              disabled={sending}
+              onClick={() => fileRef.current?.click()}
+            >
+              <Paperclip className="h-4 w-4" />
+            </Button>
+          </>
+        )}
         {canNote && canSend && (
           <Button
             type="button"
@@ -225,7 +308,15 @@ export function Composer({
           value={body}
           onChange={(e) => change(e.target.value)}
           onKeyDown={handleKeyDown}
-          placeholder={isNote ? t("note.placeholder") : t("conv.composer")}
+          onPaste={(e) => {
+            const pasted = e.clipboardData.files[0];
+            if (!canAttach || !pasted) return;
+            e.preventDefault();
+            attach(pasted);
+          }}
+          placeholder={
+            isNote ? t("note.placeholder") : attached ? t("media.caption") : t("conv.composer")
+          }
           aria-label={isNote ? t("note.placeholder") : t("conv.composer")}
           aria-controls={active ? "quick-replies" : undefined}
           aria-activedescendant={active ? `quick-reply-${active.id}` : undefined}
@@ -239,7 +330,7 @@ export function Composer({
           size="icon"
           className="shrink-0"
           aria-label={isNote ? t("note.save") : t("conv.send")}
-          disabled={busy || !body.trim()}
+          disabled={busy || (!body.trim() && !attached)}
         >
           <Send className="h-4 w-4" />
         </Button>

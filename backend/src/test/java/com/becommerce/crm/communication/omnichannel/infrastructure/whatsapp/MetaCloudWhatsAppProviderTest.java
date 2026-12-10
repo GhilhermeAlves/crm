@@ -93,4 +93,44 @@ class MetaCloudWhatsAppProviderTest {
         assertThrows(OmnichannelProviderException.class,
                 () -> provider(Map.of("META_WHATSAPP_ACCESS_TOKEN", "t")).send(request(" ", null)));
     }
+
+    @Test
+    void sendMedia_sobeOArquivoEMandaOId() {
+        server.expect(requestTo(BASE_URL + "/v25.0/123456/media"))
+                .andExpect(method(POST))
+                .andExpect(content().contentTypeCompatibleWith(MediaType.MULTIPART_FORM_DATA))
+                .andExpect(content().string(org.hamcrest.Matchers.allOf(
+                        org.hamcrest.Matchers.containsString("filename=\"laudo.pdf\""),
+                        org.hamcrest.Matchers.containsString("application/pdf"))))
+                .andRespond(withSuccess("{\"id\":\"M1\"}", MediaType.APPLICATION_JSON));
+        server.expect(requestTo(BASE_URL + "/v25.0/123456/messages"))
+                .andExpect(content().json("""
+                        {"type":"document","document":{"id":"M1","caption":"Segue","filename":"laudo.pdf"}}
+                        """))
+                .andRespond(withSuccess("{\"messages\":[{\"id\":\"wamid.M\"}]}", MediaType.APPLICATION_JSON));
+
+        WhatsAppProvider.SendResult result = provider(Map.of("META_WHATSAPP_ACCESS_TOKEN", "t"))
+                .sendMedia(request("123456", null), new WhatsAppProvider.OutboundMedia(
+                        new byte[]{1, 2}, "application/pdf", "laudo.pdf", "Segue"));
+
+        assertEquals("wamid.M", result.externalMessageId());
+        server.verify();
+    }
+
+    @Test
+    void downloadMedia_trocaOIdPeloEnderecoEBaixaComToken() {
+        server.expect(requestTo(BASE_URL + "/v25.0/M9"))
+                .andRespond(withSuccess("{\"url\":\"https://files.test/x?a=1%2F2\",\"mime_type\":\"audio/ogg\"}",
+                        MediaType.APPLICATION_JSON));
+        server.expect(requestTo("https://files.test/x?a=1%2F2"))
+                .andExpect(header("Authorization", "Bearer t"))
+                .andRespond(withSuccess(new byte[]{5, 6}, MediaType.APPLICATION_OCTET_STREAM));
+
+        WhatsAppProvider.MediaContent media = provider(Map.of("META_WHATSAPP_ACCESS_TOKEN", "t"))
+                .downloadMedia("123456", "M9", null).orElseThrow();
+
+        assertEquals("audio/ogg", media.mimeType());
+        assertEquals(2, media.data().length);
+        server.verify();
+    }
 }

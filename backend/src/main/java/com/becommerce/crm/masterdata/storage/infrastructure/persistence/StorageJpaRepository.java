@@ -28,6 +28,7 @@ public interface StorageJpaRepository extends JpaRepository<StorageJpaEntity, UU
                    s.contentType as contentType, s.sizeBytes as sizeBytes, s.createdAt as createdAt
             from StorageJpaEntity s
             where s.companyId = :companyId and s.contactId is null and s.temporary = false
+              and s.conversationMedia = false
             order by s.createdAt desc
             """)
     List<StorageSummary> findSummariesByCompanyId(@Param("companyId") UUID companyId);

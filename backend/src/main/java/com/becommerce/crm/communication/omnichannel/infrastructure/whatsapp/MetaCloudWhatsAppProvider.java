@@ -5,14 +5,26 @@ import com.becommerce.crm.communication.omnichannel.application.port.output.What
 import com.becommerce.crm.communication.omnichannel.domain.OmnichannelProviderException;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.beans.factory.annotation.Value;
+import org.springframework.core.io.ByteArrayResource;
+import org.springframework.http.HttpEntity;
+import org.springframework.http.HttpHeaders;
+import org.springframework.http.HttpRequest;
 import org.springframework.http.HttpStatusCode;
 import org.springframework.http.MediaType;
+import org.springframework.http.client.ClientHttpResponse;
 import org.springframework.stereotype.Component;
+import org.springframework.util.LinkedMultiValueMap;
+import org.springframework.util.MultiValueMap;
 import org.springframework.web.client.RestClient;
 
+import java.io.IOException;
+import java.net.URI;
+import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Optional;
 import java.util.function.Function;
+import java.util.function.Supplier;
 
 /**
  * Adapter WhatsApp Cloud API (Meta) atrás de {@link WhatsAppProvider}. Sempre
@@ -30,7 +42,8 @@ import java.util.function.Function;
  * <p>O {@code phone_number_id} é o {@code externalId} do canal. O token vem do env
  * apontado pelo {@code secretsRef} do canal, com fallback para
  * {@code META_WHATSAPP_ACCESS_TOKEN}. Nunca loga nem persiste o token.
- * Voz e download de mídia ainda não são suportados (defaults da porta).
+ * Arquivos: o envio sobe o arquivo em {@code /{phone-number-id}/media} e manda o id; o
+ * recebimento troca o id por um endereço temporário. Voz ainda não é suportada.
  */
 @Component
 public class MetaCloudWhatsAppProvider implements WhatsAppProvider {
@@ -60,39 +73,118 @@ public class MetaCloudWhatsAppProvider implements WhatsAppProvider {
 
     @Override
     public SendResult send(SendRequest request) {
-        String phoneNumberId = request.phoneNumberId();
-        if (phoneNumberId == null || phoneNumberId.isBlank()) {
-            throw new OmnichannelProviderException("Canal sem phone_number_id da Meta (externalId)");
+        return sendMessage(request, "text", Map.of("preview_url", false, "body", request.body()));
+    }
+
+    @Override
+    public SendResult sendMedia(SendRequest request, OutboundMedia media) {
+        Map<String, Object> content = new LinkedHashMap<>();
+        content.put("id", upload(request, media));
+        if (media.caption() != null && !"audio".equals(media.kind())) {
+            content.put("caption", media.caption());
         }
+        if ("document".equals(media.kind())) {
+            content.put("filename", media.fileName());
+        }
+        return sendMessage(request, media.kind(), content);
+    }
+
+    /** {@code mediaId} vem no webhook. O endereço do arquivo vale por poucos minutos e também exige o token. */
+    @Override
+    public Optional<MediaContent> downloadMedia(String phoneNumberId, String mediaId, String secretsRef) {
+        String token = resolveToken(secretsRef);
+        Map<?, ?> info = call(() -> restClient.get()
+                .uri(baseUrl + "/{version}/{mediaId}", apiVersion, mediaId)
+                .header("Authorization", "Bearer " + token)
+                .retrieve()
+                .onStatus(HttpStatusCode::isError, MetaCloudWhatsAppProvider::fail)
+                .body(Map.class));
+        if (info == null || info.get("url") == null) {
+            return Optional.empty();
+        }
+        byte[] data = call(() -> restClient.get()
+                .uri(URI.create(String.valueOf(info.get("url"))))
+                .header("Authorization", "Bearer " + token)
+                .retrieve()
+                .onStatus(HttpStatusCode::isError, MetaCloudWhatsAppProvider::fail)
+                .body(byte[].class));
+        Object mime = info.get("mime_type");
+        return data == null ? Optional.empty()
+                : Optional.of(new MediaContent(data, mime == null ? null : String.valueOf(mime), null));
+    }
+
+    private String upload(SendRequest request, OutboundMedia media) {
+        String phoneNumberId = requirePhoneNumberId(request);
+        String token = resolveToken(request.secretsRef());
+        HttpHeaders fileHeaders = new HttpHeaders();
+        fileHeaders.setContentType(MediaType.parseMediaType(media.mimeType()));
+        MultiValueMap<String, Object> form = new LinkedMultiValueMap<>();
+        form.add("messaging_product", "whatsapp");
+        form.add("type", media.mimeType());
+        form.add("file", new HttpEntity<>(new ByteArrayResource(media.data()) {
+            @Override
+            public String getFilename() {
+                return media.fileName();
+            }
+        }, fileHeaders));
+        Map<?, ?> response = call(() -> restClient.post()
+                .uri(baseUrl + "/{version}/{phoneNumberId}/media", apiVersion, phoneNumberId)
+                .header("Authorization", "Bearer " + token)
+                .contentType(MediaType.MULTIPART_FORM_DATA)
+                .body(form)
+                .retrieve()
+                .onStatus(HttpStatusCode::isError, MetaCloudWhatsAppProvider::fail)
+                .body(Map.class));
+        if (response == null || response.get("id") == null) {
+            throw new OmnichannelProviderException("Meta não devolveu o id do arquivo");
+        }
+        return String.valueOf(response.get("id"));
+    }
+
+    private SendResult sendMessage(SendRequest request, String type, Map<String, Object> content) {
+        String phoneNumberId = requirePhoneNumberId(request);
         String token = resolveToken(request.secretsRef());
         Map<String, Object> body = Map.of(
                 "messaging_product", "whatsapp",
                 "recipient_type", "individual",
                 "to", request.to(),
-                "type", "text",
-                "text", Map.of("preview_url", false, "body", request.body()));
-        try {
-            Map<?, ?> response = restClient.post()
-                    .uri(baseUrl + "/{version}/{phoneNumberId}/messages", apiVersion, phoneNumberId)
-                    .header("Authorization", "Bearer " + token)
-                    .contentType(MediaType.APPLICATION_JSON)
-                    .body(body)
-                    .retrieve()
-                    .onStatus(HttpStatusCode::isError, (req, res) -> {
-                        throw new OmnichannelProviderException("Meta HTTP " + res.getStatusCode().value());
-                    })
-                    .body(Map.class);
+                "type", type,
+                type, content);
+        Map<?, ?> response = call(() -> restClient.post()
+                .uri(baseUrl + "/{version}/{phoneNumberId}/messages", apiVersion, phoneNumberId)
+                .header("Authorization", "Bearer " + token)
+                .contentType(MediaType.APPLICATION_JSON)
+                .body(body)
+                .retrieve()
+                .onStatus(HttpStatusCode::isError, MetaCloudWhatsAppProvider::fail)
+                .body(Map.class));
+        String externalId = extractMessageId(response);
+        if (externalId == null || externalId.isBlank()) {
+            throw new OmnichannelProviderException("Meta resposta sem id de mensagem");
+        }
+        return new SendResult(externalId);
+    }
 
-            String externalId = extractMessageId(response);
-            if (externalId == null || externalId.isBlank()) {
-                throw new OmnichannelProviderException("Meta resposta sem id de mensagem");
-            }
-            return new SendResult(externalId);
+    private static void fail(HttpRequest request, ClientHttpResponse response) throws IOException {
+        throw new OmnichannelProviderException("Meta HTTP " + response.getStatusCode().value());
+    }
+
+    private static <T> T call(Supplier<T> action) {
+        try {
+            return action.get();
         } catch (OmnichannelProviderException e) {
             throw e;
         } catch (RuntimeException e) {
             throw new OmnichannelProviderException("Falha Meta: " + e.getMessage(), e);
         }
+    }
+
+    private static String requirePhoneNumberId(SendRequest request) {
+        String phoneNumberId = request.phoneNumberId();
+        if (phoneNumberId == null || phoneNumberId.isBlank()) {
+            throw new OmnichannelProviderException("Canal sem phone_number_id da Meta (externalId)");
+        }
+        return phoneNumberId;
     }
 
     @Override

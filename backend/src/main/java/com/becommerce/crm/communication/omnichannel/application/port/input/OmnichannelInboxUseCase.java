@@ -1,5 +1,6 @@
 package com.becommerce.crm.communication.omnichannel.application.port.input;
 
+import com.becommerce.crm.communication.omnichannel.application.dto.OutboundFile;
 import com.becommerce.crm.communication.omnichannel.application.dto.Actor;
 import com.becommerce.crm.communication.omnichannel.application.dto.AgentOption;
 import com.becommerce.crm.communication.omnichannel.application.dto.ConversationDetailResponse;
@@ -84,4 +85,7 @@ public interface OmnichannelInboxUseCase {
 
     /** Pessoas que podem receber uma conversa. */
     List<AgentOption> listAgents(UUID companyId);
+
+    /** Envia um arquivo pela fila, com as mesmas regras do texto. */
+    MessageResponse sendMedia(UUID companyId, UUID conversationId, OutboundFile file, Actor actor);
 }

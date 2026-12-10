@@ -194,6 +194,29 @@ export function useSendMessage() {
   });
 }
 
+export function useSendMedia(conversationId: string) {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: ({ file, caption }: { file: File; caption: string }) =>
+      OmnichannelService.sendMedia(conversationId, file, caption),
+    onSuccess: () => invalidateConversationScope(queryClient, conversationId),
+    onError: (error: Error) => {
+      toast.error(error.message || t("toast.send.error"));
+    },
+  });
+}
+
+/** Conteúdo do arquivo de uma mensagem. Ele não muda: fica em cache enquanto a tela está aberta. */
+export function useMessageMedia(conversationId: string, messageId: string, enabled: boolean) {
+  return useQuery({
+    queryKey: ["omnichannel", "media", messageId],
+    queryFn: () => OmnichannelService.getMedia(conversationId, messageId),
+    enabled,
+    staleTime: Infinity,
+    retry: 1,
+  });
+}
+
 export function useRetryMessage() {
   const queryClient = useQueryClient();
   return useMutation({

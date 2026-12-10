@@ -1,5 +1,6 @@
 package com.becommerce.crm.communication.omnichannel.application.service;
 
+import com.becommerce.crm.communication.omnichannel.application.port.output.MessageMediaRepository;
 import com.becommerce.crm.masterdata.contact.application.port.out.ContactRepository;
 import com.becommerce.crm.identity.application.port.output.EventPublisher;
 import com.becommerce.crm.communication.omnichannel.application.port.input.WhatsAppWebhookUseCase;
@@ -62,6 +63,7 @@ public class WhatsAppWebhookService implements WhatsAppWebhookUseCase {
     /** Por quanto tempo a IA fica pausada após o dono do número responder pelo celular. */
     private final Duration ownerReplyPause;
     private final TicketService ticketService;
+    private final MessageMediaRepository mediaRepository;
 
     /** Janela para reconhecer o eco (fromMe) de uma mensagem que o próprio CRM enviou. */
     private static final Duration OWN_ECHO_WINDOW = Duration.ofMinutes(2);
@@ -78,9 +80,11 @@ public class WhatsAppWebhookService implements WhatsAppWebhookUseCase {
                                   OmnichannelInboxNotifier inboxNotifier,
                                   OmnichannelIgnoredContactRepository ignoredContactRepository,
                                   TicketService ticketService,
+                                  MessageMediaRepository mediaRepository,
                                   @Value("${omnichannel.whatsapp.owner-reply-pause-hours:12}") long ownerReplyPauseHours) {
         this.ignoredContactRepository = ignoredContactRepository;
         this.ticketService = ticketService;
+        this.mediaRepository = mediaRepository;
         this.ownerReplyPause = Duration.ofHours(Math.max(1, ownerReplyPauseHours));
         this.parser = parser;
         this.companyResolver = companyResolver;
@@ -195,6 +199,9 @@ public class WhatsAppWebhookService implements WhatsAppWebhookUseCase {
         }
         // saveByExternalId: upsert ON CONFLICT(external_message_id) — idempotente no banco.
         Message persisted = messageRepository.saveByExternalId(message);
+        if (data.media() != null) {
+            mediaRepository.register(companyId, persisted.getId(), data.media());
+        }
 
         conversation.touch(LocalDateTime.now(), true);
         conversationRepository.save(conversation);
@@ -213,8 +220,11 @@ public class WhatsAppWebhookService implements WhatsAppWebhookUseCase {
             }
         }
 
-        // Em grupo, nem o fluxo nem a IA são acionados.
+        // Em grupo, nem o fluxo nem a IA são acionados: o evento só serve para baixar o arquivo.
         if (conversation.isGroup()) {
+            if (data.media() != null) {
+                publishInbound(companyId, conversation, persisted, channel, data);
+            }
             return;
         }
 
@@ -225,8 +235,13 @@ public class WhatsAppWebhookService implements WhatsAppWebhookUseCase {
         // Sprint 23: desacopla a resposta automática do request HTTP do webhook —
         // publica o evento de inbound para a fila crm.whatsapp.inbound (AFTER_COMMIT);
         // a IA e o envio passam a ocorrer nos consumers assíncronos.
+        publishInbound(companyId, conversation, persisted, channel, data);
+    }
+
+    private void publishInbound(UUID companyId, Conversation conversation, Message message, Channel channel,
+                                WhatsAppWebhookParser.InboundMessageData data) {
         whatsAppEventPublisher.publishInbound(WhatsAppInboundEvent.of(
-                companyId, conversation.getId(), persisted.getId(), channel.getId(),
+                companyId, conversation.getId(), message.getId(), channel.getId(),
                 data.externalMessageId(), data.from(), data.body(), data.senderName()));
     }
 
@@ -252,6 +267,8 @@ public class WhatsAppWebhookService implements WhatsAppWebhookUseCase {
         boolean echo = data.type() == MessageType.AUDIO
                 ? messageRepository.existsOutboundAfter(conversation.getId(), now.minus(OWN_ECHO_WINDOW))
                 : messageRepository.existsOutboundWithBodyAfter(conversation.getId(), data.body(),
+                        now.minus(OWN_ECHO_WINDOW))
+                || data.media() != null && mediaRepository.existsOutboundAfter(companyId, conversation.getId(),
                         now.minus(OWN_ECHO_WINDOW));
         if (echo) {
             log.debug("Eco de mensagem enviada pelo CRM (company={}, conversation={})",
