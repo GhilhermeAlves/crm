@@ -9,6 +9,10 @@ import { login } from "./fixtures/auth";
  *   - 5511999990001: 2 mensagens INBOUND, unread_count = 2;
  *   - 5511999990002: 1 mensagem INBOUND, unread_count = 0.
  *
+ * No layout ClickMassa a tela abre em "Meus"; as conversas do seed estão com a
+ * IA, então a spec usa a aba "Todos" (não depende de quem já foi aceita numa
+ * tentativa anterior). Para responder é preciso aceitar a conversa.
+ *
  * O envio usa FakeProvider (POST /conversations/{id}/messages) que responde na
  * hora com SENT, então a spec valida que a mensagem aparece no thread e o badge
  * de não-lidas zera ("Em dia") ao abrir a conversa.
@@ -37,9 +41,14 @@ test.describe("Inbox — conversas do seed (Task 4.3)", () => {
     return page.getByRole("button").filter({ hasText: phone });
   }
 
-  test("lista as conversas do seed (telefone + contador de não-lidas)", async () => {
+  async function openInbox(tab: RegExp = /^Todos/) {
     await page.goto("/inbox");
-    await expect(page.getByRole("heading", { name: "Inbox" })).toBeVisible();
+    await page.getByRole("tab", { name: tab }).click();
+  }
+
+  test("lista as conversas do seed (telefone + contador de não-lidas)", async () => {
+    await openInbox();
+    await expect(page.getByRole("heading", { name: "Caixa de entrada" })).toBeVisible();
 
     const conv1 = conversation(CONV1_PHONE);
     await expect(conv1).toBeVisible();
@@ -49,28 +58,53 @@ test.describe("Inbox — conversas do seed (Task 4.3)", () => {
   });
 
   test("abre a conversa e carrega o thread (mensagens do seed)", async () => {
-    await page.goto("/inbox");
+    await openInbox();
     await conversation(CONV1_PHONE).click();
 
     // Mensagem mais antiga só existe no thread (a lista mostra a última como preview).
-    await expect(
-      page.getByText("Olá! Quero saber mais sobre o plano."),
-    ).toBeVisible({ timeout: 15_000 });
+    await expect(page.getByText("Olá! Quero saber mais sobre o plano.")).toBeVisible({
+      timeout: 15_000,
+    });
 
     // Ao abrir, unread_count zera => thread exibe "Em dia".
     await expect(page.getByText("Em dia")).toBeVisible({ timeout: 15_000 });
   });
 
-  test("envia mensagem e replica no thread (FakeProvider)", async () => {
-    await page.goto("/inbox");
+  test("pesquisa dentro das mensagens da conversa", async () => {
+    await openInbox();
+    await conversation(CONV1_PHONE).click();
+    await page.getByRole("button", { name: "Pesquisar na conversa" }).click();
+    await page.getByLabel("Pesquisar nesta conversa").fill("saber mais sobre o plano");
+
+    await expect(page.getByText("1 de 1")).toBeVisible({ timeout: 15_000 });
+    await expect(page.locator("mark")).toBeVisible();
+  });
+
+  test("aceita a conversa, envia mensagem e replica no thread (FakeProvider)", async () => {
+    await openInbox();
     await conversation(CONV1_PHONE).click();
 
     const body = `E2E mensagem ${Date.now()}`;
     const input = page.getByPlaceholder(/Digite sua mensagem/);
+    const accept = page.getByRole("button", { name: "Aceitar", exact: true });
+    await expect(input.or(accept)).toBeVisible({ timeout: 15_000 });
+    if (await accept.isVisible()) await accept.click();
+    await expect(input).toBeVisible({ timeout: 15_000 });
     await input.fill(body);
     await input.press("Enter");
 
     // O texto aparece no thread e na prévia da conversa na lista: basta um visível.
     await expect(page.getByText(body).first()).toBeVisible({ timeout: 15_000 });
+  });
+
+  test("adia a conversa e ela vai para Adiadas", async () => {
+    await openInbox();
+    await conversation(CONV2_PHONE).click();
+    await page.getByRole("button", { name: "Adiar", exact: true }).click();
+    await page.getByRole("button", { name: "Em 1 hora" }).click();
+    await expect(page.getByText(/Adiada até/)).toBeVisible({ timeout: 15_000 });
+
+    await page.getByRole("tab", { name: /^Adiadas/ }).click();
+    await expect(conversation(CONV2_PHONE)).toBeVisible({ timeout: 15_000 });
   });
 });
