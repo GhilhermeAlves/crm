@@ -111,8 +111,14 @@ public class Conversation {
         this.updatedAt = java.time.LocalDateTime.now();
     }
 
-    /** Adia a conversa até {@code until}; depois volta sozinha para a fila. */
+    /**
+     * Adia a conversa até {@code until}. Ela já sai sem dono e fora da IA, então
+     * quando o prazo vence aparece em Pendentes sem depender de nenhum job.
+     */
     public void snooze(java.time.LocalDateTime until) {
+        takeover();
+        this.assigneeId = null;
+        this.status = ConversationStatus.OPEN;
         this.snoozedUntil = until;
         this.updatedAt = java.time.LocalDateTime.now();
     }
@@ -143,6 +149,7 @@ public class Conversation {
         this.mode = ConversationMode.AUTOMATIC;
         this.humanUntil = null;
         this.assigneeId = null;
+        this.snoozedUntil = null;
         this.updatedAt = java.time.LocalDateTime.now();
     }
 
@@ -166,8 +173,9 @@ public class Conversation {
             if (this.waitingSince == null) {
                 this.waitingSince = at;
             }
-            // Contato voltou a escrever: a conversa resolvida reabre.
+            // Contato voltou a escrever: a conversa resolvida ou adiada reabre.
             this.status = ConversationStatus.OPEN;
+            this.snoozedUntil = null;
         } else {
             this.waitingSince = null;
             if (this.firstResponseAt == null) {

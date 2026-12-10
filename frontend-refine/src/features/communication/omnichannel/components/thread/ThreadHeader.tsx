@@ -1,4 +1,14 @@
-import { ArrowLeft, Bot, CheckCircle2, Loader2, Timer, User, UserCheck, UserX } from "lucide-react";
+import {
+  AlarmClock,
+  ArrowLeft,
+  Bot,
+  CheckCircle2,
+  Loader2,
+  Timer,
+  User,
+  UserCheck,
+  UserX,
+} from "lucide-react";
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -36,6 +46,10 @@ type Props = {
   /** Sem ele, o botão Resolver não aparece (sem permissão ou já resolvida). */
   onResolve?: () => void;
   resolvePending?: boolean;
+  /** Sem ele, o botão Adiar não aparece (sem permissão ou resolvida). */
+  onSnooze?: () => void;
+  /** Texto do prazo quando a conversa está adiada. */
+  snoozedLabel?: string | null;
   onIgnore?: () => void;
   /** No celular, volta para a lista. */
   onBack?: () => void;
@@ -61,6 +75,8 @@ export function ThreadHeader({
   modePending = false,
   onResolve,
   resolvePending = false,
+  onSnooze,
+  snoozedLabel,
   onIgnore,
   onBack,
 }: Props) {
@@ -126,6 +142,12 @@ export function ThreadHeader({
             {hasAssignee ? assigneeName || "Atendente" : "Sem dono"}
           </Badge>
         )}
+        {snoozedLabel && (
+          <Badge variant="secondary" className="gap-1">
+            <AlarmClock className="h-3 w-3" aria-hidden />
+            Adiada até {snoozedLabel}
+          </Badge>
+        )}
         {humanMode ? (
           <Badge variant="destructive">{CONVERSATION_MODE_LABELS.HUMAN}</Badge>
         ) : (
@@ -153,6 +175,12 @@ export function ThreadHeader({
               <UserCheck className="h-4 w-4" />
             )}
             {humanMode ? "Retomar IA" : "Assumir manualmente"}
+          </Button>
+        )}
+        {onSnooze && (
+          <Button type="button" variant="outline" size="sm" onClick={onSnooze}>
+            <AlarmClock className="h-4 w-4" />
+            Adiar
           </Button>
         )}
         {onResolve && (

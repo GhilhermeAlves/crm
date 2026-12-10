@@ -19,6 +19,7 @@ import {
   useAcceptConversation,
   useResolveConversation,
   useMoveToQueue,
+  useSnoozeConversation,
   useQueues,
 } from "../hooks/useOmnichannel";
 import {
@@ -28,9 +29,11 @@ import {
 } from "../types/omnichannel.types";
 import { FollowUpDialog } from "./FollowUpDialog";
 import { ThreadHeader } from "./thread/ThreadHeader";
+import { SnoozeDialog } from "./thread/SnoozeDialog";
 import { AcceptBar } from "./thread/AcceptBar";
 import { OriginMarker, OriginTag } from "./thread/OriginMarker";
 import { conversationTitle, firstResponseMinutes, isAutomaticOrigin } from "../utils/inbox";
+import { formatSnooze, isSnoozed } from "../utils/snooze";
 import { formatDaySeparator, formatMessageTime, messageDayKey } from "../utils/messageDates";
 
 function formatFollowUpDate(value: string): string {
@@ -69,6 +72,7 @@ export function ChatThread({
 }: Props) {
   const [body, setBody] = useState("");
   const [followUpDialogOpen, setFollowUpDialogOpen] = useState(false);
+  const [snoozeOpen, setSnoozeOpen] = useState(false);
   const bottomRef = useRef<HTMLDivElement>(null);
   const suggestReply = useSuggestReply();
   const { canSuggest } = useAiPermissions();
@@ -77,6 +81,7 @@ export function ChatThread({
   const accept = useAcceptConversation();
   const resolve = useResolveConversation();
   const moveToQueue = useMoveToQueue();
+  const snooze = useSnoozeConversation();
   const { data: queues = [] } = useQueues();
   const takeover = useTakeoverConversation();
   const release = useReleaseConversation();
@@ -148,6 +153,8 @@ export function ChatThread({
         assigneeName={detail.assigneeName}
         onResolve={canUpdate && !resolved ? () => resolve.mutate(detail.id) : undefined}
         resolvePending={resolve.isPending}
+        onSnooze={canUpdate && !resolved ? () => setSnoozeOpen(true) : undefined}
+        snoozedLabel={isSnoozed(detail.snoozedUntil) ? formatSnooze(detail.snoozedUntil!) : null}
         modePending={handoffPending}
         onToggleMode={
           canTakeover
@@ -310,6 +317,17 @@ export function ChatThread({
         </form>
       )}
 
+      <SnoozeDialog
+        open={snoozeOpen}
+        onOpenChange={setSnoozeOpen}
+        isSubmitting={snooze.isPending}
+        onSubmit={(until) =>
+          snooze.mutate(
+            { conversationId: detail.id, until },
+            { onSuccess: () => setSnoozeOpen(false) },
+          )
+        }
+      />
       <FollowUpDialog
         open={followUpDialogOpen}
         onOpenChange={setFollowUpDialogOpen}

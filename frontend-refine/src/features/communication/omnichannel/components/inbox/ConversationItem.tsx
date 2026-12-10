@@ -1,4 +1,4 @@
-import { Instagram, MessageCircle, UserCheck, Users, UserX } from "lucide-react";
+import { AlarmClock, Instagram, MessageCircle, UserCheck, Users, UserX } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
 import { Button } from "@/components/ui/button";
@@ -10,6 +10,7 @@ import {
   initials,
   waitingSince,
 } from "../../utils/inbox";
+import { formatSnooze, isSnoozed } from "../../utils/snooze";
 import { WaitTimer } from "./WaitTimer";
 
 type Props = {
@@ -97,6 +98,12 @@ export function ConversationItem({
             <span className="truncate">
               {[c.channelName, c.queueName || DEFAULT_QUEUE_NAME].filter(Boolean).join(" · ")}
             </span>
+            {c.snoozedUntil && isSnoozed(c.snoozedUntil, now) && (
+              <span className="flex shrink-0 items-center gap-0.5">
+                <AlarmClock className="h-3 w-3" aria-hidden />
+                até {formatSnooze(c.snoozedUntil, now)}
+              </span>
+            )}
           </div>
         </div>
       </button>

@@ -65,6 +65,7 @@ vi.mock("@/features/communication/omnichannel/hooks/useOmnichannel", () => ({
   useReleaseConversation: () => ({ mutate: vi.fn(), isPending: false }),
   useAcceptConversation: () => ({ mutate: vi.fn(), isPending: false }),
   useResolveConversation: () => ({ mutate: vi.fn(), isPending: false }),
+  useSnoozeConversation: () => ({ mutate: vi.fn(), isPending: false }),
   useMoveToQueue: () => ({ mutate: vi.fn(), isPending: false }),
   useQueues: () => ({ data: [{ id: "q-1", name: "Comercial", openConversations: 1 }] }),
   useConversationFollowUps: () => ({ data: undefined }),

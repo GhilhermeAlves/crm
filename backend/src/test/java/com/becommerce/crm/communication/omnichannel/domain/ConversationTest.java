@@ -253,4 +253,26 @@ class ConversationTest {
         c.snooze(LocalDateTime.now().minusMinutes(1));
         assertFalse(c.isSnoozed());
     }
+
+    @Test
+    void snooze_ficaSemDonoEForaDaIa_paraVoltarEmPendentes() {
+        Conversation c = Conversation.create(companyId, channelId, contactId, "5511999998888");
+        c.accept(UUID.randomUUID());
+
+        c.snooze(LocalDateTime.now().plusHours(1));
+
+        assertNull(c.getAssigneeId());
+        assertEquals(ConversationMode.HUMAN, c.getMode());
+        assertEquals(ConversationStatus.OPEN, c.getStatus());
+    }
+
+    @Test
+    void snooze_terminaQuandoOContatoEscreve() {
+        Conversation c = Conversation.create(companyId, channelId, contactId, "5511999998888");
+        c.snooze(LocalDateTime.now().plusHours(1));
+
+        c.touch(LocalDateTime.now(), true);
+
+        assertFalse(c.isSnoozed());
+    }
 }

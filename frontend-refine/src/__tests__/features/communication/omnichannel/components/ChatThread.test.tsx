@@ -1,6 +1,7 @@
 import { describe, it, expect, vi, beforeEach } from "vitest";
 import { render, screen, fireEvent } from "@testing-library/react";
 import { ChatThread } from "@/features/communication/omnichannel/components/ChatThread";
+import { toServerDateTime } from "@/features/communication/omnichannel/utils/messageDates";
 import type { ConversationDetail } from "@/features/communication/omnichannel/types/omnichannel.types";
 
 if (!Element.prototype.scrollIntoView) {
@@ -21,8 +22,10 @@ const {
   acceptMutateMock,
   resolveMutateMock,
   moveQueueMutateMock,
+  snoozeMutateMock,
 } = vi.hoisted(() => ({
   moveQueueMutateMock: vi.fn(),
+  snoozeMutateMock: vi.fn(),
   acceptMutateMock: vi.fn(),
   resolveMutateMock: vi.fn(),
   canSuggestMock: vi.fn(() => true),
@@ -60,6 +63,7 @@ vi.mock("@/features/communication/omnichannel/hooks/useOmnichannel", () => ({
   useCancelFollowUp: () => ({ mutate: cancelFollowUpMutateMock, isPending: false }),
   useAcceptConversation: () => ({ mutate: acceptMutateMock, isPending: false }),
   useResolveConversation: () => ({ mutate: resolveMutateMock, isPending: false }),
+  useSnoozeConversation: () => ({ mutate: snoozeMutateMock, isPending: false }),
   useMoveToQueue: () => ({ mutate: moveQueueMutateMock, isPending: false }),
   useQueues: () => ({
     data: [
@@ -579,5 +583,48 @@ describe("ChatThread (filas)", () => {
       conversationId: "conv-1",
       queueId: null,
     });
+  });
+});
+
+describe("ChatThread (adiar)", () => {
+  const props = { isLoading: false, canSend: true, onSend: vi.fn(), sending: false };
+
+  beforeEach(() => {
+    snoozeMutateMock.mockReset();
+    canFollowUpReadMock.mockReturnValue(false);
+    canFollowUpManageMock.mockReturnValue(false);
+  });
+
+  it("recusa horário no passado e adia para a data escolhida", () => {
+    render(<ChatThread {...props} detail={detail("HUMAN")} />);
+    fireEvent.click(screen.getByRole("button", { name: "Adiar" }));
+    const submit = () => fireEvent.submit(screen.getByLabelText("Outra data e hora"));
+
+    fireEvent.change(screen.getByLabelText("Outra data e hora"), {
+      target: { value: "2020-01-01T10:00" },
+    });
+    submit();
+    expect(screen.getByRole("alert").textContent).toBe("Escolha um horário no futuro.");
+    expect(snoozeMutateMock).not.toHaveBeenCalled();
+
+    fireEvent.change(screen.getByLabelText("Outra data e hora"), {
+      target: { value: "2099-01-01T10:00" },
+    });
+    submit();
+    expect(snoozeMutateMock.mock.calls[0][0]).toEqual({
+      conversationId: "conv-1",
+      until: toServerDateTime(new Date("2099-01-01T10:00")),
+    });
+  });
+
+  it("oferece atalhos e mostra o prazo da conversa adiada", () => {
+    render(
+      <ChatThread {...props} detail={detail("HUMAN", { snoozedUntil: "2099-01-01T10:00:00" })} />,
+    );
+    expect(screen.getByText(/Adiada até/)).toBeTruthy();
+
+    fireEvent.click(screen.getByRole("button", { name: "Adiar" }));
+    fireEvent.click(screen.getByRole("button", { name: "Em 1 hora" }));
+    expect(snoozeMutateMock).toHaveBeenCalledTimes(1);
   });
 });
