@@ -4,8 +4,13 @@ import com.becommerce.crm.analytics.audit.application.service.TenantAuditRecorde
 import com.becommerce.crm.masterdata.contact.application.port.out.ContactRepository;
 import com.becommerce.crm.sales.pipeline.application.dto.CreateOpportunityRequest;
 import com.becommerce.crm.sales.pipeline.application.dto.MarkLostRequest;
+import com.becommerce.crm.sales.pipeline.application.dto.MarkWonRequest;
 import com.becommerce.crm.sales.pipeline.application.dto.MoveDirection;
 import com.becommerce.crm.sales.pipeline.application.dto.MoveOpportunityRequest;
+import com.becommerce.crm.sales.pipeline.application.dto.OpportunityReason;
+import com.becommerce.crm.sales.pipeline.application.dto.UpdateOpportunityRequest;
+import com.becommerce.crm.sales.pipeline.application.port.out.OpportunityEventRepository;
+import com.becommerce.crm.sales.pipeline.application.port.out.OpportunityReasonRepository;
 import com.becommerce.crm.sales.pipeline.application.port.out.OpportunityRepository;
 import com.becommerce.crm.sales.pipeline.application.port.out.PipelineBoardRepository;
 import com.becommerce.crm.sales.pipeline.application.port.out.PipelineRepository;
@@ -13,9 +18,11 @@ import com.becommerce.crm.sales.pipeline.application.port.out.StageRepository;
 import com.becommerce.crm.masterdata.contact.domain.Contact;
 import com.becommerce.crm.masterdata.contact.domain.exception.ContactNotFoundException;
 import com.becommerce.crm.sales.pipeline.domain.Opportunity;
+import com.becommerce.crm.sales.pipeline.domain.OpportunityEventType;
 import com.becommerce.crm.sales.pipeline.domain.OpportunityHistory;
 import com.becommerce.crm.sales.pipeline.domain.OpportunityStatus;
 import com.becommerce.crm.sales.pipeline.domain.Pipeline;
+import com.becommerce.crm.sales.pipeline.domain.ReasonKind;
 import com.becommerce.crm.sales.pipeline.domain.Stage;
 import com.becommerce.crm.sales.pipeline.domain.exception.PipelineConflictException;
 import com.becommerce.crm.sales.pipeline.domain.exception.PipelineValidationException;
@@ -36,6 +43,8 @@ import java.util.UUID;
 
 import static org.junit.jupiter.api.Assertions.*;
 import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.isNull;
+import static org.mockito.ArgumentMatchers.argThat;
 import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.ArgumentMatchers.notNull;
 import static org.mockito.Mockito.lenient;
@@ -49,6 +58,8 @@ class OpportunityServiceTest {
     @Mock StageRepository stageRepository;
     @Mock ContactRepository contactRepository;
     @Mock PipelineBoardRepository board;
+    @Mock OpportunityEventRepository events;
+    @Mock OpportunityReasonRepository reasons;
     @Mock TenantAuditRecorder auditor;
     @Mock com.becommerce.crm.identity.application.port.output.EventPublisher eventPublisher;
 
@@ -187,7 +198,7 @@ class OpportunityServiceTest {
         when(stageRepository.findByPipelineIdOrdered(pipelineId)).thenReturn(List.of(s1, s2));
 
         assertThrows(PipelineValidationException.class,
-                () -> opportunityService.markWon(companyId, opp.getId(), UUID.randomUUID()));
+                () -> opportunityService.markWon(companyId, opp.getId(), null, UUID.randomUUID()));
     }
 
     @Test
@@ -229,7 +240,7 @@ class OpportunityServiceTest {
         when(stageRepository.findById(s1.getId())).thenReturn(Optional.of(s1));
 
         PipelineValidationException ex = assertThrows(PipelineValidationException.class,
-                () -> opportunityService.markWon(companyId, opp.getId(), UUID.randomUUID()));
+                () -> opportunityService.markWon(companyId, opp.getId(), null, UUID.randomUUID()));
         assertEquals("Esta oportunidade já foi concluída como ganha.", ex.getMessage());
         verify(opportunityRepository, never()).save(any(Opportunity.class));
     }
@@ -292,5 +303,74 @@ class OpportunityServiceTest {
                 to(UUID.randomUUID(), null, null), UUID.randomUUID()));
         verify(opportunityRepository, never()).save(any());
         verify(board, never()).place(any(), any(), any(), any(), any());
+    }
+
+    private Opportunity found(UUID pipelineId, Stage stage) {
+        Opportunity opportunity = opportunity(pipelineId, stage.getId());
+        when(opportunityRepository.findById(opportunity.getId())).thenReturn(Optional.of(opportunity));
+        lenient().when(stageRepository.findById(stage.getId())).thenReturn(Optional.of(stage));
+        lenient().when(stageRepository.findByPipelineIdOrdered(pipelineId)).thenReturn(List.of(stage));
+        return opportunity;
+    }
+
+    @Test
+    void perderComMotivoDaLista_juntaOTextoLivre_eExigeMotivoAtivo() {
+        UUID pipelineId = UUID.randomUUID();
+        Opportunity opp = found(pipelineId, stage(pipelineId, "Novo", 1));
+        var price = new OpportunityReason(UUID.randomUUID(), "Preço");
+        lenient().when(reasons.findActive(companyId, ReasonKind.LOST, price.id())).thenReturn(Optional.of(price));
+
+        assertThrows(PipelineValidationException.class, () -> opportunityService.markLost(companyId, opp.getId(),
+                new MarkLostRequest(null, UUID.randomUUID()), UUID.randomUUID()));
+        verify(opportunityRepository, never()).save(any());
+
+        var lost = opportunityService.markLost(companyId, opp.getId(),
+                new MarkLostRequest(" achou caro ", price.id()), UUID.randomUUID());
+        assertEquals("Preço: achou caro", lost.lossReason());
+        verify(events).setReason(companyId, opp.getId(), price);
+        verify(events).add(eq(companyId), eq(opp.getId()), any(),
+                argThat(e -> e.type() == OpportunityEventType.LOST && "Preço: achou caro".equals(e.note())));
+    }
+
+    @Test
+    void ganharAceitaMotivo_eReabrirVoltaParaAEtapaSemMotivo() {
+        UUID pipelineId = UUID.randomUUID();
+        Stage last = stage(pipelineId, "Fechamento", 1);
+        Opportunity opp = found(pipelineId, last);
+        var trust = new OpportunityReason(UUID.randomUUID(), "Confiança");
+        when(reasons.findActive(companyId, ReasonKind.WON, trust.id())).thenReturn(Optional.of(trust));
+        UUID id = opp.getId();
+        assertThrows(PipelineValidationException.class,
+                () -> opportunityService.reopen(companyId, id, UUID.randomUUID()));
+
+        assertEquals(OpportunityStatus.WON, opportunityService.markWon(companyId, id,
+                new MarkWonRequest(trust.id(), null), UUID.randomUUID()).status());
+        verify(events).setReason(companyId, id, trust);
+
+        var reopened = opportunityService.reopen(companyId, id, UUID.randomUUID());
+        assertEquals(OpportunityStatus.OPEN, reopened.status());
+        assertNull(reopened.wonAt());
+        verify(events).setReason(companyId, id, null);
+        verify(board).place(eq(companyId), eq(id), eq(last.getId()), isNull(), notNull());
+        verify(events).add(eq(companyId), eq(id), any(), argThat(e -> e.type() == OpportunityEventType.REOPENED));
+    }
+
+    @Test
+    void alterarRegistraSoOQueMudou() {
+        UUID pipelineId = UUID.randomUUID();
+        Opportunity opp = found(pipelineId, stage(pipelineId, "Novo", 1));
+        UUID ana = UUID.randomUUID();
+        lenient().when(events.personName(ana)).thenReturn("Ana");
+
+        opportunityService.update(companyId, opp.getId(), new UpdateOpportunityRequest("Negócio",
+                new BigDecimal("150"), ana, null, null), UUID.randomUUID());
+        verify(events, times(1)).add(any(), any(), any(), any());
+        verify(events).add(eq(companyId), eq(opp.getId()), any(), argThat(e ->
+                e.type() == OpportunityEventType.ASSIGNEE && e.from() == null && "Ana".equals(e.to())));
+
+        opportunityService.update(companyId, opp.getId(), new UpdateOpportunityRequest("Negócio",
+                new BigDecimal("200"), ana, null, null), UUID.randomUUID());
+        verify(events).add(eq(companyId), eq(opp.getId()), any(), argThat(e ->
+                e.type() == OpportunityEventType.VALUE && "150.00".equals(e.from()) && "200.00".equals(e.to())));
     }
 }

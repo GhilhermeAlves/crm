@@ -2,7 +2,9 @@ package com.becommerce.crm.sales.pipeline.application.port.in;
 
 import com.becommerce.crm.sales.pipeline.application.dto.CreateOpportunityRequest;
 import com.becommerce.crm.sales.pipeline.application.dto.MarkLostRequest;
+import com.becommerce.crm.sales.pipeline.application.dto.MarkWonRequest;
 import com.becommerce.crm.sales.pipeline.application.dto.MoveOpportunityRequest;
+import com.becommerce.crm.sales.pipeline.application.dto.OpportunityEvent;
 import com.becommerce.crm.sales.pipeline.application.dto.OpportunityHistoryResponse;
 import com.becommerce.crm.sales.pipeline.application.dto.OpportunityResponse;
 import com.becommerce.crm.sales.pipeline.application.dto.UpdateOpportunityRequest;
@@ -22,15 +24,21 @@ public interface OpportunityUseCase {
 
     OpportunityResponse move(UUID companyId, UUID opportunityId, MoveOpportunityRequest request, UUID changedBy);
 
-    OpportunityResponse markWon(UUID companyId, UUID opportunityId, UUID changedBy);
+    /** {@code request} é opcional. */
+    OpportunityResponse markWon(UUID companyId, UUID opportunityId, MarkWonRequest request, UUID changedBy);
 
     OpportunityResponse markLost(UUID companyId, UUID opportunityId, MarkLostRequest request, UUID changedBy);
+
+    OpportunityResponse reopen(UUID companyId, UUID opportunityId, UUID changedBy);
 
     void delete(UUID companyId, UUID opportunityId);
 
     List<OpportunityResponse> listByPipeline(UUID companyId, UUID pipelineId);
 
     List<OpportunityHistoryResponse> history(UUID companyId, UUID opportunityId);
+
+    /** Tudo o que mudou na oportunidade, do mais novo para o mais antigo. */
+    List<OpportunityEvent> events(UUID companyId, UUID opportunityId);
 
     /** Busca oportunidades com filtros opcionais (para a IA), limitada e ordenada por atualização. */
     List<OpportunityResponse> search(UUID companyId, OpportunityStatus status, UUID pipelineId,

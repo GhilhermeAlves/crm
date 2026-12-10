@@ -2,7 +2,9 @@ package com.becommerce.crm.sales.pipeline.web;
 
 import com.becommerce.crm.sales.pipeline.application.dto.CreateOpportunityRequest;
 import com.becommerce.crm.sales.pipeline.application.dto.MarkLostRequest;
+import com.becommerce.crm.sales.pipeline.application.dto.MarkWonRequest;
 import com.becommerce.crm.sales.pipeline.application.dto.MoveOpportunityRequest;
+import com.becommerce.crm.sales.pipeline.application.dto.OpportunityEvent;
 import com.becommerce.crm.sales.pipeline.application.dto.OpportunityHistoryResponse;
 import com.becommerce.crm.sales.pipeline.application.dto.OpportunityResponse;
 import com.becommerce.crm.sales.pipeline.application.dto.UpdateOpportunityRequest;
@@ -84,8 +86,26 @@ public class OpportunityController {
     public ResponseEntity<OpportunityResponse> markWon(
             @CurrentCompanyId("Você só pode acessar oportunidades da sua própria empresa.") UUID companyId,
             @PathVariable UUID opportunityId,
+            @Valid @RequestBody(required = false) MarkWonRequest request,
             @AuthenticationPrincipal CurrentUser principal) {
-        return ResponseEntity.ok(opportunityUseCase.markWon(companyId, opportunityId, principal.userId()));
+        return ResponseEntity.ok(opportunityUseCase.markWon(companyId, opportunityId, request, principal.userId()));
+    }
+
+    @PostMapping("/api/v1/companies/{companyId}/opportunities/{opportunityId}/reopen")
+    @PreAuthorize("hasAnyAuthority('opportunity:win', 'opportunity:lose')")
+    public ResponseEntity<OpportunityResponse> reopen(
+            @CurrentCompanyId("Você só pode acessar oportunidades da sua própria empresa.") UUID companyId,
+            @PathVariable UUID opportunityId,
+            @AuthenticationPrincipal CurrentUser principal) {
+        return ResponseEntity.ok(opportunityUseCase.reopen(companyId, opportunityId, principal.userId()));
+    }
+
+    @GetMapping("/api/v1/companies/{companyId}/opportunities/{opportunityId}/events")
+    @PreAuthorize("hasAuthority('opportunity:read')")
+    public ResponseEntity<List<OpportunityEvent>> events(
+            @CurrentCompanyId("Você só pode acessar oportunidades da sua própria empresa.") UUID companyId,
+            @PathVariable UUID opportunityId) {
+        return ResponseEntity.ok(opportunityUseCase.events(companyId, opportunityId));
     }
 
     @PostMapping("/api/v1/companies/{companyId}/opportunities/{opportunityId}/lost")

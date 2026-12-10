@@ -63,7 +63,7 @@ class PipelineBoardServiceTest {
     @Test
     void quadroTemTodasAsColunas_comTotaisDaColunaInteira() {
         var card = new BoardCard(UUID.randomUUID(), 12L, "Implante", BigDecimal.TEN, OpportunityStatus.OPEN,
-                second.id(), null, null, null, null, null, null, null, null, true);
+                second.id(), null, null, null, null, null, null, null, null, true, null);
         when(board.find(eq(company), eq(pipeline), any(), any(), any(), anyInt())).thenReturn(
                 List.of(new Row(second.id().toString(), 80, new BigDecimal("900"), 3, card)));
 

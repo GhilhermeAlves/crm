@@ -130,6 +130,18 @@ public class Opportunity {
         touch();
     }
 
+    /** Volta para em andamento, na etapa em que estava. */
+    public void reopen() {
+        if (status == OpportunityStatus.OPEN) {
+            throw new PipelineValidationException("Esta oportunidade já está em andamento.");
+        }
+        this.status = OpportunityStatus.OPEN;
+        this.wonAt = null;
+        this.lostAt = null;
+        this.lossReason = null;
+        touch();
+    }
+
     private void requireOpen() {
         if (status != OpportunityStatus.OPEN) {
             throw new PipelineValidationException(status == OpportunityStatus.WON

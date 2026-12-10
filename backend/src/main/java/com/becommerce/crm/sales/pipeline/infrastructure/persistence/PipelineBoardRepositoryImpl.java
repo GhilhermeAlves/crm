@@ -34,6 +34,7 @@ public class PipelineBoardRepositoryImpl implements PipelineBoardRepository {
     private static final String CARDS = """
             SELECT o.id, o.number, o.title, o.value, o.status, o.stage_id, o.contact_id, o.assigned_to,
                    o.expected_close_date, o.created_at, o.board_position,
+                   COALESCE(o.loss_reason, o.reason_name) AS reason,
                    CASE WHEN o.status = 'OPEN' THEN CAST(o.stage_id AS TEXT) ELSE o.status END AS board_column,
                    COALESCE(o.stage_entered_at, o.created_at) AS entered_at,
                    COALESCE(o.won_at, o.lost_at) AS closed_at,
@@ -222,7 +223,7 @@ public class PipelineBoardRepositoryImpl implements PipelineBoardRepository {
                 rs.getObject("contact_id", UUID.class), rs.getString("contact_name"),
                 rs.getObject("assigned_to", UUID.class), rs.getString("assignee_name"),
                 time(rs, "expected_close_date"), time(rs, "entered_at"), time(rs, "closed_at"),
-                time(rs, "created_at"), rs.getBoolean("is_stale")));
+                time(rs, "created_at"), rs.getBoolean("is_stale"), rs.getString("reason")));
     }
 
     private static LocalDateTime time(ResultSet rs, String column) throws SQLException {
