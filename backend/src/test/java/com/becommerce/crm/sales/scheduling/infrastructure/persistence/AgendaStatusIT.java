@@ -49,8 +49,9 @@ class AgendaStatusIT {
                 + "VALUES (?, ?, 1, '08:00', '18:00')", company, ana);
         assertEquals(new Status(true, true, true, false), repository.find(company));
 
-        admin.update("INSERT INTO appointments (company_id, host_id, title, start_at, end_at) "
-                + "VALUES (?, ?, 'Consulta', now(), now() + interval '30 minutes')", company, ana);
+        admin.update("INSERT INTO appointments (company_id, host_id, title, start_at, end_at, public_token) "
+                + "VALUES (?, ?, 'Consulta', now(), now() + interval '30 minutes', ?)", company, ana,
+                UUID.randomUUID().toString());
         assertEquals(new Status(true, true, true, true), repository.find(company));
 
         admin.update("UPDATE users SET status = 'INACTIVE' WHERE id = ?", ana);

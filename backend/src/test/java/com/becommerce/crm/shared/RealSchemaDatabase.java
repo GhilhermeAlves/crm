@@ -40,6 +40,8 @@ public final class RealSchemaDatabase {
         admin.execute("CREATE ROLE crm_app LOGIN PASSWORD '" + APP_PASSWORD + "' NOSUPERUSER NOBYPASSRLS");
         Flyway.configure().dataSource(adminDataSource).locations("classpath:db/migration")
                 .baselineOnMigrate(true).load().migrate();
+        // Nas instalações reais este acesso é dado fora das migrations, junto com a criação do papel.
+        admin.execute("GRANT USAGE ON SCHEMA app TO crm_app");
 
         HikariConfig config = new HikariConfig();
         config.setJdbcUrl(container.getJdbcUrl());
