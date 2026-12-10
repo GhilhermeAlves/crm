@@ -89,6 +89,22 @@ export function InboxFilters({ value, onChange, agents, onOpenChange }: Props) {
             <option value="true">{t("filter.type.group")}</option>
           </select>
         </div>
+        <div className="space-y-1">
+          <Label htmlFor="filter-window">{t("filter.window")}</Label>
+          <select
+            id="filter-window"
+            className={SELECT_CLASS}
+            value={value.window ?? ""}
+            onChange={(e) =>
+              set({ window: (e.target.value || undefined) as InboxExtraFilters["window"] })
+            }
+          >
+            <option value="">{t("filter.any")}</option>
+            <option value="OPEN">{t("filter.window.open")}</option>
+            <option value="CLOSING">{t("filter.window.closing")}</option>
+            <option value="CLOSED">{t("filter.window.closed")}</option>
+          </select>
+        </div>
         <fieldset className="space-y-1">
           <legend className="text-sm font-medium">{t("filter.lastMessage")}</legend>
           <div className="flex items-center gap-2">

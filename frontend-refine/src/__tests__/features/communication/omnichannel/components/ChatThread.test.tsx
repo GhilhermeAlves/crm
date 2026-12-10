@@ -29,6 +29,7 @@ const {
   eventsMock,
   notesMock,
   changeNoteMutateMock,
+  scheduleMutateMock,
 } = vi.hoisted(() => ({
   moveQueueMutateMock: vi.fn(),
   snoozeMutateMock: vi.fn(),
@@ -38,6 +39,7 @@ const {
   eventsMock: vi.fn((): unknown[] => []),
   notesMock: vi.fn((): unknown[] => []),
   changeNoteMutateMock: vi.fn(),
+  scheduleMutateMock: vi.fn(),
   acceptMutateMock: vi.fn(),
   resolveMutateMock: vi.fn(),
   canSuggestMock: vi.fn(() => true),
@@ -77,6 +79,9 @@ vi.mock("@/features/communication/omnichannel/hooks/useOmnichannel", () => ({
   useConversationAction: () => ({ mutate: actionMutateMock, isPending: false }),
   useConversationNotes: () => ({ data: notesMock() }),
   useChangeNote: () => ({ mutate: changeNoteMutateMock, isPending: false }),
+  useNow: () => new Date(),
+  useScheduledMessages: () => ({ data: [] }),
+  useChangeScheduled: () => ({ mutate: scheduleMutateMock, isPending: false }),
   useQuickReplies: () => ({
     data: [
       { id: "qr-1", shortcut: "endereco", body: "Olá {{nome}}, ficamos na Rua A." },
@@ -881,5 +886,25 @@ describe("Campo de mensagem: anotação e atalhos", () => {
     expect(changeNoteMutateMock).not.toHaveBeenCalled();
     fireEvent.click(screen.getByRole("button", { name: "Remover" }));
     expect(changeNoteMutateMock.mock.lastCall?.[0]).toEqual({ type: "delete", id: "n-1" });
+  });
+
+  it("com a janela de 24h fechada, não deixa escrever ao cliente, só anotar", () => {
+    render(view({ window: { expiresAt: "2026-01-01T09:00:00" } }));
+    expect(screen.getByText(/Janela de 24h fechada/)).toBeTruthy();
+    expect(screen.queryByPlaceholderText("Escreva sua mensagem…")).toBeNull();
+    expect(screen.getByText(/o cliente não vê/)).toBeTruthy();
+  });
+
+  it("programa o texto do campo e só o limpa depois de gravar", () => {
+    render(view());
+    fireEvent.change(input(), { target: { value: "Até amanhã!" } });
+    fireEvent.click(screen.getByRole("button", { name: "Programar envio" }));
+    fireEvent.change(screen.getByLabelText("Quando"), { target: { value: "2099-01-31T09:00" } });
+    fireEvent.click(screen.getByRole("button", { name: "Programar" }));
+    const [change, options] = scheduleMutateMock.mock.lastCall!;
+    expect(change.request.body).toBe("Até amanhã!");
+    expect(input().value).toBe("Até amanhã!");
+    act(() => options.onSuccess());
+    expect(input().value).toBe("");
   });
 });

@@ -22,6 +22,7 @@ import {
   useConversationNotes,
   useChangeNote,
   useRetryMessage,
+  useChangeScheduled,
   useResolveConversation,
   useMoveToQueue,
   useSnoozeConversation,
@@ -48,6 +49,10 @@ import { NoteMarker } from "./thread/NoteMarker";
 import { StatusMenu } from "./thread/StatusMenu";
 import { TransferMenu } from "./thread/TransferMenu";
 import { OriginMarker, OriginTag } from "./thread/OriginMarker";
+import { windowStatus } from "../utils/window";
+import { ScheduleDialog } from "./thread/ScheduleDialog";
+import { ScheduledList } from "./thread/ScheduledList";
+import { WindowNotice } from "./thread/WindowNotice";
 import { conversationTitle, firstResponseMinutes, isAutomaticOrigin } from "../utils/inbox";
 import { formatSnooze, isSnoozed } from "../utils/snooze";
 import { byTime, placeEvents } from "../utils/timeline";
@@ -97,6 +102,7 @@ export function ChatThread({
   focus,
 }: Props) {
   const [noteToDelete, setNoteToDelete] = useState<ConversationNote | null>(null);
+  const [scheduling, setScheduling] = useState<{ body: string; onSaved: () => void } | null>(null);
   const [followUpDialogOpen, setFollowUpDialogOpen] = useState(false);
   const [snoozeOpen, setSnoozeOpen] = useState(false);
   const [resolveOpen, setResolveOpen] = useState(false);
@@ -111,6 +117,7 @@ export function ChatThread({
   const { data: events = [] } = useConversationEvents(detail ? detail.id : null);
   const { data: notes = [] } = useConversationNotes(detail ? detail.id : null);
   const changeNote = useChangeNote(detail?.id ?? "");
+  const changeScheduled = useChangeScheduled(detail?.id ?? "");
   const retry = useRetryMessage();
   const resolve = useResolveConversation();
   const moveToQueue = useMoveToQueue();
@@ -169,6 +176,7 @@ export function ChatThread({
   const showFollowUps = !detail.isGroup && (canFollowUpRead || canFollowUpManage);
   const nextFollowUp = followUps.data?.content.find((f) => f.status === "PENDING");
   const resolved = detail.status === "CLOSED";
+  const windowClosed = windowStatus(detail.window)?.state === "closed";
   // Sem dono, quem pode responder precisa aceitar antes (layout ClickMassa).
   const awaitingAccept = !detail.assigneeId && (canSend || canTakeover);
 
@@ -373,7 +381,7 @@ export function ChatThread({
                       </span>
                       {m.status === "FAILED" && m.providerError && <span>• {m.providerError}</span>}
                     </div>
-                    {outbound && m.status === "FAILED" && canSend && (
+                    {outbound && m.status === "FAILED" && canSend && !windowClosed && (
                       <Button
                         type="button"
                         variant="secondary"
@@ -396,6 +404,8 @@ export function ChatThread({
         </div>
       </ScrollArea>
 
+      <ScheduledList conversationId={detail.id} canSend={canSend} />
+      {detail.window && <WindowNotice window={detail.window} />}
       {awaitingAccept ? (
         <AcceptBar onAccept={() => accept.mutate(detail.id)} pending={accept.isPending} />
       ) : (
@@ -406,13 +416,33 @@ export function ChatThread({
             name: detail.isGroup ? "" : (detail.contactName ?? ""),
             phone: detail.externalPhone,
           }}
-          canSend={canSend}
+          canSend={canSend && !windowClosed}
           canNote={canSend || canUpdate}
           sending={sending}
           onSend={onSend}
+          onSchedule={canSend ? (body, onSaved) => setScheduling({ body, onSaved }) : undefined}
         />
       )}
 
+      {scheduling && (
+        <ScheduleDialog
+          initialBody={scheduling.body}
+          hasWindow={!!detail.window}
+          isSubmitting={changeScheduled.isPending}
+          onClose={() => setScheduling(null)}
+          onSubmit={(request) =>
+            changeScheduled.mutate(
+              { type: "create", request },
+              {
+                onSuccess: () => {
+                  scheduling.onSaved();
+                  setScheduling(null);
+                },
+              },
+            )
+          }
+        />
+      )}
       <ConfirmDialog
         open={noteToDelete !== null}
         onOpenChange={(open) => !open && setNoteToDelete(null)}

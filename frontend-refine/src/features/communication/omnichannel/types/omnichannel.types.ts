@@ -70,6 +70,34 @@ export type ConversationInboxFields = {
   isGroup: boolean;
   /** Ausente quando a conversa não tem prazo. */
   sla?: ConversationSla | null;
+  /** Só nos canais oficiais. */
+  window?: MessageWindow | null;
+};
+
+/** Janela de 24h; `expiresAt` null = o cliente ainda não escreveu. */
+export type MessageWindow = { expiresAt: string | null };
+
+export type ScheduleRecurrence = "ONCE" | "DAILY" | "WEEKLY" | "MONTHLY";
+export type ScheduleHolidayRule = "SEND" | "NEXT_WORKDAY" | "SKIP";
+
+export type ScheduleMessageRequest = {
+  body: string;
+  /** Horário de Brasília, sem fuso. */
+  at: string;
+  recurrence: ScheduleRecurrence;
+  holidayRule: ScheduleHolidayRule;
+};
+
+export type ScheduledMessage = {
+  id: string;
+  body: string;
+  recurrence: ScheduleRecurrence;
+  holidayRule: ScheduleHolidayRule;
+  nextRunAt: string | null;
+  /** Não saiu e não será tentada de novo. */
+  failed: boolean;
+  lastError: string | null;
+  createdByName: string | null;
 };
 
 /** Prazos do protocolo aberto. */
@@ -181,7 +209,10 @@ export type ConversationEventType =
   | "MARKED_UNREAD"
   | "RESOLVED"
   | "DEADLINE_ATTENTION"
-  | "DEADLINE_CRITICAL";
+  | "DEADLINE_CRITICAL"
+  | "MESSAGE_SCHEDULED"
+  | "SCHEDULE_CANCELED"
+  | "SCHEDULE_FAILED";
 
 /** Registro do que aconteceu na conversa. */
 export type ConversationEvent = {
@@ -259,6 +290,7 @@ export type InboxExtraFilters = {
   unreadOnly?: boolean;
   lastFrom?: string;
   lastTo?: string;
+  window?: "OPEN" | "CLOSING" | "CLOSED";
 };
 
 export type MessageSearchParams = {

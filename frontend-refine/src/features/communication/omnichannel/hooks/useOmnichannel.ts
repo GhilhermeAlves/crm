@@ -15,6 +15,7 @@ import type {
   MessageSearchParams,
   QuickReplyRequest,
   SlaPolicy,
+  ScheduleMessageRequest,
   ResolveRequest,
 } from "../types/omnichannel.types";
 
@@ -385,6 +386,36 @@ export function useChangeNote(conversationId: string) {
     },
     onError: (error) => {
       toast.error(error.message || t("toast.note.error"));
+    },
+  });
+}
+
+export function useScheduledMessages(conversationId: string) {
+  const interval = usePollInterval(EVENTS_POLL_INTERVAL_MS);
+  return useQuery({
+    queryKey: ["omnichannel", "conversation", conversationId, "scheduled"],
+    queryFn: () => OmnichannelService.listScheduled(conversationId),
+    refetchInterval: interval,
+  });
+}
+
+type ScheduledChange =
+  { type: "create"; request: ScheduleMessageRequest } | { type: "cancel"; id: string };
+
+export function useChangeScheduled(conversationId: string) {
+  const queryClient = useQueryClient();
+  return useMutation<unknown, Error, ScheduledChange>({
+    mutationFn: (change) =>
+      change.type === "create"
+        ? OmnichannelService.scheduleMessage(conversationId, change.request)
+        : OmnichannelService.cancelScheduled(conversationId, change.id),
+    onSuccess: (_, change) => {
+      // Inclui a linha do tempo, que registra a mudança.
+      queryClient.invalidateQueries({ queryKey: ["omnichannel", "conversation", conversationId] });
+      toast.success(t(change.type === "create" ? "toast.schedule.ok" : "toast.schedule.canceled"));
+    },
+    onError: (error) => {
+      toast.error(error.message || t("toast.schedule.error"));
     },
   });
 }

@@ -61,6 +61,12 @@ export function eventText(event: ConversationEvent): string {
       return t("event.deadlineAttention", { detail });
     case "DEADLINE_CRITICAL":
       return t("event.deadlineCritical", { detail });
+    case "MESSAGE_SCHEDULED":
+      return t("event.scheduled", { name, detail });
+    case "SCHEDULE_CANCELED":
+      return t("event.scheduleCanceled", { name, detail });
+    case "SCHEDULE_FAILED":
+      return t("event.scheduleFailed", { detail });
     default:
       // Tipo criado numa versão mais nova do servidor.
       return t("event.other", { name });

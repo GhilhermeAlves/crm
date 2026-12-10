@@ -8,6 +8,8 @@ import type {
   BulkResult,
   CloseReason,
   SlaPolicy,
+  ScheduledMessage,
+  ScheduleMessageRequest,
   ConversationAction,
   ConversationNote,
   ConversationDetail,
@@ -77,6 +79,7 @@ export const OmnichannelService = {
     if (filter.assigneeId) params.assigneeId = filter.assigneeId;
     if (filter.group !== undefined) params.group = filter.group;
     if (filter.unreadOnly) params.unreadOnly = true;
+    if (filter.window) params.window = filter.window;
     if (filter.lastFrom) params.lastFrom = filter.lastFrom;
     if (filter.lastTo) params.lastTo = filter.lastTo;
     const response = await api.get<InboxListResponse>(`${BASE}/inbox`, { params });
@@ -261,6 +264,28 @@ export const OmnichannelService = {
 
   async deleteCloseReason(id: string): Promise<void> {
     await api.delete(`${BASE}/close-reasons/${id}`);
+  },
+
+  async listScheduled(conversationId: string): Promise<ScheduledMessage[]> {
+    const response = await api.get<ScheduledMessage[]>(
+      `${BASE}/inbox/${conversationId}/scheduled-messages`,
+    );
+    return response.data;
+  },
+
+  async scheduleMessage(
+    conversationId: string,
+    request: ScheduleMessageRequest,
+  ): Promise<ScheduledMessage> {
+    const response = await api.post<ScheduledMessage>(
+      `${BASE}/inbox/${conversationId}/scheduled-messages`,
+      request,
+    );
+    return response.data;
+  },
+
+  async cancelScheduled(conversationId: string, id: string): Promise<void> {
+    await api.delete(`${BASE}/inbox/${conversationId}/scheduled-messages/${id}`);
   },
 
   async listSlaPolicies(): Promise<SlaPolicy[]> {

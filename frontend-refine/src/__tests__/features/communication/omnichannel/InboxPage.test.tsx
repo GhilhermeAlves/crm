@@ -83,6 +83,8 @@ vi.mock("@/features/communication/omnichannel/hooks/useOmnichannel", () => ({
   useConversationNotes: () => ({ data: [] }),
   useChangeNote: () => ({ mutate: vi.fn(), isPending: false }),
   useQuickReplies: () => ({ data: [] }),
+  useScheduledMessages: () => ({ data: [] }),
+  useChangeScheduled: () => ({ mutate: vi.fn(), isPending: false }),
   useConversationEvents: () => ({ data: [] }),
   useInboxAgents: () => ({
     data: [{ id: "u-2", name: "Bruno" }],

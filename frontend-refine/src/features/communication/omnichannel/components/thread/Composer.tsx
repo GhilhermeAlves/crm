@@ -1,5 +1,5 @@
 import { useRef, useState, type FormEvent, type KeyboardEvent } from "react";
-import { Loader2, Send, Sparkles, StickyNote, Zap } from "lucide-react";
+import { CalendarClock, Loader2, Send, Sparkles, StickyNote, Zap } from "lucide-react";
 import { t } from "@/i18n";
 import { cn } from "@/lib/utils";
 import { Button } from "@/components/ui/button";
@@ -17,6 +17,8 @@ type Props = {
   canNote: boolean;
   sending: boolean;
   onSend: (body: string) => void;
+  /** Sem ele, o botão Programar envio não aparece. */
+  onSchedule?: (body: string, onSaved: () => void) => void;
 };
 
 const NOTE_MAX = 2000;
@@ -27,7 +29,15 @@ const MESSAGE_MAX = 4096;
  * No modo anotação o texto só vai para a equipe. Use key={conversationId}: assim o
  * rascunho de um cliente não aparece na conversa de outro.
  */
-export function Composer({ conversationId, customer, canSend, canNote, sending, onSend }: Props) {
+export function Composer({
+  conversationId,
+  customer,
+  canSend,
+  canNote,
+  sending,
+  onSend,
+  onSchedule,
+}: Props) {
   const [body, setBody] = useState("");
   const [noteMode, setNoteMode] = useState(false);
   const [highlighted, setHighlighted] = useState(0);
@@ -174,6 +184,20 @@ export function Composer({ conversationId, customer, canSend, canNote, sending, 
             }}
           >
             <Zap className="h-4 w-4" />
+          </Button>
+        )}
+        {onSchedule && (!isNote || !canSend) && (
+          <Button
+            type="button"
+            variant="outline"
+            size="icon"
+            className="shrink-0"
+            aria-label={t("schedule.title")}
+            title={t("schedule.title")}
+            // Sem poder enviar, o texto do campo é uma anotação: não vai para o cliente.
+            onClick={() => (isNote ? onSchedule("", () => {}) : onSchedule(body, () => change("")))}
+          >
+            <CalendarClock className="h-4 w-4" />
           </Button>
         )}
         {!isNote && canSuggest && (
