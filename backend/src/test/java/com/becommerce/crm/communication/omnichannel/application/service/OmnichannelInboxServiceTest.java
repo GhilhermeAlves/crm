@@ -74,6 +74,7 @@ class OmnichannelInboxServiceTest {
     @Mock InboxAgentRepository agentRepository;
     @Mock CloseReasonRepository closeReasonRepository;
     @Mock TicketService ticketService;
+    @Mock MessageWindowPolicy windowPolicy;
     private final UUID userId = UUID.randomUUID();
     private final Actor actor = new Actor(userId, "Ana Lima");
 
@@ -500,5 +501,19 @@ class OmnichannelInboxServiceTest {
         assertThrows(OmnichannelNotFoundException.class, () -> service.resolve(companyId, UUID.randomUUID(),
                 new ResolveRequest(reasonId, null), actor));
         verifyNoInteractions(ticketService, conversationRepository);
+    }
+
+    @Test
+    void send_janelaFechada_recusaSemGravar() {
+        Conversation c = conversation();
+        Channel channel = channel();
+        when(conversationRepository.findById(c.getId())).thenReturn(Optional.of(c));
+        when(channelRepository.findById(channelId)).thenReturn(Optional.of(channel));
+        doThrow(new com.becommerce.crm.communication.omnichannel.domain.OmnichannelConflictException("fechada"))
+                .when(windowPolicy).requireOpen(channel, c.getId());
+
+        assertThrows(com.becommerce.crm.communication.omnichannel.domain.OmnichannelConflictException.class,
+                () -> service.send(companyId, c.getId(), "Bom dia!"));
+        verifyNoInteractions(messagePersister, eventPublisher);
     }
 }

@@ -222,12 +222,12 @@ class InboxRulesIT {
         var today = now.toLocalDate();
 
         var recent = new InboxFilter(InboxTab.MINE, null, null, null, null, false, ana, false, true,
-                today.minusDays(1), today.plusDays(1));
+                today.minusDays(1), today.plusDays(1), null);
         assertEquals(List.of(unread), inbox.search(company, ana, recent, now, 0, 20).content().stream()
                 .map(c -> c.id()).toList());
         assertEquals(1L, inbox.countByTab(company, ana, recent, now).get(InboxTab.MINE));
         var groups = new InboxFilter(null, null, null, null, null, false, null, true, true, null,
-                today.minusDays(10));
+                today.minusDays(10), null);
         assertEquals(List.of(old), inbox.search(company, ana, groups, now, 0, 20).content().stream()
                 .map(c -> c.id()).toList());
     }
@@ -311,5 +311,78 @@ class InboxRulesIT {
         TenantContext.setCompanyId(other);
         assertTrue(sla.findPolicies(company).isEmpty());
         assertTrue(sla.findOpenTickets(company, now).isEmpty());
+    }
+
+    @Test
+    void janela24h_soNoCanalOficial_eFiltro() {
+        LocalDateTime now = LocalDateTime.now().truncatedTo(java.time.temporal.ChronoUnit.SECONDS);
+        UUID qrCode = conversation("OPEN", "AUTOMATIC", null, null);
+        message(qrCode, "oi", now.minusHours(1));
+        channel = UUID.randomUUID();
+        RealSchemaDatabase.admin().update("""
+                INSERT INTO omnichannel_channels (id, company_id, type, provider, name, external_id)
+                VALUES (?, ?, 'WHATSAPP', 'META_CLOUD', 'Oficial', ?)
+                """, channel, company, channel.toString());
+        UUID open = conversation("OPEN", "AUTOMATIC", null, null);
+        message(open, "oi", now.minusHours(5));
+        UUID closing = conversation("OPEN", "AUTOMATIC", null, null);
+        message(closing, "oi", now.minusHours(23));
+        UUID closed = conversation("OPEN", "AUTOMATIC", null, null);
+        message(closed, "oi", now.minusHours(24));
+        UUID never = conversation("OPEN", "AUTOMATIC", null, null);
+
+        var inbox = new OmnichannelInboxQueryRepositoryImpl(RealSchemaDatabase.app());
+        assertEquals(null, inbox.findById(company, qrCode, now).orElseThrow().window());
+        assertEquals(now.plusHours(19), inbox.findById(company, open, now).orElseThrow().window().expiresAt());
+        assertEquals(null, inbox.findById(company, never, now).orElseThrow().window().expiresAt());
+
+        java.util.function.Function<com.becommerce.crm.communication.omnichannel.application.dto.WindowFilter,
+                java.util.Set<UUID>> ids = window -> inbox.search(company, ana, new InboxFilter(null, null, null, null,
+                        null, false, null, null, false, null, null, window), now, 0, 20).content().stream()
+                .map(r -> r.id()).collect(java.util.stream.Collectors.toSet());
+        assertEquals(java.util.Set.of(open, closing),
+                ids.apply(com.becommerce.crm.communication.omnichannel.application.dto.WindowFilter.OPEN));
+        assertEquals(java.util.Set.of(closing),
+                ids.apply(com.becommerce.crm.communication.omnichannel.application.dto.WindowFilter.CLOSING));
+        assertEquals(java.util.Set.of(closed, never),
+                ids.apply(com.becommerce.crm.communication.omnichannel.application.dto.WindowFilter.CLOSED));
+
+        var lastInbound = new LastInboundRepositoryImpl(RealSchemaDatabase.app());
+        assertEquals(now.minusHours(5), lastInbound.findByConversation(company, open).orElseThrow());
+        assertTrue(lastInbound.findByConversation(company, never).isEmpty());
+        RealSchemaDatabase.admin().update("UPDATE omnichannel_conversations SET external_phone = '551199998888'"
+                + " WHERE id = ?", open);
+        assertEquals(now.minusHours(5), lastInbound.findByPhone(company, channel, "+55 11 9 9999-8888").orElseThrow());
+    }
+
+    @Test
+    void programadas_soUmProcessoAvanca_eIsolamento() {
+        LocalDateTime at = LocalDateTime.now().truncatedTo(java.time.temporal.ChronoUnit.SECONDS).minusMinutes(1);
+        var repo = new ScheduledMessageRepositoryImpl(RealSchemaDatabase.app());
+        UUID id = conversation("OPEN", "AUTOMATIC", null, null);
+        var schedule = new com.becommerce.crm.communication.omnichannel.domain.SendSchedule(at,
+                com.becommerce.crm.communication.omnichannel.domain.SendSchedule.Recurrence.DAILY,
+                com.becommerce.crm.communication.omnichannel.domain.SendSchedule.HolidayRule.NEXT_WORKDAY);
+        var active = com.becommerce.crm.communication.omnichannel.application.port.output
+                .ScheduledMessageRepository.Status.ACTIVE;
+        var scheduled = new com.becommerce.crm.communication.omnichannel.application.port.output
+                .ScheduledMessageRepository.Scheduled(UUID.randomUUID(), id, "Oi", schedule, 0, at, active, null,
+                ana, "Ana");
+        repo.insert(company, scheduled);
+        assertEquals(List.of(scheduled), repo.findVisible(company, id));
+        assertEquals(1, RealSchemaDatabase.app().query(
+                "SELECT id FROM app.omnichannel_due_schedules(:now, 1000) WHERE id = :id",
+                java.util.Map.of("now", at.plusMinutes(1), "id", scheduled.id()), (rs, n) -> 1).size());
+
+        var next = new com.becommerce.crm.communication.omnichannel.domain.SendSchedule.Run(1, at.plusDays(1));
+        assertTrue(repo.advance(company, scheduled, next, active, null, at));
+        assertEquals(false, repo.advance(company, scheduled, next, active, null, at));
+        assertEquals(at.plusDays(1), repo.find(company, scheduled.id()).orElseThrow().nextRunAt());
+
+        TenantContext.setCompanyId(other);
+        assertTrue(repo.find(company, scheduled.id()).isEmpty());
+        TenantContext.setCompanyId(company);
+        assertTrue(repo.cancel(company, id, scheduled.id()));
+        assertTrue(repo.findVisible(company, id).isEmpty());
     }
 }

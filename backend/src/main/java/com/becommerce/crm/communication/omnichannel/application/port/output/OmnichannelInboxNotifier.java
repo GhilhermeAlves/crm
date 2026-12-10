@@ -12,7 +12,10 @@ public interface OmnichannelInboxNotifier {
 
     void notifyNewInbound(UUID companyId, UUID conversationId, ChannelType channelType, String fromPhone, String body);
 
-    /** Prazo em atenção ou vencido: avisa o responsável ou, sem ele, toda a equipe. */
+    /** Mensagem programada que não saiu: avisa quem programou. */
+    void notifyScheduleFailed(UUID companyId, UUID conversationId, UUID userId, String reason);
+
+    /** Prazo em atenção ou vencido: avisa o responsável. Sem ele, avisa a equipe toda, só no vencido. */
     void notifyDeadline(UUID companyId, UUID conversationId, UUID assigneeId, String customer, String target,
                         boolean critical);
 

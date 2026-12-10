@@ -64,6 +64,7 @@ class WhatsAppSendServiceTest {
     @Mock WhatsAppProvider whatsAppProvider;
     @Mock OmnichannelMessagePersister messagePersister;
     @Mock FollowUpSendOutcomeHandler followUpOutcome;
+    @Mock MessageWindowPolicy windowPolicy;
 
     private WhatsAppSendService service;
 
@@ -73,7 +74,7 @@ class WhatsAppSendServiceTest {
     @BeforeEach
     void setUp() {
         service = new WhatsAppSendService(messageRepository, conversationRepository,
-                channelRepository, whatsAppProvider, messagePersister, followUpOutcome);
+                channelRepository, whatsAppProvider, messagePersister, followUpOutcome, windowPolicy);
         conversation = Conversation.reconstitute(conversationId, companyId, channelId, null,
                 "+5511999998888", ConversationStatus.OPEN, ConversationMode.AUTOMATIC, null, 0,
                 LocalDateTime.now(), LocalDateTime.now());
@@ -120,7 +121,7 @@ class WhatsAppSendServiceTest {
         com.becommerce.crm.automation.ai.application.port.output.AiMediaProvider media =
                 org.mockito.Mockito.mock(com.becommerce.crm.automation.ai.application.port.output.AiMediaProvider.class);
         service = new WhatsAppSendService(messageRepository, conversationRepository, channelRepository,
-                whatsAppProvider, messagePersister, followUpOutcome, media);
+                whatsAppProvider, messagePersister, followUpOutcome, windowPolicy, media);
         when(messageRepository.findById(messageId)).thenReturn(Optional.of(pendingMessage()));
         when(media.speech("Olá!")).thenReturn(new byte[]{1, 2, 3});
         when(whatsAppProvider.sendVoice(any(), any())).thenReturn(new WhatsAppProvider.SendResult("wamid-voz"));
@@ -137,7 +138,7 @@ class WhatsAppSendServiceTest {
         com.becommerce.crm.automation.ai.application.port.output.AiMediaProvider media =
                 org.mockito.Mockito.mock(com.becommerce.crm.automation.ai.application.port.output.AiMediaProvider.class);
         service = new WhatsAppSendService(messageRepository, conversationRepository, channelRepository,
-                whatsAppProvider, messagePersister, followUpOutcome, media);
+                whatsAppProvider, messagePersister, followUpOutcome, windowPolicy, media);
         when(messageRepository.findById(messageId)).thenReturn(Optional.of(pendingMessage()));
         when(media.speech(any())).thenThrow(new com.becommerce.crm.automation.ai.domain.AiProviderException("x", true));
 
@@ -307,5 +308,16 @@ class WhatsAppSendServiceTest {
         service.send(WhatsAppSendEvent.of(companyId, conversationId, m.getId(), channelId, "x", "segunda"));
 
         verify(whatsAppProvider, never()).send(any());
+    }
+
+    @Test
+    void janelaFechouNaFila_naoChamaOProvedor() {
+        when(messageRepository.findById(messageId)).thenReturn(Optional.of(pendingMessage()));
+        when(windowPolicy.blocked(channel, conversationId)).thenReturn(Optional.of("fechada"));
+
+        service.send(WhatsAppSendEvent.of(companyId, conversationId, messageId, channelId, "x", "Olá!"));
+
+        verify(whatsAppProvider, never()).send(any());
+        verify(messagePersister).markFailed(messageId, conversationId, "fechada");
     }
 }

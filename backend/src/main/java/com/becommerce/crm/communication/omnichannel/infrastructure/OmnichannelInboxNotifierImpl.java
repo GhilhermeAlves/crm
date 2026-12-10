@@ -59,6 +59,9 @@ public class OmnichannelInboxNotifierImpl implements OmnichannelInboxNotifier {
     @Transactional(propagation = Propagation.REQUIRES_NEW)
     public void notifyDeadline(UUID companyId, UUID conversationId, UUID assigneeId, String customer, String target,
                                boolean critical) {
+        if (assigneeId == null && !critical) {
+            return;
+        }
         String title = critical ? "Prazo vencido no atendimento" : "Prazo perto de vencer no atendimento";
         String text = customer + ": " + target.toLowerCase(java.util.Locale.ROOT)
                 + (critical ? " passou do limite." : " está perto do limite.");
@@ -72,6 +75,14 @@ public class OmnichannelInboxNotifierImpl implements OmnichannelInboxNotifier {
                     new CreateNotificationRequest(user.getId(), NotificationType.MESSAGE, title, text, metadata),
                     SYSTEM_ACTOR);
         }
+    }
+
+    @Override
+    @Transactional(propagation = Propagation.REQUIRES_NEW)
+    public void notifyScheduleFailed(UUID companyId, UUID conversationId, UUID userId, String reason) {
+        notificationUseCase.create(companyId, new CreateNotificationRequest(userId, NotificationType.MESSAGE,
+                "Mensagem programada não enviada", reason, "{\"conversationId\":\"" + conversationId + "\"}"),
+                SYSTEM_ACTOR);
     }
 
     @Override

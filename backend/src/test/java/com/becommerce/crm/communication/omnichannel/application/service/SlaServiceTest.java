@@ -45,7 +45,7 @@ class SlaServiceTest {
     private final ConversationEventRepository events = mock(ConversationEventRepository.class);
     private final HolidayRepository holidays = mock(HolidayRepository.class);
     private final SlaService service = new SlaService(repository, mock(OmnichannelQueueRepository.class), events,
-            holidays, mock(HolidayPolicy.class), mock(InboxRealtimePublisher.class));
+            new CompanyHolidays(holidays, mock(HolidayPolicy.class)), mock(InboxRealtimePublisher.class));
 
     private final UUID company = UUID.randomUUID();
     private final UUID conversation = UUID.randomUUID();

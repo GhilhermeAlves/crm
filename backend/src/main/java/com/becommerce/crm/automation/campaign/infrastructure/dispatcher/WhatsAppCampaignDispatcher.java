@@ -3,6 +3,7 @@ package com.becommerce.crm.automation.campaign.infrastructure.dispatcher;
 import com.becommerce.crm.automation.campaign.application.port.output.CampaignChannelDispatcher;
 import com.becommerce.crm.communication.omnichannel.application.port.output.OmnichannelChannelRepository;
 import com.becommerce.crm.communication.omnichannel.application.port.output.WhatsAppProvider;
+import com.becommerce.crm.communication.omnichannel.application.service.MessageWindowPolicy;
 import com.becommerce.crm.communication.omnichannel.domain.Channel;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -21,9 +22,12 @@ public class WhatsAppCampaignDispatcher implements CampaignChannelDispatcher {
 
     private final WhatsAppProvider whatsAppProvider;
     private final OmnichannelChannelRepository channelRepository;
+    private final MessageWindowPolicy windowPolicy;
 
     public WhatsAppCampaignDispatcher(WhatsAppProvider whatsAppProvider,
-                                      OmnichannelChannelRepository channelRepository) {
+                                      OmnichannelChannelRepository channelRepository,
+                                      MessageWindowPolicy windowPolicy) {
+        this.windowPolicy = windowPolicy;
         this.whatsAppProvider = whatsAppProvider;
         this.channelRepository = channelRepository;
     }
@@ -41,6 +45,9 @@ public class WhatsAppCampaignDispatcher implements CampaignChannelDispatcher {
             // defense-in-depth: canal de outro tenant é tratado como inexistente
             throw new DispatchException("Canal não encontrado.");
         }
+        windowPolicy.blocked(channel, command.to()).ifPresent(reason -> {
+            throw new DispatchException(reason);
+        });
         try {
             WhatsAppProvider.SendResult result = whatsAppProvider.send(new WhatsAppProvider.SendRequest(
                     command.companyId(), channel.getId(), channel.getExternalId(),

@@ -9,7 +9,9 @@ import com.becommerce.crm.communication.omnichannel.application.dto.InboxTab;
 import com.becommerce.crm.communication.omnichannel.application.dto.MessageSearchResult;
 import com.becommerce.crm.communication.omnichannel.application.port.output.OmnichannelInboxQueryRepository;
 import com.becommerce.crm.communication.omnichannel.application.service.MessageSearchText;
+import com.becommerce.crm.communication.omnichannel.domain.ChannelProvider;
 import com.becommerce.crm.communication.omnichannel.domain.ConversationMode;
+import com.becommerce.crm.communication.omnichannel.domain.MessageWindow;
 import com.becommerce.crm.communication.omnichannel.domain.ConversationStatus;
 import com.becommerce.crm.communication.omnichannel.domain.MessageDirection;
 import com.becommerce.crm.shared.application.dto.PageResponse;
@@ -60,6 +62,11 @@ public class OmnichannelInboxQueryRepositoryImpl implements OmnichannelInboxQuer
                                  AND ig.phone = regexp_replace(c.external_phone, '\\D', '', 'g'))
             """;
 
+    /** Canais com janela de 24h; ver {@link MessageWindow#appliesTo}. */
+    private static final String WINDOWED = "ch.provider IN ('META_CLOUD', 'META_INSTAGRAM')";
+    private static final String LAST_INBOUND = "(SELECT MAX(li.created_at) FROM omnichannel_messages li"
+            + " WHERE li.conversation_id = c.id AND li.direction = 'INBOUND')";
+
     private static final String SELECT = """
             SELECT c.id, c.channel_id, c.contact_id, c.external_phone, c.status,
                    CASE WHEN %s THEN 'HUMAN' ELSE 'AUTOMATIC' END AS mode,
@@ -72,8 +79,9 @@ public class OmnichannelInboxQueryRepositoryImpl implements OmnichannelInboxQuer
                    NULLIF(TRIM(CONCAT_WS(' ', u.first_name, u.last_name)), '') AS assignee_name,
                    c.waiting_since, c.first_response_at, c.snoozed_until, c.is_group,
                    tk.first_responded_at, tk.first_attention_at, tk.first_critical_at,
-                   tk.resolution_attention_at, tk.resolution_critical_at, tk.sla_paused_since
-            """.formatted(HUMAN);
+                   tk.resolution_attention_at, tk.resolution_critical_at, tk.sla_paused_since,
+                   ch.provider, CASE WHEN %s THEN %s END AS last_inbound_at
+            """.formatted(HUMAN, WINDOWED, LAST_INBOUND);
 
     private static final RowMapper<ConversationResponse> MAPPER = OmnichannelInboxQueryRepositoryImpl::map;
 
@@ -191,6 +199,18 @@ public class OmnichannelInboxQueryRepositoryImpl implements OmnichannelInboxQuer
         if (filter.unreadOnly()) {
             sql.append(" AND c.unread_count > 0");
         }
+        if (filter.window() != null) {
+            LocalDateTime now = ((Timestamp) params.getValue("now")).toLocalDateTime();
+            params.addValue("windowStart", Timestamp.valueOf(now.minus(MessageWindow.LENGTH)))
+                    .addValue("closingStart", Timestamp.valueOf(
+                            now.minus(MessageWindow.LENGTH).plus(MessageWindow.CLOSING)));
+            String window = switch (filter.window()) {
+                case OPEN -> " AND " + LAST_INBOUND + " > :windowStart";
+                case CLOSING -> " AND " + LAST_INBOUND + " > :windowStart AND " + LAST_INBOUND + " <= :closingStart";
+                case CLOSED -> " AND COALESCE(" + LAST_INBOUND + " <= :windowStart, TRUE)";
+            };
+            sql.append(" AND ").append(WINDOWED).append(window);
+        }
         period(sql, params, "c.last_message_at", filter.lastFrom(), filter.lastTo());
         String q = filter.q() == null ? "" : filter.q().trim();
         if (!q.isEmpty()) {
@@ -225,7 +245,7 @@ public class OmnichannelInboxQueryRepositoryImpl implements OmnichannelInboxQuer
                                                            int page, int pageSize) {
         MapSqlParameterSource params = params(companyId, userId, now);
         InboxFilter scope = new InboxFilter(null, null, null, query.channelType(), query.queueId(), false,
-                query.assigneeId(), null, false, null, null);
+                query.assigneeId(), null, false, null, null, null);
         StringBuilder where = new StringBuilder(
                 FROM.replaceFirst("WHERE", "JOIN omnichannel_messages hit ON hit.conversation_id = c.id\nWHERE"))
                 .append(" AND hit.company_id = :companyId").append(filterSql(scope, params));
@@ -301,7 +321,8 @@ public class OmnichannelInboxQueryRepositoryImpl implements OmnichannelInboxQuer
                 toLocal(rs.getTimestamp("first_response_at")),
                 toLocal(rs.getTimestamp("snoozed_until")),
                 rs.getBoolean("is_group"),
-                sla(rs));
+                sla(rs), MessageWindow.appliesTo(ChannelProvider.valueOf(rs.getString("provider")))
+                        ? MessageWindow.since(toLocal(rs.getTimestamp("last_inbound_at"))) : null);
     }
 
     /** {@code null} quando a conversa não tem prazo. */

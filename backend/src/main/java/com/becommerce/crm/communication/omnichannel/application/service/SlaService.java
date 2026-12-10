@@ -1,9 +1,5 @@
 package com.becommerce.crm.communication.omnichannel.application.service;
 
-import com.becommerce.crm.sales.holiday.application.port.out.HolidayRepository;
-import com.becommerce.crm.sales.holiday.domain.CompanyHoliday;
-import com.becommerce.crm.sales.scheduling.application.service.HolidayPolicy;
-import com.becommerce.crm.shared.calendar.BrazilianHolidays;
 import com.becommerce.crm.shared.tenant.context.TenantContext;
 import com.becommerce.crm.communication.omnichannel.application.dto.SlaPolicyDto;
 import com.becommerce.crm.communication.omnichannel.application.port.output.ConversationEventRepository;
@@ -22,15 +18,12 @@ import org.springframework.transaction.annotation.Transactional;
 
 import java.time.LocalDate;
 import java.time.LocalDateTime;
-import java.time.MonthDay;
 import java.util.ArrayList;
 import java.util.HashMap;
-import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
 import java.util.Optional;
-import java.util.Set;
 import java.util.UUID;
 import java.util.function.Predicate;
 import java.util.function.Supplier;
@@ -49,17 +42,15 @@ public class SlaService {
     private final SlaRepository sla;
     private final OmnichannelQueueRepository queues;
     private final ConversationEventRepository events;
-    private final HolidayRepository holidays;
-    private final HolidayPolicy holidayPolicy;
+    private final CompanyHolidays holidays;
     private final InboxRealtimePublisher realtime;
 
     public SlaService(SlaRepository sla, OmnichannelQueueRepository queues, ConversationEventRepository events,
-                      HolidayRepository holidays, HolidayPolicy holidayPolicy, InboxRealtimePublisher realtime) {
+                      CompanyHolidays holidays, InboxRealtimePublisher realtime) {
         this.sla = sla;
         this.queues = queues;
         this.events = events;
         this.holidays = holidays;
-        this.holidayPolicy = holidayPolicy;
         this.realtime = realtime;
     }
 
@@ -204,23 +195,7 @@ public class SlaService {
         }
         Optional<LocalDateTime> since = sla.activeSince(companyId);
         boolean usesHolidays = policies.stream().anyMatch(p -> p.enabled() && p.businessHours());
-        return new Rules(policies, since.orElseThrow(), usesHolidays ? holidayTest(companyId) : d -> false);
-    }
-
-    private Predicate<LocalDate> holidayTest(UUID companyId) {
-        boolean openOnNational = holidayPolicy.openOnHolidays(companyId);
-        Set<LocalDate> dates = new HashSet<>();
-        Set<MonthDay> yearly = new HashSet<>();
-        for (CompanyHoliday h : holidays.findByCompanyId(companyId)) {
-            if (h.isBlocksSchedule()) {
-                dates.add(h.getDate());
-                if (h.isRecurringYearly()) {
-                    yearly.add(MonthDay.from(h.getDate()));
-                }
-            }
-        }
-        return day -> dates.contains(day) || yearly.contains(MonthDay.from(day))
-                || (!openOnNational && BrazilianHolidays.isHoliday(day));
+        return new Rules(policies, since.orElseThrow(), usesHolidays ? holidays.of(companyId) : d -> false);
     }
 
     private static final class Rules {

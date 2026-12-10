@@ -53,6 +53,7 @@ public class WhatsAppSendService {
     private final WhatsAppProvider whatsAppProvider;
     private final OmnichannelMessagePersister messagePersister;
     private final FollowUpSendOutcomeHandler followUpOutcome;
+    private final MessageWindowPolicy windowPolicy;
     /** Gera a fala das respostas em voz; nulo (testes) envia sempre texto. */
     private final AiMediaProvider mediaProvider;
 
@@ -61,9 +62,10 @@ public class WhatsAppSendService {
                                OmnichannelChannelRepository channelRepository,
                                WhatsAppProvider whatsAppProvider,
                                OmnichannelMessagePersister messagePersister,
-                               FollowUpSendOutcomeHandler followUpOutcome) {
+                               FollowUpSendOutcomeHandler followUpOutcome,
+                               MessageWindowPolicy windowPolicy) {
         this(messageRepository, conversationRepository, channelRepository, whatsAppProvider, messagePersister,
-                followUpOutcome, null);
+                followUpOutcome, windowPolicy, null);
     }
 
     @Autowired
@@ -73,7 +75,9 @@ public class WhatsAppSendService {
                                WhatsAppProvider whatsAppProvider,
                                OmnichannelMessagePersister messagePersister,
                                FollowUpSendOutcomeHandler followUpOutcome,
+                               MessageWindowPolicy windowPolicy,
                                AiMediaProvider mediaProvider) {
+        this.windowPolicy = windowPolicy;
         this.mediaProvider = mediaProvider;
         this.messageRepository = messageRepository;
         this.conversationRepository = conversationRepository;
@@ -144,6 +148,14 @@ public class WhatsAppSendService {
             log.warn("[WHATSAPP][SENDER] canal inexistente (company={}, channel={})",
                     companyId, event.channelId());
             failPermanently(message, event, "Canal não encontrado");
+            return;
+        }
+        // Conferida de novo aqui: a janela pode ter fechado enquanto a mensagem esperava na fila.
+        Optional<String> blocked = windowPolicy.blocked(channel, conversation.getId());
+        if (blocked.isPresent()) {
+            log.info("[WHATSAPP][SENDER] companyId={} messageId={} janela de 24h fechada; não enviada",
+                    companyId, message.getId());
+            failPermanently(message, event, blocked.get());
             return;
         }
 

@@ -7,6 +7,7 @@ import com.becommerce.crm.communication.omnichannel.application.port.output.Omni
 import com.becommerce.crm.communication.omnichannel.application.port.output.OmnichannelConversationRepository;
 import com.becommerce.crm.communication.omnichannel.application.port.output.OmnichannelMessageRepository;
 import com.becommerce.crm.communication.omnichannel.application.port.output.WhatsAppEventPublisher;
+import com.becommerce.crm.communication.omnichannel.application.service.MessageWindowPolicy;
 import com.becommerce.crm.communication.omnichannel.application.service.OmnichannelMessagePersister;
 import com.becommerce.crm.analytics.audit.domain.AuditAction;
 import com.becommerce.crm.analytics.audit.domain.AuditModule;
@@ -54,6 +55,7 @@ public class FollowUpExecutionService {
     private final OmnichannelMessagePersister messagePersister;
     private final WhatsAppEventPublisher eventPublisher;
     private final TenantAuditRecorder auditor;
+    private final MessageWindowPolicy windowPolicy;
 
     public FollowUpExecutionService(FollowUpRepository followUpRepository,
                                     OmnichannelConversationRepository conversationRepository,
@@ -61,7 +63,9 @@ public class FollowUpExecutionService {
                                     OmnichannelMessageRepository messageRepository,
                                     OmnichannelMessagePersister messagePersister,
                                     WhatsAppEventPublisher eventPublisher,
-                                    TenantAuditRecorder auditor) {
+                                    TenantAuditRecorder auditor,
+                                    MessageWindowPolicy windowPolicy) {
+        this.windowPolicy = windowPolicy;
         this.followUpRepository = followUpRepository;
         this.conversationRepository = conversationRepository;
         this.channelRepository = channelRepository;
@@ -130,6 +134,13 @@ public class FollowUpExecutionService {
                 .orElseThrow(() -> new OmnichannelNotFoundException(conversation.getChannelId(), "Canal"));
         if (existing.isPresent()) {
             republishSend(companyId, followUp, conversation, channel, existing.get());
+            return;
+        }
+
+        // Tentar de novo não adianta: só o cliente reabre a janela, e aí este follow-up é cancelado.
+        Optional<String> blocked = windowPolicy.blocked(channel, conversation.getId());
+        if (blocked.isPresent()) {
+            followUpRepository.markFailedTerminal(companyId, followUp.getId(), blocked.get(), LocalDateTime.now());
             return;
         }
 

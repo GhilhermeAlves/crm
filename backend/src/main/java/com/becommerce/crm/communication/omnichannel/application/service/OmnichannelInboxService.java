@@ -69,6 +69,7 @@ public class OmnichannelInboxService implements OmnichannelInboxUseCase {
     private final InboxAgentRepository agentRepository;
     private final CloseReasonRepository closeReasonRepository;
     private final TicketService ticketService;
+    private final MessageWindowPolicy windowPolicy;
 
     public OmnichannelInboxService(OmnichannelConversationRepository conversationRepository,
                                    OmnichannelMessageRepository messageRepository,
@@ -81,7 +82,9 @@ public class OmnichannelInboxService implements OmnichannelInboxUseCase {
                                    ConversationEventRepository eventRepository,
                                    InboxAgentRepository agentRepository,
                                    CloseReasonRepository closeReasonRepository,
-                                   TicketService ticketService) {
+                                   TicketService ticketService,
+                                   MessageWindowPolicy windowPolicy) {
+        this.windowPolicy = windowPolicy;
         this.conversationRepository = conversationRepository;
         this.messageRepository = messageRepository;
         this.channelRepository = channelRepository;
@@ -169,6 +172,7 @@ public class OmnichannelInboxService implements OmnichannelInboxUseCase {
             Conversation conversation = requireOwned(companyId, conversationId);
             Channel channel = channelRepository.findById(conversation.getChannelId())
                     .orElseThrow(() -> new OmnichannelNotFoundException(conversation.getChannelId(), "Canal"));
+            windowPolicy.requireOpen(channel, conversationId);
 
             Message message = Message.createOutbound(companyId, conversationId, channel.getId(),
                     channel.getExternalId(), conversation.getExternalPhone(), body, UUID.randomUUID());
@@ -186,8 +190,10 @@ public class OmnichannelInboxService implements OmnichannelInboxUseCase {
     public MessageResponse retry(UUID companyId, UUID conversationId, UUID messageId) {
         try {
             TenantContext.setCompanyId(companyId);
-            requireOwned(companyId, conversationId);
+            Conversation conversation = requireOwned(companyId, conversationId);
             Message message = requireMessage(conversationId, messageId);
+            channelRepository.findById(conversation.getChannelId())
+                    .ifPresent(channel -> windowPolicy.requireOpen(channel, conversationId));
             if (!messagePersister.requeueFailed(companyId, messageId)) {
                 // Clique repetido: a mensagem já voltou para a fila ou já saiu.
                 return toMessageResponse(message);
@@ -351,7 +357,7 @@ public class OmnichannelInboxService implements OmnichannelInboxUseCase {
         return new ConversationResponse(r.id(), r.channelId(), r.contactId(), r.externalPhone(), r.status(),
                 r.mode(), r.lastMessageAt(), r.lastMessage(), r.unreadCount(), r.createdAt(), r.contactName(),
                 r.contactAvatarUrl(), r.channelName(), queueId, queueName, r.assigneeId(), assigneeName,
-                r.waitingSince(), r.firstResponseAt(), r.snoozedUntil(), r.isGroup(), r.sla());
+                r.waitingSince(), r.firstResponseAt(), r.snoozedUntil(), r.isGroup(), r.sla(), r.window());
     }
 
     /** Muda a conversa e grava o registro na mesma transação: não há mudança sem autor e hora. */
@@ -407,7 +413,7 @@ public class OmnichannelInboxService implements OmnichannelInboxUseCase {
                 c.getCreatedAt(), row.contactName(), row.contactAvatarUrl(), row.channelName(), c.getQueueId(),
                 java.util.Objects.equals(row.queueId(), c.getQueueId()) ? row.queueName() : null,
                 c.getAssigneeId(), java.util.Objects.equals(row.assigneeId(), c.getAssigneeId()) ? row.assigneeName() : null,
-                c.getWaitingSince(), c.getFirstResponseAt(), c.getSnoozedUntil(), c.isGroup(), row.sla());
+                c.getWaitingSince(), c.getFirstResponseAt(), c.getSnoozedUntil(), c.isGroup(), row.sla(), row.window());
     }
 
     private Conversation requireOwned(UUID companyId, UUID conversationId) {

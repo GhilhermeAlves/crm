@@ -19,6 +19,7 @@ import com.becommerce.crm.communication.omnichannel.application.dto.ResolveReque
 import com.becommerce.crm.communication.omnichannel.application.dto.SnoozeRequest;
 import com.becommerce.crm.communication.omnichannel.application.dto.TicketResponse;
 import org.springframework.security.access.AccessDeniedException;
+import com.becommerce.crm.communication.omnichannel.application.dto.WindowFilter;
 import com.becommerce.crm.communication.omnichannel.domain.ChannelType;
 import com.becommerce.crm.communication.omnichannel.application.dto.SendMessageRequest;
 import com.becommerce.crm.communication.omnichannel.application.port.input.OmnichannelInboxUseCase;
@@ -67,12 +68,13 @@ public class OmnichannelInboxController {
             @RequestParam(defaultValue = "false") boolean unreadOnly,
             @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate lastFrom,
             @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate lastTo,
+            @RequestParam(required = false) WindowFilter window,
             @AuthenticationPrincipal CurrentUser principal) {
         if (tab == InboxTab.ALL && !canSeeAll(principal)) {
             throw new AccessDeniedException("A aba Todas é só para quem gerencia o Inbox.");
         }
         InboxFilter filter = new InboxFilter(tab, q, channelId, channelType, queueId,
-                "OLDEST".equalsIgnoreCase(sort), assigneeId, group, unreadOnly, lastFrom, lastTo);
+                "OLDEST".equalsIgnoreCase(sort), assigneeId, group, unreadOnly, lastFrom, lastTo, window);
         return ResponseEntity.ok(inboxUseCase.listConversations(principal.companyId(), principal.userId(),
                 filter, page, Math.min(Math.max(pageSize, 1), 100)));
     }
