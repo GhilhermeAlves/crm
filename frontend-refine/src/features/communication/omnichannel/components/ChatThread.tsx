@@ -2,7 +2,7 @@
 
 import { t } from "@/i18n";
 import { Fragment, useEffect, useRef, useState, type FormEvent } from "react";
-import { CalendarClock, Loader2, Send, Sparkles } from "lucide-react";
+import { CalendarClock, Clock, Loader2, RotateCcw, Send, Sparkles } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -18,6 +18,7 @@ import {
   useCreateFollowUp,
   useCancelFollowUp,
   useAcceptConversation,
+  useRetryMessage,
   useResolveConversation,
   useMoveToQueue,
   useSnoozeConversation,
@@ -91,6 +92,7 @@ export function ChatThread({
   const { canTakeover, canUpdate, canFollowUpRead, canFollowUpManage } =
     useOmnichannelPermissions();
   const accept = useAcceptConversation();
+  const retry = useRetryMessage();
   const resolve = useResolveConversation();
   const moveToQueue = useMoveToQueue();
   const snooze = useSnoozeConversation();
@@ -308,9 +310,25 @@ export function ChatThread({
                       )}
                     >
                       <time dateTime={m.createdAt}>{formatMessageTime(m.createdAt)}</time>
-                      <span>• {MESSAGE_STATUS_LABELS[m.status]}</span>
+                      <span className="inline-flex items-center gap-1">
+                        • {m.status === "PENDING" && <Clock className="h-3 w-3" aria-hidden />}
+                        {MESSAGE_STATUS_LABELS[m.status]}
+                      </span>
                       {m.status === "FAILED" && m.providerError && <span>• {m.providerError}</span>}
                     </div>
+                    {outbound && m.status === "FAILED" && canSend && (
+                      <Button
+                        type="button"
+                        variant="secondary"
+                        size="sm"
+                        className="mt-2 h-7 text-xs"
+                        disabled={retry.isPending}
+                        onClick={() => retry.mutate({ conversationId: detail.id, messageId: m.id })}
+                      >
+                        <RotateCcw className="h-3 w-3" />
+                        {t("msg.retry")}
+                      </Button>
+                    )}
                   </div>
                 </div>
               </Fragment>

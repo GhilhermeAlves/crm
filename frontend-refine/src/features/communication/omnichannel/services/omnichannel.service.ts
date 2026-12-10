@@ -88,6 +88,14 @@ export const OmnichannelService = {
     return response.data;
   },
 
+  /** Tenta de novo uma mensagem que não foi enviada. */
+  async retryMessage(conversationId: string, messageId: string): Promise<Message> {
+    const response = await api.post<Message>(
+      `${BASE}/inbox/${conversationId}/messages/${messageId}/retry`,
+    );
+    return response.data;
+  },
+
   async markRead(conversationId: string): Promise<void> {
     await api.post(`${BASE}/inbox/${conversationId}/read`);
   },

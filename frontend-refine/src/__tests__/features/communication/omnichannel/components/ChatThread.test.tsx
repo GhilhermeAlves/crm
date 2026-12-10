@@ -24,10 +24,12 @@ const {
   moveQueueMutateMock,
   snoozeMutateMock,
   searchMock,
+  retryMutateMock,
 } = vi.hoisted(() => ({
   moveQueueMutateMock: vi.fn(),
   snoozeMutateMock: vi.fn(),
   searchMock: vi.fn(),
+  retryMutateMock: vi.fn(),
   acceptMutateMock: vi.fn(),
   resolveMutateMock: vi.fn(),
   canSuggestMock: vi.fn(() => true),
@@ -63,6 +65,7 @@ vi.mock("@/features/communication/omnichannel/hooks/useOmnichannel", () => ({
   useConversationFollowUps: () => ({ data: followUpsDataMock() }),
   useCreateFollowUp: () => ({ mutate: createFollowUpMutateMock, isPending: false }),
   useCancelFollowUp: () => ({ mutate: cancelFollowUpMutateMock, isPending: false }),
+  useRetryMessage: () => ({ mutate: retryMutateMock, isPending: false }),
   useAcceptConversation: () => ({ mutate: acceptMutateMock, isPending: false }),
   useResolveConversation: () => ({ mutate: resolveMutateMock, isPending: false }),
   useMessageSearch: (id: string, q: string) => searchMock(id, q),
@@ -510,6 +513,26 @@ describe("ChatThread (layout ClickMassa - Fase 2)", () => {
       />,
     );
     expect(screen.getByText("Tempo até responder: 7 min")).toBeTruthy();
+  });
+
+  it("mostra o envio em andamento e deixa tentar de novo quando falha", () => {
+    const base = { ...detail("HUMAN").messages.content[0], direction: "OUTBOUND" as const };
+    const messages = [
+      { ...base, id: "m-2", body: "Saindo", status: "PENDING" as const },
+      { ...base, id: "m-3", body: "Falhou", status: "FAILED" as const, providerError: "HTTP 500" },
+    ];
+    const withMessages = detail("HUMAN", {
+      messages: { content: messages, page: 0, pageSize: 30, totalElements: 2, totalPages: 1 },
+    });
+    const { rerender } = render(<ChatThread {...props} detail={withMessages} />);
+
+    expect(screen.getByText(/Enviando…/)).toBeTruthy();
+    expect(screen.getByText(/Não enviada/)).toBeTruthy();
+    fireEvent.click(screen.getByRole("button", { name: "Tentar de novo" }));
+    expect(retryMutateMock).toHaveBeenCalledWith({ conversationId: "conv-1", messageId: "m-3" });
+
+    rerender(<ChatThread {...props} canSend={false} detail={withMessages} />);
+    expect(screen.queryByRole("button", { name: "Tentar de novo" })).toBeNull();
   });
 
   it("marca mensagens da IA e do fluxo e mostra o nome do atendente", () => {

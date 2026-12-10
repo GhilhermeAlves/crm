@@ -13,8 +13,7 @@ import { login } from "./fixtures/auth";
  * IA, então a spec usa a aba "Todas" (não depende de quem já foi aceita numa
  * tentativa anterior). Para responder é preciso aceitar a conversa.
  *
- * O envio usa FakeProvider (POST /conversations/{id}/messages) que responde na
- * hora com SENT, então a spec valida que a mensagem aparece no thread e o badge
+ * O envio sai pela fila e usa o FakeProvider, que confirma com SENT, então a spec valida que a mensagem aparece no thread e o badge
  * de não-lidas zera ("Em dia") ao abrir a conversa.
  */
 test.describe("Inbox — conversas do seed (Task 4.3)", () => {
@@ -95,6 +94,10 @@ test.describe("Inbox — conversas do seed (Task 4.3)", () => {
 
     // O texto aparece no thread e na prévia da conversa na lista: basta um visível.
     await expect(page.getByText(body).first()).toBeVisible({ timeout: 15_000 });
+
+    // O envio sai pela fila: o consumidor confirma e a bolha passa de "Enviando…" para "Enviada".
+    const bubble = page.locator('[id^="message-"]').filter({ hasText: body });
+    await expect(bubble.getByText(/Enviada/)).toBeVisible({ timeout: 30_000 });
   });
 
   test("coloca a conversa em espera e ela vai para Em espera", async () => {

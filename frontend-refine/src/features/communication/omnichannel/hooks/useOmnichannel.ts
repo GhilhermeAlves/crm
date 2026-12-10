@@ -83,6 +83,8 @@ export function useDeleteChannel() {
 // Mensagens chegam pelo webhook do WhatsApp sem ação do usuário: a Inbox
 // re-busca periodicamente (só com a aba visível) para refletir a conversa.
 const INBOX_POLL_INTERVAL_MS = 5_000;
+/** Com mensagem saindo, busca mais rápido para mostrar o desfecho do envio. */
+const SENDING_POLL_INTERVAL_MS = 1_500;
 
 export function useConversations(filter: InboxFilter = {}) {
   return useQuery({
@@ -102,7 +104,10 @@ export function useConversation(conversationId: string | null, messageCount = ME
     queryKey: ["omnichannel", "conversation", conversationId, { messageCount }],
     queryFn: () => OmnichannelService.getConversation(conversationId as string, 0, messageCount),
     enabled: !!conversationId,
-    refetchInterval: INBOX_POLL_INTERVAL_MS,
+    refetchInterval: (query) =>
+      query.state.data?.messages.content.some((m) => m.status === "PENDING")
+        ? SENDING_POLL_INTERVAL_MS
+        : INBOX_POLL_INTERVAL_MS,
     // Ao carregar mais da mesma conversa, mantém o que já está na tela.
     placeholderData: (previous) => (previous?.id === conversationId ? previous : undefined),
   });
@@ -133,6 +138,21 @@ export function useSendMessage() {
     },
     onError: (error: Error) => {
       toast.error(error.message || t("toast.send.error"));
+    },
+  });
+}
+
+export function useRetryMessage() {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: ({ conversationId, messageId }: { conversationId: string; messageId: string }) =>
+      OmnichannelService.retryMessage(conversationId, messageId),
+    // Também no erro: a mensagem pode ter mudado de situação.
+    onSettled: (_data, _error, { conversationId }) => {
+      invalidateConversationScope(queryClient, conversationId);
+    },
+    onError: (error: Error) => {
+      toast.error(error.message || t("toast.retry.error"));
     },
   });
 }
