@@ -18,6 +18,8 @@ import {
   useCreateFollowUp,
   useCancelFollowUp,
   useAcceptConversation,
+  useConversationAction,
+  useConversationEvents,
   useRetryMessage,
   useResolveConversation,
   useMoveToQueue,
@@ -27,6 +29,7 @@ import {
 import {
   FOLLOW_UP_STATUS_LABELS,
   MESSAGE_STATUS_LABELS,
+  type ConversationAction,
   type ConversationDetail,
 } from "../types/omnichannel.types";
 import { FollowUpDialog } from "./FollowUpDialog";
@@ -35,9 +38,13 @@ import { HighlightedText } from "./thread/HighlightedText";
 import { ThreadSearch } from "./thread/ThreadSearch";
 import { SnoozeDialog } from "./thread/SnoozeDialog";
 import { AcceptBar } from "./thread/AcceptBar";
+import { EventMarker } from "./thread/EventMarker";
+import { StatusMenu } from "./thread/StatusMenu";
+import { TransferMenu } from "./thread/TransferMenu";
 import { OriginMarker, OriginTag } from "./thread/OriginMarker";
 import { conversationTitle, firstResponseMinutes, isAutomaticOrigin } from "../utils/inbox";
 import { formatSnooze, isSnoozed } from "../utils/snooze";
+import { placeEvents } from "../utils/timeline";
 import { formatDaySeparator, formatMessageTime, messageDayKey } from "../utils/messageDates";
 
 function formatFollowUpDate(value: string): string {
@@ -92,6 +99,8 @@ export function ChatThread({
   const { canTakeover, canUpdate, canFollowUpRead, canFollowUpManage } =
     useOmnichannelPermissions();
   const accept = useAcceptConversation();
+  const action = useConversationAction();
+  const { data: events = [] } = useConversationEvents(detail ? detail.id : null);
   const retry = useRetryMessage();
   const resolve = useResolveConversation();
   const moveToQueue = useMoveToQueue();
@@ -154,6 +163,16 @@ export function ChatThread({
   // Sem dono, quem pode responder precisa aceitar antes (layout ClickMassa).
   const awaitingAccept = !detail.assigneeId && (canSend || canTakeover);
 
+  const canAssign = canTakeover || canUpdate;
+  const run = (next: ConversationAction, onSuccess?: () => void) =>
+    action.mutate({ conversationId: detail.id, action: next }, { onSuccess });
+  const waiting = !detail.assigneeId && humanMode && !resolved && !isSnoozed(detail.snoozedUntil);
+  const timeline = placeEvents(
+    detail.messages.content,
+    events,
+    detail.messages.totalElements > detail.messages.content.length,
+  );
+
   return (
     <div className="flex h-full flex-col">
       <ThreadHeader
@@ -191,6 +210,26 @@ export function ChatThread({
         searchOpen={searchOpen}
         onToggleContact={onToggleContact}
         onIgnore={onIgnore}
+        actions={
+          <>
+            {canAssign && (
+              <TransferMenu
+                key={detail.id}
+                assigneeId={detail.assigneeId}
+                pending={action.isPending}
+                onAssign={(userId) => run({ type: "assign", userId })}
+                onUnassign={() => run({ type: "unassign" })}
+              />
+            )}
+            <StatusMenu
+              onMarkUnread={
+                // Sai da conversa: aberta, ela voltaria a contar como lida.
+                canSend || canUpdate ? () => run({ type: "unread" }, onBack) : undefined
+              }
+              onSetPending={canAssign && !waiting ? () => run({ type: "pending" }) : undefined}
+            />
+          </>
+        }
         onBack={onBack}
       />
 
@@ -273,6 +312,9 @@ export function ChatThread({
                     </span>
                   </div>
                 )}
+                {timeline.before.get(m.id)?.map((e) => (
+                  <EventMarker key={e.id} event={e} />
+                ))}
                 {automatic && startsBlock && <OriginMarker origin={automatic} at={m.createdAt} />}
                 <div
                   id={`message-${m.id}`}
@@ -334,6 +376,9 @@ export function ChatThread({
               </Fragment>
             );
           })}
+          {timeline.after.map((e) => (
+            <EventMarker key={e.id} event={e} />
+          ))}
           <div ref={bottomRef} />
         </div>
       </ScrollArea>

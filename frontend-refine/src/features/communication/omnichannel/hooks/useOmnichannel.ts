@@ -6,6 +6,7 @@ import { useAuthorization } from "@/features/identity/auth/hooks/useAuthorizatio
 import { OmnichannelService } from "../services/omnichannel.service";
 import type {
   ChannelRequest,
+  ConversationAction,
   FollowUpRequest,
   InboxFilter,
   IgnoredContactRequest,
@@ -85,6 +86,7 @@ export function useDeleteChannel() {
 const INBOX_POLL_INTERVAL_MS = 5_000;
 /** Com mensagem saindo, busca mais rápido para mostrar o desfecho do envio. */
 const SENDING_POLL_INTERVAL_MS = 1_500;
+const EVENTS_POLL_INTERVAL_MS = 15_000;
 
 export function useConversations(filter: InboxFilter = {}) {
   return useQuery({
@@ -233,6 +235,53 @@ export function useResolveConversation() {
     onError: (error: Error) => {
       toast.error(error.message || t("toast.resolve.error"));
     },
+  });
+}
+
+const ACTION_TOASTS: Record<ConversationAction["type"], string> = {
+  assign: t("toast.assign.ok"),
+  unassign: t("toast.unassign.ok"),
+  pending: t("toast.pending.ok"),
+  unread: t("toast.unread.ok"),
+};
+
+export function useConversationAction() {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: ({
+      conversationId,
+      action,
+    }: {
+      conversationId: string;
+      action: ConversationAction;
+    }) => OmnichannelService.runAction(conversationId, action),
+    onSuccess: (_, { conversationId, action }) => {
+      invalidateConversationScope(queryClient, conversationId);
+      toast.success(ACTION_TOASTS[action.type]);
+    },
+    onError: (error: Error) => {
+      toast.error(error.message || t("toast.action.error"));
+    },
+  });
+}
+
+/** Pessoas que podem receber a conversa (só busca quando o menu abre). */
+export function useInboxAgents(enabled: boolean) {
+  return useQuery({
+    queryKey: ["omnichannel", "agents"],
+    queryFn: () => OmnichannelService.listAgents(),
+    enabled,
+    staleTime: 60_000,
+  });
+}
+
+/** Marcos da conversa; a chave fica sob a da conversa, então as ações já a atualizam. */
+export function useConversationEvents(conversationId: string | null) {
+  return useQuery({
+    queryKey: ["omnichannel", "conversation", conversationId, "events"],
+    queryFn: () => OmnichannelService.listEvents(conversationId as string),
+    enabled: !!conversationId,
+    refetchInterval: EVENTS_POLL_INTERVAL_MS,
   });
 }
 

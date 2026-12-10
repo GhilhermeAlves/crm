@@ -136,6 +136,39 @@ export type InboxQueue = {
 /** Quem gerou a mensagem. */
 export type MessageOrigin = "CONTACT" | "AGENT" | "AI" | "FLOW" | "SYSTEM";
 
+/** Pessoa da equipe que pode receber uma conversa. */
+export type InboxAgent = { id: string; name: string };
+
+export type ConversationEventType =
+  | "ACCEPTED"
+  | "ASSIGNED"
+  | "UNASSIGNED"
+  | "RETURNED_TO_ASSISTANT"
+  | "SECTOR_CHANGED"
+  | "SNOOZED"
+  | "SET_PENDING"
+  | "MARKED_UNREAD"
+  | "RESOLVED";
+
+/** Registro do que aconteceu na conversa. */
+export type ConversationEvent = {
+  id: string;
+  type: ConversationEventType;
+  actorId: string | null;
+  /** null = o próprio sistema. */
+  actorName: string | null;
+  /** Nome de quem recebeu, setor ou prazo, conforme o tipo. */
+  detail: string | null;
+  createdAt: string;
+};
+
+/** Mudanças simples da conversa, sem tela própria. */
+export type ConversationAction =
+  | { type: "assign"; userId: string }
+  | { type: "unassign" }
+  | { type: "pending" }
+  | { type: "unread" };
+
 export type InboxTabCounts = Record<ConversationQueueState, number>;
 
 export type InboxSort = "RECENT" | "OLDEST";

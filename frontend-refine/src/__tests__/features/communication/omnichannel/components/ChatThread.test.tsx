@@ -25,11 +25,15 @@ const {
   snoozeMutateMock,
   searchMock,
   retryMutateMock,
+  actionMutateMock,
+  eventsMock,
 } = vi.hoisted(() => ({
   moveQueueMutateMock: vi.fn(),
   snoozeMutateMock: vi.fn(),
   searchMock: vi.fn(),
   retryMutateMock: vi.fn(),
+  actionMutateMock: vi.fn(),
+  eventsMock: vi.fn((): unknown[] => []),
   acceptMutateMock: vi.fn(),
   resolveMutateMock: vi.fn(),
   canSuggestMock: vi.fn(() => true),
@@ -66,6 +70,16 @@ vi.mock("@/features/communication/omnichannel/hooks/useOmnichannel", () => ({
   useCreateFollowUp: () => ({ mutate: createFollowUpMutateMock, isPending: false }),
   useCancelFollowUp: () => ({ mutate: cancelFollowUpMutateMock, isPending: false }),
   useRetryMessage: () => ({ mutate: retryMutateMock, isPending: false }),
+  useConversationAction: () => ({ mutate: actionMutateMock, isPending: false }),
+  useConversationEvents: () => ({ data: eventsMock() }),
+  useInboxAgents: () => ({
+    data: [
+      { id: "user-1", name: "Ana Lima" },
+      { id: "user-2", name: "João Souza" },
+    ],
+    isLoading: false,
+    isError: false,
+  }),
   useAcceptConversation: () => ({ mutate: acceptMutateMock, isPending: false }),
   useResolveConversation: () => ({ mutate: resolveMutateMock, isPending: false }),
   useMessageSearch: (id: string, q: string) => searchMock(id, q),
@@ -533,6 +547,49 @@ describe("ChatThread (layout ClickMassa - Fase 2)", () => {
 
     rerender(<ChatThread {...props} canSend={false} detail={withMessages} />);
     expect(screen.queryByRole("button", { name: "Tentar de novo" })).toBeNull();
+  });
+
+  it("encaminha para outra pessoa, sem listar o responsável atual", () => {
+    render(<ChatThread {...props} detail={detail("HUMAN")} />);
+    fireEvent.click(screen.getByRole("button", { name: "Encaminhar" }));
+    expect(screen.queryByRole("button", { name: "Ana Lima" })).toBeNull();
+
+    fireEvent.change(screen.getByLabelText("Encaminhar para…"), { target: { value: "joao" } });
+    fireEvent.click(screen.getByRole("button", { name: "João Souza" }));
+    expect(actionMutateMock.mock.lastCall?.[0]).toEqual({
+      conversationId: "conv-1",
+      action: { type: "assign", userId: "user-2" },
+    });
+
+    fireEvent.click(screen.getByRole("button", { name: "Encaminhar" }));
+    fireEvent.click(screen.getByRole("button", { name: "Tirar responsável" }));
+    expect(actionMutateMock.mock.lastCall?.[0].action).toEqual({ type: "unassign" });
+  });
+
+  it("menu Opções marca como não lida e volta para Aguardando", () => {
+    render(<ChatThread {...props} detail={detail("HUMAN")} />);
+    fireEvent.keyDown(screen.getByRole("button", { name: "Opções" }), { key: "Enter" });
+    fireEvent.click(screen.getByRole("menuitem", { name: "Marcar como não lida" }));
+    expect(actionMutateMock.mock.lastCall?.[0].action).toEqual({ type: "unread" });
+
+    fireEvent.keyDown(screen.getByRole("button", { name: "Opções" }), { key: "Enter" });
+    fireEvent.click(screen.getByRole("menuitem", { name: "Voltar para Aguardando" }));
+    expect(actionMutateMock.mock.lastCall?.[0].action).toEqual({ type: "pending" });
+  });
+
+  it("mostra os marcos da conversa na linha do tempo", () => {
+    eventsMock.mockReturnValueOnce([
+      {
+        id: "ev-1",
+        type: "ASSIGNED",
+        actorId: "user-1",
+        actorName: "Ana",
+        detail: "Bruno",
+        createdAt: "2026-09-05T10:05:00",
+      },
+    ]);
+    render(<ChatThread {...props} detail={detail("HUMAN")} />);
+    expect(screen.getByText(/Ana encaminhou para Bruno/)).toBeTruthy();
   });
 
   it("marca mensagens da IA e do fluxo e mostra o nome do atendente", () => {

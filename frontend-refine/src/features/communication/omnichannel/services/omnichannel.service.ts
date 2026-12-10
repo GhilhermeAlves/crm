@@ -4,7 +4,10 @@ import type {
   Channel,
   ChannelRequest,
   Conversation,
+  ConversationAction,
   ConversationDetail,
+  ConversationEvent,
+  InboxAgent,
   InboxFilter,
   InboxListResponse,
   InboxQueue,
@@ -92,6 +95,25 @@ export const OmnichannelService = {
   async retryMessage(conversationId: string, messageId: string): Promise<Message> {
     const response = await api.post<Message>(
       `${BASE}/inbox/${conversationId}/messages/${messageId}/retry`,
+    );
+    return response.data;
+  },
+
+  async listAgents(): Promise<InboxAgent[]> {
+    const response = await api.get<InboxAgent[]>(`${BASE}/inbox/agents`);
+    return response.data;
+  },
+
+  async listEvents(conversationId: string): Promise<ConversationEvent[]> {
+    const response = await api.get<ConversationEvent[]>(`${BASE}/inbox/${conversationId}/events`);
+    return response.data;
+  },
+
+  /** Encaminhar, tirar responsável, voltar para Aguardando ou marcar como não lida. */
+  async runAction(conversationId: string, action: ConversationAction): Promise<Conversation> {
+    const response = await api.post<Conversation>(
+      `${BASE}/inbox/${conversationId}/${action.type}`,
+      action.type === "assign" ? { userId: action.userId } : undefined,
     );
     return response.data;
   },

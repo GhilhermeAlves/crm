@@ -28,6 +28,17 @@ export function formatMessageTime(value: string): string {
   return parseServerDate(value).toLocaleTimeString("pt-BR", { hour: "2-digit", minute: "2-digit" });
 }
 
+/** Data e hora de um marco: "10/12/2026, 14:05". */
+export function formatEventDate(value: string): string {
+  return parseServerDate(value).toLocaleString("pt-BR", {
+    day: "2-digit",
+    month: "2-digit",
+    year: "numeric",
+    hour: "2-digit",
+    minute: "2-digit",
+  });
+}
+
 /** Chave do dia (local) para agrupar mensagens. */
 export function messageDayKey(value: string): string {
   const d = parseServerDate(value);

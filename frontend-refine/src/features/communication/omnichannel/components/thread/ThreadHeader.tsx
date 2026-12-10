@@ -1,3 +1,4 @@
+import type { ReactNode } from "react";
 import { t } from "@/i18n";
 import {
   AlarmClock,
@@ -62,6 +63,8 @@ type Props = {
   /** Mostra ou recolhe o painel do contato. */
   onToggleContact?: () => void;
   onIgnore?: () => void;
+  /** Menus Encaminhar e Opções. */
+  actions?: ReactNode;
   /** No celular, volta para a lista. */
   onBack?: () => void;
 };
@@ -93,6 +96,7 @@ export function ThreadHeader({
   onToggleContact,
   searchOpen = false,
   onIgnore,
+  actions,
   onBack,
 }: Props) {
   const humanMode = mode === "HUMAN";
@@ -218,6 +222,7 @@ export function ThreadHeader({
             {t("conv.resolve")}
           </Button>
         )}
+        {actions}
         {onToggleSearch && (
           <Button
             type="button"
