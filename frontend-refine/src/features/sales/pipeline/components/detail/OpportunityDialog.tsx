@@ -14,11 +14,13 @@ import {
 import { Skeleton } from "@/components/ui/skeleton";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { useAuthorization } from "@/features/identity/auth/hooks/useAuthorization";
+import { SalesGuide } from "@/features/sales/playbook/components/SalesGuide";
 import { useMoveCard } from "../../hooks/useBoard";
 import { useOpportunityDetails } from "../../hooks/useDetails";
 import { useReopenOpportunity } from "../../hooks/useOpportunities";
 import { formatCurrency, useOpportunityPermissions } from "../../schemas/pipeline.schema";
 import type { OpportunityDetails, ReasonKind } from "../../types/pipeline.types";
+import { opportunityLink } from "../../utils/link";
 import { OpportunityTimeline } from "../OpportunityTimeline";
 import { ActivitiesTab } from "./ActivitiesTab";
 import { ConversationTab } from "./ConversationTab";
@@ -32,9 +34,6 @@ type Props = {
   onConclude: (opportunity: { id: string; title: string }, kind: ReasonKind) => void;
   onClose: () => void;
 };
-
-/** Endereço que abre direto a oportunidade. */
-export const opportunityLink = (id: string): string => `/pipeline?opportunity=${id}`;
 
 /** Ficha da oportunidade. */
 export function OpportunityDialog({ companyId, id, onConclude, onClose }: Props) {
@@ -139,6 +138,7 @@ function Details({
       <Tabs defaultValue="summary">
         <TabsList className="h-auto flex-wrap">
           <TabsTrigger value="summary">{t("funnel.detail.tabSummary")}</TabsTrigger>
+          <TabsTrigger value="guide">{t("playbook.tab")}</TabsTrigger>
           <TabsTrigger value="items">{t("funnel.detail.tabItems")}</TabsTrigger>
           {can("activity:read") && (
             <TabsTrigger value="activities">{t("funnel.detail.tabActivities")}</TabsTrigger>
@@ -150,6 +150,9 @@ function Details({
         </TabsList>
         <TabsContent value="summary" className="pt-2">
           <SummaryTab companyId={companyId} details={details} canEdit={canEdit} />
+        </TabsContent>
+        <TabsContent value="guide" className="pt-2">
+          <SalesGuide companyId={companyId} opportunityId={opportunity.id} />
         </TabsContent>
         <TabsContent value="items" className="pt-2">
           <ItemsTab companyId={companyId} details={details} canEdit={canEdit} />

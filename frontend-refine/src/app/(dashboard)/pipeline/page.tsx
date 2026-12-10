@@ -3,7 +3,8 @@
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { ClosedOpportunities } from "@/features/sales/pipeline/components/ClosedOpportunitiesTable";
 import { useEffect, useMemo, useRef, useState } from "react";
-import { Plus, Settings, ShieldOff, Target } from "lucide-react";
+import Link from "next/link";
+import { BookOpen, Plus, Settings, ShieldOff, Target } from "lucide-react";
 import { t } from "@/i18n";
 import { useDebouncedValue } from "@/hooks/useDebouncedValue";
 import { useAuth } from "@/features/identity/auth/hooks/useAuth";
@@ -36,10 +37,8 @@ import { PipelineSettingsDialog } from "@/features/sales/pipeline/components/Pip
 import { PipelineBoard } from "@/features/sales/pipeline/components/PipelineBoard";
 import { CreateOpportunityDialog } from "@/features/sales/pipeline/components/CreateOpportunityDialog";
 import { ConcludeDialog } from "@/features/sales/pipeline/components/ConcludeDialog";
-import {
-  OpportunityDialog,
-  opportunityLink,
-} from "@/features/sales/pipeline/components/detail/OpportunityDialog";
+import { OpportunityDialog } from "@/features/sales/pipeline/components/detail/OpportunityDialog";
+import { opportunityLink } from "@/features/sales/pipeline/utils/link";
 import { PageTitle } from "@/components/common/PageTitle";
 import { ConfirmDialog } from "@/components/common/ConfirmDialog";
 import { EmptyState } from "@/components/common/EmptyState";
@@ -194,6 +193,14 @@ export default function PipelinePage() {
                 ))}
               </SelectContent>
             </Select>
+          )}
+          {activePipeline && (
+            <Button asChild variant="outline">
+              <Link href={`/pipeline/playbook?pipeline=${activePipeline.id}`}>
+                <BookOpen className="mr-2 h-4 w-4" />
+                {t("playbook.title")}
+              </Link>
+            </Button>
           )}
           {canManagePipeline && activePipeline && (
             <Button variant="outline" onClick={() => setConfiguring(true)}>

@@ -174,6 +174,7 @@ export type OpportunityEventType =
   | "ASSIGNEE"
   | "CLOSE_DATE"
   | "ITEM"
+  | "STEP"
   | "WON"
   | "LOST"
   | "REOPENED";
