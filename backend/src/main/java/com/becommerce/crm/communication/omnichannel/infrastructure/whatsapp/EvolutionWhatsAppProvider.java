@@ -1,5 +1,6 @@
 package com.becommerce.crm.communication.omnichannel.infrastructure.whatsapp;
 
+import com.becommerce.crm.communication.omnichannel.infrastructure.ProviderHttp;
 import com.becommerce.crm.communication.omnichannel.application.port.output.WhatsAppProvider;
 import com.becommerce.crm.communication.omnichannel.domain.OmnichannelProviderException;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -46,7 +47,7 @@ public class EvolutionWhatsAppProvider implements WhatsAppProvider {
     public EvolutionWhatsAppProvider(
             @Value("${omnichannel.whatsapp.evolution.base-url:}") String baseUrl,
             RestClient.Builder restClientBuilder) {
-        this(baseUrl, restClientBuilder, System::getenv);
+        this(baseUrl, ProviderHttp.withTimeouts(restClientBuilder), System::getenv);
     }
 
     EvolutionWhatsAppProvider(String baseUrl, RestClient.Builder restClientBuilder,
@@ -70,6 +71,18 @@ public class EvolutionWhatsAppProvider implements WhatsAppProvider {
     public SendResult sendVoice(SendRequest request, byte[] audio) {
         return sendMessage("/message/sendWhatsAppAudio/{instance}", request, Map.of("number", request.to(),
                 "audio", Base64.getEncoder().encodeToString(audio), "delay", 1_500));
+    }
+
+    /** {@code POST /message/sendMedia/{instance}}; áudio sai como nota de voz. */
+    @Override
+    public SendResult sendMedia(SendRequest request, OutboundMedia media) {
+        if ("audio".equals(media.kind())) {
+            return sendVoice(request, media.data());
+        }
+        return sendMessage("/message/sendMedia/{instance}", request, Map.of("number", request.to(),
+                "mediatype", media.kind(), "mimetype", media.mimeType(),
+                "caption", media.caption() == null ? "" : media.caption(),
+                "fileName", media.fileName(), "media", Base64.getEncoder().encodeToString(media.data())));
     }
 
     /** {@code POST /chat/getBase64FromMediaMessage/{instance}} → {@code {base64, mimetype, fileName?}}. */

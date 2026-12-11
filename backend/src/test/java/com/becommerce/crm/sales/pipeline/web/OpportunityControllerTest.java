@@ -28,6 +28,7 @@ import java.util.UUID;
 
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.eq;
+import static org.mockito.ArgumentMatchers.isNull;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.*;
@@ -143,7 +144,7 @@ class OpportunityControllerTest {
     void shouldMarkWon() throws Exception {
         login();
         UUID opportunityId = UUID.randomUUID();
-        when(opportunityUseCase.markWon(eq(companyId), eq(opportunityId), any(UUID.class))).thenReturn(response());
+        when(opportunityUseCase.markWon(eq(companyId), eq(opportunityId), isNull(), any(UUID.class))).thenReturn(response());
 
         mockMvc.perform(post("/api/v1/companies/" + companyId + "/opportunities/" + opportunityId + "/won"))
                 .andExpect(status().isOk());

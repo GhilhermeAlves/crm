@@ -3,6 +3,7 @@ package com.becommerce.crm.communication.omnichannel.application.dto;
 import com.becommerce.crm.shared.application.dto.PageResponse;
 import com.becommerce.crm.communication.omnichannel.domain.ConversationMode;
 import com.becommerce.crm.communication.omnichannel.domain.ConversationStatus;
+import com.becommerce.crm.communication.omnichannel.domain.MessageWindow;
 
 import java.time.LocalDateTime;
 import java.util.UUID;
@@ -29,7 +30,9 @@ public record ConversationDetailResponse(
         LocalDateTime firstResponseAt,
         LocalDateTime snoozedUntil,
         boolean isGroup,
-        LocalDateTime createdAt
+        LocalDateTime createdAt,
+        ConversationSla sla,
+        MessageWindow window
 ) {
 
     /** Monta o detalhe a partir da linha da lista e das mensagens. */
@@ -37,6 +40,6 @@ public record ConversationDetailResponse(
         return new ConversationDetailResponse(c.id(), c.channelId(), c.contactId(), c.externalPhone(), c.status(),
                 c.mode(), c.lastMessageAt(), c.unreadCount(), messages, c.contactName(), c.contactAvatarUrl(),
                 c.channelName(), c.queueId(), c.queueName(), c.assigneeId(), c.assigneeName(), c.waitingSince(),
-                c.firstResponseAt(), c.snoozedUntil(), c.isGroup(), c.createdAt());
+                c.firstResponseAt(), c.snoozedUntil(), c.isGroup(), c.createdAt(), c.sla(), c.window());
     }
 }

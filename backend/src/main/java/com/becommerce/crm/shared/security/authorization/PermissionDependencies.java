@@ -7,10 +7,11 @@ import java.util.stream.Collectors;
 /** Tela consumidora → permissões donas cujo LOOKUP ela pode ler. Só leitura, não transitivo, opt-in. */
 public final class PermissionDependencies {
 
-    // Piloto: selects de serviços do catálogo em orçamento (contact:read) e agenda (appointment:read).
+    // Piloto: selects de serviços do catálogo em orçamento (contact:read), agenda (appointment:read) e oportunidade.
     private static final Map<String, Set<String>> SCREEN_TO_OWNERS = Map.ofEntries(
             Map.entry("appointment:read", Set.of("catalog:read")),
-            Map.entry("contact:read", Set.of("catalog:read"))
+            Map.entry("contact:read", Set.of("catalog:read")),
+            Map.entry("opportunity:read", Set.of("catalog:read"))
     );
 
     private PermissionDependencies() {}

@@ -33,7 +33,7 @@ describe("QueuesCard", () => {
 
   it("cria uma fila", () => {
     render(<QueuesCard canEdit />);
-    fireEvent.change(screen.getByLabelText("Nome da nova fila"), {
+    fireEvent.change(screen.getByLabelText("Nome do novo setor"), {
       target: { value: " Suporte " },
     });
     fireEvent.click(screen.getByRole("button", { name: /Adicionar/ }));
@@ -43,7 +43,7 @@ describe("QueuesCard", () => {
   it("renomeia uma fila", () => {
     render(<QueuesCard canEdit />);
     fireEvent.click(screen.getByRole("button", { name: "Renomear Comercial" }));
-    fireEvent.change(screen.getByLabelText("Novo nome da fila"), { target: { value: "Vendas" } });
+    fireEvent.change(screen.getByLabelText("Novo nome do setor"), { target: { value: "Vendas" } });
     fireEvent.click(screen.getByRole("button", { name: "Salvar" }));
     expect(renameMock.mock.calls[0][0]).toEqual({ id: "q-1", name: "Vendas" });
   });
@@ -51,14 +51,14 @@ describe("QueuesCard", () => {
   it("pede confirmação antes de remover", () => {
     render(<QueuesCard canEdit />);
     fireEvent.click(screen.getByRole("button", { name: "Remover Comercial" }));
-    expect(screen.getByText("Remover fila?")).toBeTruthy();
+    expect(screen.getByText("Remover setor?")).toBeTruthy();
     fireEvent.click(screen.getByRole("button", { name: "Remover" }));
     expect(deleteMock.mock.calls[0][0]).toBe("q-1");
   });
 
   it("sem permissão só lista", () => {
     render(<QueuesCard canEdit={false} />);
-    expect(screen.queryByLabelText("Nome da nova fila")).toBeNull();
+    expect(screen.queryByLabelText("Nome do novo setor")).toBeNull();
     expect(screen.queryByRole("button", { name: "Remover Comercial" })).toBeNull();
   });
 });

@@ -21,7 +21,13 @@ public interface WhatsAppWebhookParser {
      * {@code from} é o id do grupo e {@code senderName} quem escreveu.
      */
     record InboundMessageData(String externalMessageId, String from, String to, String body,
-                              String senderName, boolean fromMe, MessageType type, boolean group) {
+                              String senderName, boolean fromMe, MessageType type, boolean group,
+                              MediaRef media) {
+        public InboundMessageData(String externalMessageId, String from, String to, String body,
+                                  String senderName, boolean fromMe, MessageType type, boolean group) {
+            this(externalMessageId, from, to, body, senderName, fromMe, type, group, null);
+        }
+
         public InboundMessageData(String externalMessageId, String from, String to, String body,
                                   String senderName, boolean fromMe, MessageType type) {
             this(externalMessageId, from, to, body, senderName, fromMe, type, false);
@@ -40,6 +46,13 @@ public interface WhatsAppWebhookParser {
                                   String senderName, boolean fromMe) {
             this(externalMessageId, from, to, body, senderName, fromMe, MessageType.TEXT);
         }
+    }
+
+    /**
+     * Arquivo anunciado na mensagem, ainda no provedor. {@code id} nulo = é baixado pelo id da
+     * mensagem. Nome e tamanho nem sempre vêm.
+     */
+    record MediaRef(String id, String mimeType, String fileName, Long sizeBytes) {
     }
 
     /** Atualização de status (SENT/DELIVERED/READ/FAILED) normalizada. */

@@ -13,6 +13,7 @@ export const leadStatusLabels: Record<LeadStatus, string> = {
 
 export const leadSourceLabels: Record<LeadSource, string> = {
   WHATSAPP: "WhatsApp",
+  INSTAGRAM: "Instagram",
   FORM: "Formulário",
   API: "API",
   IMPORT: "Importação",

@@ -63,6 +63,7 @@ import com.becommerce.crm.finance.transaction.domain.exception.FinancialTransact
 import com.becommerce.crm.identity.membership.domain.exception.MembershipNotFoundException;
 import com.becommerce.crm.sales.pipeline.domain.exception.OpportunityNotFoundException;
 import com.becommerce.crm.sales.pipeline.domain.exception.PipelineNotFoundException;
+import com.becommerce.crm.sales.pipeline.domain.exception.PipelineConflictException;
 import com.becommerce.crm.sales.pipeline.domain.exception.PipelineValidationException;
 import com.becommerce.crm.sales.pipeline.domain.exception.StageNotFoundException;
 import com.becommerce.crm.masterdata.quota.domain.exception.QuotaExceededException;
@@ -221,6 +222,28 @@ public class GlobalExceptionHandler {
 
     @ExceptionHandler(com.becommerce.crm.communication.omnichannel.domain.OmnichannelQueueConflictException.class)
     public ResponseEntity<Map<String, Object>> handleOmnichannelQueueConflict(RuntimeException ex) {
+        return ResponseEntity.status(HttpStatus.CONFLICT)
+            .body(Map.of(
+                "status", 409,
+                "error", "Conflict",
+                "message", ex.getMessage(),
+                "timestamp", LocalDateTime.now().toString()
+            ));
+    }
+
+    @ExceptionHandler(com.becommerce.crm.communication.omnichannel.domain.OmnichannelValidationException.class)
+    public ResponseEntity<Map<String, Object>> handleOmnichannelValidation(RuntimeException ex) {
+        return ResponseEntity.badRequest()
+            .body(Map.of(
+                "status", 400,
+                "error", "Bad Request",
+                "message", ex.getMessage(),
+                "timestamp", LocalDateTime.now().toString()
+            ));
+    }
+
+    @ExceptionHandler(com.becommerce.crm.communication.omnichannel.domain.OmnichannelConflictException.class)
+    public ResponseEntity<Map<String, Object>> handleOmnichannelConflict(RuntimeException ex) {
         return ResponseEntity.status(HttpStatus.CONFLICT)
             .body(Map.of(
                 "status", 409,
@@ -700,6 +723,17 @@ public class GlobalExceptionHandler {
             .body(Map.of(
                 "status", 404,
                 "error", "Not Found",
+                "message", ex.getMessage(),
+                "timestamp", LocalDateTime.now().toString()
+            ));
+    }
+
+    @ExceptionHandler(PipelineConflictException.class)
+    public ResponseEntity<Map<String, Object>> handlePipelineConflictException(PipelineConflictException ex) {
+        return ResponseEntity.status(HttpStatus.CONFLICT)
+            .body(Map.of(
+                "status", 409,
+                "error", "Conflict",
                 "message", ex.getMessage(),
                 "timestamp", LocalDateTime.now().toString()
             ));

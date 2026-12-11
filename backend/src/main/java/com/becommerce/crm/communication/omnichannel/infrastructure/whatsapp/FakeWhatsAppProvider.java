@@ -27,6 +27,11 @@ public class FakeWhatsAppProvider implements WhatsAppProvider {
     }
 
     @Override
+    public SendResult sendMedia(SendRequest request, OutboundMedia media) {
+        return send(request);
+    }
+
+    @Override
     public String providerName() {
         return "FAKE";
     }

@@ -57,6 +57,7 @@ import { Label } from "@/components/ui/label";
 import { Switch } from "@/components/ui/switch";
 import { Input } from "@/components/ui/input";
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from "@/components/ui/tooltip";
+import { AgendaNotReady } from "@/features/sales/scheduling/components/AgendaSetupWizard";
 import { WeeklyCalendar } from "@/features/sales/scheduling/components/WeeklyCalendar";
 import { CreateAppointmentDialog } from "@/features/sales/scheduling/components/CreateAppointmentDialog";
 import type { CreateBlockFormValues } from "@/features/sales/scheduling/schemas/scheduling.schema";
@@ -75,6 +76,7 @@ import {
   useDeleteAppointment,
   useRescheduleAppointment,
   useAgendaSettings,
+  useAgendaStatus,
 } from "@/features/sales/scheduling/hooks/useScheduling";
 import { useSubmitNewAppointment } from "@/features/sales/scheduling/hooks/useSubmitNewAppointment";
 import { DEFAULT_AGENDA_SETTINGS } from "@/features/sales/scheduling/services/scheduling.service";
@@ -98,7 +100,20 @@ const CALENDAR_VIEWS = ["day", "week", "month", "list", "professionals", "chairs
 type CalendarView = (typeof CALENDAR_VIEWS)[number];
 type AgendaTab = "agenda" | "retornos";
 
+/** O calendário só dá lugar à orientação quando a empresa nunca usou nem configurou a agenda. */
 export default function AgendaPage() {
+  const { user } = useAuth();
+  const companyId = user?.companyId ?? null;
+  const { data: status } = useAgendaStatus(companyId);
+  const [skipped, setSkipped] = useState(false);
+
+  if (status && !status.configured && !skipped) {
+    return <AgendaNotReady companyId={companyId} status={status} onSkip={() => setSkipped(true)} />;
+  }
+  return <AgendaCalendar />;
+}
+
+function AgendaCalendar() {
   const { user } = useAuth();
   const router = useRouter();
   const companyId = user?.companyId ?? null;

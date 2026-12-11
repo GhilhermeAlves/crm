@@ -111,6 +111,7 @@ public class Message {
     public void markSent(String externalMessageId) {
         this.externalMessageId = externalMessageId;
         this.status = MessageStatus.SENT;
+        this.providerError = null;
         this.sentAt = java.time.LocalDateTime.now();
         this.updatedAt = java.time.LocalDateTime.now();
     }

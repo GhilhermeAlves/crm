@@ -1,5 +1,7 @@
 package com.becommerce.crm.communication.omnichannel.application.service;
 
+import com.becommerce.crm.communication.omnichannel.application.port.output.ChannelTemplateRepository;
+import com.becommerce.crm.communication.omnichannel.application.port.output.MessageMediaRepository;
 import com.becommerce.crm.sales.followup.application.service.FollowUpSendOutcomeHandler;
 import com.becommerce.crm.automation.ai.application.port.output.AiMediaProvider;
 import com.becommerce.crm.automation.ai.domain.AiProviderException;
@@ -11,6 +13,7 @@ import com.becommerce.crm.communication.omnichannel.application.port.output.What
 import com.becommerce.crm.communication.omnichannel.domain.Channel;
 import com.becommerce.crm.communication.omnichannel.domain.Conversation;
 import com.becommerce.crm.communication.omnichannel.domain.Message;
+import com.becommerce.crm.communication.omnichannel.domain.MessageAuthor;
 import com.becommerce.crm.communication.omnichannel.domain.MessageStatus;
 import com.becommerce.crm.communication.omnichannel.domain.OmnichannelProviderException;
 import com.becommerce.crm.shared.tenant.context.TenantContext;
@@ -20,6 +23,7 @@ import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Service;
 
 import java.util.List;
+import java.util.Optional;
 import java.util.UUID;
 
 /**
@@ -28,8 +32,8 @@ import java.util.UUID;
  * infraestrutura atrás da porta — nenhuma chamada HTTP de provider aqui).
  *
  * <p>Idempotência: a mensagem OUTBOUND é persistida como PENDING pelo produtor
- * (IA ou follow-up); o consumer só envia se ainda estiver PENDING — redelivery
- * após SENT/FAILED é ignorado (nunca dois envios para a mesma mensagem).
+ * (equipe, IA ou follow-up); o consumer só envia se conseguir reservá-la no banco.
+ * Evento repetido é ignorado (nunca dois envios para a mesma mensagem).
  *
  * <p>Tratamento de falha:
  * <ul>
@@ -51,17 +55,35 @@ public class WhatsAppSendService {
     private final WhatsAppProvider whatsAppProvider;
     private final OmnichannelMessagePersister messagePersister;
     private final FollowUpSendOutcomeHandler followUpOutcome;
+    private final MessageWindowPolicy windowPolicy;
     /** Gera a fala das respostas em voz; nulo (testes) envia sempre texto. */
     private final AiMediaProvider mediaProvider;
+    /** Arquivos das mensagens; nulo (testes) envia sempre texto. */
+    private final MessageMediaRepository mediaRepository;
+    /** Modelos aprovados das mensagens; nulo (testes) trata tudo como texto livre. */
+    private final ChannelTemplateRepository templateRepository;
 
     public WhatsAppSendService(OmnichannelMessageRepository messageRepository,
                                OmnichannelConversationRepository conversationRepository,
                                OmnichannelChannelRepository channelRepository,
                                WhatsAppProvider whatsAppProvider,
                                OmnichannelMessagePersister messagePersister,
-                               FollowUpSendOutcomeHandler followUpOutcome) {
+                               FollowUpSendOutcomeHandler followUpOutcome,
+                               MessageWindowPolicy windowPolicy) {
         this(messageRepository, conversationRepository, channelRepository, whatsAppProvider, messagePersister,
-                followUpOutcome, null);
+                followUpOutcome, windowPolicy, null);
+    }
+
+    public WhatsAppSendService(OmnichannelMessageRepository messageRepository,
+                               OmnichannelConversationRepository conversationRepository,
+                               OmnichannelChannelRepository channelRepository,
+                               WhatsAppProvider whatsAppProvider,
+                               OmnichannelMessagePersister messagePersister,
+                               FollowUpSendOutcomeHandler followUpOutcome,
+                               MessageWindowPolicy windowPolicy,
+                               AiMediaProvider speechProvider) {
+        this(messageRepository, conversationRepository, channelRepository, whatsAppProvider, messagePersister,
+                followUpOutcome, windowPolicy, speechProvider, null, null);
     }
 
     @Autowired
@@ -71,7 +93,13 @@ public class WhatsAppSendService {
                                WhatsAppProvider whatsAppProvider,
                                OmnichannelMessagePersister messagePersister,
                                FollowUpSendOutcomeHandler followUpOutcome,
-                               AiMediaProvider mediaProvider) {
+                               MessageWindowPolicy windowPolicy,
+                               AiMediaProvider mediaProvider,
+                               MessageMediaRepository mediaRepository,
+                               ChannelTemplateRepository templateRepository) {
+        this.templateRepository = templateRepository;
+        this.mediaRepository = mediaRepository;
+        this.windowPolicy = windowPolicy;
         this.mediaProvider = mediaProvider;
         this.messageRepository = messageRepository;
         this.conversationRepository = conversationRepository;
@@ -101,47 +129,97 @@ public class WhatsAppSendService {
                         event.eventId(), companyId, message.getId(), message.getStatus());
                 return;
             }
-            Conversation conversation = conversationRepository.findById(event.conversationId()).orElse(null);
-            if (conversation == null || !conversation.getCompanyId().equals(companyId)) {
-                log.warn("[WHATSAPP][SENDER] conversa inexistente (company={}, conversation={})",
-                        companyId, event.conversationId());
-                failPermanently(message, event, "Conversa não encontrada");
+            // Mensagens da equipe saem na ordem em que foram escritas, uma por vez na conversa.
+            if (message.getSentBy() == MessageAuthor.HUMAN && event.followUpId() == null) {
+                sendPendingFromTeam(companyId, message.getConversationId());
                 return;
             }
-            Channel channel = channelRepository.findById(event.channelId()).orElse(null);
-            if (channel == null || !channel.getCompanyId().equals(companyId)) {
-                log.warn("[WHATSAPP][SENDER] canal inexistente (company={}, channel={})",
-                        companyId, event.channelId());
-                failPermanently(message, event, "Canal não encontrado");
+            if (!messagePersister.claimForSend(companyId, message.getId())) {
+                log.info("[WHATSAPP][SENDER] eventId={} companyId={} messageId={} já reservada; duplicata ignorada",
+                        event.eventId(), companyId, message.getId());
                 return;
             }
-
-            try {
-                WhatsAppProvider.SendRequest request = new WhatsAppProvider.SendRequest(companyId, channel.getId(),
-                        channel.getExternalId(), conversation.getExternalPhone(),
-                        message.getBody(), channel.getSecretsRef());
-                WhatsAppProvider.SendResult result = event.voice() && mediaProvider != null
-                        ? sendAsVoice(request, message, channel)
-                        : whatsAppProvider.send(request);
-                messagePersister.markSent(message.getId(), event.conversationId(), result.externalMessageId());
-                if (event.followUpId() != null) {
-                    followUpOutcome.markSent(companyId, event.followUpId(), result.externalMessageId());
-                }
-                log.info("[WHATSAPP][SENDER] eventId={} companyId={} conversationId={} messageId={} provider={} sent",
-                        event.eventId(), companyId, event.conversationId(), message.getId(),
-                        whatsAppProvider.providerName());
-            } catch (OmnichannelProviderException e) {
-                String error = e.getMessage() != null ? e.getMessage() : e.getClass().getSimpleName();
-                messagePersister.markFailed(message.getId(), event.conversationId(), error);
-                if (event.followUpId() != null) {
-                    followUpOutcome.onSendFailed(companyId, event.followUpId(), error);
-                }
-                log.warn("[WHATSAPP][SENDER] eventId={} companyId={} conversationId={} falha provider: {}",
-                        event.eventId(), companyId, event.conversationId(), error);
-            }
+            deliver(message, event);
         } finally {
             TenantContext.clear();
         }
+    }
+
+    private void sendPendingFromTeam(UUID companyId, UUID conversationId) {
+        Optional<Message> next = messagePersister.claimNextFromTeam(companyId, conversationId);
+        while (next.isPresent()) {
+            Message m = next.get();
+            deliver(m, WhatsAppSendEvent.of(companyId, conversationId, m.getId(), m.getChannelId(),
+                    m.getRecipientPhone(), m.getBody()));
+            next = messagePersister.claimNextFromTeam(companyId, conversationId);
+        }
+    }
+
+    /** Envia uma mensagem já reservada e grava o desfecho. */
+    private void deliver(Message message, WhatsAppSendEvent event) {
+        UUID companyId = event.companyId();
+        Conversation conversation = conversationRepository.findById(event.conversationId()).orElse(null);
+        if (conversation == null || !conversation.getCompanyId().equals(companyId)) {
+            log.warn("[WHATSAPP][SENDER] conversa inexistente (company={}, conversation={})",
+                    companyId, event.conversationId());
+            failPermanently(message, event, "Conversa não encontrada");
+            return;
+        }
+        Channel channel = channelRepository.findById(event.channelId()).orElse(null);
+        if (channel == null || !channel.getCompanyId().equals(companyId)) {
+            log.warn("[WHATSAPP][SENDER] canal inexistente (company={}, channel={})",
+                    companyId, event.channelId());
+            failPermanently(message, event, "Canal não encontrado");
+            return;
+        }
+        // Conferida de novo aqui: a janela pode ter fechado enquanto a mensagem esperava na fila.
+        // Modelo aprovado é o único que sai com ela fechada.
+        Optional<WhatsAppProvider.TemplateMessage> template = templateRepository == null ? Optional.empty()
+                : templateRepository.findByMessage(companyId, message.getId());
+        Optional<String> blocked = template.isPresent() ? Optional.empty()
+                : windowPolicy.blocked(channel, conversation.getId());
+        if (blocked.isPresent()) {
+            log.info("[WHATSAPP][SENDER] companyId={} messageId={} janela de 24h fechada; não enviada",
+                    companyId, message.getId());
+            failPermanently(message, event, blocked.get());
+            return;
+        }
+
+        try {
+            WhatsAppProvider.SendRequest request = new WhatsAppProvider.SendRequest(companyId, channel.getId(),
+                    channel.getExternalId(), conversation.getExternalPhone(),
+                    message.getBody(), channel.getSecretsRef());
+            WhatsAppProvider.SendResult result = template.isPresent()
+                    ? whatsAppProvider.sendTemplate(request, template.get())
+                    : dispatch(request, message, channel, event.voice());
+            messagePersister.markSent(message.getId(), event.conversationId(), result.externalMessageId());
+            if (event.followUpId() != null) {
+                followUpOutcome.markSent(companyId, event.followUpId(), result.externalMessageId());
+            }
+            log.info("[WHATSAPP][SENDER] eventId={} companyId={} conversationId={} messageId={} provider={} sent",
+                    event.eventId(), companyId, event.conversationId(), message.getId(),
+                    whatsAppProvider.providerName());
+        } catch (OmnichannelProviderException e) {
+            String error = e.getMessage() != null ? e.getMessage() : e.getClass().getSimpleName();
+            messagePersister.markFailed(message.getId(), event.conversationId(), error);
+            if (event.followUpId() != null) {
+                followUpOutcome.onSendFailed(companyId, event.followUpId(), error);
+            }
+            log.warn("[WHATSAPP][SENDER] eventId={} companyId={} conversationId={} falha provider: {}",
+                    event.eventId(), companyId, event.conversationId(), error);
+        }
+    }
+
+    private WhatsAppProvider.SendResult dispatch(WhatsAppProvider.SendRequest request, Message message,
+                                                 Channel channel, boolean voice) {
+        if (mediaRepository != null && mediaRepository.find(message.getCompanyId(), message.getId()).isPresent()) {
+            return mediaRepository.load(message.getCompanyId(), message.getConversationId(), message.getId())
+                    .map(f -> whatsAppProvider.sendMedia(request, new WhatsAppProvider.OutboundMedia(
+                            f.data(), f.mimeType(), f.fileName(), f.caption())))
+                    .orElseThrow(() -> new OmnichannelProviderException("O arquivo não está mais guardado"));
+        }
+        return voice && mediaProvider != null ? sendAsVoice(request, message, channel)
+                : whatsAppProvider.send(request);
     }
 
     /**
@@ -162,13 +240,15 @@ public class WhatsAppSendService {
         }
         String keyInfo = keyInfo(request.body());
         if (keyInfo != null) {
+            Message saved = null;
             try {
                 // Gravada como OUTBOUND própria: aparece na Inbox e o eco não é tomado por resposta manual.
                 Message written = Message.createOutbound(request.companyId(), message.getConversationId(),
                         channel.getId(), channel.getExternalId(), request.to(), keyInfo, UUID.randomUUID());
                 written.markSentBy(message.getSentBy());
                 written.markOrigin(message.getOrigin(), message.getSenderName());
-                Message saved = messageRepository.save(written);
+                saved = messageRepository.save(written);
+                messagePersister.claimForSend(request.companyId(), saved.getId());
                 WhatsAppProvider.SendResult textResult = whatsAppProvider.send(new WhatsAppProvider.SendRequest(
                         request.companyId(), request.channelId(), request.phoneNumberId(), request.to(), keyInfo,
                         request.secretsRef()));
@@ -176,6 +256,10 @@ public class WhatsAppSendService {
             } catch (RuntimeException e) {
                 log.warn("[WHATSAPP][SENDER] falha no complemento escrito da voz (message={}): {}",
                         message.getId(), e.getMessage());
+                // Outra falha (ex.: banco) fica PENDING reservada e a recuperação a encerra.
+                if (saved != null && e instanceof OmnichannelProviderException) {
+                    messagePersister.markFailed(saved.getId(), message.getConversationId(), e.getMessage());
+                }
             }
         }
         return voiceResult;

@@ -3,6 +3,8 @@ import { useAuthorization } from "@/features/identity/auth/hooks/useAuthorizatio
 
 export const TASK_PRIORITIES = ["LOW", "MEDIUM", "HIGH"] as const;
 
+export const TASK_TYPES = ["INTERNAL", "CALL", "MESSAGE", "MEETING", "PROPOSAL"] as const;
+
 export const createTaskSchema = z.object({
   title: z
     .string()
@@ -11,6 +13,7 @@ export const createTaskSchema = z.object({
   description: z.string().max(2000, "Descrição muito longa").optional(),
   dueAt: z.string().optional(),
   priority: z.enum(TASK_PRIORITIES).optional(),
+  type: z.enum(TASK_TYPES).optional(),
   assigneeId: z.string().uuid("Usuário inválido").optional(),
   contactId: z.string().uuid("Contato inválido").optional(),
   opportunityId: z.string().uuid("Oportunidade inválida").optional(),

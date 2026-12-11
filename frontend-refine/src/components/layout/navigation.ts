@@ -1,11 +1,13 @@
 import type { LucideIcon } from "lucide-react";
 import {
+  Activity,
   Blocks,
   Smartphone,
   Users,
   Contact,
   GitBranch,
   MessageSquare,
+  MessagesSquare,
   Megaphone,
   BarChart3,
   Building2,
@@ -44,6 +46,8 @@ export interface NavItem {
   permission?: string;
   /** Módulo da empresa exigido (V104); some do menu quando desligado. */
   module?: CompanyModuleName;
+  /** Segundo módulo exigido: no atalho repetido em outro grupo, o módulo daquele grupo. */
+  groupModule?: CompanyModuleName;
   /** Visível só para o dono da plataforma (SUPER_ADMIN), nunca para as empresas clientes. */
   crmAdminOnly?: boolean;
   children?: {
@@ -108,7 +112,7 @@ export const NAVIGATION: NavGroup[] = [
         ],
       },
       {
-        label: "Tarefas",
+        label: "Atividades",
         href: ROUTES.TASKS,
         icon: ClipboardList,
         permission: "task:page:view",
@@ -162,16 +166,62 @@ export const NAVIGATION: NavGroup[] = [
     icon: Headphones,
     items: [
       {
-        label: "Inbox",
+        label: "Conversas",
         href: ROUTES.INBOX,
         icon: MessageSquare,
         permission: "omnichannel:page:view",
         module: "INBOX",
       },
       {
+        label: "Chat interno",
+        href: ROUTES.TEAM_CHAT,
+        icon: MessagesSquare,
+        permission: "team-chat:use",
+        module: "INBOX",
+      },
+      // Contatos, Atividades e Agenda também ficam nos grupos de origem: quem não usa o
+      // atendimento continua achando essas páginas no lugar de sempre.
+      {
+        label: "Contatos",
+        href: ROUTES.CONTACTS,
+        icon: Contact,
+        permission: "contact:page:view",
+        module: "CRM",
+        groupModule: "INBOX",
+      },
+      {
+        label: "Atividades",
+        href: ROUTES.TASKS,
+        icon: ClipboardList,
+        permission: "task:page:view",
+        module: "TASKS",
+        groupModule: "INBOX",
+      },
+      {
+        label: "Agenda",
+        href: ROUTES.AGENDA,
+        icon: CalendarDays,
+        permission: "appointment:read",
+        module: "AGENDA",
+        groupModule: "INBOX",
+      },
+      {
+        label: "Painel ao vivo",
+        href: ROUTES.LIVE,
+        icon: Activity,
+        permission: "omnichannel:monitor",
+        module: "INBOX",
+      },
+    ],
+  },
+  {
+    title: "Canais e campanhas",
+    icon: Megaphone,
+    items: [
+      {
         label: "Canais",
         href: ROUTES.CHANNELS,
-        icon: Megaphone,
+        icon: Smartphone,
         permission: "omnichannel:page:view",
         module: "INBOX",
       },

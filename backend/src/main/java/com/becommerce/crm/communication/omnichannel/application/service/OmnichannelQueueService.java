@@ -70,7 +70,7 @@ public class OmnichannelQueueService implements OmnichannelQueueUseCase {
 
     private InboxQueue requireQueue(UUID companyId, UUID queueId) {
         return queueRepository.findById(companyId, queueId)
-                .orElseThrow(() -> new OmnichannelNotFoundException(queueId, "Fila"));
+                .orElseThrow(() -> new OmnichannelNotFoundException(queueId, "Setor"));
     }
 
     private static <T> T inTenant(UUID companyId, Supplier<T> action) {

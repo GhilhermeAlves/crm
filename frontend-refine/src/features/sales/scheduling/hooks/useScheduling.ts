@@ -1,4 +1,5 @@
 import { useQuery, useMutation } from "@tanstack/react-query";
+import { t } from "@/i18n";
 import { useMutationDefaults } from "@/lib/query/mutation-utils";
 import {
   AppointmentTypeService,
@@ -9,6 +10,8 @@ import {
   type BirthdayMessageSettings,
   AgendaSettingsService,
   type AgendaSettings,
+  AgendaSetupService,
+  type AgendaSetup,
 } from "../services/scheduling.service";
 import type {
   AppointmentType,
@@ -340,5 +343,31 @@ export function useSaveAgendaSettings(companyId: string | null) {
       invalidateKeys: [["agenda-settings", companyId]],
     }),
     onError: onError({ errorMessage: "Erro ao salvar ajustes da agenda" }),
+  });
+}
+
+// --- Configuração inicial ---
+
+export function useAgendaStatus(companyId: string | null) {
+  return useQuery({
+    queryKey: ["agenda-status", companyId],
+    queryFn: () => AgendaSetupService.status(companyId as string),
+    enabled: !!companyId,
+  });
+}
+
+export function useAgendaSetup(companyId: string | null) {
+  const { onSuccess, onError } = useMutationDefaults();
+  return useMutation({
+    mutationFn: (data: AgendaSetup) => AgendaSetupService.setup(companyId as string, data),
+    onSuccess: onSuccess({
+      successMessage: t("agenda.setup.saved"),
+      invalidateKeys: [
+        ["agenda-status", companyId],
+        ["appointment-types", companyId],
+        ["availability", companyId],
+      ],
+    }),
+    onError: onError({ errorMessage: t("agenda.setup.error") }),
   });
 }

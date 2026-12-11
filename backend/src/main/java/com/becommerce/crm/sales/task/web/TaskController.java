@@ -1,6 +1,13 @@
 package com.becommerce.crm.sales.task.web;
 
+import com.becommerce.crm.communication.omnichannel.application.dto.AgentOption;
 import com.becommerce.crm.sales.task.application.dto.CreateTaskRequest;
+import com.becommerce.crm.sales.task.application.dto.TaskBoardFilter;
+import com.becommerce.crm.sales.task.application.dto.TaskBoardResponse;
+import com.becommerce.crm.sales.task.application.dto.TaskSummaryResponse;
+import com.becommerce.crm.sales.task.application.service.TaskBoardService;
+import com.becommerce.crm.sales.task.domain.TaskBucket;
+import com.becommerce.crm.sales.task.domain.TaskType;
 import com.becommerce.crm.sales.task.application.dto.TaskResponse;
 import com.becommerce.crm.sales.task.application.dto.UpdateTaskRequest;
 import com.becommerce.crm.sales.task.application.port.in.TaskUseCase;
@@ -26,8 +33,10 @@ import java.util.UUID;
 public class TaskController {
 
     private final TaskUseCase taskUseCase;
+    private final TaskBoardService board;
 
-    public TaskController(TaskUseCase taskUseCase) {
+    public TaskController(TaskUseCase taskUseCase, TaskBoardService board) {
+        this.board = board;
         this.taskUseCase = taskUseCase;
     }
 
@@ -37,6 +46,7 @@ public class TaskController {
             @CurrentCompanyId("Você só pode acessar tarefas da sua própria empresa.") UUID companyId,
             @Valid @RequestBody CreateTaskRequest request,
             @AuthenticationPrincipal CurrentUser principal) {
+        board.checkLinks(companyId, null, request.assigneeId(), request.conversationId());
         TaskResponse response = taskUseCase.create(companyId, request, principal.userId());
         return ResponseEntity.status(HttpStatus.CREATED).body(response);
     }
@@ -47,6 +57,46 @@ public class TaskController {
             @CurrentCompanyId("Você só pode acessar tarefas da sua própria empresa.") UUID companyId,
             @RequestParam(required = false) TaskStatus status) {
         return ResponseEntity.ok(taskUseCase.listByCompany(companyId, status));
+    }
+
+    /** Uma das listas da tela (atrasadas, para hoje, próximas ou concluídas), com os contadores. */
+    @GetMapping("/api/v1/companies/{companyId}/tasks/board")
+    @PreAuthorize("hasAuthority('task:read')")
+    public ResponseEntity<TaskBoardResponse> board(
+            @CurrentCompanyId("Você só pode acessar tarefas da sua própria empresa.") UUID companyId,
+            @RequestParam TaskBucket bucket,
+            @RequestParam(defaultValue = "false") boolean mine,
+            @RequestParam(required = false) UUID assigneeId,
+            @RequestParam(required = false) TaskType type,
+            @RequestParam(defaultValue = "0") int page,
+            @RequestParam(defaultValue = "50") int pageSize,
+            @AuthenticationPrincipal CurrentUser principal) {
+        TaskBoardFilter filter = new TaskBoardFilter(mine ? principal.userId() : null, assigneeId, type);
+        return ResponseEntity.ok(board.board(companyId, filter, bucket, Math.max(page, 0),
+                Math.min(Math.max(pageSize, 1), 100)));
+    }
+
+    /** Visão do time. */
+    @GetMapping("/api/v1/companies/{companyId}/tasks/summary")
+    @PreAuthorize("hasAuthority('task:read')")
+    public ResponseEntity<TaskSummaryResponse> summary(
+            @CurrentCompanyId("Você só pode acessar tarefas da sua própria empresa.") UUID companyId,
+            @AuthenticationPrincipal CurrentUser principal) {
+        return ResponseEntity.ok(board.summary(companyId, allowed(principal, "omnichannel:read"),
+                allowed(principal, "opportunity:read")));
+    }
+
+    /** Pessoas que podem receber uma atividade. */
+    @GetMapping("/api/v1/companies/{companyId}/tasks/assignees")
+    @PreAuthorize("hasAuthority('task:read')")
+    public ResponseEntity<List<AgentOption>> assignees(
+            @CurrentCompanyId("Você só pode acessar tarefas da sua própria empresa.") UUID companyId) {
+        return ResponseEntity.ok(board.assignees(companyId));
+    }
+
+    private static boolean allowed(CurrentUser principal, String permission) {
+        return principal.permissions().contains(permission) || principal.roles().contains("CRM_ADMIN")
+                || principal.roles().contains("SUPER_ADMIN");
     }
 
     @GetMapping("/api/v1/companies/{companyId}/tasks/due-today")
@@ -78,6 +128,7 @@ public class TaskController {
             @CurrentCompanyId("Você só pode acessar tarefas da sua própria empresa.") UUID companyId,
             @PathVariable UUID taskId,
             @Valid @RequestBody UpdateTaskRequest request) {
+        board.checkLinks(companyId, taskId, request.assigneeId(), null);
         return ResponseEntity.ok(taskUseCase.update(companyId, taskId, request));
     }
 

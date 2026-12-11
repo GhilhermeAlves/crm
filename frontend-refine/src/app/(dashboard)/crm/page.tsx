@@ -260,6 +260,8 @@ export default function HomePage() {
   const available = NAVIGATION.flatMap((group) => group.items).filter(
     (item) =>
       item.href !== ROUTES.CRM &&
+      // Página repetida em dois grupos do menu vira um atalho só.
+      !item.groupModule &&
       !item.crmAdminOnly &&
       (!item.module || isEnabled(item.module)) &&
       (!item.permission || can(item.permission)),

@@ -5,8 +5,10 @@ import org.junit.jupiter.api.Test;
 import java.util.UUID;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertNull;
+import static org.junit.jupiter.api.Assertions.assertTrue;
 
 class MessageTest {
 
@@ -92,5 +94,16 @@ class MessageTest {
         outbound.markOrigin(MessageOrigin.FLOW, "Follow-up");
         assertEquals(MessageOrigin.FLOW, outbound.getOrigin());
         assertEquals("Follow-up", outbound.getSenderName());
+    }
+
+    @Test
+    void status_naoRegride() {
+        assertFalse(MessageStatus.DELIVERED.allowedFrom().contains(MessageStatus.READ));
+        assertFalse(MessageStatus.SENT.allowedFrom().contains(MessageStatus.DELIVERED));
+        assertFalse(MessageStatus.FAILED.allowedFrom().contains(MessageStatus.DELIVERED));
+        assertTrue(MessageStatus.READ.allowedFrom().contains(MessageStatus.DELIVERED));
+        assertTrue(MessageStatus.FAILED.allowedFrom().contains(MessageStatus.SENT));
+        assertTrue(MessageStatus.DELIVERED.allowedFrom().contains(MessageStatus.FAILED));
+        assertTrue(MessageStatus.PENDING.allowedFrom().isEmpty());
     }
 }

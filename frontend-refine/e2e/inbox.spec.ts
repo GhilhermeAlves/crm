@@ -9,12 +9,11 @@ import { login } from "./fixtures/auth";
  *   - 5511999990001: 2 mensagens INBOUND, unread_count = 2;
  *   - 5511999990002: 1 mensagem INBOUND, unread_count = 0.
  *
- * No layout ClickMassa a tela abre em "Meus"; as conversas do seed estão com a
- * IA, então a spec usa a aba "Todos" (não depende de quem já foi aceita numa
+ * No layout ClickMassa a tela abre em "Minhas"; as conversas do seed estão com a
+ * IA, então a spec usa a aba "Todas" (não depende de quem já foi aceita numa
  * tentativa anterior). Para responder é preciso aceitar a conversa.
  *
- * O envio usa FakeProvider (POST /conversations/{id}/messages) que responde na
- * hora com SENT, então a spec valida que a mensagem aparece no thread e o badge
+ * O envio sai pela fila e usa o FakeProvider, que confirma com SENT, então a spec valida que a mensagem aparece no thread e o badge
  * de não-lidas zera ("Em dia") ao abrir a conversa.
  */
 test.describe("Inbox — conversas do seed (Task 4.3)", () => {
@@ -41,14 +40,14 @@ test.describe("Inbox — conversas do seed (Task 4.3)", () => {
     return page.getByRole("button").filter({ hasText: phone });
   }
 
-  async function openInbox(tab: RegExp = /^Todos/) {
+  async function openInbox(tab: RegExp = /^Todas/) {
     await page.goto("/inbox");
     await page.getByRole("tab", { name: tab }).click();
   }
 
   test("lista as conversas do seed (telefone + contador de não-lidas)", async () => {
     await openInbox();
-    await expect(page.getByRole("heading", { name: "Caixa de entrada" })).toBeVisible();
+    await expect(page.getByRole("heading", { name: "Conversas", exact: true })).toBeVisible();
 
     const conv1 = conversation(CONV1_PHONE);
     await expect(conv1).toBeVisible();
@@ -73,8 +72,8 @@ test.describe("Inbox — conversas do seed (Task 4.3)", () => {
   test("pesquisa dentro das mensagens da conversa", async () => {
     await openInbox();
     await conversation(CONV1_PHONE).click();
-    await page.getByRole("button", { name: "Pesquisar na conversa" }).click();
-    await page.getByLabel("Pesquisar nesta conversa").fill("saber mais sobre o plano");
+    await page.getByRole("button", { name: "Buscar nesta conversa" }).click();
+    await page.getByLabel("Texto a buscar").fill("saber mais sobre o plano");
 
     await expect(page.getByText("1 de 1")).toBeVisible({ timeout: 15_000 });
     await expect(page.locator("mark")).toBeVisible();
@@ -85,7 +84,7 @@ test.describe("Inbox — conversas do seed (Task 4.3)", () => {
     await conversation(CONV1_PHONE).click();
 
     const body = `E2E mensagem ${Date.now()}`;
-    const input = page.getByPlaceholder(/Digite sua mensagem/);
+    const input = page.getByPlaceholder(/Escreva sua mensagem/);
     const accept = page.getByRole("button", { name: "Aceitar", exact: true });
     await expect(input.or(accept)).toBeVisible({ timeout: 15_000 });
     if (await accept.isVisible()) await accept.click();
@@ -95,16 +94,20 @@ test.describe("Inbox — conversas do seed (Task 4.3)", () => {
 
     // O texto aparece no thread e na prévia da conversa na lista: basta um visível.
     await expect(page.getByText(body).first()).toBeVisible({ timeout: 15_000 });
+
+    // O envio sai pela fila: o consumidor confirma e a bolha passa de "Enviando…" para "Enviada".
+    const bubble = page.locator('[id^="message-"]').filter({ hasText: body });
+    await expect(bubble.getByText(/Enviada/)).toBeVisible({ timeout: 30_000 });
   });
 
-  test("adia a conversa e ela vai para Adiadas", async () => {
+  test("coloca a conversa em espera e ela vai para Em espera", async () => {
     await openInbox();
     await conversation(CONV2_PHONE).click();
-    await page.getByRole("button", { name: "Adiar", exact: true }).click();
+    await page.getByRole("button", { name: "Colocar em espera", exact: true }).click();
     await page.getByRole("button", { name: "Em 1 hora" }).click();
-    await expect(page.getByText(/Adiada até/)).toBeVisible({ timeout: 15_000 });
+    await expect(page.getByText(/Em espera até/)).toBeVisible({ timeout: 15_000 });
 
-    await page.getByRole("tab", { name: /^Adiadas/ }).click();
+    await page.getByRole("tab", { name: /^Em espera/ }).click();
     await expect(conversation(CONV2_PHONE)).toBeVisible({ timeout: 15_000 });
   });
 });

@@ -3,7 +3,7 @@ package com.becommerce.crm.communication.omnichannel.application.service;
 import com.becommerce.crm.automation.ai.application.port.output.AiMediaProvider;
 import com.becommerce.crm.automation.ai.domain.AiProviderException;
 import com.becommerce.crm.communication.omnichannel.application.port.output.OmnichannelMessageRepository;
-import com.becommerce.crm.communication.omnichannel.application.port.output.WhatsAppProvider;
+import com.becommerce.crm.communication.omnichannel.application.port.output.MessageMediaRepository.MediaFile;
 import com.becommerce.crm.communication.omnichannel.domain.Channel;
 import com.becommerce.crm.communication.omnichannel.domain.Message;
 import com.becommerce.crm.communication.omnichannel.domain.MessageType;
@@ -16,8 +16,8 @@ import java.util.Optional;
 
 /**
  * Transforma áudio, foto e PDF recebidos em texto que o agente entende:
- * baixa a mídia na Evolution, transcreve/resume via IA e grava o resultado no
- * corpo da mensagem (a equipe vê na Inbox). A mídia em si não é guardada.
+ * lê o arquivo guardado por {@link MessageMediaService}, transcreve/resume via IA e grava
+ * o resultado no corpo da mensagem (a equipe vê na Inbox).
  *
  * <p>LGPD: o resumo de imagem/PDF é descritivo — nunca diagnóstico.
  */
@@ -41,13 +41,13 @@ public class WhatsAppMediaInterpreter {
             convênio) e as informações administrativas relevantes (datas, nomes de exames, valores, convênio).
             NÃO faça diagnóstico nem interprete resultados clinicamente.""";
 
-    private final WhatsAppProvider whatsAppProvider;
+    private final MessageMediaService mediaFiles;
     private final AiMediaProvider mediaProvider;
     private final OmnichannelMessageRepository messageRepository;
 
-    public WhatsAppMediaInterpreter(WhatsAppProvider whatsAppProvider, AiMediaProvider mediaProvider,
+    public WhatsAppMediaInterpreter(MessageMediaService mediaFiles, AiMediaProvider mediaProvider,
                                     OmnichannelMessageRepository messageRepository) {
-        this.whatsAppProvider = whatsAppProvider;
+        this.mediaFiles = mediaFiles;
         this.mediaProvider = mediaProvider;
         this.messageRepository = messageRepository;
     }
@@ -65,8 +65,7 @@ public class WhatsAppMediaInterpreter {
         String caption = captionOf(inbound.getBody());
         String text;
         try {
-            Optional<WhatsAppProvider.MediaContent> media = whatsAppProvider.downloadMedia(
-                    channel.getExternalId(), inbound.getExternalMessageId(), channel.getSecretsRef());
+            Optional<MediaFile> media = mediaFiles.fetch(channel, inbound);
             if (media.isEmpty() || media.get().data() == null || media.get().data().length == 0) {
                 text = unreadable(type, caption);
             } else if (media.get().data().length > MAX_MEDIA_BYTES) {
@@ -84,7 +83,7 @@ public class WhatsAppMediaInterpreter {
         return text;
     }
 
-    private String convert(MessageType type, WhatsAppProvider.MediaContent media, String caption) {
+    private String convert(MessageType type, MediaFile media, String caption) {
         return switch (type) {
             case AUDIO -> {
                 String transcript = mediaProvider.transcribe(media.data(), media.mimeType());

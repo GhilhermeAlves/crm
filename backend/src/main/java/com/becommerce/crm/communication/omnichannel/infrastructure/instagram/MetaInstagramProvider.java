@@ -1,5 +1,6 @@
 package com.becommerce.crm.communication.omnichannel.infrastructure.instagram;
 
+import com.becommerce.crm.communication.omnichannel.infrastructure.ProviderHttp;
 import com.becommerce.crm.communication.omnichannel.application.port.output.WhatsAppProvider;
 import com.becommerce.crm.communication.omnichannel.domain.OmnichannelProviderException;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -46,7 +47,7 @@ public class MetaInstagramProvider implements WhatsAppProvider {
             @Value("${omnichannel.instagram.base-url:https://graph.instagram.com}") String baseUrl,
             @Value("${omnichannel.instagram.api-version:v25.0}") String apiVersion,
             RestClient.Builder restClientBuilder) {
-        this(baseUrl, apiVersion, restClientBuilder, System::getenv);
+        this(baseUrl, apiVersion, ProviderHttp.withTimeouts(restClientBuilder), System::getenv);
     }
 
     MetaInstagramProvider(String baseUrl, String apiVersion, RestClient.Builder restClientBuilder,

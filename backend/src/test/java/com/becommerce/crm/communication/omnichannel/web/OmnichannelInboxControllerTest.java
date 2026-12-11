@@ -2,6 +2,7 @@ package com.becommerce.crm.communication.omnichannel.web;
 
 import com.becommerce.crm.shared.application.dto.PageResponse;
 import com.becommerce.crm.communication.omnichannel.application.dto.ConversationDetailResponse;
+import com.becommerce.crm.communication.omnichannel.application.dto.Actor;
 import com.becommerce.crm.communication.omnichannel.application.dto.ConversationResponse;
 import com.becommerce.crm.communication.omnichannel.application.dto.InboxFilter;
 import com.becommerce.crm.communication.omnichannel.application.dto.InboxListResponse;
@@ -35,6 +36,7 @@ import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.eq;
+import static org.mockito.ArgumentMatchers.isNull;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.when;
@@ -50,12 +52,13 @@ class OmnichannelInboxControllerTest {
     private static final UUID USER_ID = UUID.fromString("974bbedb-298d-4ec6-a037-514b24c248e4");
 
     @Mock private OmnichannelInboxUseCase inboxUseCase;
+    @Mock private com.becommerce.crm.communication.omnichannel.application.service.InboxBulkService bulkService;
 
     private MockMvc mockMvc;
 
     @BeforeEach
     void setUp() {
-        OmnichannelInboxController controller = new OmnichannelInboxController(inboxUseCase);
+        OmnichannelInboxController controller = new OmnichannelInboxController(inboxUseCase, bulkService);
         mockMvc = MockMvcBuilders.standaloneSetup(controller)
                 .setControllerAdvice(new GlobalExceptionHandler())
                 .setCustomArgumentResolvers(new AuthenticationPrincipalArgumentResolver())
@@ -126,7 +129,8 @@ class OmnichannelInboxControllerTest {
                 .thenReturn(new ConversationDetailResponse(convId, UUID.randomUUID(), UUID.randomUUID(),
                         "+5511999998888", ConversationStatus.OPEN, ConversationMode.AUTOMATIC,
                         LocalDateTime.now(), 1, PageResponse.of(List.of(), 0, 20, 0), null, null, "suporte",
-                        null, null, null, null, null, null, null, false, LocalDateTime.now()));
+                        null, null, null, null, null, null, null, false, LocalDateTime.now(), null,
+                        null));
 
         mockMvc.perform(get("/api/v1/omnichannel/inbox/" + convId))
                 .andExpect(status().isOk())
@@ -137,7 +141,7 @@ class OmnichannelInboxControllerTest {
     void shouldTakeoverConversation() throws Exception {
         login(List.of("omnichannel:takeover"));
         UUID convId = UUID.randomUUID();
-        when(inboxUseCase.takeover(COMPANY_ID, convId, USER_ID)).thenReturn(response(convId, ConversationMode.HUMAN));
+        when(inboxUseCase.takeover(eq(COMPANY_ID), eq(convId), any(Actor.class))).thenReturn(response(convId, ConversationMode.HUMAN));
 
         mockMvc.perform(post("/api/v1/omnichannel/inbox/" + convId + "/takeover"))
                 .andExpect(status().isOk())
@@ -148,7 +152,7 @@ class OmnichannelInboxControllerTest {
     void shouldReleaseConversation() throws Exception {
         login(List.of("omnichannel:takeover"));
         UUID convId = UUID.randomUUID();
-        when(inboxUseCase.release(COMPANY_ID, convId)).thenReturn(response(convId, ConversationMode.AUTOMATIC));
+        when(inboxUseCase.release(eq(COMPANY_ID), eq(convId), any(Actor.class))).thenReturn(response(convId, ConversationMode.AUTOMATIC));
 
         mockMvc.perform(post("/api/v1/omnichannel/inbox/" + convId + "/release"))
                 .andExpect(status().isOk())
@@ -185,21 +189,21 @@ class OmnichannelInboxControllerTest {
         login(List.of("omnichannel:send"));
         UUID convId = UUID.randomUUID();
         UUID queueId = UUID.randomUUID();
-        when(inboxUseCase.moveToQueue(COMPANY_ID, convId, queueId))
+        when(inboxUseCase.moveToQueue(eq(COMPANY_ID), eq(convId), eq(queueId), any(Actor.class)))
                 .thenReturn(response(convId, ConversationMode.AUTOMATIC));
 
         mockMvc.perform(post("/api/v1/omnichannel/inbox/" + convId + "/queue")
                         .contentType(MediaType.APPLICATION_JSON)
                         .content("{\"queueId\":\"" + queueId + "\"}"))
                 .andExpect(status().isOk());
-        verify(inboxUseCase).moveToQueue(COMPANY_ID, convId, queueId);
+        verify(inboxUseCase).moveToQueue(eq(COMPANY_ID), eq(convId), eq(queueId), any(Actor.class));
     }
 
     @Test
     void shouldAcceptConversation() throws Exception {
         login(List.of("omnichannel:send"));
         UUID convId = UUID.randomUUID();
-        when(inboxUseCase.accept(COMPANY_ID, convId, USER_ID)).thenReturn(response(convId, ConversationMode.HUMAN));
+        when(inboxUseCase.accept(eq(COMPANY_ID), eq(convId), any(Actor.class))).thenReturn(response(convId, ConversationMode.HUMAN));
 
         mockMvc.perform(post("/api/v1/omnichannel/inbox/" + convId + "/accept"))
                 .andExpect(status().isOk())
@@ -211,11 +215,11 @@ class OmnichannelInboxControllerTest {
     void shouldResolveConversation() throws Exception {
         login(List.of("omnichannel:update"));
         UUID convId = UUID.randomUUID();
-        when(inboxUseCase.resolve(COMPANY_ID, convId)).thenReturn(response(convId, ConversationMode.AUTOMATIC));
+        when(inboxUseCase.resolve(eq(COMPANY_ID), eq(convId), isNull(), any(Actor.class))).thenReturn(response(convId, ConversationMode.AUTOMATIC));
 
         mockMvc.perform(post("/api/v1/omnichannel/inbox/" + convId + "/resolve"))
                 .andExpect(status().isOk());
-        verify(inboxUseCase).resolve(COMPANY_ID, convId);
+        verify(inboxUseCase).resolve(eq(COMPANY_ID), eq(convId), isNull(), any(Actor.class));
     }
 
     @Test
@@ -237,14 +241,14 @@ class OmnichannelInboxControllerTest {
     void shouldSnoozeConversation() throws Exception {
         login(List.of("omnichannel:update"));
         UUID convId = UUID.randomUUID();
-        when(inboxUseCase.snooze(eq(COMPANY_ID), eq(convId), any(LocalDateTime.class)))
+        when(inboxUseCase.snooze(eq(COMPANY_ID), eq(convId), any(LocalDateTime.class), any(Actor.class)))
                 .thenReturn(response(convId, ConversationMode.AUTOMATIC));
 
         mockMvc.perform(post("/api/v1/omnichannel/inbox/" + convId + "/snooze")
                         .contentType(MediaType.APPLICATION_JSON)
                         .content("{\"until\":\"2099-01-01T10:00:00\"}"))
                 .andExpect(status().isOk());
-        verify(inboxUseCase).snooze(COMPANY_ID, convId, LocalDateTime.of(2099, 1, 1, 10, 0));
+        verify(inboxUseCase).snooze(eq(COMPANY_ID), eq(convId), eq(LocalDateTime.of(2099, 1, 1, 10, 0)), any(Actor.class));
     }
 
     @Test
@@ -257,5 +261,69 @@ class OmnichannelInboxControllerTest {
                         .content("{\"until\":\"2000-01-01T10:00:00\"}"))
                 .andExpect(status().isBadRequest());
         verifyNoInteractions(inboxUseCase);
+    }
+
+    @Test
+    void retry_usaAEmpresaDoUsuario() throws Exception {
+        login(List.of("omnichannel:send"));
+        UUID conversationId = UUID.randomUUID();
+        UUID messageId = UUID.randomUUID();
+
+        mockMvc.perform(post("/api/v1/omnichannel/inbox/{c}/messages/{m}/retry", conversationId, messageId))
+                .andExpect(status().isOk());
+
+        verify(inboxUseCase).retry(COMPANY_ID, conversationId, messageId);
+    }
+
+    @Test
+    void assign_exigeDestino_eEncaminha() throws Exception {
+        login(List.of("omnichannel:takeover"));
+        UUID conversationId = UUID.randomUUID();
+        UUID target = UUID.randomUUID();
+
+        mockMvc.perform(post("/api/v1/omnichannel/inbox/{c}/assign", conversationId)
+                        .contentType("application/json").content("{}"))
+                .andExpect(status().isBadRequest());
+        mockMvc.perform(post("/api/v1/omnichannel/inbox/{c}/assign", conversationId)
+                        .contentType("application/json").content("{\"userId\":\"" + target + "\"}"))
+                .andExpect(status().isOk());
+
+        verify(inboxUseCase).assign(eq(COMPANY_ID), eq(conversationId), eq(target), any(Actor.class));
+    }
+
+    @Test
+    void agents_naoSeConfundeComOIdDaConversa() throws Exception {
+        login(List.of("omnichannel:takeover"));
+
+        mockMvc.perform(get("/api/v1/omnichannel/inbox/agents")).andExpect(status().isOk());
+
+        verify(inboxUseCase).listAgents(COMPANY_ID);
+    }
+
+    private org.springframework.test.web.servlet.ResultActions bulk(String action) throws Exception {
+        return mockMvc.perform(post("/api/v1/omnichannel/inbox/bulk").contentType("application/json")
+                .content("{\"conversationIds\":[\"" + UUID.randomUUID() + "\"],\"action\":\"" + action + "\"}"));
+    }
+
+    @Test
+    void bulk_exigeAPermissaoDeCadaAcao() throws Exception {
+        login(List.of("omnichannel:send"));
+        bulk("UNREAD").andExpect(status().isOk());
+        bulk("RESOLVE").andExpect(status().isForbidden());
+        bulk("UNASSIGN").andExpect(status().isForbidden());
+
+        login(List.of("omnichannel:update"));
+        bulk("RESOLVE").andExpect(status().isOk());
+    }
+
+    @Test
+    void buscaEmTodasAsConversas_respeitaQuemNaoVeTodas() throws Exception {
+        login(List.of("omnichannel:read"));
+        mockMvc.perform(get("/api/v1/omnichannel/inbox/messages/search").param("q", "laudo")
+                .param("from", "2026-12-01")).andExpect(status().isOk());
+
+        verify(inboxUseCase).searchAllMessages(COMPANY_ID, USER_ID,
+                new com.becommerce.crm.communication.omnichannel.application.dto.InboxMessageQuery("laudo",
+                        java.time.LocalDate.of(2026, 12, 1), null, null, null, null, false), 0, 30);
     }
 }

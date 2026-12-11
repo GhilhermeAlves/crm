@@ -64,6 +64,7 @@ class WhatsAppSendServiceTest {
     @Mock WhatsAppProvider whatsAppProvider;
     @Mock OmnichannelMessagePersister messagePersister;
     @Mock FollowUpSendOutcomeHandler followUpOutcome;
+    @Mock MessageWindowPolicy windowPolicy;
 
     private WhatsAppSendService service;
 
@@ -73,7 +74,7 @@ class WhatsAppSendServiceTest {
     @BeforeEach
     void setUp() {
         service = new WhatsAppSendService(messageRepository, conversationRepository,
-                channelRepository, whatsAppProvider, messagePersister, followUpOutcome);
+                channelRepository, whatsAppProvider, messagePersister, followUpOutcome, windowPolicy);
         conversation = Conversation.reconstitute(conversationId, companyId, channelId, null,
                 "+5511999998888", ConversationStatus.OPEN, ConversationMode.AUTOMATIC, null, 0,
                 LocalDateTime.now(), LocalDateTime.now());
@@ -84,6 +85,7 @@ class WhatsAppSendServiceTest {
         when(channelRepository.findById(channelId)).thenReturn(Optional.of(channel));
         when(whatsAppProvider.send(any())).thenReturn(new WhatsAppProvider.SendResult("wamid-1"));
         when(whatsAppProvider.providerName()).thenReturn("FAKE");
+        when(messagePersister.claimForSend(any(), any())).thenReturn(true);
     }
 
     @AfterEach
@@ -119,7 +121,7 @@ class WhatsAppSendServiceTest {
         com.becommerce.crm.automation.ai.application.port.output.AiMediaProvider media =
                 org.mockito.Mockito.mock(com.becommerce.crm.automation.ai.application.port.output.AiMediaProvider.class);
         service = new WhatsAppSendService(messageRepository, conversationRepository, channelRepository,
-                whatsAppProvider, messagePersister, followUpOutcome, media);
+                whatsAppProvider, messagePersister, followUpOutcome, windowPolicy, media);
         when(messageRepository.findById(messageId)).thenReturn(Optional.of(pendingMessage()));
         when(media.speech("Olá!")).thenReturn(new byte[]{1, 2, 3});
         when(whatsAppProvider.sendVoice(any(), any())).thenReturn(new WhatsAppProvider.SendResult("wamid-voz"));
@@ -136,7 +138,7 @@ class WhatsAppSendServiceTest {
         com.becommerce.crm.automation.ai.application.port.output.AiMediaProvider media =
                 org.mockito.Mockito.mock(com.becommerce.crm.automation.ai.application.port.output.AiMediaProvider.class);
         service = new WhatsAppSendService(messageRepository, conversationRepository, channelRepository,
-                whatsAppProvider, messagePersister, followUpOutcome, media);
+                whatsAppProvider, messagePersister, followUpOutcome, windowPolicy, media);
         when(messageRepository.findById(messageId)).thenReturn(Optional.of(pendingMessage()));
         when(media.speech(any())).thenThrow(new com.becommerce.crm.automation.ai.domain.AiProviderException("x", true));
 
@@ -257,5 +259,108 @@ class WhatsAppSendServiceTest {
         service.send(event(null));
 
         assertNull(TenantContext.getCompanyId(), "TenantContext deve ser limpo");
+    }
+
+    private Message teamMessage(String body) {
+        Message m = Message.createOutbound(companyId, conversationId, channelId,
+                "espaco-a", "+5511999998888", body, UUID.randomUUID());
+        m.markSentBy(com.becommerce.crm.communication.omnichannel.domain.MessageAuthor.HUMAN);
+        return m;
+    }
+
+    @Test
+    void send_jaReservadaPorOutroConsumidor_naoEnvia() {
+        when(messageRepository.findById(messageId)).thenReturn(Optional.of(pendingMessage()));
+        when(messagePersister.claimForSend(companyId, messageId)).thenReturn(false);
+
+        service.send(event(null));
+
+        verify(whatsAppProvider, never()).send(any());
+        verify(messagePersister, never()).markFailed(any(), any(), any());
+    }
+
+    @Test
+    void equipe_enviaNaOrdemEContinuaDepoisDeFalha() {
+        Message first = teamMessage("primeira");
+        Message second = teamMessage("segunda");
+        // O evento da segunda chegou antes: a primeira sai na frente mesmo assim.
+        when(messageRepository.findById(second.getId())).thenReturn(Optional.of(second));
+        when(messagePersister.claimNextFromTeam(companyId, conversationId))
+                .thenReturn(Optional.of(first), Optional.of(second), Optional.empty());
+        when(whatsAppProvider.send(any())).thenThrow(new OmnichannelProviderException("fora do ar"))
+                .thenReturn(new WhatsAppProvider.SendResult("wamid-2"));
+
+        service.send(WhatsAppSendEvent.of(companyId, conversationId, second.getId(), channelId, "x", "segunda"));
+
+        var order = org.mockito.Mockito.inOrder(whatsAppProvider);
+        order.verify(whatsAppProvider).send(argThat(r -> "primeira".equals(r.body())));
+        order.verify(whatsAppProvider).send(argThat(r -> "segunda".equals(r.body())));
+        verify(messagePersister).markFailed(first.getId(), conversationId, "fora do ar");
+        verify(messagePersister).markSent(second.getId(), conversationId, "wamid-2");
+    }
+
+    @Test
+    void equipe_comEnvioEmAndamento_naoEnviaEmParalelo() {
+        Message m = teamMessage("segunda");
+        when(messageRepository.findById(m.getId())).thenReturn(Optional.of(m));
+        when(messagePersister.claimNextFromTeam(companyId, conversationId)).thenReturn(Optional.empty());
+
+        service.send(WhatsAppSendEvent.of(companyId, conversationId, m.getId(), channelId, "x", "segunda"));
+
+        verify(whatsAppProvider, never()).send(any());
+    }
+
+    @Test
+    void janelaFechouNaFila_naoChamaOProvedor() {
+        when(messageRepository.findById(messageId)).thenReturn(Optional.of(pendingMessage()));
+        when(windowPolicy.blocked(channel, conversationId)).thenReturn(Optional.of("fechada"));
+
+        service.send(WhatsAppSendEvent.of(companyId, conversationId, messageId, channelId, "x", "Olá!"));
+
+        verify(whatsAppProvider, never()).send(any());
+        verify(messagePersister).markFailed(messageId, conversationId, "fechada");
+    }
+
+    @Test
+    void mensagemComArquivo_enviaOArquivo() {
+        var files = org.mockito.Mockito.mock(com.becommerce.crm.communication.omnichannel.application.port.output.MessageMediaRepository.class);
+        service = new WhatsAppSendService(messageRepository, conversationRepository, channelRepository,
+                whatsAppProvider, messagePersister, followUpOutcome, windowPolicy, null, files, null);
+        when(messageRepository.findById(messageId)).thenReturn(Optional.of(pendingMessage()));
+        when(files.find(any(), any())).thenReturn(Optional.of(new com.becommerce.crm.communication.omnichannel.application.dto.MessageMedia("a.pdf",
+                "application/pdf", 3L, com.becommerce.crm.communication.omnichannel.application.dto.MediaStatus.STORED)));
+        when(files.load(any(), any(), any())).thenReturn(
+                Optional.of(new com.becommerce.crm.communication.omnichannel.application.port.output.MessageMediaRepository.MediaFile(new byte[]{1},
+                        "application/pdf", "a.pdf", "Segue")),
+                Optional.empty());
+        when(whatsAppProvider.sendMedia(any(), any())).thenReturn(new WhatsAppProvider.SendResult("wamid-arq"));
+
+        service.send(voiceEvent("Olá!"));
+        // Na segunda vez o arquivo já não existe: falha, em vez de mandar só o texto.
+        service.send(voiceEvent("Olá!"));
+
+        verify(messagePersister).markSent(messageId, conversationId, "wamid-arq");
+        verify(messagePersister).markFailed(messageId, conversationId, "O arquivo não está mais guardado");
+        verify(whatsAppProvider, never()).send(any());
+    }
+
+    @Test
+    void modeloAprovado_saiMesmoComAJanelaFechada() {
+        var templates = org.mockito.Mockito.mock(com.becommerce.crm.communication.omnichannel.application.port.output.ChannelTemplateRepository.class);
+        service = new WhatsAppSendService(messageRepository, conversationRepository, channelRepository,
+                whatsAppProvider, messagePersister, followUpOutcome, windowPolicy, null, null, templates);
+        var template = new WhatsAppProvider.TemplateMessage("retorno", "pt_BR", java.util.List.of());
+        when(messageRepository.findById(messageId)).thenReturn(Optional.of(pendingMessage()));
+        when(templates.findByMessage(any(), any())).thenReturn(Optional.of(template), Optional.empty());
+        when(windowPolicy.blocked(any(), any(UUID.class))).thenReturn(Optional.of("fechada"));
+        when(whatsAppProvider.sendTemplate(any(), any())).thenReturn(new WhatsAppProvider.SendResult("wamid-t"));
+
+        service.send(voiceEvent("Olá!"));
+        // A segunda mensagem é texto livre: a janela fechada a impede.
+        service.send(voiceEvent("Olá!"));
+
+        verify(messagePersister).markSent(messageId, conversationId, "wamid-t");
+        verify(messagePersister).markFailed(messageId, conversationId, "fechada");
+        verify(whatsAppProvider, never()).send(any());
     }
 }

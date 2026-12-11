@@ -1,0 +1,82 @@
+import { describe, expect, it, vi } from "vitest";
+import { createEvent, fireEvent, render, screen } from "@testing-library/react";
+import { PipelineBoard } from "@/features/sales/pipeline/components/PipelineBoard";
+import { board, card } from "../fixtures";
+
+function setup(props: Partial<Parameters<typeof PipelineBoard>[0]> = {}) {
+  const handlers = {
+    onMove: vi.fn(),
+    onWin: vi.fn(),
+    onLost: vi.fn(),
+    onDelete: vi.fn(),
+    onOpen: vi.fn(),
+    onReopen: vi.fn(),
+  };
+  render(
+    <PipelineBoard
+      board={board([card("a"), card("b")], [card("c", { stageId: "s2" })])}
+      manualOrder
+      canMove
+      canWin
+      canLose
+      {...handlers}
+      {...props}
+    />,
+  );
+  return handlers;
+}
+
+function drag(id: string, to: string, clientY = 0) {
+  const dataTransfer = { setData: vi.fn(), effectAllowed: "" };
+  fireEvent.dragStart(document.querySelector(`[data-card="${id}"]`)!, { dataTransfer });
+  const target = screen.getByRole("region", { name: to });
+  fireEvent.dragOver(target, { dataTransfer });
+  // O jsdom não leva clientY nos eventos de arrastar.
+  const drop = createEvent.drop(target, { dataTransfer });
+  Object.defineProperty(drop, "clientY", { value: clientY });
+  fireEvent(target, drop);
+}
+
+describe("PipelineBoard", () => {
+  it("solta o cartão na outra etapa, abaixo do cartão sob o mouse", () => {
+    const { onMove } = setup();
+    drag("a", "Etapa s2", 10);
+    expect(onMove).toHaveBeenCalledWith(expect.objectContaining({ id: "a" }), "s2", "c");
+  });
+
+  it("ignora soltar no mesmo lugar", () => {
+    const { onMove } = setup();
+    drag("a", "Etapa s1", 0);
+    expect(onMove).not.toHaveBeenCalled();
+  });
+
+  it("fora da ordem manual, não escolhe lugar nem reordena a coluna", () => {
+    const { onMove } = setup({ manualOrder: false });
+    drag("a", "Etapa s1", 10);
+    expect(onMove).not.toHaveBeenCalled();
+    drag("a", "Etapa s2", 10);
+    expect(onMove).toHaveBeenCalledWith(expect.objectContaining({ id: "a" }), "s2", undefined);
+  });
+
+  it("ganha só a partir da última etapa; perde de qualquer uma", () => {
+    const { onWin, onLost, onMove } = setup();
+    drag("a", "Ganhas");
+    expect(onWin).not.toHaveBeenCalled();
+    drag("c", "Ganhas");
+    expect(onWin).toHaveBeenCalledTimes(1);
+    drag("a", "Perdidas");
+    expect(onLost).toHaveBeenCalledTimes(1);
+    expect(onMove).not.toHaveBeenCalled();
+  });
+
+  it("os botões movem para a etapa vizinha", () => {
+    const { onMove } = setup();
+    fireEvent.click(screen.getAllByLabelText("Avançar")[0]);
+    expect(onMove).toHaveBeenCalledWith(expect.objectContaining({ id: "a" }), "s2");
+  });
+
+  it("sem permissão, o cartão não arrasta", () => {
+    setup({ canMove: false, canWin: false, canLose: false });
+    expect(document.querySelector('[data-card="a"]')!.getAttribute("draggable")).toBe("false");
+  });
+});

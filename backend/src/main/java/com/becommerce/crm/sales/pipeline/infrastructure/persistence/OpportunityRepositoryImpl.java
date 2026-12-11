@@ -28,7 +28,8 @@ public class OpportunityRepositoryImpl implements OpportunityRepository {
 
     @Override
     public Opportunity save(Opportunity opportunity) {
-        return toDomain(jpaRepository.save(toEntity(opportunity)));
+        // O quadro grava posição e número por SQL na mesma transação: a linha precisa já existir.
+        return toDomain(jpaRepository.saveAndFlush(toEntity(opportunity)));
     }
 
     @Override

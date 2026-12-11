@@ -2,6 +2,7 @@ package com.becommerce.crm.communication.omnichannel.application.dto;
 
 import com.becommerce.crm.communication.omnichannel.domain.ConversationMode;
 import com.becommerce.crm.communication.omnichannel.domain.ConversationStatus;
+import com.becommerce.crm.communication.omnichannel.domain.MessageWindow;
 
 import java.time.LocalDateTime;
 import java.util.UUID;
@@ -28,6 +29,20 @@ public record ConversationResponse(
         LocalDateTime waitingSince,
         LocalDateTime firstResponseAt,
         LocalDateTime snoozedUntil,
-        boolean isGroup
+        boolean isGroup,
+        ConversationSla sla,
+        MessageWindow window
 ) {
+
+    /** Sem prazo nem janela de 24h. */
+    public ConversationResponse(UUID id, UUID channelId, UUID contactId, String externalPhone,
+                                ConversationStatus status, ConversationMode mode, LocalDateTime lastMessageAt,
+                                String lastMessage, int unreadCount, LocalDateTime createdAt, String contactName,
+                                String contactAvatarUrl, String channelName, UUID queueId, String queueName,
+                                UUID assigneeId, String assigneeName, LocalDateTime waitingSince,
+                                LocalDateTime firstResponseAt, LocalDateTime snoozedUntil, boolean isGroup) {
+        this(id, channelId, contactId, externalPhone, status, mode, lastMessageAt, lastMessage, unreadCount,
+                createdAt, contactName, contactAvatarUrl, channelName, queueId, queueName, assigneeId, assigneeName,
+                waitingSince, firstResponseAt, snoozedUntil, isGroup, null, null);
+    }
 }

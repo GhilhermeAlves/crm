@@ -1,6 +1,8 @@
 package com.becommerce.crm.communication.omnichannel.infrastructure.persistence;
 
 import com.becommerce.crm.shared.application.dto.PageResponse;
+import com.becommerce.crm.communication.omnichannel.application.port.output.InboxRealtimePublisher;
+import com.becommerce.crm.communication.omnichannel.application.port.output.InboxRealtimePublisher.Change;
 import com.becommerce.crm.communication.omnichannel.application.port.output.OmnichannelConversationRepository;
 import com.becommerce.crm.communication.omnichannel.domain.Conversation;
 import com.becommerce.crm.communication.omnichannel.domain.ConversationMode;
@@ -18,13 +20,19 @@ public class OmnichannelConversationRepositoryImpl implements OmnichannelConvers
 
     private final OmnichannelConversationJpaRepository jpaRepository;
 
-    public OmnichannelConversationRepositoryImpl(OmnichannelConversationJpaRepository jpaRepository) {
+    private final InboxRealtimePublisher realtime;
+
+    public OmnichannelConversationRepositoryImpl(OmnichannelConversationJpaRepository jpaRepository,
+                                                 InboxRealtimePublisher realtime) {
         this.jpaRepository = jpaRepository;
+        this.realtime = realtime;
     }
 
     @Override
     public Conversation save(Conversation conversation) {
-        return toDomain(jpaRepository.save(toEntity(conversation)));
+        Conversation saved = toDomain(jpaRepository.save(toEntity(conversation)));
+        realtime.publish(saved.getCompanyId(), saved.getId(), Change.CONVERSATION_UPDATED);
+        return saved;
     }
 
     @Override
@@ -49,6 +57,11 @@ public class OmnichannelConversationRepositoryImpl implements OmnichannelConvers
     @Override
     public long countUnreadByCompany(UUID companyId) {
         return jpaRepository.countByCompanyIdAndUnreadCountGreaterThan(companyId, 0);
+    }
+
+    @Override
+    public void restoreWaitingAfterFailure(UUID companyId, String externalMessageId) {
+        jpaRepository.restoreWaitingAfterFailure(companyId, externalMessageId);
     }
 
     private static OmnichannelConversationJpaEntity toEntity(Conversation c) {

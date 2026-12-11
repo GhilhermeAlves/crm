@@ -42,9 +42,25 @@ public interface OmnichannelMessageRepository {
     /** Substitui o corpo da mensagem (ex.: transcrição do áudio ou resumo da imagem/PDF). */
     void updateBody(UUID messageId, String body);
 
-    /** O CRM enviou (OUTBOUND) este mesmo texto na conversa depois de {@code after}? */
+    /** O CRM enviou (OUTBOUND) este mesmo texto na conversa depois de {@code after}, ou ainda está enviando? */
     boolean existsOutboundWithBodyAfter(UUID conversationId, String body, java.time.LocalDateTime after);
 
-    /** Atualiza status e erro de uma mensagem identificada por id externo, escopada ao tenant. */
-    void updateStatusByExternalId(UUID companyId, String externalId, MessageStatus status, String error);
+    /** Reserva a mensagem PENDING para envio, uma única vez; {@code false} se já reservada. */
+    boolean claimForSend(UUID companyId, UUID messageId, java.time.LocalDateTime now);
+
+    /** A mensagem PENDING mais antiga da equipe na conversa, reservada ou não, atualizada depois de {@code after}. */
+    Optional<Message> findFirstPendingFromTeam(UUID companyId, UUID conversationId, java.time.LocalDateTime after);
+
+    /** FAILED → PENDING, liberando a reserva; {@code false} se a mensagem não estava em falha. */
+    boolean requeueFailed(UUID companyId, UUID messageId, java.time.LocalDateTime now);
+
+    /** PENDING → FAILED, a menos que um consumidor a tenha reservado depois de {@code claimedBefore}. */
+    boolean expirePending(UUID companyId, UUID messageId, java.time.LocalDateTime claimedBefore, String error,
+                          java.time.LocalDateTime now);
+
+    /**
+     * Aplica o status avisado pelo provedor, sem regressão (ver {@link MessageStatus#allowedFrom()}).
+     * Retorna {@code true} se a mensagem mudou.
+     */
+    boolean updateStatusByExternalId(UUID companyId, String externalId, MessageStatus status, String error);
 }

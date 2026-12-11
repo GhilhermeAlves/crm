@@ -45,6 +45,10 @@ public class StorageJpaEntity {
     @Column(name = "temporary")
     private boolean temporary;
 
+    /** Arquivo de uma conversa do atendimento; quem grava é o próprio atendimento. */
+    @Column(name = "conversation_media", insertable = false, updatable = false)
+    private boolean conversationMedia;
+
     public UUID getId() { return id; }
     public void setId(UUID id) { this.id = id; }
     public UUID getCompanyId() { return companyId; }

@@ -1,5 +1,7 @@
 "use client";
 
+import Link from "next/link";
+import { opportunityLink } from "@/features/sales/pipeline/utils/link";
 import type { OpportunityItem } from "../types/contact.types";
 import { OPPORTUNITY_STATUS_LABELS } from "../types/contact.types";
 import { Badge } from "@/components/ui/badge";
@@ -40,7 +42,12 @@ export function OpportunitiesPanel({
         {opportunities.map((opp) => (
           <li key={opp.id} className="flex items-start justify-between gap-3 py-3">
             <div className="min-w-0 space-y-1">
-              <p className="truncate text-sm font-medium">{opp.title}</p>
+              <Link
+                href={opportunityLink(opp.id)}
+                className="block truncate text-sm font-medium hover:underline"
+              >
+                {opp.title}
+              </Link>
               <p className="text-xs text-muted-foreground">
                 {opp.pipelineName} · {opp.stageName} · {opp.probability}%
               </p>

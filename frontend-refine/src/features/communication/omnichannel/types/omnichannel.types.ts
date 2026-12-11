@@ -1,3 +1,4 @@
+import { t } from "@/i18n";
 import type { PageResponse } from "@/types/page";
 // ---------------------------------------------------------------------------
 // Domínio omnichannel (Sprint 16) — tipos espelhando as respostas da API.
@@ -19,7 +20,14 @@ export type MessageDirection = "INBOUND" | "OUTBOUND";
 
 export type MessageStatus = "PENDING" | "SENT" | "DELIVERED" | "READ" | "FAILED";
 
-export type MessageType = "TEXT";
+export type MessageType = "TEXT" | "AUDIO" | "IMAGE" | "DOCUMENT";
+
+export type MessageMedia = {
+  fileName: string | null;
+  mimeType: string | null;
+  sizeBytes: number | null;
+  status: "PENDING" | "STORED" | "TOO_LARGE" | "NO_SPACE" | "UNAVAILABLE";
+};
 
 export type Channel = {
   id: string;
@@ -67,6 +75,64 @@ export type ConversationInboxFields = {
   firstResponseAt: string | null;
   snoozedUntil: string | null;
   isGroup: boolean;
+  /** Ausente quando a conversa não tem prazo. */
+  sla?: ConversationSla | null;
+  /** Só nos canais oficiais. */
+  window?: MessageWindow | null;
+};
+
+/** Janela de 24h; `expiresAt` null = o cliente ainda não escreveu. */
+export type MessageWindow = { expiresAt: string | null };
+
+export type ScheduleRecurrence = "ONCE" | "DAILY" | "WEEKLY" | "MONTHLY";
+export type ScheduleHolidayRule = "SEND" | "NEXT_WORKDAY" | "SKIP";
+
+export type ScheduleMessageRequest = {
+  body: string;
+  /** Horário de Brasília, sem fuso. */
+  at: string;
+  recurrence: ScheduleRecurrence;
+  holidayRule: ScheduleHolidayRule;
+};
+
+export type ScheduledMessage = {
+  id: string;
+  body: string;
+  recurrence: ScheduleRecurrence;
+  holidayRule: ScheduleHolidayRule;
+  nextRunAt: string | null;
+  /** Não saiu e não será tentada de novo. */
+  failed: boolean;
+  lastError: string | null;
+  createdByName: string | null;
+};
+
+/** Prazos do protocolo aberto. */
+export type ConversationSla = {
+  firstRespondedAt: string | null;
+  firstAttentionAt: string | null;
+  firstCriticalAt: string | null;
+  resolutionAttentionAt: string | null;
+  resolutionCriticalAt: string | null;
+  /** Contagem parada (em espera ou com o assistente). */
+  paused: boolean;
+};
+
+/** Prazos de um setor; sem setor, o padrão da empresa. */
+export type SlaPolicy = {
+  queueId: string | null;
+  enabled: boolean;
+  firstAttentionMinutes: number | null;
+  firstCriticalMinutes: number | null;
+  resolutionAttentionMinutes: number | null;
+  resolutionCriticalMinutes: number | null;
+  businessHours: boolean;
+  /** "08:00" */
+  workStart: string;
+  workEnd: string;
+  /** 1 = segunda … 7 = domingo. */
+  workDays: number[];
+  countWithAssistant: boolean;
 };
 
 export type Message = {
@@ -85,7 +151,35 @@ export type Message = {
   origin: MessageOrigin;
   /** Nome do atendente ou do fluxo que enviou. */
   senderName: string | null;
+  media?: MessageMedia | null;
 };
+
+/** Modelo aprovado pela Meta, pronto para enviar. */
+export type ApprovedTemplate = {
+  id: string;
+  name: string;
+  language: string;
+  category: string | null;
+  body: string;
+  variables: string[];
+};
+
+/** `state` nulo = a lista do canal nunca foi atualizada. */
+export type TemplateSyncStatus = {
+  state: "REQUESTED" | "DONE" | "FAILED" | null;
+  finishedAt: string | null;
+  error: string | null;
+};
+
+/** Modelo escolhido e o que foi escrito em cada campo, na ordem. */
+export type TemplateChoice = { templateId: string; values: string[] };
+
+export type StartConversationRequest = {
+  channelId: string;
+  contactId?: string;
+  phone?: string;
+  body?: string;
+} & Partial<TemplateChoice>;
 
 /** Resultado da pesquisa dentro da conversa. */
 export type MessageSearchResult = {
@@ -135,6 +229,89 @@ export type InboxQueue = {
 /** Quem gerou a mensagem. */
 export type MessageOrigin = "CONTACT" | "AGENT" | "AI" | "FLOW" | "SYSTEM";
 
+/** Pessoa da equipe que pode receber uma conversa. */
+export type InboxAgent = { id: string; name: string };
+
+export type ConversationEventType =
+  | "TICKET_OPENED"
+  | "STARTED"
+  | "ACCEPTED"
+  | "ASSIGNED"
+  | "UNASSIGNED"
+  | "RETURNED_TO_ASSISTANT"
+  | "SECTOR_CHANGED"
+  | "SNOOZED"
+  | "SET_PENDING"
+  | "MARKED_UNREAD"
+  | "RESOLVED"
+  | "DEADLINE_ATTENTION"
+  | "DEADLINE_CRITICAL"
+  | "MESSAGE_SCHEDULED"
+  | "SCHEDULE_CANCELED"
+  | "SCHEDULE_FAILED";
+
+/** Registro do que aconteceu na conversa. */
+export type ConversationEvent = {
+  id: string;
+  type: ConversationEventType;
+  actorId: string | null;
+  /** null = o próprio sistema. */
+  actorName: string | null;
+  /** Nome de quem recebeu, setor ou prazo, conforme o tipo. */
+  detail: string | null;
+  createdAt: string;
+};
+
+/** Mudanças simples da conversa, sem tela própria. */
+export type ConversationAction =
+  | { type: "assign"; userId: string }
+  | { type: "unassign" }
+  | { type: "pending" }
+  | { type: "unread" };
+
+/** Motivo de finalização. */
+export type CloseReason = { id: string; name: string };
+
+export type ResolveRequest = { closeReasonId?: string; note?: string };
+
+/** Protocolo: um ciclo de atendimento. closedAt null = em andamento. */
+export type Ticket = {
+  id: string;
+  number: number;
+  openedAt: string;
+  closedAt: string | null;
+  closeReason: string | null;
+  closeNote: string | null;
+  closedByName: string | null;
+  firstRespondedAt: string | null;
+  /** 0 = no prazo, 1 = atenção, 2 = crítico. */
+  firstLevel: number;
+  resolutionLevel: number;
+};
+
+/** Abre uma conexão em tempo real; cada tópico só aceita quem tem a permissão dele. */
+export type RealtimeTicket = { ticket: string; inboxTopic: string; teamChatTopic: string };
+
+/** Aviso em tempo real. Sem conversationId, a mudança não diz de qual conversa é. */
+export type InboxRealtimeEvent = {
+  type: "message.new" | "message.status" | "conversation.updated";
+  conversationId?: string;
+};
+
+/** Anotação da equipe: nunca é enviada ao cliente. */
+export type ConversationNote = {
+  id: string;
+  body: string;
+  authorName: string | null;
+  createdAt: string;
+  canDelete: boolean;
+};
+
+/** Atalho de mensagem; shortcut sem a barra. */
+export type QuickReply = { id: string; shortcut: string; body: string };
+
+export type QuickReplyRequest = { shortcut: string; body: string };
+
 export type InboxTabCounts = Record<ConversationQueueState, number>;
 
 export type InboxSort = "RECENT" | "OLDEST";
@@ -147,6 +324,53 @@ export type InboxFilter = {
   channelType?: ChannelType;
   queueId?: string;
   sort?: InboxSort;
+} & InboxExtraFilters;
+
+/** Filtros do painel Filtrar. Datas no formato "2026-12-10". */
+export type InboxExtraFilters = {
+  assigneeId?: string;
+  group?: boolean;
+  unreadOnly?: boolean;
+  lastFrom?: string;
+  lastTo?: string;
+  window?: "OPEN" | "CLOSING" | "CLOSED";
+  /** Etiqueta do cliente. */
+  tagId?: string;
+};
+
+export type MessageSearchParams = {
+  q: string;
+  from?: string;
+  to?: string;
+  channelType?: ChannelType;
+  queueId?: string;
+};
+
+/** Mensagem encontrada na busca em todas as conversas. */
+export type InboxMessageHit = {
+  messageId: string;
+  body: string;
+  direction: MessageDirection;
+  createdAt: string;
+  /** Quantas mensagens da conversa são mais novas. */
+  position: number;
+  conversation: Conversation;
+};
+
+export type BulkAction =
+  "ASSIGN" | "UNASSIGN" | "PENDING" | "SECTOR" | "READ" | "UNREAD" | "RESOLVE";
+
+export type BulkRequest = {
+  conversationIds: string[];
+  action: BulkAction;
+  userId?: string;
+  queueId?: string;
+  closeReasonId?: string;
+};
+
+export type BulkResult = {
+  succeeded: string[];
+  failed: { conversationId: string; message: string }[];
 };
 
 /** Página do Inbox com a contagem de cada aba (mesmos filtros, sem a aba). */
@@ -172,38 +396,38 @@ export const CHANNEL_PROVIDER_LABELS: Record<ChannelProvider, string> = {
 };
 
 export const CONVERSATION_STATUS_LABELS: Record<ConversationStatus, string> = {
-  OPEN: "Aberta",
-  CLOSED: "Fechada",
+  OPEN: t("conv.state.open"),
+  CLOSED: t("conv.state.closed"),
 };
 
 export const CONVERSATION_MODE_LABELS: Record<ConversationMode, string> = {
-  AUTOMATIC: "IA autônoma",
-  HUMAN: "Atendimento humano",
+  AUTOMATIC: t("conv.mode.automatic"),
+  HUMAN: t("conv.mode.human"),
 };
 
 export const INBOX_TAB_LABELS: Record<ConversationQueueState, string> = {
-  MINE: "Meus",
-  PENDING: "Pendentes",
-  AI: "Com a IA",
-  SNOOZED: "Adiadas",
-  RESOLVED: "Resolvidos",
-  ALL: "Todos",
+  MINE: t("inbox.tab.mine"),
+  PENDING: t("inbox.tab.pending"),
+  AI: t("inbox.tab.ai"),
+  SNOOZED: t("inbox.tab.snoozed"),
+  RESOLVED: t("inbox.tab.resolved"),
+  ALL: t("inbox.tab.all"),
 };
 
 export const MESSAGE_ORIGIN_LABELS: Record<MessageOrigin, string> = {
-  CONTACT: "Contato",
-  AGENT: "Atendente",
-  AI: "IA",
-  FLOW: "Fluxo",
-  SYSTEM: "Sistema",
+  CONTACT: t("conv.origin.contact"),
+  AGENT: t("conv.origin.agent"),
+  AI: t("conv.badge.ai"),
+  FLOW: t("conv.badge.flow"),
+  SYSTEM: t("conv.origin.system"),
 };
 
 export const MESSAGE_STATUS_LABELS: Record<MessageStatus, string> = {
-  PENDING: "Pendente",
-  SENT: "Enviada",
-  DELIVERED: "Entregue",
-  READ: "Lida",
-  FAILED: "Falhou",
+  PENDING: t("msg.status.pending"),
+  SENT: t("msg.status.sent"),
+  DELIVERED: t("msg.status.delivered"),
+  READ: t("msg.status.read"),
+  FAILED: t("msg.status.failed"),
 };
 
 // ---------------------------------------------------------------------------
@@ -240,11 +464,11 @@ export type FollowUpRequest = {
 };
 
 export const FOLLOW_UP_STATUS_LABELS: Record<FollowUpStatus, string> = {
-  PENDING: "Pendente",
-  PROCESSING: "Processando",
-  SENT: "Enviado",
-  CANCELLED: "Cancelado",
-  FAILED: "Falhou",
+  PENDING: t("followup.status.pending"),
+  PROCESSING: t("followup.status.processing"),
+  SENT: t("followup.status.sent"),
+  CANCELLED: t("followup.status.cancelled"),
+  FAILED: t("followup.status.failed"),
 };
 
 // Contatos ignorados pela IA (número pessoal compartilhado) ------------------
@@ -261,3 +485,45 @@ export interface IgnoredContactRequest {
   phone: string;
   label?: string;
 }
+
+// Painel ao vivo --------------------------------------------------------------
+
+export type PresenceState = "ONLINE" | "PAUSED" | "OFFLINE";
+
+export type MonitorSummary = {
+  waiting: number;
+  overdue: number;
+  windowClosing: number;
+  customerWaiting: number;
+  answered: number;
+  longestWaitSince: string | null;
+  resolvedToday: number;
+  /** null = nada para medir hoje. */
+  averageWaitSeconds: number | null;
+  averageHandleSeconds: number | null;
+  messagesLastHour: number;
+  online: number;
+  paused: number;
+};
+
+export type MonitorAgent = {
+  userId: string;
+  name: string | null;
+  presence: PresenceState;
+  conversations: Conversation[];
+};
+
+export type MonitorBoard = { queue: Conversation[]; agents: MonitorAgent[]; truncated: boolean };
+
+export type MonitorArrival = {
+  conversationId: string;
+  number: number;
+  openedAt: string;
+  contactName: string | null;
+  externalPhone: string;
+  channelName: string | null;
+  queueName: string | null;
+  assigneeName: string | null;
+  firstRespondedAt: string | null;
+  closedAt: string | null;
+};

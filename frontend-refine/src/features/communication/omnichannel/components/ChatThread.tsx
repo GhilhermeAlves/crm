@@ -1,14 +1,14 @@
 "use client";
 
-import { Fragment, useEffect, useRef, useState, type FormEvent } from "react";
-import { CalendarClock, Loader2, Send, Sparkles } from "lucide-react";
+import { t } from "@/i18n";
+import { Fragment, useEffect, useRef, useState } from "react";
+import { CalendarClock, Clock, Loader2, RotateCcw } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { Button } from "@/components/ui/button";
-import { Input } from "@/components/ui/input";
 import { ScrollArea } from "@/components/ui/scroll-area";
 import { Badge } from "@/components/ui/badge";
+import { ConfirmDialog } from "@/components/common/ConfirmDialog";
 import { EmptyState } from "@/components/common/EmptyState";
-import { useSuggestReply, useAiPermissions } from "@/features/automation/ai/hooks/useAi";
 import {
   useOmnichannelPermissions,
   useTakeoverConversation,
@@ -17,6 +17,13 @@ import {
   useCreateFollowUp,
   useCancelFollowUp,
   useAcceptConversation,
+  useConversationAction,
+  useConversationEvents,
+  useConversationNotes,
+  useChangeNote,
+  useRetryMessage,
+  useSendMedia,
+  useChangeScheduled,
   useResolveConversation,
   useMoveToQueue,
   useSnoozeConversation,
@@ -25,17 +32,34 @@ import {
 import {
   FOLLOW_UP_STATUS_LABELS,
   MESSAGE_STATUS_LABELS,
+  type ConversationAction,
   type ConversationDetail,
+  type ConversationEvent,
+  type ConversationNote,
 } from "../types/omnichannel.types";
 import { FollowUpDialog } from "./FollowUpDialog";
 import { ThreadHeader } from "./thread/ThreadHeader";
 import { HighlightedText } from "./thread/HighlightedText";
 import { ThreadSearch } from "./thread/ThreadSearch";
+import { ResolveDialog } from "./thread/ResolveDialog";
 import { SnoozeDialog } from "./thread/SnoozeDialog";
 import { AcceptBar } from "./thread/AcceptBar";
+import { Composer } from "./thread/Composer";
+import { EventMarker } from "./thread/EventMarker";
+import { MessageAttachment } from "./thread/MessageAttachment";
+import { NoteMarker } from "./thread/NoteMarker";
+import { StatusMenu } from "./thread/StatusMenu";
+import { TransferMenu } from "./thread/TransferMenu";
 import { OriginMarker, OriginTag } from "./thread/OriginMarker";
+import { windowStatus } from "../utils/window";
+import { ScheduleDialog } from "./thread/ScheduleDialog";
+import { ScheduledList } from "./thread/ScheduledList";
+import { TemplateDialog } from "./thread/TemplateDialog";
+import { WindowNotice } from "./thread/WindowNotice";
 import { conversationTitle, firstResponseMinutes, isAutomaticOrigin } from "../utils/inbox";
+import { isMediaLabel } from "../utils/media";
 import { formatSnooze, isSnoozed } from "../utils/snooze";
+import { byTime, placeEvents } from "../utils/timeline";
 import { formatDaySeparator, formatMessageTime, messageDayKey } from "../utils/messageDates";
 
 function formatFollowUpDate(value: string): string {
@@ -60,6 +84,8 @@ type Props = {
   channelName?: string | null;
   /** Pede pelo menos esta quantidade de mensagens recentes (resultado antigo da pesquisa). */
   onNeedMessages?: (count: number) => void;
+  /** Mensagem a mostrar ao abrir (veio da busca em todas as conversas). */
+  focus?: { messageId: string; term: string } | null;
   /** Mostra ou recolhe o painel do contato. */
   onToggleContact?: () => void;
   /** No celular, volta para a lista. */
@@ -77,19 +103,28 @@ export function ChatThread({
   onBack,
   onNeedMessages,
   onToggleContact,
+  focus,
 }: Props) {
-  const [body, setBody] = useState("");
+  const [noteToDelete, setNoteToDelete] = useState<ConversationNote | null>(null);
+  const [scheduling, setScheduling] = useState<{ body: string; onSaved: () => void } | null>(null);
+  const [templateOpen, setTemplateOpen] = useState(false);
   const [followUpDialogOpen, setFollowUpDialogOpen] = useState(false);
   const [snoozeOpen, setSnoozeOpen] = useState(false);
+  const [resolveOpen, setResolveOpen] = useState(false);
   const [searchOpen, setSearchOpen] = useState(false);
   const [searchTerm, setSearchTerm] = useState("");
   const [focusId, setFocusId] = useState<string | null>(null);
   const bottomRef = useRef<HTMLDivElement>(null);
-  const suggestReply = useSuggestReply();
-  const { canSuggest } = useAiPermissions();
   const { canTakeover, canUpdate, canFollowUpRead, canFollowUpManage } =
     useOmnichannelPermissions();
   const accept = useAcceptConversation();
+  const action = useConversationAction();
+  const { data: events = [] } = useConversationEvents(detail ? detail.id : null);
+  const { data: notes = [] } = useConversationNotes(detail ? detail.id : null);
+  const changeNote = useChangeNote(detail?.id ?? "");
+  const changeScheduled = useChangeScheduled(detail?.id ?? "");
+  const retry = useRetryMessage();
+  const sendMedia = useSendMedia(detail?.id ?? "");
   const resolve = useResolveConversation();
   const moveToQueue = useMoveToQueue();
   const snooze = useSnoozeConversation();
@@ -103,9 +138,10 @@ export function ChatThread({
   // A página tem tamanho fixo: com conversa longa a quantidade não muda quando
   // chega mensagem nova, então rola pela última mensagem, não pelo total.
   const lastMessageId = detail?.messages.content.at(-1)?.id;
+  const lastNoteId = notes.at(-1)?.id;
   useEffect(() => {
     bottomRef.current?.scrollIntoView({ behavior: "smooth" });
-  }, [lastMessageId]);
+  }, [lastMessageId, lastNoteId]);
 
   const closeSearch = () => {
     setSearchOpen(false);
@@ -113,7 +149,16 @@ export function ChatThread({
     setFocusId(null);
   };
   const conversationId = detail?.id;
-  useEffect(() => closeSearch(), [conversationId]);
+  useEffect(() => {
+    closeSearch();
+    setTemplateOpen(false);
+  }, [conversationId]);
+  // Depois do efeito acima, que limpa a busca ao trocar de conversa.
+  useEffect(() => {
+    if (!focus) return;
+    setSearchTerm(focus.term);
+    setFocusId(focus.messageId);
+  }, [focus, conversationId]);
 
   // Rola até o resultado da pesquisa assim que ele estiver carregado.
   const focusLoaded = !!focusId && !!detail?.messages.content.some((m) => m.id === focusId);
@@ -126,35 +171,40 @@ export function ChatThread({
   if (isLoading) {
     return (
       <div className="flex items-center justify-center gap-2 text-muted-foreground">
-        <Loader2 className="h-4 w-4 animate-spin" /> Carregando conversa…
+        <Loader2 className="h-4 w-4 animate-spin" /> {t("conv.loading")}
       </div>
     );
   }
 
   if (!detail) {
-    return (
-      <EmptyState
-        title="Selecione uma conversa"
-        description="Escolha uma conversa à esquerda para visualizar e responder."
-      />
-    );
+    return <EmptyState title={t("conv.select.title")} description={t("conv.select.text")} />;
   }
-
-  const handleSubmit = (e: FormEvent) => {
-    e.preventDefault();
-    const trimmed = body.trim();
-    if (!trimmed) return;
-    onSend(trimmed);
-    setBody("");
-  };
 
   const humanMode = detail.mode === "HUMAN";
   const handoffPending = takeover.isPending || release.isPending;
   const showFollowUps = !detail.isGroup && (canFollowUpRead || canFollowUpManage);
   const nextFollowUp = followUps.data?.content.find((f) => f.status === "PENDING");
   const resolved = detail.status === "CLOSED";
+  const windowClosed = windowStatus(detail.window)?.state === "closed";
   // Sem dono, quem pode responder precisa aceitar antes (layout ClickMassa).
   const awaitingAccept = !detail.assigneeId && (canSend || canTakeover);
+
+  const canAssign = canTakeover || canUpdate;
+  const run = (next: ConversationAction, onSuccess?: () => void) =>
+    action.mutate({ conversationId: detail.id, action: next }, { onSuccess });
+  const waiting = !detail.assigneeId && humanMode && !resolved && !isSnoozed(detail.snoozedUntil);
+  const timeline = placeEvents(
+    detail.messages.content,
+    byTime<ConversationEvent | ConversationNote>([...events, ...notes]),
+    detail.messages.totalElements > detail.messages.content.length,
+  );
+
+  const marker = (item: ConversationEvent | ConversationNote) =>
+    "type" in item ? (
+      <EventMarker key={item.id} event={item} />
+    ) : (
+      <NoteMarker key={item.id} note={item} onDelete={setNoteToDelete} />
+    );
 
   return (
     <div className="flex h-full flex-col">
@@ -176,10 +226,11 @@ export function ChatThread({
         mode={detail.mode}
         unreadCount={detail.unreadCount}
         firstResponseMinutes={firstResponseMinutes(detail.createdAt, detail.firstResponseAt)}
+        sla={detail.sla}
         showOwner
         hasAssignee={!!detail.assigneeId}
         assigneeName={detail.assigneeName}
-        onResolve={canUpdate && !resolved ? () => resolve.mutate(detail.id) : undefined}
+        onResolve={canUpdate && !resolved ? () => setResolveOpen(true) : undefined}
         resolvePending={resolve.isPending}
         onSnooze={canUpdate && !resolved ? () => setSnoozeOpen(true) : undefined}
         snoozedLabel={isSnoozed(detail.snoozedUntil) ? formatSnooze(detail.snoozedUntil!) : null}
@@ -193,6 +244,26 @@ export function ChatThread({
         searchOpen={searchOpen}
         onToggleContact={onToggleContact}
         onIgnore={onIgnore}
+        actions={
+          <>
+            {canAssign && (
+              <TransferMenu
+                key={detail.id}
+                assigneeId={detail.assigneeId}
+                pending={action.isPending}
+                onAssign={(userId) => run({ type: "assign", userId })}
+                onUnassign={() => run({ type: "unassign" })}
+              />
+            )}
+            <StatusMenu
+              onMarkUnread={
+                // Sai da conversa: aberta, ela voltaria a contar como lida.
+                canSend || canUpdate ? () => run({ type: "unread" }, onBack) : undefined
+              }
+              onSetPending={canAssign && !waiting ? () => run({ type: "pending" }) : undefined}
+            />
+          </>
+        }
         onBack={onBack}
       />
 
@@ -216,11 +287,11 @@ export function ChatThread({
             <CalendarClock className="h-4 w-4 text-muted-foreground" />
             {nextFollowUp ? (
               <>
-                <span className="font-medium">Próximo follow-up</span>
+                <span className="font-medium">{t("followup.next")}</span>
                 <span>{formatFollowUpDate(nextFollowUp.executeAt)}</span>
                 <Badge variant="secondary">{FOLLOW_UP_STATUS_LABELS[nextFollowUp.status]}</Badge>
                 <span className="max-w-[40ch] truncate text-muted-foreground">
-                  {nextFollowUp.actionContent || "Mensagem"}
+                  {nextFollowUp.actionContent || t("followup.message")}
                 </span>
                 {canFollowUpManage && (
                   <Button
@@ -230,12 +301,12 @@ export function ChatThread({
                     disabled={cancelFollowUp.isPending}
                     onClick={() => cancelFollowUp.mutate(nextFollowUp.id)}
                   >
-                    Cancelar
+                    {t("common.cancel")}
                   </Button>
                 )}
               </>
             ) : (
-              <span className="text-muted-foreground">Nenhum follow-up agendado.</span>
+              <span className="text-muted-foreground">{t("followup.none")}</span>
             )}
           </div>
           {canFollowUpManage && (
@@ -244,15 +315,11 @@ export function ChatThread({
               variant="outline"
               size="sm"
               disabled={humanMode || createFollowUp.isPending}
-              title={
-                humanMode
-                  ? "Follow-ups automáticos ficam suspensos em atendimento humano"
-                  : undefined
-              }
+              title={humanMode ? t("followup.suspended") : undefined}
               onClick={() => setFollowUpDialogOpen(true)}
             >
               <CalendarClock className="h-4 w-4" />
-              Agendar follow-up
+              {t("followup.schedule")}
             </Button>
           )}
         </div>
@@ -261,9 +328,7 @@ export function ChatThread({
       <ScrollArea className="min-h-0 flex-1" type="always">
         <div className="space-y-2 p-4">
           {detail.messages.content.length === 0 && (
-            <p className="text-center text-sm text-muted-foreground">
-              Nenhuma mensagem nesta conversa.
-            </p>
+            <p className="text-center text-sm text-muted-foreground">{t("conv.noMessages")}</p>
           )}
           {detail.messages.content.map((m, i, all) => {
             const outbound = m.direction === "OUTBOUND";
@@ -281,6 +346,7 @@ export function ChatThread({
                     </span>
                   </div>
                 )}
+                {timeline.before.get(m.id)?.map(marker)}
                 {automatic && startsBlock && <OriginMarker origin={automatic} at={m.createdAt} />}
                 <div
                   id={`message-${m.id}`}
@@ -308,9 +374,18 @@ export function ChatThread({
                         )}
                       </div>
                     )}
-                    <p className="whitespace-pre-wrap break-words">
-                      <HighlightedText text={m.body} term={searchTerm} />
-                    </p>
+                    {m.media && (
+                      <MessageAttachment
+                        conversationId={detail.id}
+                        messageId={m.id}
+                        media={m.media}
+                      />
+                    )}
+                    {!isMediaLabel(m) && (
+                      <p className="whitespace-pre-wrap break-words">
+                        <HighlightedText text={m.body} term={searchTerm} />
+                      </p>
+                    )}
                     <div
                       className={cn(
                         "mt-1 flex items-center gap-2 text-[11px]",
@@ -318,56 +393,117 @@ export function ChatThread({
                       )}
                     >
                       <time dateTime={m.createdAt}>{formatMessageTime(m.createdAt)}</time>
-                      <span>• {MESSAGE_STATUS_LABELS[m.status]}</span>
+                      <span className="inline-flex items-center gap-1">
+                        • {m.status === "PENDING" && <Clock className="h-3 w-3" aria-hidden />}
+                        {MESSAGE_STATUS_LABELS[m.status]}
+                      </span>
                       {m.status === "FAILED" && m.providerError && <span>• {m.providerError}</span>}
                     </div>
+                    {outbound && m.status === "FAILED" && canSend && !windowClosed && (
+                      <Button
+                        type="button"
+                        variant="secondary"
+                        size="sm"
+                        className="mt-2 h-7 text-xs"
+                        disabled={retry.isPending}
+                        onClick={() => retry.mutate({ conversationId: detail.id, messageId: m.id })}
+                      >
+                        <RotateCcw className="h-3 w-3" />
+                        {t("msg.retry")}
+                      </Button>
+                    )}
                   </div>
                 </div>
               </Fragment>
             );
           })}
+          {timeline.after.map(marker)}
           <div ref={bottomRef} />
         </div>
       </ScrollArea>
 
+      <ScheduledList conversationId={detail.id} canSend={canSend} />
+      {detail.window && (
+        <WindowNotice
+          window={detail.window}
+          onUseTemplate={canSend && !awaitingAccept ? () => setTemplateOpen(true) : undefined}
+        />
+      )}
       {awaitingAccept ? (
         <AcceptBar onAccept={() => accept.mutate(detail.id)} pending={accept.isPending} />
       ) : (
-        <form onSubmit={handleSubmit} className="flex items-center gap-2 border-t p-3">
-          {canSuggest && (
-            <Button
-              type="button"
-              variant="outline"
-              size="icon"
-              className="shrink-0"
-              aria-label="Sugerir resposta com IA"
-              title="Sugerir resposta com IA"
-              disabled={suggestReply.isPending || !detail}
-              onClick={() => {
-                suggestReply.mutate(detail.id, {
-                  onSuccess: (res) => setBody(res.suggestion),
-                });
-              }}
-            >
-              {suggestReply.isPending ? (
-                <Loader2 className="h-4 w-4 animate-spin" />
-              ) : (
-                <Sparkles className="h-4 w-4" />
-              )}
-            </Button>
-          )}
-          <Input
-            value={body}
-            onChange={(e) => setBody(e.target.value)}
-            placeholder="Digite sua mensagem…"
-            disabled={!canSend || sending}
-          />
-          <Button type="submit" size="icon" disabled={!canSend || sending || !body.trim()}>
-            <Send className="h-4 w-4" />
-          </Button>
-        </form>
+        <Composer
+          key={`composer-${detail.id}`}
+          conversationId={detail.id}
+          customer={{
+            name: detail.isGroup ? "" : (detail.contactName ?? ""),
+            phone: detail.externalPhone,
+          }}
+          canSend={canSend && !windowClosed}
+          canNote={canSend || canUpdate}
+          sending={sending || sendMedia.isPending}
+          onSend={onSend}
+          onSendFile={(file, caption, onSent) =>
+            sendMedia.mutate({ file, caption }, { onSuccess: onSent })
+          }
+          onSchedule={canSend ? (body, onSaved) => setScheduling({ body, onSaved }) : undefined}
+        />
       )}
 
+      {templateOpen && (
+        <TemplateDialog
+          conversationId={detail.id}
+          channelId={detail.channelId}
+          customerName={detail.contactName?.split(" ")[0] ?? ""}
+          onClose={() => setTemplateOpen(false)}
+        />
+      )}
+      {scheduling && (
+        <ScheduleDialog
+          initialBody={scheduling.body}
+          hasWindow={!!detail.window}
+          isSubmitting={changeScheduled.isPending}
+          onClose={() => setScheduling(null)}
+          onSubmit={(request) =>
+            changeScheduled.mutate(
+              { type: "create", request },
+              {
+                onSuccess: () => {
+                  scheduling.onSaved();
+                  setScheduling(null);
+                },
+              },
+            )
+          }
+        />
+      )}
+      <ConfirmDialog
+        open={noteToDelete !== null}
+        onOpenChange={(open) => !open && setNoteToDelete(null)}
+        title={t("note.deleteTitle")}
+        description={t("note.deleteText")}
+        confirmLabel={t("common.remove")}
+        variant="destructive"
+        isLoading={changeNote.isPending}
+        onConfirm={() =>
+          noteToDelete &&
+          changeNote.mutate(
+            { type: "delete", id: noteToDelete.id },
+            { onSuccess: () => setNoteToDelete(null) },
+          )
+        }
+      />
+      <ResolveDialog
+        open={resolveOpen}
+        onOpenChange={setResolveOpen}
+        isSubmitting={resolve.isPending}
+        onSubmit={(request) =>
+          resolve.mutate(
+            { conversationId: detail.id, request },
+            { onSuccess: () => setResolveOpen(false) },
+          )
+        }
+      />
       <SnoozeDialog
         open={snoozeOpen}
         onOpenChange={setSnoozeOpen}

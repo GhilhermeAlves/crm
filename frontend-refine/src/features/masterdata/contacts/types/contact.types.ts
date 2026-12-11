@@ -192,3 +192,33 @@ export const TASK_PRIORITY_LABELS: Record<string, string> = {
   MEDIUM: "Média",
   HIGH: "Alta",
 };
+
+// ---------------------------------------------------------------------------
+// Ficha de relacionamento
+// ---------------------------------------------------------------------------
+
+/** Autorização para receber mensagens enviadas por iniciativa da empresa. */
+export type MessagingConsent = "UNKNOWN" | "GRANTED" | "DENIED";
+
+export type ContactTag = { id: string; name: string; color: string };
+
+export type ContactProfileRequest = {
+  consent: MessagingConsent;
+  defaultQueueId: string | null;
+  defaultAssigneeId: string | null;
+  preferredPhone: string | null;
+};
+
+export type ContactProfile = ContactProfileRequest & {
+  defaultQueueName: string | null;
+  defaultAssigneeName: string | null;
+  /** Números conhecidos: do cadastro e das conversas. */
+  phones: string[];
+  tags: ContactTag[];
+  consentHistory: { consent: MessagingConsent; actorName: string | null; createdAt: string }[];
+  /** Conversa mais recente. */
+  conversationId: string | null;
+  tickets: number;
+  closedTickets: number;
+  wonValue: number;
+};

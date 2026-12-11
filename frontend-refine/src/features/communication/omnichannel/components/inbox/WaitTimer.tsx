@@ -1,3 +1,4 @@
+import { t } from "@/i18n";
 import { Timer } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { formatWait, minutesSince, WAIT_WARNING_MINUTES } from "../../utils/inbox";
@@ -22,7 +23,7 @@ export function WaitTimer({ since, now, className }: Props) {
         className,
       )}
       data-late={late}
-      title={`Aguardando há ${formatWait(minutes)}`}
+      title={t("inbox.waiting", { time: formatWait(minutes) })}
     >
       <Timer className="h-3 w-3" aria-hidden />
       {formatWait(minutes)}

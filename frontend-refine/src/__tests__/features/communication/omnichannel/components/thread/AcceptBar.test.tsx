@@ -17,6 +17,6 @@ describe("OriginMarker", () => {
   it("mostra atendimento com data e etiqueta", () => {
     render(<OriginMarker origin="FLOW" at="2026-12-09T21:04:00Z" />);
     expect(screen.getByText(/Atendimento · 09\/12\/2026/)).toBeTruthy();
-    expect(screen.getByText("Fluxo")).toBeTruthy();
+    expect(screen.getByText("Chatbot")).toBeTruthy();
   });
 });

@@ -30,6 +30,8 @@ public class Task {
     private final UUID createdBy;
     private final LocalDateTime createdAt;
     private LocalDateTime updatedAt;
+    private TaskType type = TaskType.INTERNAL;
+    private UUID conversationId;
 
     private Task(UUID id, UUID companyId, UUID contactId, UUID opportunityId, String title,
                  String description, UUID assigneeId, LocalDateTime dueAt, TaskPriority priority,
@@ -94,6 +96,14 @@ public class Task {
         touch();
     }
 
+    /** Tipo e conversa de origem; tipo nulo mantém o atual. */
+    public void classify(TaskType type, UUID conversationId) {
+        if (type != null) {
+            this.type = type;
+        }
+        this.conversationId = conversationId;
+    }
+
     public void markInProgress() {
         if (status == TaskStatus.COMPLETED || status == TaskStatus.CANCELLED) {
             throw new TaskValidationException("Tarefa " + status + " não pode ser reiniciada.");
@@ -133,6 +143,8 @@ public class Task {
     }
 
     public UUID getId() { return id; }
+    public TaskType getType() { return type; }
+    public UUID getConversationId() { return conversationId; }
     public UUID getCompanyId() { return companyId; }
     public UUID getContactId() { return contactId; }
     public UUID getOpportunityId() { return opportunityId; }

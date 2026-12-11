@@ -2,6 +2,11 @@
 
 import { Badge } from "@/components/ui/badge";
 import { DataTable, type ColumnDef } from "@/components/ui/data-table";
+import { SkeletonTable } from "@/components/feedback/SkeletonTable";
+import { ErrorCard } from "@/components/common/ErrorCard";
+import { t } from "@/i18n";
+import { Button } from "@/components/ui/button";
+import { useOpportunities, useReopenOpportunity } from "../hooks/useOpportunities";
 import type { Opportunity } from "../types/pipeline.types";
 
 const currency = new Intl.NumberFormat("pt-BR", { style: "currency", currency: "BRL" });
@@ -51,7 +56,7 @@ const columns: ColumnDef<Opportunity>[] = [
   },
   {
     id: "lossReason",
-    header: "Motivo da perda",
+    header: "Motivo",
     className: "text-sm text-muted-foreground",
     cell: (o) => o.lossReason ?? "—",
   },
@@ -64,12 +69,44 @@ const columns: ColumnDef<Opportunity>[] = [
   },
 ];
 
-export function ClosedOpportunitiesTable({ opportunities }: { opportunities: Opportunity[] }) {
+export function ClosedOpportunitiesTable({
+  opportunities,
+  onReopen,
+  onOpen,
+}: {
+  opportunities: Opportunity[];
+  onReopen?: (id: string) => void;
+  onOpen?: (id: string) => void;
+}) {
   return (
     <DataTable
       tableId="opportunities-closed"
       data={opportunities}
-      columns={columns}
+      columns={
+        onReopen || onOpen
+          ? [
+              ...columns,
+              {
+                id: "actions",
+                header: "",
+                cell: (o) => (
+                  <div className="flex justify-end gap-1">
+                    {onOpen && (
+                      <Button variant="ghost" size="sm" onClick={() => onOpen(o.id)}>
+                        {t("funnel.card.open")}
+                      </Button>
+                    )}
+                    {onReopen && (
+                      <Button variant="ghost" size="sm" onClick={() => onReopen(o.id)}>
+                        {t("funnel.reopen.action")}
+                      </Button>
+                    )}
+                  </div>
+                ),
+              },
+            ]
+          : columns
+      }
       keyExtractor={(o) => o.id}
       rowClassName={(o) =>
         o.status === "LOST"
@@ -77,6 +114,31 @@ export function ClosedOpportunitiesTable({ opportunities }: { opportunities: Opp
           : "border-l-4 border-l-emerald-600"
       }
       emptyState={{ title: "Nenhuma oportunidade concluída ainda." }}
+    />
+  );
+}
+
+/** Todas as concluídas do funil, inclusive as que já saíram do quadro. */
+export function ClosedOpportunities({
+  companyId,
+  pipelineId,
+  canReopen,
+  onOpen,
+}: {
+  companyId: string | null;
+  pipelineId: string;
+  canReopen: boolean;
+  onOpen: (id: string) => void;
+}) {
+  const reopen = useReopenOpportunity(companyId);
+  const { data, isLoading, error, refetch } = useOpportunities(companyId, pipelineId);
+  if (isLoading) return <SkeletonTable rows={6} columns={4} />;
+  if (error) return <ErrorCard message={error.message} onRetry={() => refetch()} />;
+  return (
+    <ClosedOpportunitiesTable
+      opportunities={(data ?? []).filter((o) => o.status !== "OPEN")}
+      onReopen={canReopen ? (id) => reopen.mutate(id) : undefined}
+      onOpen={onOpen}
     />
   );
 }

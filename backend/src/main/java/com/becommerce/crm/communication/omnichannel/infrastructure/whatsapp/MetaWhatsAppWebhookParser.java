@@ -67,7 +67,7 @@ public class MetaWhatsAppWebhookParser implements WhatsAppWebhookParser {
         }
         String senderName = str(map(first(value.get("contacts")).get("profile")).get("name"));
         return Optional.of(new InboundMessageData(id, from, phoneNumberId, text(message), senderName, false,
-                mediaType(message)));
+                mediaType(message), false, media(message)));
     }
 
     @Override
@@ -149,6 +149,17 @@ public class MetaWhatsAppWebhookParser implements WhatsAppWebhookParser {
             return body;
         }
         return "[" + (type != null ? type : "mensagem") + "]";
+    }
+
+    private static MediaRef media(Map<?, ?> message) {
+        for (String kind : List.of("image", "audio", "video", "document", "sticker")) {
+            Map<?, ?> file = map(message.get(kind));
+            String id = str(file.get("id"));
+            if (id != null) {
+                return new MediaRef(id, str(file.get("mime_type")), str(file.get("filename")), null);
+            }
+        }
+        return null;
     }
 
     /** Áudio, foto e PDF são entendidos pelo agente; demais mídias ficam como texto/placeholder. */

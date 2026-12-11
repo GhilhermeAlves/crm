@@ -50,7 +50,7 @@ public class EvolutionWebhookParser implements WhatsAppWebhookParser {
         // Em fromMe o pushName é o do próprio dono do número, não do contato.
         String senderName = fromMe ? null : str(data.get("pushName"));
         return Optional.of(new InboundMessageData(id, from, instance(raw), text(data), senderName, fromMe,
-                mediaType(data), group));
+                mediaType(data), group, media(data)));
     }
 
     @Override
@@ -165,6 +165,24 @@ public class EvolutionWebhookParser implements WhatsAppWebhookParser {
         }
         String type = str(data.get("messageType"));
         return "[" + (type != null ? type : "mensagem") + "]";
+    }
+
+    private static MediaRef media(Map<?, ?> data) {
+        Map<?, ?> message = map(data.get("message"));
+        Map<?, ?> withCaption = map(map(message.get("documentWithCaptionMessage")).get("message"));
+        for (Map<?, ?> file : java.util.List.of(map(message.get("imageMessage")), map(message.get("audioMessage")),
+                map(message.get("videoMessage")), map(message.get("documentMessage")),
+                map(message.get("stickerMessage")), map(withCaption.get("documentMessage")))) {
+            if (!file.isEmpty()) {
+                return new MediaRef(null, str(file.get("mimetype")), str(file.get("fileName")),
+                        size(str(file.get("fileLength"))));
+            }
+        }
+        return null;
+    }
+
+    private static Long size(String value) {
+        return value != null && value.matches("\\d{1,15}") ? Long.valueOf(value) : null;
     }
 
     /** Áudio, foto e PDF são entendidos pelo agente; demais mídias ficam como texto/placeholder. */

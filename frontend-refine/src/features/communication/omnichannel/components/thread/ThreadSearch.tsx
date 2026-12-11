@@ -1,5 +1,6 @@
 "use client";
 
+import { t } from "@/i18n";
 import { useEffect, useState } from "react";
 import { ChevronDown, ChevronUp, Loader2, X } from "lucide-react";
 import { Button } from "@/components/ui/button";
@@ -40,12 +41,12 @@ export function ThreadSearch({ conversationId, onFocus, onClose }: Props) {
   const status = !active
     ? ""
     : isError
-      ? "Erro ao pesquisar"
+      ? t("find.error")
       : matches.length > 0
-        ? `${index + 1} de ${matches.length}`
+        ? t("find.position", { n: index + 1, total: matches.length })
         : isFetching
           ? ""
-          : "Nenhum resultado";
+          : t("find.none");
 
   return (
     <div role="search" className="flex items-center gap-1 border-b px-3 py-2">
@@ -60,8 +61,8 @@ export function ThreadSearch({ conversationId, onFocus, onClose }: Props) {
             move(e.shiftKey ? -1 : 1);
           }
         }}
-        placeholder="Pesquisar nesta conversa…"
-        aria-label="Pesquisar nesta conversa"
+        placeholder={t("find.placeholder")}
+        aria-label={t("find.label")}
         className="h-8"
       />
       <span
@@ -69,7 +70,7 @@ export function ThreadSearch({ conversationId, onFocus, onClose }: Props) {
         className="min-w-20 shrink-0 text-center text-xs text-muted-foreground"
       >
         {active && isFetching && matches.length === 0 && (
-          <Loader2 className="mx-auto h-3 w-3 animate-spin" aria-label="Pesquisando" />
+          <Loader2 className="mx-auto h-3 w-3 animate-spin" aria-label={t("find.loading")} />
         )}
         {status}
       </span>
@@ -78,7 +79,7 @@ export function ThreadSearch({ conversationId, onFocus, onClose }: Props) {
         variant="ghost"
         size="icon"
         className="h-8 w-8"
-        aria-label="Resultado mais antigo"
+        aria-label={t("find.older")}
         disabled={matches.length < 2}
         onClick={() => move(1)}
       >
@@ -89,7 +90,7 @@ export function ThreadSearch({ conversationId, onFocus, onClose }: Props) {
         variant="ghost"
         size="icon"
         className="h-8 w-8"
-        aria-label="Resultado mais novo"
+        aria-label={t("find.newer")}
         disabled={matches.length < 2}
         onClick={() => move(-1)}
       >
@@ -100,7 +101,7 @@ export function ThreadSearch({ conversationId, onFocus, onClose }: Props) {
         variant="ghost"
         size="icon"
         className="h-8 w-8"
-        aria-label="Fechar pesquisa"
+        aria-label={t("find.close")}
         onClick={onClose}
       >
         <X className="h-4 w-4" />

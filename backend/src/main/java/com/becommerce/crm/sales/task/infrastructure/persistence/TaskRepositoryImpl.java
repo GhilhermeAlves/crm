@@ -4,6 +4,7 @@ import com.becommerce.crm.sales.task.application.port.out.TaskRepository;
 import com.becommerce.crm.sales.task.domain.Task;
 import com.becommerce.crm.sales.task.domain.TaskPriority;
 import com.becommerce.crm.sales.task.domain.TaskStatus;
+import com.becommerce.crm.sales.task.domain.TaskType;
 import org.springframework.stereotype.Repository;
 
 import java.time.LocalDateTime;
@@ -92,14 +93,18 @@ public class TaskRepositoryImpl implements TaskRepository {
         e.setCreatedBy(t.getCreatedBy());
         e.setCreatedAt(t.getCreatedAt());
         e.setUpdatedAt(t.getUpdatedAt());
+        e.setType(t.getType().name());
+        e.setConversationId(t.getConversationId());
         return e;
     }
 
     private static Task toDomain(TaskJpaEntity e) {
-        return Task.reconstitute(e.getId(), e.getCompanyId(), e.getContactId(), e.getOpportunityId(),
+        Task task = Task.reconstitute(e.getId(), e.getCompanyId(), e.getContactId(), e.getOpportunityId(),
                 e.getTitle(), e.getDescription(), e.getAssigneeId(), e.getDueAt(),
                 e.getPriority() != null ? TaskPriority.valueOf(e.getPriority()) : null,
                 e.getStatus() != null ? TaskStatus.valueOf(e.getStatus()) : null,
                 e.getCompletedAt(), e.getCreatedBy(), e.getCreatedAt(), e.getUpdatedAt());
+        task.classify(e.getType() != null ? TaskType.valueOf(e.getType()) : null, e.getConversationId());
+        return task;
     }
 }

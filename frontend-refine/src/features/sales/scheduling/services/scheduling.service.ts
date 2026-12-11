@@ -216,3 +216,31 @@ export const AgendaSettingsService = {
     return normalizeAgendaSettings(r.data);
   },
 };
+
+export type AgendaMissing = "PROFESSIONALS" | "TYPES" | "HOURS";
+
+export interface AgendaStatus {
+  configured: boolean;
+  missing: AgendaMissing[];
+}
+
+export interface AgendaSetup {
+  hostIds: string[];
+  typeName: string;
+  durationMinutes: number;
+  /** 1 = segunda … 7 = domingo. */
+  weekdays: number[];
+  periods: { start: string; end: string }[];
+}
+
+export const AgendaSetupService = {
+  async status(companyId: string): Promise<AgendaStatus> {
+    const r = await api.get<AgendaStatus>(`${BASE}/${companyId}/agenda/status`);
+    return r.data;
+  },
+
+  async setup(companyId: string, data: AgendaSetup): Promise<AgendaStatus> {
+    const r = await api.post<AgendaStatus>(`${BASE}/${companyId}/agenda/setup`, data);
+    return r.data;
+  },
+};

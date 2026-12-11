@@ -108,6 +108,31 @@ public class Conversation {
         this.snoozedUntil = null;
     }
 
+    /** Define o responsável sem mudar quem atende: o assistente, se estiver atendendo, continua. */
+    public void assignTo(java.util.UUID userId) {
+        this.assigneeId = userId;
+        this.updatedAt = java.time.LocalDateTime.now();
+    }
+
+    /** Tira o responsável. Se a conversa estava com uma pessoa, ela volta para Aguardando. */
+    public void unassign() {
+        this.assigneeId = null;
+        this.updatedAt = java.time.LocalDateTime.now();
+    }
+
+    /** Volta para Aguardando: aberta, sem responsável e sem o assistente. */
+    public void setPending() {
+        takeover();
+        this.assigneeId = null;
+        this.status = ConversationStatus.OPEN;
+        this.snoozedUntil = null;
+    }
+
+    public void markUnread() {
+        this.unreadCount = Math.max(1, unreadCount);
+        this.updatedAt = java.time.LocalDateTime.now();
+    }
+
     /** Move a conversa para uma fila (setor); {@code null} = Geral. */
     public void moveToQueue(java.util.UUID queueId) {
         this.queueId = queueId;

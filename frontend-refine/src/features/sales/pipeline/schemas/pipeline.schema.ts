@@ -37,6 +37,7 @@ export function useOpportunityPermissions() {
   return {
     canCreate: can("opportunity:create"),
     canMove: can("opportunity:move"),
+    canUpdate: can("opportunity:update"),
     canWin: can("opportunity:win"),
     canLose: can("opportunity:lose"),
     canDelete: can("opportunity:delete"),

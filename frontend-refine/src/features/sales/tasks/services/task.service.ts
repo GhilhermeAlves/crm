@@ -1,5 +1,14 @@
 import api from "@/lib/api";
-import type { Task, TaskStatus, CreateTaskRequest, UpdateTaskRequest } from "../types/task.types";
+import type {
+  CreateTaskRequest,
+  Task,
+  TaskBoard,
+  TaskBoardFilter,
+  TaskBucket,
+  TaskStatus,
+  TaskSummary,
+  UpdateTaskRequest,
+} from "../types/task.types";
 
 const BASE = "/companies";
 
@@ -7,6 +16,30 @@ export const TaskService = {
   async list(companyId: string, status?: TaskStatus): Promise<Task[]> {
     const query = status ? `?status=${status}` : "";
     const response = await api.get<Task[]>(`${BASE}/${companyId}/tasks${query}`);
+    return response.data;
+  },
+
+  async board(
+    companyId: string,
+    bucket: TaskBucket,
+    filter: TaskBoardFilter,
+    pageSize: number,
+  ): Promise<TaskBoard> {
+    const response = await api.get<TaskBoard>(`${BASE}/${companyId}/tasks/board`, {
+      params: { bucket, ...filter, pageSize },
+    });
+    return response.data;
+  },
+
+  async summary(companyId: string): Promise<TaskSummary> {
+    const response = await api.get<TaskSummary>(`${BASE}/${companyId}/tasks/summary`);
+    return response.data;
+  },
+
+  async assignees(companyId: string): Promise<{ id: string; name: string }[]> {
+    const response = await api.get<{ id: string; name: string }[]>(
+      `${BASE}/${companyId}/tasks/assignees`,
+    );
     return response.data;
   },
 

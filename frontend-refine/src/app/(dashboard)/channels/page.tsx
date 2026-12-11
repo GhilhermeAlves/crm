@@ -12,6 +12,10 @@ import { SkeletonTable } from "@/components/feedback/SkeletonTable";
 import { ChannelFormDialog } from "@/features/communication/omnichannel/components/ChannelFormDialog";
 import { ChannelStatusBadge } from "@/features/communication/omnichannel/components/ChannelStatusBadge";
 import { IgnoredContactsCard } from "@/features/communication/omnichannel/components/IgnoredContactsCard";
+import { CloseReasonsCard } from "@/features/communication/omnichannel/components/CloseReasonsCard";
+import { QuickRepliesCard } from "@/features/communication/omnichannel/components/QuickRepliesCard";
+import { SlaCard } from "@/features/communication/omnichannel/components/SlaCard";
+import { TemplatesCard } from "@/features/communication/omnichannel/components/TemplatesCard";
 import { QueuesCard } from "@/features/communication/omnichannel/components/QueuesCard";
 import {
   useChannels,
@@ -52,7 +56,7 @@ export default function ChannelsPage() {
         <div>
           <h1 className="text-2xl font-bold tracking-tight">Canais</h1>
           <p className="text-sm text-muted-foreground">
-            Conecte números de WhatsApp para atender conversas no Inbox.
+            Conecte números de WhatsApp para atender em Conversas.
           </p>
         </div>
         {canCreate && (
@@ -141,9 +145,19 @@ export default function ChannelsPage() {
 
       <QueuesCard canEdit={canUpdate} />
 
+      <TemplatesCard channels={channels ?? []} canEdit={canUpdate} />
+
+      <SlaCard canEdit={canUpdate} />
+
+      <CloseReasonsCard canEdit={canUpdate} />
+
+      <QuickRepliesCard canEdit={canUpdate} />
+
       <IgnoredContactsCard canEdit={canUpdate} />
 
       <ChannelFormDialog
+        // O formulário lê o canal ao ser montado: cada canal precisa do seu.
+        key={dialogOpen ? (editing?.id ?? "new") : "closed"}
         open={dialogOpen}
         onOpenChange={setDialogOpen}
         channel={editing}

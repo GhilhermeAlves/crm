@@ -13,6 +13,8 @@ import { useContacts } from "@/features/masterdata/contacts/hooks/useContacts";
 import { ContactCombobox } from "@/features/sales/scheduling/components/ContactCombobox";
 
 interface CreateOpportunityFormProps {
+  /** Contato já definido pela tela: o campo não aparece. */
+  contactId?: string;
   onSubmit: (values: {
     title: string;
     value: number;
@@ -25,12 +27,13 @@ interface CreateOpportunityFormProps {
 }
 
 export function CreateOpportunityForm({
+  contactId,
   onSubmit,
   onCancel,
   isLoading,
 }: CreateOpportunityFormProps) {
   const { user } = useAuth();
-  const { data: contacts = [] } = useContacts(user?.companyId ?? null);
+  const { data: contacts = [] } = useContacts(contactId ? null : (user?.companyId ?? null));
   const {
     register,
     handleSubmit,
@@ -42,7 +45,7 @@ export function CreateOpportunityForm({
     defaultValues: {
       title: "",
       value: "",
-      contactId: "",
+      contactId: contactId ?? "",
       expectedCloseDate: "",
       notes: "",
     },
@@ -92,16 +95,20 @@ export function CreateOpportunityForm({
         </div>
       </div>
 
-      <div className="space-y-2">
-        <Label htmlFor="contactId">Contato *</Label>
-        <ContactCombobox
-          contacts={contacts}
-          value={watch("contactId") || undefined}
-          onChange={(id) => setValue("contactId", id ?? "", { shouldValidate: true })}
-          placeholder="Busque pelo nome do contato"
-        />
-        {errors.contactId && <p className="text-sm text-destructive">{errors.contactId.message}</p>}
-      </div>
+      {!contactId && (
+        <div className="space-y-2">
+          <Label htmlFor="contactId">Contato *</Label>
+          <ContactCombobox
+            contacts={contacts}
+            value={watch("contactId") || undefined}
+            onChange={(id) => setValue("contactId", id ?? "", { shouldValidate: true })}
+            placeholder="Busque pelo nome do contato"
+          />
+          {errors.contactId && (
+            <p className="text-sm text-destructive">{errors.contactId.message}</p>
+          )}
+        </div>
+      )}
 
       <div className="space-y-2">
         <Label htmlFor="notes">Notas</Label>

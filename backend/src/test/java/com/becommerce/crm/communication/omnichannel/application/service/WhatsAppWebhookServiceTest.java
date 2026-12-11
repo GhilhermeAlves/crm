@@ -48,9 +48,13 @@ class WhatsAppWebhookServiceTest {
     private final OmnichannelInboxNotifier inboxNotifier = mock(OmnichannelInboxNotifier.class);
     private final OmnichannelIgnoredContactRepository ignoredContacts = mock(OmnichannelIgnoredContactRepository.class);
 
+    private final TicketService ticketService = mock(TicketService.class);
+    private final com.becommerce.crm.communication.omnichannel.application.port.output.MessageMediaRepository mediaRepository =
+            org.mockito.Mockito.mock(com.becommerce.crm.communication.omnichannel.application.port.output.MessageMediaRepository.class);
     private final WhatsAppWebhookService service =
             new WhatsAppWebhookService(parser, companyResolver, channelRepository, conversationRepository,
-                    messageRepository, contactRepository, eventPublisher, whatsAppEventPublisher, jdbcTemplate, inboxNotifier, ignoredContacts, 12);
+                    messageRepository, contactRepository, eventPublisher, whatsAppEventPublisher, jdbcTemplate, inboxNotifier, ignoredContacts,
+                    ticketService, mediaRepository, 12);
 
     private final UUID companyId = UUID.randomUUID();
     private final UUID channelId = UUID.randomUUID();
@@ -284,6 +288,35 @@ class WhatsAppWebhookServiceTest {
         verify(eventPublisher, never()).publish(any());
     }
 
+    private void stubStatus(MessageStatus status, boolean changed) {
+        when(parser.providerChannelReference(any())).thenReturn("espaco-a");
+        when(companyResolver.resolveCompanyByChannelReference("espaco-a")).thenReturn(Optional.of(companyId));
+        when(parser.isInboundMessage(any())).thenReturn(false);
+        when(parser.isStatusUpdate(any())).thenReturn(true);
+        when(parser.parseStatusUpdate(any()))
+                .thenReturn(Optional.of(new WhatsAppWebhookParser.StatusData("wamid-1", status, "131047")));
+        when(messageRepository.updateStatusByExternalId(any(), any(), any(), any())).thenReturn(changed);
+    }
+
+    @Test
+    void handleEvent_falhaDepoisDeAceita_voltaAEsperaDaConversa() {
+        stubStatus(MessageStatus.FAILED, true);
+
+        service.handleEvent(inboundPayload());
+
+        verify(conversationRepository).restoreWaitingAfterFailure(companyId, "wamid-1");
+    }
+
+    @Test
+    void handleEvent_falhaIgnoradaOuOutroStatus_naoMexeNaConversa() {
+        stubStatus(MessageStatus.FAILED, false);
+        service.handleEvent(inboundPayload());
+        stubStatus(MessageStatus.READ, true);
+        service.handleEvent(inboundPayload());
+
+        verify(conversationRepository, never()).restoreWaitingAfterFailure(any(), any());
+    }
+
     @Test
     void handleEvent_status_shouldUpdateStatus() {
         when(parser.providerChannelReference(any())).thenReturn("espaco-a");
@@ -326,5 +359,37 @@ class WhatsAppWebhookServiceTest {
 
         verify(eventPublisher).publish(argThat(e ->
                 e instanceof WorkflowTriggerEvent wt && contact.getId().equals(wt.contactId())));
+    }
+
+    private WhatsAppWebhookParser.InboundMessageData photo(boolean fromMe, boolean group) {
+        return new WhatsAppWebhookParser.InboundMessageData("wamid-f", group ? "1203@g.us" : "5511999998888",
+                "espaco-a", "[image]", "Joana", fromMe,
+                com.becommerce.crm.communication.omnichannel.domain.MessageType.IMAGE, group,
+                new WhatsAppWebhookParser.MediaRef("media-1", "image/jpeg", null, 10L));
+    }
+
+    @Test
+    void handleEvent_mensagemComArquivo_anotaOArquivo() {
+        WhatsAppWebhookParser.InboundMessageData data = photo(false, false);
+        stubChannelAndMessage(data);
+        when(conversationRepository.findByCompanyAndChannelAndPhone(any(), any(), any()))
+                .thenReturn(Optional.of(existingConversation()));
+        when(messageRepository.saveByExternalId(any(Message.class))).thenAnswer(inv -> inv.getArgument(0));
+
+        service.handleEvent(inboundPayload());
+
+        verify(mediaRepository).register(eq(companyId), any(), eq(data.media()));
+    }
+
+    @Test
+    void handleEvent_ecoDeArquivoEnviadoPeloCrm_naoViraRespostaPeloCelular() {
+        stubChannelAndMessage(photo(true, false));
+        when(conversationRepository.findByCompanyAndChannelAndPhone(any(), any(), any()))
+                .thenReturn(Optional.of(existingConversation()));
+        when(mediaRepository.existsOutboundAfter(eq(companyId), any(), any())).thenReturn(true);
+
+        service.handleEvent(inboundPayload());
+
+        verify(messageRepository, never()).saveByExternalId(any());
     }
 }

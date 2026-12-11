@@ -1,3 +1,5 @@
+import type { ReactNode } from "react";
+import { t } from "@/i18n";
 import {
   AlarmClock,
   ArrowLeft,
@@ -18,8 +20,12 @@ import { Button } from "@/components/ui/button";
 import {
   CONVERSATION_MODE_LABELS,
   type ConversationMode,
+  type ConversationSla,
   type InboxQueue,
 } from "../../types/omnichannel.types";
+import { useNow } from "../../hooks/useOmnichannel";
+import { slaStatus } from "../../utils/sla";
+import { SlaBadge } from "../inbox/SlaBadge";
 import { QueueSelect } from "../inbox/QueueSelect";
 import { formatWait, initials } from "../../utils/inbox";
 
@@ -41,7 +47,9 @@ type Props = {
   unreadCount: number;
   /** Minutos até a 1ª resposta; null = ainda sem resposta; undefined = não mostra. */
   firstResponseMinutes?: number | null;
-  /** Mostra o chip de dono ("Sem dono" ou o nome). */
+  /** Prazo do protocolo aberto. */
+  sla?: ConversationSla | null;
+  /** Mostra o chip do responsável. */
   showOwner?: boolean;
   assigneeName?: string | null;
   hasAssignee?: boolean;
@@ -61,9 +69,16 @@ type Props = {
   /** Mostra ou recolhe o painel do contato. */
   onToggleContact?: () => void;
   onIgnore?: () => void;
+  /** Menus Encaminhar e Opções. */
+  actions?: ReactNode;
   /** No celular, volta para a lista. */
   onBack?: () => void;
 };
+
+function LiveSla({ sla }: { sla: ConversationSla }) {
+  const status = slaStatus(sla, useNow());
+  return status && <SlaBadge status={status} className="px-2 py-1 text-xs" />;
+}
 
 export function ThreadHeader({
   title,
@@ -79,6 +94,7 @@ export function ThreadHeader({
   mode,
   unreadCount,
   firstResponseMinutes,
+  sla,
   showOwner = false,
   assigneeName,
   hasAssignee = false,
@@ -92,6 +108,7 @@ export function ThreadHeader({
   onToggleContact,
   searchOpen = false,
   onIgnore,
+  actions,
   onBack,
 }: Props) {
   const humanMode = mode === "HUMAN";
@@ -101,10 +118,10 @@ export function ThreadHeader({
     queuePicker ? null : queueName,
     !isGroup && title !== phone ? phone : null,
     isGroup
-      ? "A IA não responde em grupo"
+      ? t("conv.groupNoAi")
       : contactLinked
-        ? "Contato vinculado"
-        : "Contato não vinculado",
+        ? t("conv.contact.linked")
+        : t("conv.contact.unlinked"),
   ].filter(Boolean);
 
   return (
@@ -116,7 +133,7 @@ export function ThreadHeader({
             variant="ghost"
             size="icon"
             className="h-8 w-8 shrink-0 md:hidden"
-            aria-label="Voltar para a lista"
+            aria-label={t("conv.back")}
             onClick={onBack}
           >
             <ArrowLeft className="h-4 w-4" />
@@ -125,7 +142,7 @@ export function ThreadHeader({
         <Avatar className="h-10 w-10 shrink-0">
           {avatarUrl && <AvatarImage src={avatarUrl} alt="" />}
           <AvatarFallback className="bg-primary/10 text-sm font-semibold text-primary">
-            {isGroup ? <Users className="h-4 w-4" aria-label="Grupo" /> : initials(title)}
+            {isGroup ? <Users className="h-4 w-4" aria-label={t("conv.group")} /> : initials(title)}
           </AvatarFallback>
         </Avatar>
         <div className="min-w-0">
@@ -139,16 +156,17 @@ export function ThreadHeader({
             queues={queues}
             value={queueId ?? ""}
             onChange={(id) => onMoveQueue(id || null)}
-            ariaLabel="Fila da conversa"
+            ariaLabel={t("conv.sector")}
             className="h-8 text-xs"
           />
         )}
-        {firstResponseMinutes !== undefined && (
+        {sla && <LiveSla sla={sla} />}
+        {firstResponseMinutes !== undefined && (firstResponseMinutes !== null || !sla) && (
           <Badge variant="outline" className="gap-1 font-normal">
             <Timer className="h-3 w-3" aria-hidden />
             {firstResponseMinutes === null
-              ? "Sem resposta"
-              : `1ª resposta ${formatWait(firstResponseMinutes)}`}
+              ? t("conv.sla.none")
+              : t("conv.sla.first", { time: formatWait(firstResponseMinutes) })}
           </Badge>
         )}
         {showOwner && (
@@ -157,13 +175,13 @@ export function ThreadHeader({
             className={hasAssignee ? "gap-1" : "gap-1 border-orange-300 text-orange-700"}
           >
             <User className="h-3 w-3" aria-hidden />
-            {hasAssignee ? assigneeName || "Atendente" : "Sem dono"}
+            {hasAssignee ? assigneeName || t("conv.origin.agent") : t("conv.owner.none")}
           </Badge>
         )}
         {snoozedLabel && (
           <Badge variant="secondary" className="gap-1">
             <AlarmClock className="h-3 w-3" aria-hidden />
-            Adiada até {snoozedLabel}
+            {t("conv.snoozedUntil", { time: snoozedLabel })}
           </Badge>
         )}
         {humanMode ? (
@@ -171,11 +189,11 @@ export function ThreadHeader({
         ) : (
           <Badge variant="outline" className="gap-1">
             <Bot className="h-3 w-3" aria-hidden />
-            Com a IA
+            {t("inbox.tab.ai")}
           </Badge>
         )}
         <Badge variant="secondary">
-          {unreadCount > 0 ? `${unreadCount} não lida(s)` : "Em dia"}
+          {unreadCount > 0 ? t("inbox.unread", { n: unreadCount }) : t("inbox.upToDate")}
         </Badge>
         {onToggleMode && (
           <Button
@@ -192,13 +210,13 @@ export function ThreadHeader({
             ) : (
               <UserCheck className="h-4 w-4" />
             )}
-            {humanMode ? "Retomar IA" : "Assumir manualmente"}
+            {humanMode ? t("conv.status.returnBot") : t("conv.takeover")}
           </Button>
         )}
         {onSnooze && (
           <Button type="button" variant="outline" size="sm" onClick={onSnooze}>
             <AlarmClock className="h-4 w-4" />
-            Adiar
+            {t("conv.status.snooze")}
           </Button>
         )}
         {onResolve && (
@@ -214,17 +232,18 @@ export function ThreadHeader({
             ) : (
               <CheckCircle2 className="h-4 w-4" />
             )}
-            Resolver
+            {t("conv.resolve")}
           </Button>
         )}
+        {actions}
         {onToggleSearch && (
           <Button
             type="button"
             variant="outline"
             size="icon"
             className="h-8 w-8"
-            aria-label="Pesquisar na conversa"
-            title="Pesquisar na conversa"
+            aria-label={t("conv.find")}
+            title={t("conv.find")}
             aria-pressed={searchOpen}
             onClick={onToggleSearch}
           >
@@ -237,8 +256,8 @@ export function ThreadHeader({
             variant="outline"
             size="icon"
             className="h-8 w-8"
-            aria-label="Dados do contato"
-            title="Dados do contato"
+            aria-label={t("panel.contactData")}
+            title={t("panel.contactData")}
             onClick={onToggleContact}
           >
             <PanelRight className="h-4 w-4" />
@@ -247,7 +266,7 @@ export function ThreadHeader({
         {onIgnore && (
           <Button type="button" variant="outline" size="sm" onClick={onIgnore}>
             <UserX className="h-4 w-4" />
-            Ignorar contato
+            {t("conv.ignore")}
           </Button>
         )}
       </div>
