@@ -44,7 +44,13 @@ vi.mock("@/features/masterdata/contacts/hooks/useContacts", () => ({
       referralSource: "Instagram",
     }),
   useCustomer360: customer360,
-  useContactProfile: () => ok({ tags: [{ id: "g-1", name: "VIP", color: "#000" }] }),
+  useContactProfile: () =>
+    ok({
+      tags: [{ id: "g-1", name: "VIP", color: "#000" }],
+      consent: "DENIED",
+      companyName: "Padaria Central",
+      jobTitle: "Gerente",
+    }),
   useContactTags: () => ok([]),
   useSetContactTags: () => ({ mutate: vi.fn(), isPending: false }),
 }));
@@ -135,6 +141,9 @@ describe("SidePanel", () => {
     expect(screen.getByText("20/05/1990")).toBeTruthy();
     expect(screen.getByText("Como conheceu")).toBeTruthy();
     expect(screen.getByText("Instagram")).toBeTruthy();
+    expect(screen.getByText("Padaria Central")).toBeTruthy();
+    expect(screen.getByText("Gerente")).toBeTruthy();
+    expect(screen.getByText("Não autorizou")).toBeTruthy();
     expect(screen.getByText("VIP")).toBeTruthy();
     expect(screen.queryByText("Convênio")).toBeNull();
     expect(screen.getByText("Ligação de retorno")).toBeTruthy();

@@ -16,10 +16,18 @@ describe("InboxTabs", () => {
     const tabs = screen.getAllByRole("tab");
     expect(tabs.map((t) => t.textContent)).toEqual([
       "Minhas2",
-      "Aguardando1",
-      "Com o assistente4",
-      "Em espera0",
-      "Finalizadas7",
+      "Fila1",
+      "Léo4",
+      "Espera0",
+      "Fechadas7",
+    ]);
+    // O leitor de tela ouve o nome completo.
+    expect(tabs.map((t) => t.getAttribute("aria-label"))).toEqual([
+      "Minhas: 2",
+      "Aguardando: 1",
+      "Léo: 4",
+      "Em espera: 0",
+      "Finalizadas: 7",
     ]);
     // Radix troca a aba no mousedown.
     fireEvent.mouseDown(screen.getByRole("tab", { name: /Finalizadas/ }));
@@ -50,7 +58,7 @@ describe("InboxHeader", () => {
   it("mostra o resumo e destaca a fila", () => {
     render(<InboxHeader mine={0} queue={2} withAi={3} />);
     expect(screen.getByTestId("inbox-summary").textContent).toBe(
-      "0 suas · 2 aguardando · 3 com o assistente",
+      "0 suas · 2 aguardando · 3 com o Léo",
     );
     expect(screen.getByText("2 aguardando").className).toContain("orange");
   });

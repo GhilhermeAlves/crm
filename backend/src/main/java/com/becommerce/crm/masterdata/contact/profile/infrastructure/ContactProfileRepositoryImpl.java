@@ -32,7 +32,7 @@ public class ContactProfileRepositoryImpl implements ContactProfileRepository {
         return jdbc.query("""
                 SELECT p.messaging_consent, p.default_queue_id, q.name AS queue_name, p.default_assignee_id,
                        COALESCE(NULLIF(TRIM(CONCAT_WS(' ', u.first_name, u.last_name)), ''), u.email)
-                           AS assignee_name, p.preferred_phone
+                           AS assignee_name, p.preferred_phone, p.company_name, p.job_title
                   FROM contact_profiles p
                   LEFT JOIN omnichannel_queues q ON q.id = p.default_queue_id
                   LEFT JOIN users u ON u.id = p.default_assignee_id
@@ -41,26 +41,31 @@ public class ContactProfileRepositoryImpl implements ContactProfileRepository {
                 MessagingConsent.valueOf(rs.getString("messaging_consent")),
                 rs.getObject("default_queue_id", UUID.class), rs.getString("queue_name"),
                 rs.getObject("default_assignee_id", UUID.class), rs.getString("assignee_name"),
-                rs.getString("preferred_phone"))).stream().findFirst();
+                rs.getString("preferred_phone"), rs.getString("company_name"), rs.getString("job_title")))
+                .stream().findFirst();
     }
 
     @Override
     public void save(UUID companyId, UUID contactId, ContactProfileRequest profile) {
         jdbc.update("""
                 INSERT INTO contact_profiles (contact_id, company_id, messaging_consent, default_queue_id,
-                                              default_assignee_id, preferred_phone)
-                VALUES (:contactId, :companyId, :consent, :queueId, :assigneeId, :phone)
+                                              default_assignee_id, preferred_phone, company_name, job_title)
+                VALUES (:contactId, :companyId, :consent, :queueId, :assigneeId, :phone, :companyName, :jobTitle)
                 ON CONFLICT (contact_id) DO UPDATE
                    SET messaging_consent = EXCLUDED.messaging_consent,
                        default_queue_id = EXCLUDED.default_queue_id,
                        default_assignee_id = EXCLUDED.default_assignee_id,
                        preferred_phone = EXCLUDED.preferred_phone,
+                       company_name = EXCLUDED.company_name,
+                       job_title = EXCLUDED.job_title,
                        updated_at = CURRENT_TIMESTAMP
                 """, params(companyId, contactId)
                 .addValue("consent", profile.consent().name())
                 .addValue("queueId", profile.defaultQueueId(), Types.OTHER)
                 .addValue("assigneeId", profile.defaultAssigneeId(), Types.OTHER)
-                .addValue("phone", profile.preferredPhone(), Types.VARCHAR));
+                .addValue("phone", profile.preferredPhone(), Types.VARCHAR)
+                .addValue("companyName", blankToNull(profile.companyName()), Types.VARCHAR)
+                .addValue("jobTitle", blankToNull(profile.jobTitle()), Types.VARCHAR));
     }
 
     @Override
@@ -208,6 +213,10 @@ public class ContactProfileRepositoryImpl implements ContactProfileRepository {
                     ON CONFLICT DO NOTHING
                     """, params);
         }
+    }
+
+    private static String blankToNull(String value) {
+        return value == null || value.isBlank() ? null : value.strip();
     }
 
     private static MapSqlParameterSource params(UUID companyId, UUID contactId) {

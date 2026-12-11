@@ -13,6 +13,8 @@ const { can, saveProfile, saveTags, profile } = vi.hoisted(() => ({
     defaultAssigneeId: "u-old",
     defaultAssigneeName: "Carlos (saiu)",
     preferredPhone: null,
+    companyName: "Padaria Central",
+    jobTitle: null,
     phones: ["11999998888"],
     tags: [{ id: "t-1", name: "VIP", color: "#000" }],
     consentHistory: [{ consent: "GRANTED", actorName: "Ana", createdAt: "2026-12-01T10:00:00" }],
@@ -56,12 +58,16 @@ describe("RelationshipCard", () => {
     choose("Setor", "q-1");
     choose("Responsável fixo", "u-1");
     choose("Número preferido", "11999998888");
+    choose("Cargo", "Gerente");
     fireEvent.click(screen.getByRole("button", { name: "Salvar" }));
     expect(saveProfile).toHaveBeenCalledWith({
       consent: "DENIED",
       defaultQueueId: "q-1",
       defaultAssigneeId: "u-1",
       preferredPhone: "11999998888",
+      // Empresa e cargo vão juntos: a ficha é gravada inteira.
+      companyName: "Padaria Central",
+      jobTitle: "Gerente",
     });
   });
 

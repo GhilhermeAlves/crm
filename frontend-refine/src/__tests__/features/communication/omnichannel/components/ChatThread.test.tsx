@@ -236,7 +236,7 @@ describe("ChatThread (Sprint 3 - Human Takeover / Sprint 4 - Follow-ups)", () =>
       />,
     );
 
-    const button = option(/Devolver ao assistente/i)!;
+    const button = option(/Devolver ao Léo/i)!;
     fireEvent.click(button);
 
     expect(releaseMutateMock).toHaveBeenCalledWith("conv-1");
@@ -321,7 +321,7 @@ describe("ChatThread (layout ClickMassa - cabeçalho)", () => {
 
     expect(screen.getByText("+5511999998888")).toBeTruthy();
     expect(screen.getByText("suporte · Cliente vinculado")).toBeTruthy();
-    expect(screen.getByText("Com o assistente")).toBeTruthy();
+    expect(screen.getByText("Léo")).toBeTruthy();
     expect(screen.getByText("88")).toBeTruthy();
   });
 
@@ -798,7 +798,7 @@ describe("ChatThread (grupo)", () => {
     );
     expect(screen.getByText("Grupo 0000")).toBeTruthy();
     expect(screen.getByLabelText("Grupo")).toBeTruthy();
-    expect(option(/Devolver ao assistente/)).toBeNull();
+    expect(option(/Devolver ao Léo/)).toBeNull();
     expect(option(/Agendar follow-up/)).toBeNull();
   });
 });

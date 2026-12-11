@@ -177,9 +177,9 @@ describe("Inbox (layout ClickMassa, servidor)", () => {
     render(<InboxPage />);
 
     expect(screen.getByTestId("inbox-summary").textContent).toBe(
-      "2 suas · 3 aguardando · 4 com o assistente",
+      "2 suas · 3 aguardando · 4 com o Léo",
     );
-    expect(screen.getByRole("tab", { name: /Em espera/ }).textContent).toBe("Em espera0");
+    expect(screen.getByRole("tab", { name: /Em espera/ }).textContent).toBe("Espera0");
     expect(screen.getByText("Maria Souza")).toBeTruthy();
     expect(lastFilter()).toEqual({ tab: "MINE", q: "", channelType: "WHATSAPP", sort: "RECENT" });
   });

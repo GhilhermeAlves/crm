@@ -1,9 +1,9 @@
 import type { ReactNode } from "react";
 import { t } from "@/i18n";
+import { LionIcon } from "../inbox/TabIcons";
 import {
   AlarmClock,
   ArrowLeft,
-  Bot,
   CheckCircle2,
   Loader2,
   PanelRight,
@@ -232,7 +232,7 @@ export function ThreadHeader({
         )}
         {!humanMode && (
           <Badge variant="outline" className="gap-1">
-            <Bot className="h-3 w-3" aria-hidden />
+            <LionIcon className="h-3.5 w-3.5" />
             {t("inbox.tab.ai")}
           </Badge>
         )}

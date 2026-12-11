@@ -1,12 +1,4 @@
-import {
-  AlarmClock,
-  CheckCircle2,
-  Clock,
-  Inbox,
-  Layers,
-  Sparkles,
-  type LucideIcon,
-} from "lucide-react";
+import { t } from "@/i18n";
 import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { cn } from "@/lib/utils";
 import {
@@ -15,14 +7,16 @@ import {
   type InboxTabCounts,
 } from "../../types/omnichannel.types";
 import { INBOX_TABS } from "../../utils/inbox";
+import { TAB_ICONS } from "./TabIcons";
 
-const TAB_ICONS: Record<ConversationQueueState, LucideIcon> = {
-  MINE: Inbox,
-  PENDING: Clock,
-  AI: Sparkles,
-  SNOOZED: AlarmClock,
-  RESOLVED: CheckCircle2,
-  ALL: Layers,
+/** Nomes curtos: as seis abas cabem na lista mais estreita sem cortar. */
+const TAB_SHORT: Record<ConversationQueueState, string> = {
+  MINE: t("inbox.tabShort.mine"),
+  PENDING: t("inbox.tabShort.pending"),
+  AI: t("inbox.tabShort.ai"),
+  SNOOZED: t("inbox.tabShort.snoozed"),
+  RESOLVED: t("inbox.tabShort.resolved"),
+  ALL: t("inbox.tabShort.all"),
 };
 
 type Props = {
@@ -36,7 +30,11 @@ type Props = {
 export function InboxTabs({ value, counts, onChange, tabs = INBOX_TABS }: Props) {
   return (
     <Tabs value={value} onValueChange={(v) => onChange(v as ConversationQueueState)}>
-      <TabsList className="flex h-auto w-full items-stretch justify-start gap-0 overflow-x-auto rounded-none border-b bg-transparent p-0 px-2">
+      {/* Uma coluna por aba, sem rolagem: cabe na lista mais estreita (300px). */}
+      <TabsList
+        className="grid h-auto w-full items-stretch gap-0 rounded-none border-b bg-transparent p-0"
+        style={{ gridTemplateColumns: `repeat(${tabs.length}, minmax(0, 1fr))` }}
+      >
         {tabs.map((tab) => {
           const Icon = TAB_ICONS[tab];
           return (
@@ -44,11 +42,15 @@ export function InboxTabs({ value, counts, onChange, tabs = INBOX_TABS }: Props)
               key={tab}
               value={tab}
               // O nome vem primeiro no leitor de tela; na tela, o número fica em cima.
-              className="min-w-min flex-auto flex-col-reverse justify-end gap-1 whitespace-normal rounded-none border-b-2 border-transparent px-1 py-2 text-[11px] leading-tight data-[state=active]:border-primary data-[state=active]:bg-transparent data-[state=active]:shadow-none"
+              title={INBOX_TAB_LABELS[tab]}
+              aria-label={`${INBOX_TAB_LABELS[tab]}: ${counts[tab]}`}
+              className="min-w-0 flex-col-reverse justify-end gap-1 rounded-none border-b-2 border-transparent px-0 pb-1.5 pt-2 text-[10px] leading-none tracking-tighter data-[state=active]:border-primary data-[state=active]:bg-transparent data-[state=active]:font-semibold data-[state=active]:text-foreground data-[state=active]:shadow-none"
             >
-              {INBOX_TAB_LABELS[tab]}
+              <span className="block w-full truncate">{TAB_SHORT[tab]}</span>
               <span className="flex items-center gap-1 text-xs font-semibold tabular-nums">
-                <Icon className={cn("h-3.5 w-3.5", tab === value && "text-primary")} aria-hidden />
+                <Icon
+                  className={cn("h-[18px] w-[18px] shrink-0", tab === value && "text-primary")}
+                />
                 <span
                   className={cn(
                     tab === "PENDING" &&

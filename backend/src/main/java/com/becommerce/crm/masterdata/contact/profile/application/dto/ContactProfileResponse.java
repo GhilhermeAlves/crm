@@ -14,5 +14,6 @@ public record ContactProfileResponse(MessagingConsent consent, UUID defaultQueue
                                      UUID defaultAssigneeId, String defaultAssigneeName, String preferredPhone,
                                      List<String> phones, List<ContactTagResponse> tags,
                                      List<ConsentEventResponse> consentHistory, UUID conversationId,
-                                     long tickets, long closedTickets, BigDecimal wonValue) {
+                                     long tickets, long closedTickets, BigDecimal wonValue,
+                                     String companyName, String jobTitle) {
 }
