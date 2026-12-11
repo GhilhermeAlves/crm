@@ -337,6 +337,22 @@ describe("ChatThread (layout ClickMassa - cabeçalho)", () => {
     expect(onBack).toHaveBeenCalled();
   });
 
+  it("avisa do canal removido e leva aos canais", () => {
+    render(
+      <ChatThread
+        detail={detail("HUMAN")}
+        isLoading={false}
+        canSend={false}
+        channelProblem="removed"
+        onSend={vi.fn()}
+        sending={false}
+      />,
+    );
+
+    expect(screen.getByRole("status").textContent).toContain("canal desta conversa foi removido");
+    expect(screen.getByRole("link", { name: "Ver canais" }).getAttribute("href")).toBe("/channels");
+  });
+
   it("mantém a sugestão de resposta com IA no campo", () => {
     suggestMutateMock.mockImplementation((_id, opts) =>
       opts.onSuccess({ suggestion: "Atendemos das 8h às 18h." }),
@@ -825,6 +841,15 @@ describe("Campo de mensagem: anotação e atalhos", () => {
     notesMock.mockReturnValue([]);
     canFollowUpReadMock.mockReturnValue(false);
     canFollowUpManageMock.mockReturnValue(false);
+  });
+
+  it("põe o emoji onde está o cursor", () => {
+    render(view());
+    fireEvent.change(input(), { target: { value: "Oi tudo bem" } });
+    input().setSelectionRange(2, 2);
+    fireEvent.click(screen.getByRole("button", { name: "Emojis" }));
+    fireEvent.click(screen.getByRole("button", { name: "👋" }));
+    expect(input().value).toBe("Oi👋 tudo bem");
   });
 
   it("Enter envia e Shift+Enter não", () => {

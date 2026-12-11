@@ -802,5 +802,14 @@
   "window.closed": "Janela de 24h fechada. Envie um modelo aprovado ou espere o cliente escrever.",
   "window.closing": "Janela de 24h acaba às {time}",
   "window.never": "O cliente ainda não escreveu. Até lá, só é possível enviar modelo aprovado.",
-  "window.open": "Janela de 24h aberta até {time}"
+  "window.open": "Janela de 24h aberta até {time}",
+  "emoji.open": "Emojis",
+  "inbox.pin": "Fixar conversa",
+  "inbox.unpin": "Desafixar conversa",
+  "inbox.pinned": "Fixada",
+  "toast.pin.ok": "Conversa fixada no topo.",
+  "toast.unpin.ok": "Conversa desafixada.",
+  "channel.problem.removed": "O canal desta conversa foi removido. Não é possível enviar mensagens por ele.",
+  "channel.problem.inactive": "O canal desta conversa está desconectado. As mensagens não serão enviadas até ele voltar.",
+  "channel.problem.action": "Ver canais"
 }

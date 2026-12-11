@@ -1,9 +1,27 @@
 import { t } from "@/i18n";
-import { AlarmClock, Instagram, MessageCircle, UserCheck, Users, UserX } from "lucide-react";
+import {
+  AlarmClock,
+  AlertCircle,
+  Check,
+  CheckCheck,
+  Clock3,
+  Instagram,
+  MessageCircle,
+  Pin,
+  PinOff,
+  UserCheck,
+  Users,
+  UserX,
+} from "lucide-react";
 import { cn } from "@/lib/utils";
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
 import { Button } from "@/components/ui/button";
-import type { ChannelType, Conversation } from "../../types/omnichannel.types";
+import {
+  MESSAGE_STATUS_LABELS,
+  type ChannelType,
+  type Conversation,
+  type MessageStatus,
+} from "../../types/omnichannel.types";
 import {
   conversationTitle,
   DEFAULT_QUEUE_NAME,
@@ -27,7 +45,27 @@ type Props = {
   onIgnore?: (conversation: Conversation) => void;
   /** Sem ele, o botão Aceitar não aparece (sem permissão). */
   onAccept?: (conversation: Conversation) => void;
+  /** Sem ele, o botão de fixar não aparece. */
+  onTogglePin?: (conversation: Conversation) => void;
 };
+
+/** Ícone da situação da última mensagem enviada, como no WhatsApp. */
+function LastStatus({ status }: { status: MessageStatus }) {
+  const label = MESSAGE_STATUS_LABELS[status];
+  if (status === "FAILED") {
+    return <AlertCircle className="h-3.5 w-3.5 shrink-0 text-destructive" aria-label={label} />;
+  }
+  if (status === "READ") {
+    return <CheckCheck className="h-3.5 w-3.5 shrink-0 text-sky-500" aria-label={label} />;
+  }
+  if (status === "DELIVERED") {
+    return <CheckCheck className="h-3.5 w-3.5 shrink-0 text-muted-foreground" aria-label={label} />;
+  }
+  if (status === "SENT") {
+    return <Check className="h-3.5 w-3.5 shrink-0 text-muted-foreground" aria-label={label} />;
+  }
+  return <Clock3 className="h-3.5 w-3.5 shrink-0 text-muted-foreground" aria-label={label} />;
+}
 
 export function ConversationItem({
   conversation: c,
@@ -37,6 +75,7 @@ export function ConversationItem({
   onSelect,
   onIgnore,
   onAccept,
+  onTogglePin,
 }: Props) {
   const title = conversationTitle(c);
   const unread = c.unreadCount > 0;
@@ -68,8 +107,13 @@ export function ConversationItem({
         </Avatar>
         <div className="min-w-0 flex-1">
           <div className="flex items-center justify-between gap-2">
-            <span className={cn("truncate text-sm", unread ? "font-semibold" : "font-medium")}>
-              {title}
+            <span className="flex min-w-0 items-center gap-1">
+              <span className={cn("truncate text-sm", unread ? "font-semibold" : "font-medium")}>
+                {title}
+              </span>
+              {c.pinned && (
+                <Pin className="h-3 w-3 shrink-0 text-primary" aria-label={t("inbox.pinned")} />
+              )}
             </span>
             {c.lastMessageAt && (
               <time
@@ -77,7 +121,7 @@ export function ConversationItem({
                 className={cn(
                   "shrink-0 text-xs",
                   // O botão de ignorar aparece neste canto ao passar o mouse.
-                  onIgnore && "transition-opacity group-hover:opacity-0",
+                  (onIgnore || onTogglePin) && "transition-opacity group-hover:opacity-0",
                   unread ? "font-medium text-primary" : "text-muted-foreground",
                 )}
               >
@@ -86,6 +130,9 @@ export function ConversationItem({
             )}
           </div>
           <div className="mt-0.5 flex items-center gap-2">
+            {c.lastMessageDirection === "OUTBOUND" && c.lastMessageStatus && (
+              <LastStatus status={c.lastMessageStatus} />
+            )}
             <p className="min-w-0 flex-1 truncate text-sm text-muted-foreground">
               {c.lastMessage ?? t("inbox.noMessages")}
             </p>
@@ -128,6 +175,21 @@ export function ConversationItem({
         >
           <UserCheck className="h-3 w-3" />
           {t("conv.accept")}
+        </Button>
+      )}
+      {onTogglePin && (
+        <Button
+          variant="ghost"
+          size="icon"
+          className={cn(
+            "absolute top-1 h-7 w-7 text-muted-foreground opacity-0 transition-opacity hover:text-primary focus-visible:opacity-100 group-hover:opacity-100",
+            onIgnore ? "right-8" : "right-1",
+          )}
+          aria-label={c.pinned ? t("inbox.unpin") : t("inbox.pin")}
+          title={c.pinned ? t("inbox.unpin") : t("inbox.pin")}
+          onClick={() => onTogglePin(c)}
+        >
+          {c.pinned ? <PinOff className="h-4 w-4" /> : <Pin className="h-4 w-4" />}
         </Button>
       )}
       {onIgnore && (

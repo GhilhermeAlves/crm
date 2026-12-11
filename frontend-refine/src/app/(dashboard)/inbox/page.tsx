@@ -30,6 +30,7 @@ import {
   useBulkAction,
   useInboxAgents,
   useChannels,
+  usePinConversation,
   useConversation,
   useAcceptConversation,
   useConversations,
@@ -40,6 +41,7 @@ import {
 } from "@/features/communication/omnichannel/hooks/useOmnichannel";
 import {
   INBOX_TAB_LABELS,
+  type Channel,
   type ChannelType,
   type Conversation,
   type ConversationQueueState,
@@ -54,6 +56,8 @@ const CHANNEL_TYPES: ChannelType[] = ["WHATSAPP", "INSTAGRAM"];
 
 /** Painel da tela: cantos arredondados e rolagem própria. */
 const PANE = "min-h-0 min-w-0 flex-col overflow-hidden rounded-2xl border bg-card shadow-sm";
+
+const EMPTY_CHANNELS: Channel[] = [];
 
 const EMPTY_TEXT: Record<ConversationQueueState, string> = {
   MINE: t("inbox.empty.mine"),
@@ -91,7 +95,9 @@ export default function InboxPage() {
     ...extra,
   });
   const { data: queues = [] } = useQueues();
-  const { data: channels = [] } = useChannels();
+  const channelsQuery = useChannels();
+  const channels = channelsQuery.data ?? EMPTY_CHANNELS;
+  const pin = usePinConversation();
   const { can } = useAuthorization();
   const { data: tags = [] } = useContactTags(
     can("contact:read") ? (user?.companyId ?? null) : null,
@@ -139,6 +145,18 @@ export default function InboxPage() {
   const visibleMarked = marked?.filter((id) => conversations.some((c) => c.id === id)) ?? [];
   const counts = normalizeCounts(page?.counts);
 
+  // Só depois de carregar os canais: sem a lista, não dá para saber se o canal sumiu.
+  const selectedChannel = selected
+    ? channels.find((ch) => ch.id === selected.channelId)
+    : undefined;
+  const channelProblem =
+    !selected || !channelsQuery.isSuccess
+      ? null
+      : !selectedChannel
+        ? ("removed" as const)
+        : selectedChannel.status !== "ACTIVE"
+          ? ("inactive" as const)
+          : null;
   const channelName = selected
     ? (channels.find((ch) => ch.id === selected.channelId)?.name ?? null)
     : null;
@@ -341,6 +359,7 @@ export default function InboxPage() {
                   activeId={selected?.id ?? null}
                   onSelect={handleSelect}
                   onIgnore={canUpdate ? setToIgnore : undefined}
+                  onTogglePin={(c) => pin.mutate({ conversationId: c.id, pinned: !c.pinned })}
                   emptyTitle={query ? t("inbox.empty.searchTitle") : t("inbox.empty.title")}
                   emptyDescription={
                     query
@@ -360,7 +379,8 @@ export default function InboxPage() {
             detail={conversation.data}
             focus={focus}
             isLoading={conversation.isLoading}
-            canSend={canSend}
+            canSend={canSend && !channelProblem}
+            channelProblem={channelProblem}
             sending={sendMessage.isPending}
             channelName={channelName}
             onNeedMessages={(count) =>

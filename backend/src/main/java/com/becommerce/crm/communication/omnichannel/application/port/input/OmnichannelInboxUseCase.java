@@ -80,6 +80,9 @@ public interface OmnichannelInboxUseCase {
 
     ConversationResponse markUnread(UUID companyId, UUID conversationId, Actor actor);
 
+    /** Fixar ou soltar a conversa no topo da lista de quem pede; os outros não veem. */
+    void setPinned(UUID companyId, UUID conversationId, UUID userId, boolean pinned);
+
     /** Registro do que aconteceu na conversa, do mais antigo para o mais novo. */
     List<ConversationEventResponse> listEvents(UUID companyId, UUID conversationId);
 

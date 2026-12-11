@@ -19,6 +19,7 @@ import { useChangeNote, useQuickReplies } from "../../hooks/useOmnichannel";
 import type { QuickReply } from "../../types/omnichannel.types";
 import { ATTACH_ACCEPT, ATTACH_MAX_BYTES, formatFileSize } from "../../utils/media";
 import { fillVariables, matchQuickReplies } from "../../utils/quickReplies";
+import { EmojiPicker } from "./EmojiPicker";
 
 type Props = {
   conversationId: string;
@@ -75,6 +76,18 @@ export function Composer({
     setBody(value);
     setHighlighted(0);
     setPickerClosed(false);
+  };
+
+  /** Põe o emoji onde está o cursor, sem perder o resto do texto. */
+  const insertEmoji = (emoji: string) => {
+    const input = inputRef.current;
+    const start = input?.selectionStart ?? body.length;
+    const end = input?.selectionEnd ?? body.length;
+    change(body.slice(0, start) + emoji + body.slice(end));
+    requestAnimationFrame(() => {
+      input?.focus();
+      input?.setSelectionRange(start + emoji.length, start + emoji.length);
+    });
   };
 
   const pick = (reply: QuickReply) => {
@@ -234,6 +247,7 @@ export function Composer({
           className="max-h-40 min-h-11 resize-none border-0 bg-transparent px-3 py-2.5 shadow-none [field-sizing:content] focus-visible:ring-0 focus-visible:ring-offset-0"
         />
         <div className="flex items-center gap-0.5 px-2 pb-2">
+          <EmojiPicker onPick={insertEmoji} disabled={!isNote && (!canSend || sending)} />
           {canAttach && (
             <>
               <input

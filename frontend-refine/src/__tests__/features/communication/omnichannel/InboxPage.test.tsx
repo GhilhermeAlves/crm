@@ -96,6 +96,7 @@ vi.mock("@/features/communication/omnichannel/hooks/useOmnichannel", () => ({
     isLoading: false,
     isError: false,
   }),
+  usePinConversation: () => ({ mutate: vi.fn(), isPending: false }),
   useAcceptConversation: () => ({ mutate: vi.fn(), isPending: false }),
   useCloseReasons: () => ({ data: [{ id: "r-1", name: "Venda realizada" }] }),
   useResolveConversation: () => ({ mutate: vi.fn(), isPending: false }),

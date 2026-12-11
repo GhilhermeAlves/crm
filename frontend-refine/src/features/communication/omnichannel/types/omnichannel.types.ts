@@ -56,6 +56,11 @@ export type Conversation = {
   lastMessage: string | null;
   unreadCount: number;
   createdAt: string;
+  /** Quem mandou a última mensagem; ausente em respostas antigas. */
+  lastMessageDirection?: MessageDirection | null;
+  lastMessageStatus?: MessageStatus | null;
+  /** Fixada no topo da lista de quem consulta. */
+  pinned?: boolean;
 } & ConversationInboxFields;
 
 /** Campos do Inbox (layout ClickMassa) comuns à lista e ao detalhe. */

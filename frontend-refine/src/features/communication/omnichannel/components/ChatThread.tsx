@@ -66,6 +66,7 @@ import { ScheduleDialog } from "./thread/ScheduleDialog";
 import { ScheduledList } from "./thread/ScheduledList";
 import { TemplateDialog } from "./thread/TemplateDialog";
 import { WindowNotice } from "./thread/WindowNotice";
+import { ChannelNotice } from "./thread/ChannelNotice";
 import { conversationTitle, firstResponseMinutes, isAutomaticOrigin } from "../utils/inbox";
 import { isMediaLabel } from "../utils/media";
 import { formatSnooze, isSnoozed } from "../utils/snooze";
@@ -90,6 +91,8 @@ type Props = {
   sending: boolean;
   /** Sem ele, a opção de ignorar não aparece (usuário sem permissão). */
   onIgnore?: () => void;
+  /** Canal apagado ou desligado: a conversa não envia, e o aviso leva aos canais. */
+  channelProblem?: "removed" | "inactive" | null;
   /** Nome do canal mostrado no cabeçalho. */
   channelName?: string | null;
   /** Pede pelo menos esta quantidade de mensagens recentes (resultado antigo da pesquisa). */
@@ -114,6 +117,7 @@ export function ChatThread({
   onNeedMessages,
   onToggleContact,
   focus,
+  channelProblem,
 }: Props) {
   const [noteToDelete, setNoteToDelete] = useState<ConversationNote | null>(null);
   const [scheduling, setScheduling] = useState<{ body: string; onSaved: () => void } | null>(null);
@@ -450,6 +454,7 @@ export function ChatThread({
           onUseTemplate={canSend && !awaitingAccept ? () => setTemplateOpen(true) : undefined}
         />
       )}
+      {channelProblem && <ChannelNotice problem={channelProblem} />}
       {awaitingAccept ? (
         <AcceptBar onAccept={() => accept.mutate(detail.id)} pending={accept.isPending} />
       ) : (

@@ -67,12 +67,23 @@ public class OmnichannelInboxQueryRepositoryImpl implements OmnichannelInboxQuer
     static final String LAST_INBOUND = "(SELECT MAX(li.created_at) FROM omnichannel_messages li"
             + " WHERE li.conversation_id = c.id AND li.direction = 'INBOUND')";
 
-    static final String SELECT = """
+    /** Fixada por quem consulta; fora da lista do atendente (painel, detalhe) vale falso. */
+    static final String PINNED = "EXISTS (SELECT 1 FROM omnichannel_pinned_conversations pin"
+            + " WHERE pin.conversation_id = c.id AND pin.user_id = CAST(:userId AS uuid))";
+
+    static final String SELECT = select("FALSE");
+    static final String LIST_SELECT = select(PINNED);
+
+    private static String select(String pinned) {
+        return """
             SELECT c.id, c.channel_id, c.contact_id, c.external_phone, c.status,
                    CASE WHEN %s THEN 'HUMAN' ELSE 'AUTOMATIC' END AS mode,
                    c.last_message_at, c.unread_count, c.created_at,
                    (SELECT m.body FROM omnichannel_messages m
                      WHERE m.conversation_id = c.id ORDER BY m.created_at DESC LIMIT 1) AS last_message,
+                   (SELECT m.direction || ':' || m.status FROM omnichannel_messages m
+                     WHERE m.conversation_id = c.id ORDER BY m.created_at DESC LIMIT 1) AS last_message_state,
+                   %s AS pinned,
                    NULLIF(TRIM(CONCAT_WS(' ', ct.first_name, ct.last_name)), '') AS contact_name,
                    ct.avatar_url AS contact_avatar_url,
                    ch.name AS channel_name, c.queue_id, q.name AS queue_name, c.assignee_id,
@@ -81,7 +92,8 @@ public class OmnichannelInboxQueryRepositoryImpl implements OmnichannelInboxQuer
                    tk.first_responded_at, tk.first_attention_at, tk.first_critical_at,
                    tk.resolution_attention_at, tk.resolution_critical_at, tk.sla_paused_since,
                    ch.provider, CASE WHEN %s THEN %s END AS last_inbound_at
-            """.formatted(HUMAN, WINDOWED, LAST_INBOUND);
+            """.formatted(pinned, HUMAN, WINDOWED, LAST_INBOUND);
+    }
 
     static final RowMapper<ConversationResponse> MAPPER = OmnichannelInboxQueryRepositoryImpl::map;
 
@@ -102,10 +114,10 @@ public class OmnichannelInboxQueryRepositoryImpl implements OmnichannelInboxQuer
         Long total = jdbc.queryForObject("SELECT COUNT(*) " + where, params, Long.class);
         params.addValue("limit", pageSize).addValue("offset", (long) page * pageSize);
         String order = filter.oldestFirst()
-                ? " ORDER BY c.last_message_at ASC NULLS LAST, c.id"
-                : " ORDER BY c.last_message_at DESC NULLS LAST, c.id";
+                ? " ORDER BY pinned DESC, c.last_message_at ASC NULLS LAST, c.id"
+                : " ORDER BY pinned DESC, c.last_message_at DESC NULLS LAST, c.id";
         List<ConversationResponse> rows = jdbc.query(
-                SELECT + where + order + " LIMIT :limit OFFSET :offset", params, MAPPER);
+                LIST_SELECT + where + order + " LIMIT :limit OFFSET :offset", params, MAPPER);
         return PageResponse.of(rows, page, pageSize, total == null ? 0 : total);
     }
 
@@ -327,7 +339,16 @@ public class OmnichannelInboxQueryRepositoryImpl implements OmnichannelInboxQuer
                 toLocal(rs.getTimestamp("snoozed_until")),
                 rs.getBoolean("is_group"),
                 sla(rs), MessageWindow.appliesTo(ChannelProvider.valueOf(rs.getString("provider")))
-                        ? MessageWindow.since(toLocal(rs.getTimestamp("last_inbound_at"))) : null);
+                        ? MessageWindow.since(toLocal(rs.getTimestamp("last_inbound_at"))) : null,
+                part(rs.getString("last_message_state"), 0), part(rs.getString("last_message_state"), 1),
+                rs.getBoolean("pinned"));
+    }
+
+    /** "OUTBOUND:READ" → direção (0) ou situação (1). */
+    private static String part(String state, int index) {
+        if (state == null) return null;
+        String[] parts = state.split(":", 2);
+        return parts.length > index ? parts[index] : null;
     }
 
     /** {@code null} quando a conversa não tem prazo. */

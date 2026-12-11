@@ -65,6 +65,41 @@ class InboxRulesIT {
     }
 
     @Test
+    void fixadaVemPrimeiro_soParaQuemFixou_eMostraSituacaoDaUltimaMensagem() {
+        UUID bruno = RealSchemaDatabase.user(company, "Bruno", "ACTIVE", "ACTIVE");
+        UUID older = conversation("OPEN", "HUMAN", ana, null);
+        UUID newer = conversation("OPEN", "HUMAN", ana, null);
+        RealSchemaDatabase.admin().update(
+                "UPDATE omnichannel_conversations SET last_message_at = CURRENT_TIMESTAMP - INTERVAL '1 hour' WHERE id = ?",
+                older);
+        RealSchemaDatabase.admin().update("""
+                INSERT INTO omnichannel_messages (id, company_id, conversation_id, channel_id, direction, body,
+                    status, client_message_id, created_at)
+                VALUES (gen_random_uuid(), ?, ?, ?, 'OUTBOUND', 'Oi', 'FAILED', gen_random_uuid(), CURRENT_TIMESTAMP)
+                """, company, older, channel);
+        new ConversationPinRepositoryImpl(RealSchemaDatabase.app()).pin(company, ana, older);
+        var inbox = new OmnichannelInboxQueryRepositoryImpl(RealSchemaDatabase.app());
+
+        var forAna = inbox.search(company, ana, InboxFilter.none(), LocalDateTime.now(), 0, 20).content();
+        assertEquals(List.of(older, newer), forAna.stream().map(r -> r.id()).toList());
+        assertTrue(forAna.get(0).pinned());
+        assertEquals("OUTBOUND", forAna.get(0).lastMessageDirection());
+        assertEquals("FAILED", forAna.get(0).lastMessageStatus());
+        assertEquals(null, forAna.get(1).lastMessageStatus());
+
+        var forBruno = inbox.search(company, bruno, InboxFilter.none(), LocalDateTime.now(), 0, 20).content();
+        assertEquals(List.of(newer, older), forBruno.stream().map(r -> r.id()).toList());
+
+        TenantContext.setCompanyId(other);
+        assertEquals(0, RealSchemaDatabase.app().getJdbcTemplate().queryForObject(
+                "SELECT COUNT(*) FROM omnichannel_pinned_conversations", Integer.class));
+        TenantContext.setCompanyId(company);
+        new ConversationPinRepositoryImpl(RealSchemaDatabase.app()).unpin(company, ana, older);
+        assertEquals(newer, inbox.search(company, ana, InboxFilter.none(), LocalDateTime.now(), 0, 20)
+                .content().get(0).id());
+    }
+
+    @Test
     void cadaConversaApareceNaAbaCerta() {
         LocalDateTime now = LocalDateTime.now();
         UUID bruno = RealSchemaDatabase.user(company, "Bruno", "ACTIVE", "ACTIVE");

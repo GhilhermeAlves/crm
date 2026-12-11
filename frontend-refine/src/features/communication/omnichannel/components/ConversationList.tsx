@@ -16,6 +16,7 @@ type Props = {
   onSelect: (conversation: Conversation) => void;
   /** Sem ele, a opção de ignorar não aparece (usuário sem permissão). */
   onIgnore?: (conversation: Conversation) => void;
+  onTogglePin?: (conversation: Conversation) => void;
   /** Texto do estado vazio (muda por aba e busca). */
   emptyTitle?: string;
   emptyDescription?: string;
@@ -33,6 +34,7 @@ export function ConversationList({
   activeId,
   onSelect,
   onIgnore,
+  onTogglePin,
   emptyTitle = t("inbox.empty.title"),
   emptyDescription = t("inbox.empty.text"),
   channelType,
@@ -81,6 +83,7 @@ export function ConversationList({
                 channelType={channelType}
                 onSelect={selection ? () => selection.onToggle(c.id) : onSelect}
                 onIgnore={selection ? undefined : onIgnore}
+                onTogglePin={selection ? undefined : onTogglePin}
                 onAccept={selection ? undefined : onAccept}
               />
             </div>
