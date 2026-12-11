@@ -36,7 +36,13 @@ vi.mock("@/features/identity/auth/hooks/useCompanyId", () => ({ useCompanyId: ()
 vi.mock("@/features/masterdata/contacts/hooks/useContacts", () => ({
   useContacts: () => ok([]),
   useContact: (_companyId: string, id: string) =>
-    ok({ id, phone: null, email: "maria@exemplo.com", birthDate: "1990-05-20" }),
+    ok({
+      id,
+      phone: null,
+      email: "maria@exemplo.com",
+      birthDate: "1990-05-20",
+      referralSource: "Instagram",
+    }),
   useCustomer360: customer360,
   useContactProfile: () => ok({ tags: [{ id: "g-1", name: "VIP", color: "#000" }] }),
   useContactTags: () => ok([]),
@@ -127,6 +133,8 @@ describe("SidePanel", () => {
     render(<SidePanel conversation={conversation()} onClose={onClose} />);
     expect(screen.getByText("maria@exemplo.com")).toBeTruthy();
     expect(screen.getByText("20/05/1990")).toBeTruthy();
+    expect(screen.getByText("Como conheceu")).toBeTruthy();
+    expect(screen.getByText("Instagram")).toBeTruthy();
     expect(screen.getByText("VIP")).toBeTruthy();
     expect(screen.queryByText("Convênio")).toBeNull();
     expect(screen.getByText("Ligação de retorno")).toBeTruthy();
@@ -143,7 +151,7 @@ describe("SidePanel", () => {
   ])("%s: só as abas da conversa", (_name, over, text) => {
     render(<SidePanel conversation={conversation(over)} />);
     expect(screen.getByText(text)).toBeTruthy();
-    expect(tabNames()).toEqual(["Cliente", "Protocolo", "Registro de ações"]);
+    expect(tabNames()).toEqual(["Cliente", "Protocolo", "IA", "Registro de ações"]);
     expect(customer360).not.toHaveBeenCalled();
   });
 
@@ -151,7 +159,7 @@ describe("SidePanel", () => {
     canMock.mockImplementation((p: string) => p !== "contact:read");
     render(<SidePanel conversation={conversation()} />);
     expect(screen.getByText(/não tem permissão/)).toBeTruthy();
-    expect(tabNames()).toEqual(["Cliente", "Protocolo", "Registro de ações"]);
+    expect(tabNames()).toEqual(["Cliente", "Protocolo", "IA", "Registro de ações"]);
     expect(customer360).not.toHaveBeenCalled();
     expect(screen.queryByRole("link")).toBeNull();
   });

@@ -12,6 +12,13 @@ import type {
   AiMessage,
 } from "../types/ai.types";
 
+/** Resumo da conversa do atendimento; `summary` nulo = conversa sem mensagens. */
+export interface ConversationSummaryResponse {
+  conversationId: string;
+  summary: string | null;
+  messageCount: number;
+}
+
 export interface AiSuggestionResponse {
   conversationId: string;
   suggestion: string;
@@ -84,6 +91,13 @@ export function aiAnalysisErrorMessage(error: unknown): string {
 }
 
 export const AiService = {
+  async summarizeConversation(conversationId: string): Promise<ConversationSummaryResponse> {
+    const response = await api.post<ConversationSummaryResponse>(
+      `/ai/inbox/${conversationId}/summary`,
+    );
+    return response.data;
+  },
+
   async suggest(conversationId: string): Promise<AiSuggestionResponse> {
     const response = await api.get<AiSuggestionResponse>(`/ai/suggestions/${conversationId}`);
     return response.data;

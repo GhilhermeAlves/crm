@@ -19,6 +19,7 @@ function contactFields(contact: Contact): [string, string | null][] {
     [t("panel.field.email"), contact.email],
     [t("panel.field.birthDate"), formatBirthDate(contact.birthDate)],
     [t("panel.field.city"), [contact.city, contact.state].filter(Boolean).join(" / ") || null],
+    [t("panel.field.referralSource"), contact.referralSource],
     [t("panel.field.healthPlan"), contact.healthPlan],
     [t("panel.field.recordNumber"), contact.recordNumber],
     [t("panel.field.notes"), contact.notes],

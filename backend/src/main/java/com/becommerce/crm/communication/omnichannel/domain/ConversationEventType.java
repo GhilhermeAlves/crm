@@ -17,5 +17,7 @@ public enum ConversationEventType {
     DEADLINE_CRITICAL,
     MESSAGE_SCHEDULED,
     SCHEDULE_CANCELED,
-    SCHEDULE_FAILED
+    SCHEDULE_FAILED,
+    /** O assistente passa a ignorar as mensagens anteriores a este ponto. */
+    AI_RESTARTED
 }

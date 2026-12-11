@@ -389,6 +389,14 @@ public class OmnichannelInboxService implements OmnichannelInboxUseCase {
 
     @Override
     @Transactional
+    public ConversationResponse restartAi(UUID companyId, UUID conversationId, Actor actor) {
+        // Nada muda na conversa: o evento marca de onde o assistente volta a ler.
+        return change(companyId, conversationId, c -> { }, actor, ConversationEventType.AI_RESTARTED, null,
+                "Assistente reiniciado: mensagens anteriores deixam de ser consideradas");
+    }
+
+    @Override
+    @Transactional
     public void setPinned(UUID companyId, UUID conversationId, UUID userId, boolean pinned) {
         inTenant(companyId, () -> {
             requireOwned(companyId, conversationId);

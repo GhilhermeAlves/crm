@@ -440,6 +440,7 @@
   "panel.field.notes": "Observações",
   "panel.field.phone": "Telefone",
   "panel.field.recordNumber": "Prontuário",
+  "panel.field.referralSource": "Como conheceu",
   "panel.files.download": "Baixar {name}",
   "panel.files.empty": "Nenhum arquivo deste cliente.",
   "panel.files.send": "Enviar arquivo para o cadastro",
@@ -811,5 +812,19 @@
   "toast.unpin.ok": "Conversa desafixada.",
   "channel.problem.removed": "O canal desta conversa foi removido. Não é possível enviar mensagens por ele.",
   "channel.problem.inactive": "O canal desta conversa está desconectado. As mensagens não serão enviadas até ele voltar.",
-  "channel.problem.action": "Ver canais"
+  "channel.problem.action": "Ver canais",
+  "conv.restartAi": "Reiniciar IA",
+  "conv.restartAiHint": "O assistente esquece a conversa até aqui",
+  "conv.restartAiTitle": "Reiniciar o assistente?",
+  "conv.restartAiText": "O assistente deixa de considerar as mensagens anteriores e começa o assunto do zero. As mensagens continuam visíveis para a equipe.",
+  "event.aiRestarted": "{name} reiniciou o assistente",
+  "toast.restartAi.ok": "Assistente reiniciado.",
+  "panel.tab.ai": "IA",
+  "ai.summary.title": "Resumo da conversa",
+  "ai.summary.make": "Resumir conversa",
+  "ai.summary.again": "Resumir de novo",
+  "ai.summary.hint": "A IA lê as últimas mensagens e resume o que o cliente quer, o que já foi combinado e o próximo passo.",
+  "ai.summary.note": "Gerado pela IA a partir de {n} mensagens. Confira antes de usar.",
+  "ai.summary.empty": "Ainda não há mensagens para resumir.",
+  "ai.summary.error": "Não foi possível resumir a conversa."
 }

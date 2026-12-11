@@ -91,6 +91,19 @@ class OmnichannelInboxControllerTest {
     }
 
     @Test
+    void reiniciarIa_registraQuemPediu() throws Exception {
+        login(List.of("omnichannel:takeover"));
+        UUID convId = UUID.randomUUID();
+        when(inboxUseCase.restartAi(org.mockito.ArgumentMatchers.eq(COMPANY_ID),
+                org.mockito.ArgumentMatchers.eq(convId), org.mockito.ArgumentMatchers.any()))
+                .thenReturn(response(convId, ConversationMode.AUTOMATIC));
+
+        mockMvc.perform(post("/api/v1/omnichannel/inbox/{id}/restart-ai", convId))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.id").value(convId.toString()));
+    }
+
+    @Test
     void fixarESoltar_valemSoParaQuemPede() throws Exception {
         login(List.of("omnichannel:read"));
         UUID convId = UUID.randomUUID();

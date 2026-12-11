@@ -21,9 +21,25 @@ import java.util.UUID;
 public class AiSuggestionController {
 
     private final AiSuggestionUseCase aiSuggestionUseCase;
+    private final com.becommerce.crm.automation.ai.application.service.ConversationSummaryService summaryService;
 
-    public AiSuggestionController(AiSuggestionUseCase aiSuggestionUseCase) {
+    public AiSuggestionController(AiSuggestionUseCase aiSuggestionUseCase,
+                                  com.becommerce.crm.automation.ai.application.service.ConversationSummaryService
+                                          summaryService) {
         this.aiSuggestionUseCase = aiSuggestionUseCase;
+        this.summaryService = summaryService;
+    }
+
+    /** Resumo da conversa do atendimento, para quem vai continuar o atendimento. */
+    @org.springframework.web.bind.annotation.PostMapping("/api/v1/ai/inbox/{conversationId}/summary")
+    @PreAuthorize("hasAuthority('ai:suggest') and hasAuthority('omnichannel:read')")
+    public ResponseEntity<com.becommerce.crm.automation.ai.application.dto.ConversationSummaryResponse> summarize(
+            @PathVariable UUID conversationId,
+            @AuthenticationPrincipal CurrentUser principal) {
+        if (principal.companyId() == null) {
+            throw new CrmAccessDeniedException("Você precisa de uma empresa ativa para usar a IA.");
+        }
+        return ResponseEntity.ok(summaryService.summarize(principal.companyId(), principal.userId(), conversationId));
     }
 
     @GetMapping("/api/v1/ai/suggestions/{conversationId}")

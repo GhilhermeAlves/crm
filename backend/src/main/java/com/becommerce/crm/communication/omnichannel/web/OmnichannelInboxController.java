@@ -236,6 +236,13 @@ public class OmnichannelInboxController {
         return ResponseEntity.ok(inboxUseCase.markUnread(principal.companyId(), conversationId, actor(principal)));
     }
 
+    @PostMapping("/{conversationId}/restart-ai")
+    @PreAuthorize("hasAuthority('omnichannel:takeover')")
+    public ResponseEntity<ConversationResponse> restartAi(@PathVariable UUID conversationId,
+                                                          @AuthenticationPrincipal CurrentUser principal) {
+        return ResponseEntity.ok(inboxUseCase.restartAi(principal.companyId(), conversationId, actor(principal)));
+    }
+
     @PutMapping("/{conversationId}/pin")
     @PreAuthorize("hasAuthority('omnichannel:read')")
     public ResponseEntity<Void> pin(@PathVariable UUID conversationId,

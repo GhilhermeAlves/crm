@@ -9,6 +9,7 @@ import {
   Clock,
   Loader2,
   MailOpen,
+  RefreshCw,
   RotateCcw,
   Undo2,
   UserX,
@@ -124,6 +125,7 @@ export function ChatThread({
   const [templateOpen, setTemplateOpen] = useState(false);
   const [followUpDialogOpen, setFollowUpDialogOpen] = useState(false);
   const [snoozeOpen, setSnoozeOpen] = useState(false);
+  const [restartOpen, setRestartOpen] = useState(false);
   const [resolveOpen, setResolveOpen] = useState(false);
   const [searchOpen, setSearchOpen] = useState(false);
   const [searchTerm, setSearchTerm] = useState("");
@@ -260,6 +262,13 @@ export function ChatThread({
         icon: Bot,
         disabled: handoffPending,
         onSelect: () => release.mutate(detail.id),
+      },
+    canTakeover &&
+      !detail.isGroup && {
+        label: t("conv.restartAi"),
+        icon: RefreshCw,
+        hint: t("conv.restartAiHint"),
+        onSelect: () => setRestartOpen(true),
       },
     !!onIgnore && { label: t("conv.ignore"), icon: UserX, onSelect: onIgnore },
   ];
@@ -503,6 +512,15 @@ export function ChatThread({
           }
         />
       )}
+      <ConfirmDialog
+        open={restartOpen}
+        onOpenChange={setRestartOpen}
+        title={t("conv.restartAiTitle")}
+        description={t("conv.restartAiText")}
+        confirmLabel={t("conv.restartAi")}
+        isLoading={action.isPending}
+        onConfirm={() => run({ type: "restart-ai" }, () => setRestartOpen(false))}
+      />
       <ConfirmDialog
         open={noteToDelete !== null}
         onOpenChange={(open) => !open && setNoteToDelete(null)}

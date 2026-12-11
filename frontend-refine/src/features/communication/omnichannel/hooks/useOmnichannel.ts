@@ -323,6 +323,7 @@ const ACTION_TOASTS: Record<ConversationAction["type"], string> = {
   unassign: t("toast.unassign.ok"),
   pending: t("toast.pending.ok"),
   unread: t("toast.unread.ok"),
+  "restart-ai": t("toast.restartAi.ok"),
 };
 
 export function usePinConversation() {

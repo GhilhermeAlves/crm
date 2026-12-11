@@ -275,6 +275,28 @@ describe("ChatThread (Sprint 3 - Human Takeover / Sprint 4 - Follow-ups)", () =>
 
     expect(onIgnore).toHaveBeenCalled();
   });
+
+  it("reinicia o assistente só depois de confirmar", () => {
+    actionMutateMock.mockClear();
+    render(
+      <ChatThread
+        detail={detail("AUTOMATIC")}
+        isLoading={false}
+        canSend={true}
+        onSend={vi.fn()}
+        sending={false}
+      />,
+    );
+
+    fireEvent.click(option(/Reiniciar IA/)!);
+    expect(actionMutateMock).not.toHaveBeenCalled();
+    fireEvent.click(screen.getByRole("button", { name: "Reiniciar IA" }));
+
+    expect(actionMutateMock.mock.lastCall?.[0]).toEqual({
+      conversationId: detail("AUTOMATIC").id,
+      action: { type: "restart-ai" },
+    });
+  });
 });
 
 describe("ChatThread (layout ClickMassa - cabeçalho)", () => {

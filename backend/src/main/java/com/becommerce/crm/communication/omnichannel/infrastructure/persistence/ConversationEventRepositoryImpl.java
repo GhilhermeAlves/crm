@@ -45,6 +45,16 @@ public class ConversationEventRepositoryImpl implements ConversationEventReposit
     }
 
     @Override
+    public java.util.Optional<LocalDateTime> lastAt(UUID companyId, UUID conversationId, ConversationEventType type) {
+        Timestamp at = jdbc.queryForObject("""
+                SELECT MAX(created_at) FROM omnichannel_conversation_events
+                 WHERE company_id = :companyId AND conversation_id = :conversationId AND type = :type
+                """, new MapSqlParameterSource("companyId", companyId)
+                        .addValue("conversationId", conversationId).addValue("type", type.name()), Timestamp.class);
+        return java.util.Optional.ofNullable(at).map(Timestamp::toLocalDateTime);
+    }
+
+    @Override
     public List<ConversationEventResponse> findRecent(UUID companyId, UUID conversationId, int limit) {
         return jdbc.query("""
                 SELECT * FROM (

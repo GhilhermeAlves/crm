@@ -253,7 +253,8 @@ export type ConversationEventType =
   | "DEADLINE_CRITICAL"
   | "MESSAGE_SCHEDULED"
   | "SCHEDULE_CANCELED"
-  | "SCHEDULE_FAILED";
+  | "SCHEDULE_FAILED"
+  | "AI_RESTARTED";
 
 /** Registro do que aconteceu na conversa. */
 export type ConversationEvent = {
@@ -272,7 +273,8 @@ export type ConversationAction =
   | { type: "assign"; userId: string }
   | { type: "unassign" }
   | { type: "pending" }
-  | { type: "unread" };
+  | { type: "unread" }
+  | { type: "restart-ai" };
 
 /** Motivo de finalização. */
 export type CloseReason = { id: string; name: string };

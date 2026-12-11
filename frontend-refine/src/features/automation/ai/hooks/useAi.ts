@@ -1,3 +1,4 @@
+import { t } from "@/i18n";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { toast } from "sonner";
 import { useAuthorization } from "@/features/identity/auth/hooks/useAuthorization";
@@ -10,6 +11,16 @@ import type {
   AiChatRequest,
   AiChatResponse,
 } from "../types/ai.types";
+
+/** Resumo da conversa feito pela IA; cada pedido gera um novo. */
+export function useConversationSummary() {
+  return useMutation({
+    mutationFn: (conversationId: string) => AiService.summarizeConversation(conversationId),
+    onError: (error: Error) => {
+      toast.error(error.message || t("ai.summary.error"));
+    },
+  });
+}
 
 export function useSuggestReply() {
   return useMutation({

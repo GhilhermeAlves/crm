@@ -67,6 +67,8 @@ export function eventText(event: ConversationEvent): string {
       return t("event.scheduled", { name, detail });
     case "SCHEDULE_CANCELED":
       return t("event.scheduleCanceled", { name, detail });
+    case "AI_RESTARTED":
+      return t("event.aiRestarted", { name });
     case "SCHEDULE_FAILED":
       return t("event.scheduleFailed", { detail });
     default:
