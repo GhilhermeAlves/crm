@@ -1,125 +1,160 @@
 "use client";
 
 import { useState, useEffect } from "react";
-import Link from "next/link";
-import { LogOut } from "lucide-react";
-import { Button } from "@/components/ui/button";
+import { ChevronLeft, ChevronRight, Search } from "lucide-react";
 import { ScrollArea } from "@/components/ui/scroll-area";
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from "@/components/ui/tooltip";
 import { Sheet, SheetContent, SheetTitle } from "@/components/ui/sheet";
+import { NotificationBell } from "@/features/communication/notifications/components/NotificationBell";
+import { t } from "@/i18n";
 import { useSidebar } from "@/stores/sidebar.store";
-import { useAuth } from "@/features/identity/auth/hooks/useAuth";
 import { cn } from "@/lib/utils";
-import { ROUTES } from "@/lib/constants";
+import { GoToDialog } from "./GoToDialog";
+import type { MenuBadges } from "./menuBadges";
 import { NAVIGATION } from "./navigation";
+import { SidebarBrand } from "./SidebarBrand";
 import { SidebarGroup } from "./SidebarGroup";
+import { NAV_ROW } from "./sidebarStyles";
+import { useMenuBadges } from "./useMenuBadges";
+import { UserMenu } from "./UserMenu";
 import * as VisuallyHidden from "@radix-ui/react-visually-hidden";
+
+function SearchButton({ collapsed, onClick }: { collapsed: boolean; onClick: () => void }) {
+  if (collapsed) {
+    return (
+      <Tooltip>
+        <TooltipTrigger asChild>
+          <button
+            type="button"
+            aria-label={t("nav.goTo")}
+            onClick={onClick}
+            className={cn(NAV_ROW, "justify-center px-2")}
+          >
+            <Search className="h-5 w-5" />
+          </button>
+        </TooltipTrigger>
+        <TooltipContent side="right">{t("nav.goTo")} (Ctrl K)</TooltipContent>
+      </Tooltip>
+    );
+  }
+  return (
+    <button
+      type="button"
+      onClick={onClick}
+      className={cn(NAV_ROW, "border border-white/15 font-normal")}
+    >
+      <Search className="h-4 w-4 shrink-0" />
+      <span className="flex-1 text-left">{t("nav.goTo")}</span>
+      <kbd className="font-sans text-xs text-slate-400">Ctrl K</kbd>
+    </button>
+  );
+}
 
 type SidebarContentProps = {
   collapsed: boolean;
+  badges: MenuBadges;
+  onSearch: () => void;
   onNavClick?: () => void;
+  /** Usuário e sino no rodapé (no celular eles ficam no topo da tela). */
+  showUser?: boolean;
 };
 
-function SidebarContent({ collapsed, onNavClick }: SidebarContentProps) {
-  const { logout } = useAuth();
+function SidebarContent({
+  collapsed,
+  badges,
+  onSearch,
+  onNavClick,
+  showUser = false,
+}: SidebarContentProps) {
+  const groups = (pinned: boolean) =>
+    NAVIGATION.filter((group) => !!group.pinned === pinned).map((group) => (
+      <SidebarGroup
+        key={group.title ?? "pinned"}
+        group={group}
+        collapsed={collapsed}
+        badges={badges}
+        onNavClick={onNavClick}
+      />
+    ));
 
   return (
-    <div className="flex h-full flex-col">
-      {/* Logo */}
-      <div className="flex h-14 items-center border-b border-white/10 px-4">
-        {!collapsed && (
-          <Link href={ROUTES.DASHBOARD} className="flex items-center gap-2">
-            <div className="flex h-8 w-8 items-center justify-center rounded-lg bg-gradient-to-br from-crm-secondary-purple to-crm-secondary-indigo text-sm font-bold text-white">
-              C
-            </div>
-            <span className="text-lg font-bold text-white">CRM</span>
-          </Link>
-        )}
-        {collapsed && (
-          <Link href={ROUTES.DASHBOARD} className="mx-auto flex items-center justify-center">
-            <div className="flex h-8 w-8 items-center justify-center rounded-lg bg-gradient-to-br from-crm-secondary-purple to-crm-secondary-indigo text-sm font-bold text-white">
-              C
-            </div>
-          </Link>
-        )}
-      </div>
+    <TooltipProvider delayDuration={0}>
+      <div className="flex h-full flex-col">
+        <SidebarBrand collapsed={collapsed} onNavClick={onNavClick} />
 
-      {/* Navigation */}
-      <ScrollArea className="flex-1 py-2">
-        <TooltipProvider delayDuration={0}>
-          <div className="space-y-4 px-2">
-            {NAVIGATION.map((group, groupIndex) => (
-              <SidebarGroup
-                key={groupIndex}
-                group={group}
-                collapsed={collapsed}
-                onNavClick={onNavClick}
-              />
-            ))}
-          </div>
-        </TooltipProvider>
-      </ScrollArea>
-
-      {/* Footer */}
-      <div className="border-t border-white/10 p-2">
-        {collapsed ? (
-          <TooltipProvider delayDuration={0}>
-            <Tooltip>
-              <TooltipTrigger asChild>
-                <Button
-                  variant="ghost"
-                  size="icon"
-                  className="h-9 w-full text-slate-300 hover:bg-purple-500/20 hover:text-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white focus-visible:ring-offset-2 focus-visible:ring-offset-slate-900"
-                  onClick={logout}
-                >
-                  <LogOut className="h-4 w-4" />
-                </Button>
-              </TooltipTrigger>
-              <TooltipContent side="right">Sair</TooltipContent>
-            </Tooltip>
-          </TooltipProvider>
-        ) : (
-          <Button
-            variant="ghost"
-            className="w-full justify-start gap-3 text-slate-300 hover:bg-purple-500/20 hover:text-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white focus-visible:ring-offset-2 focus-visible:ring-offset-slate-900"
-            onClick={logout}
-          >
-            <LogOut className="h-4 w-4" />
-            <span className="text-sm">Sair</span>
-          </Button>
-        )}
-      </div>
-
-      {/* Version */}
-      {!collapsed && (
-        <div className="border-t border-white/10 px-4 py-2 text-center text-xs text-slate-400">
-          CRM SaaS v1.0
+        <div className="px-2 pb-2">
+          <SearchButton collapsed={collapsed} onClick={onSearch} />
         </div>
-      )}
-    </div>
+
+        {/* Navigation */}
+        <ScrollArea className="min-h-0 flex-1">
+          <nav aria-label="Menu principal" className="space-y-1 px-2 pb-2">
+            {groups(false)}
+          </nav>
+        </ScrollArea>
+
+        {/* Footer */}
+        <div className="mx-2 space-y-1 border-t border-white/10 py-2">
+          {groups(true)}
+          {showUser && (
+            <div className={cn("flex items-center gap-1", collapsed && "flex-col")}>
+              <UserMenu placement="sidebar" collapsed={collapsed} />
+              <NotificationBell placement="sidebar" />
+            </div>
+          )}
+        </div>
+      </div>
+    </TooltipProvider>
   );
 }
 
 export function Sidebar() {
-  const { collapsed, mobileOpen, setMobileOpen } = useSidebar();
+  const { collapsed, toggle, mobileOpen, setMobileOpen } = useSidebar();
   const [mounted, setMounted] = useState(false);
+  const [searchOpen, setSearchOpen] = useState(false);
+  const badges = useMenuBadges();
 
   useEffect(() => {
     setMounted(true);
   }, []);
 
+  useEffect(() => {
+    const onKeyDown = (e: KeyboardEvent) => {
+      if ((e.ctrlKey || e.metaKey) && !e.shiftKey && !e.altKey && e.key?.toLowerCase() === "k") {
+        e.preventDefault();
+        setSearchOpen((open) => !open);
+      }
+    };
+    window.addEventListener("keydown", onKeyDown);
+    return () => window.removeEventListener("keydown", onKeyDown);
+  }, []);
+
   const effectiveCollapsed = mounted ? collapsed : false;
+  const ToggleIcon = effectiveCollapsed ? ChevronRight : ChevronLeft;
 
   return (
     <>
       {/* Desktop Sidebar */}
       <aside
         className={cn(
-          "hidden h-dvh flex-col bg-gradient-to-b from-slate-800 to-slate-900 text-white transition-all duration-crm-default ease-in-out lg:flex",
+          "relative z-30 hidden h-dvh shrink-0 flex-col bg-gradient-to-b from-slate-800 to-slate-900 text-white transition-all duration-crm-default ease-in-out lg:flex",
           effectiveCollapsed ? "w-16" : "w-64",
         )}
       >
-        <SidebarContent collapsed={effectiveCollapsed} />
+        <button
+          type="button"
+          onClick={toggle}
+          aria-label={effectiveCollapsed ? t("nav.expand") : t("nav.collapse")}
+          className="absolute -right-3 top-4 z-10 flex h-6 w-6 items-center justify-center rounded-full border border-white/20 bg-slate-800 text-slate-300 shadow transition-colors hover:bg-slate-700 hover:text-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-crm-secondary-indigo"
+        >
+          <ToggleIcon className="h-3.5 w-3.5" />
+        </button>
+        <SidebarContent
+          collapsed={effectiveCollapsed}
+          badges={badges}
+          onSearch={() => setSearchOpen(true)}
+          showUser
+        />
       </aside>
 
       {/* Mobile Sidebar */}
@@ -131,9 +166,19 @@ export function Sidebar() {
           <VisuallyHidden.Root>
             <SheetTitle>Menu</SheetTitle>
           </VisuallyHidden.Root>
-          <SidebarContent collapsed={false} onNavClick={() => setMobileOpen(false)} />
+          <SidebarContent
+            collapsed={false}
+            badges={badges}
+            onSearch={() => {
+              setMobileOpen(false);
+              setSearchOpen(true);
+            }}
+            onNavClick={() => setMobileOpen(false)}
+          />
         </SheetContent>
       </Sheet>
+
+      <GoToDialog open={searchOpen} onOpenChange={setSearchOpen} />
     </>
   );
 }

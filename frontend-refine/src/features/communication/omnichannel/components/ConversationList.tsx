@@ -3,7 +3,6 @@
 import { t } from "@/i18n";
 import { CheckCheck, Loader2 } from "lucide-react";
 import { Checkbox } from "@/components/ui/checkbox";
-import { ScrollArea } from "@/components/ui/scroll-area";
 import { EmptyState } from "@/components/common/EmptyState";
 import { useNow } from "../hooks/useOmnichannel";
 import type { ChannelType, Conversation } from "../types/omnichannel.types";
@@ -61,7 +60,8 @@ export function ConversationList({
   }
 
   return (
-    <ScrollArea className="h-full" type="always">
+    // Rolagem nativa: o ScrollArea do Radix alarga o item e esconde o horário e os não lidos.
+    <div className="h-full overflow-y-auto overscroll-contain">
       <div className="divide-y">
         {conversations.map((c) => (
           <div key={c.id} className="flex items-center">
@@ -87,6 +87,6 @@ export function ConversationList({
           </div>
         ))}
       </div>
-    </ScrollArea>
+    </div>
   );
 }

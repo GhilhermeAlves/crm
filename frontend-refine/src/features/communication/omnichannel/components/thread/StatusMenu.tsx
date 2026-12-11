@@ -1,4 +1,4 @@
-import { MailOpen, MoreVertical, Undo2 } from "lucide-react";
+import { MoreVertical, type LucideIcon } from "lucide-react";
 import { t } from "@/i18n";
 import { Button } from "@/components/ui/button";
 import {
@@ -8,17 +8,21 @@ import {
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
 
-type Props = {
-  /** Sem a função, a opção não aparece. */
-  onMarkUnread?: () => void;
-  onSetPending?: () => void;
+export type StatusMenuItem = {
+  label: string;
+  icon: LucideIcon;
+  onSelect: () => void;
+  disabled?: boolean;
+  /** Por que está desligada, ou o que ela faz. */
+  hint?: string;
 };
 
-/** Menu Opções: mudanças menos usadas da conversa. */
-export function StatusMenu({ onMarkUnread, onSetPending }: Props) {
-  if (!onMarkUnread && !onSetPending) return null;
+/** Menu Opções: ações da conversa usadas de vez em quando. */
+export function StatusMenu({ items }: { items: StatusMenuItem[] }) {
+  if (items.length === 0) return null;
   return (
-    <DropdownMenu>
+    // Sem modal: algumas opções abrem um diálogo, que precisa receber o foco.
+    <DropdownMenu modal={false}>
       <DropdownMenuTrigger asChild>
         <Button
           type="button"
@@ -32,18 +36,15 @@ export function StatusMenu({ onMarkUnread, onSetPending }: Props) {
         </Button>
       </DropdownMenuTrigger>
       <DropdownMenuContent align="end">
-        {onMarkUnread && (
-          <DropdownMenuItem onSelect={onMarkUnread}>
-            <MailOpen />
-            {t("conv.status.unread")}
+        {items.map(({ label, icon: Icon, onSelect, disabled, hint }) => (
+          <DropdownMenuItem key={label} onSelect={onSelect} disabled={disabled}>
+            <Icon />
+            <span>
+              {label}
+              {hint && <span className="block text-xs text-muted-foreground">{hint}</span>}
+            </span>
           </DropdownMenuItem>
-        )}
-        {onSetPending && (
-          <DropdownMenuItem onSelect={onSetPending}>
-            <Undo2 />
-            {t("conv.status.pending")}
-          </DropdownMenuItem>
-        )}
+        ))}
       </DropdownMenuContent>
     </DropdownMenu>
   );

@@ -15,7 +15,7 @@ export function ProfileAvatar() {
 
   return (
     <Avatar className="h-8 w-8">
-      <AvatarFallback className="text-xs">{initials || "?"}</AvatarFallback>
+      <AvatarFallback className="text-xs text-foreground">{initials || "?"}</AvatarFallback>
     </Avatar>
   );
 }

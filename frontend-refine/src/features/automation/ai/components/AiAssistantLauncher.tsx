@@ -120,7 +120,10 @@ export function AiAssistantLauncher() {
 
   const positionStyle: React.CSSProperties = pos
     ? { left: pos.x, top: pos.y }
-    : { right: MARGIN, bottom: MARGIN };
+    : pathname === ROUTES.INBOX
+      ? // Em Conversas o canto é do botão Enviar: fica recolhido na lateral.
+        { right: -BUTTON_SIZE / 3, top: "45%" }
+      : { right: MARGIN, bottom: MARGIN };
 
   return (
     <>

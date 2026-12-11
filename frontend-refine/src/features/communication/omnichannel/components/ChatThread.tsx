@@ -2,7 +2,17 @@
 
 import { t } from "@/i18n";
 import { Fragment, useEffect, useRef, useState } from "react";
-import { CalendarClock, Clock, Loader2, RotateCcw } from "lucide-react";
+import {
+  AlarmClock,
+  Bot,
+  CalendarClock,
+  Clock,
+  Loader2,
+  MailOpen,
+  RotateCcw,
+  Undo2,
+  UserX,
+} from "lucide-react";
 import { cn } from "@/lib/utils";
 import { Button } from "@/components/ui/button";
 import { ScrollArea } from "@/components/ui/scroll-area";
@@ -48,7 +58,7 @@ import { Composer } from "./thread/Composer";
 import { EventMarker } from "./thread/EventMarker";
 import { MessageAttachment } from "./thread/MessageAttachment";
 import { NoteMarker } from "./thread/NoteMarker";
-import { StatusMenu } from "./thread/StatusMenu";
+import { StatusMenu, type StatusMenuItem } from "./thread/StatusMenu";
 import { TransferMenu } from "./thread/TransferMenu";
 import { OriginMarker, OriginTag } from "./thread/OriginMarker";
 import { windowStatus } from "../utils/window";
@@ -170,20 +180,26 @@ export function ChatThread({
 
   if (isLoading) {
     return (
-      <div className="flex items-center justify-center gap-2 text-muted-foreground">
+      <div className="flex h-full items-center justify-center gap-2 text-muted-foreground">
         <Loader2 className="h-4 w-4 animate-spin" /> {t("conv.loading")}
       </div>
     );
   }
 
   if (!detail) {
-    return <EmptyState title={t("conv.select.title")} description={t("conv.select.text")} />;
+    return (
+      <div className="flex h-full items-center justify-center p-4">
+        <EmptyState title={t("conv.select.title")} description={t("conv.select.text")} />
+      </div>
+    );
   }
 
   const humanMode = detail.mode === "HUMAN";
   const handoffPending = takeover.isPending || release.isPending;
-  const showFollowUps = !detail.isGroup && (canFollowUpRead || canFollowUpManage);
-  const nextFollowUp = followUps.data?.content.find((f) => f.status === "PENDING");
+  const nextFollowUp =
+    !detail.isGroup && (canFollowUpRead || canFollowUpManage)
+      ? followUps.data?.content.find((f) => f.status === "PENDING")
+      : undefined;
   const resolved = detail.status === "CLOSED";
   const windowClosed = windowStatus(detail.window)?.state === "closed";
   // Sem dono, quem pode responder precisa aceitar antes (layout ClickMassa).
@@ -206,8 +222,46 @@ export function ChatThread({
       <NoteMarker key={item.id} note={item} onDelete={setNoteToDelete} />
     );
 
+  const options: (StatusMenuItem | false)[] = [
+    (canSend || canUpdate) && {
+      label: t("conv.status.unread"),
+      icon: MailOpen,
+      // Sai da conversa: aberta, ela voltaria a contar como lida.
+      onSelect: () => run({ type: "unread" }, onBack),
+    },
+    canAssign &&
+      !waiting && {
+        label: t("conv.status.pending"),
+        icon: Undo2,
+        onSelect: () => run({ type: "pending" }),
+      },
+    canUpdate &&
+      !resolved && {
+        label: t("conv.status.snooze"),
+        icon: AlarmClock,
+        onSelect: () => setSnoozeOpen(true),
+      },
+    canFollowUpManage &&
+      !detail.isGroup && {
+        label: t("followup.schedule"),
+        icon: CalendarClock,
+        disabled: humanMode || createFollowUp.isPending,
+        hint: humanMode ? t("followup.suspended") : undefined,
+        onSelect: () => setFollowUpDialogOpen(true),
+      },
+    canTakeover &&
+      !detail.isGroup &&
+      humanMode && {
+        label: t("conv.status.returnBot"),
+        icon: Bot,
+        disabled: handoffPending,
+        onSelect: () => release.mutate(detail.id),
+      },
+    !!onIgnore && { label: t("conv.ignore"), icon: UserX, onSelect: onIgnore },
+  ];
+
   return (
-    <div className="flex h-full flex-col">
+    <div className="flex h-full min-h-0 flex-col">
       <ThreadHeader
         title={conversationTitle(detail)}
         phone={detail.externalPhone}
@@ -224,7 +278,6 @@ export function ChatThread({
         contactLinked={!!detail.contactId}
         isGroup={detail.isGroup}
         mode={detail.mode}
-        unreadCount={detail.unreadCount}
         firstResponseMinutes={firstResponseMinutes(detail.createdAt, detail.firstResponseAt)}
         sla={detail.sla}
         showOwner
@@ -232,18 +285,12 @@ export function ChatThread({
         assigneeName={detail.assigneeName}
         onResolve={canUpdate && !resolved ? () => setResolveOpen(true) : undefined}
         resolvePending={resolve.isPending}
-        onSnooze={canUpdate && !resolved ? () => setSnoozeOpen(true) : undefined}
         snoozedLabel={isSnoozed(detail.snoozedUntil) ? formatSnooze(detail.snoozedUntil!) : null}
         modePending={handoffPending}
-        onToggleMode={
-          canTakeover && !detail.isGroup
-            ? () => (humanMode ? release.mutate(detail.id) : takeover.mutate(detail.id))
-            : undefined
-        }
+        onTakeover={canTakeover && !detail.isGroup ? () => takeover.mutate(detail.id) : undefined}
         onToggleSearch={() => (searchOpen ? closeSearch() : setSearchOpen(true))}
         searchOpen={searchOpen}
         onToggleContact={onToggleContact}
-        onIgnore={onIgnore}
         actions={
           <>
             {canAssign && (
@@ -255,13 +302,7 @@ export function ChatThread({
                 onUnassign={() => run({ type: "unassign" })}
               />
             )}
-            <StatusMenu
-              onMarkUnread={
-                // Sai da conversa: aberta, ela voltaria a contar como lida.
-                canSend || canUpdate ? () => run({ type: "unread" }, onBack) : undefined
-              }
-              onSetPending={canAssign && !waiting ? () => run({ type: "pending" }) : undefined}
-            />
+            <StatusMenu items={options.filter((o): o is StatusMenuItem => !!o)} />
           </>
         }
         onBack={onBack}
@@ -281,45 +322,25 @@ export function ChatThread({
         />
       )}
 
-      {showFollowUps && (
-        <div className="flex flex-wrap items-center justify-between gap-2 border-b px-4 py-2">
-          <div className="flex flex-wrap items-center gap-2 text-sm">
-            <CalendarClock className="h-4 w-4 text-muted-foreground" />
-            {nextFollowUp ? (
-              <>
-                <span className="font-medium">{t("followup.next")}</span>
-                <span>{formatFollowUpDate(nextFollowUp.executeAt)}</span>
-                <Badge variant="secondary">{FOLLOW_UP_STATUS_LABELS[nextFollowUp.status]}</Badge>
-                <span className="max-w-[40ch] truncate text-muted-foreground">
-                  {nextFollowUp.actionContent || t("followup.message")}
-                </span>
-                {canFollowUpManage && (
-                  <Button
-                    type="button"
-                    variant="ghost"
-                    size="sm"
-                    disabled={cancelFollowUp.isPending}
-                    onClick={() => cancelFollowUp.mutate(nextFollowUp.id)}
-                  >
-                    {t("common.cancel")}
-                  </Button>
-                )}
-              </>
-            ) : (
-              <span className="text-muted-foreground">{t("followup.none")}</span>
-            )}
-          </div>
+      {nextFollowUp && (
+        <div className="flex flex-wrap items-center gap-2 border-b px-4 py-2 text-sm">
+          <CalendarClock className="h-4 w-4 text-muted-foreground" />
+          <span className="font-medium">{t("followup.next")}</span>
+          <span>{formatFollowUpDate(nextFollowUp.executeAt)}</span>
+          <Badge variant="secondary">{FOLLOW_UP_STATUS_LABELS[nextFollowUp.status]}</Badge>
+          <span className="max-w-[40ch] truncate text-muted-foreground">
+            {nextFollowUp.actionContent || t("followup.message")}
+          </span>
           {canFollowUpManage && (
             <Button
               type="button"
-              variant="outline"
+              variant="ghost"
               size="sm"
-              disabled={humanMode || createFollowUp.isPending}
-              title={humanMode ? t("followup.suspended") : undefined}
-              onClick={() => setFollowUpDialogOpen(true)}
+              className="ml-auto h-7"
+              disabled={cancelFollowUp.isPending}
+              onClick={() => cancelFollowUp.mutate(nextFollowUp.id)}
             >
-              <CalendarClock className="h-4 w-4" />
-              {t("followup.schedule")}
+              {t("common.cancel")}
             </Button>
           )}
         </div>
@@ -354,7 +375,7 @@ export function ChatThread({
                 >
                   <div
                     className={cn(
-                      "max-w-[75%] rounded-2xl px-4 py-2 text-sm shadow-sm",
+                      "max-w-[88%] rounded-2xl px-4 py-2 text-sm shadow-sm sm:max-w-[75%]",
                       outbound ? "bg-primary text-primary-foreground" : "bg-muted",
                       focusId === m.id && "ring-2 ring-yellow-400 ring-offset-2",
                     )}

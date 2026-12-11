@@ -32,14 +32,14 @@ export function InboxSearchBar({
   const recent = sort === "RECENT";
   return (
     <div className="flex flex-wrap items-center gap-2 px-3 pb-2">
-      <div className="relative min-w-[9rem] flex-1">
+      <div className="relative basis-full">
         <Search className="pointer-events-none absolute left-2.5 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
         <Input
           value={query}
           onChange={(e) => onQueryChange(e.target.value)}
           placeholder={t("inbox.search")}
           aria-label={t("inbox.searchLabel")}
-          className="h-9 pl-8 pr-8"
+          className="h-9 rounded-xl pl-8 pr-8"
         />
         {query && (
           <button
@@ -59,7 +59,7 @@ export function InboxSearchBar({
           onChange={onQueueChange}
           emptyLabel={t("inbox.filter.allSectors")}
           ariaLabel={t("inbox.filter.sector")}
-          className="w-28 shrink-0"
+          className="w-0 min-w-24 flex-1"
         />
       )}
       {actions}

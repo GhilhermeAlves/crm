@@ -52,7 +52,8 @@ export function ConversationItem({
         aria-current={active ? "true" : undefined}
         className={cn(
           "flex w-full items-start gap-3 px-3 py-3 text-left transition-colors hover:bg-accent/60 focus-visible:bg-accent focus-visible:outline-none",
-          active && "bg-accent",
+          active &&
+            "relative bg-accent before:absolute before:inset-y-2 before:left-0 before:w-[3px] before:rounded-full before:bg-primary before:content-['']",
         )}
       >
         <Avatar className="h-10 w-10 shrink-0">
@@ -75,6 +76,8 @@ export function ConversationItem({
                 dateTime={c.lastMessageAt}
                 className={cn(
                   "shrink-0 text-xs",
+                  // O botão de ignorar aparece neste canto ao passar o mouse.
+                  onIgnore && "transition-opacity group-hover:opacity-0",
                   unread ? "font-medium text-primary" : "text-muted-foreground",
                 )}
               >

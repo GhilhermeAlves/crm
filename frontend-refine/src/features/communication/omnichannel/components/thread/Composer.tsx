@@ -148,7 +148,7 @@ export function Composer({
   return (
     <form
       onSubmit={handleSubmit}
-      className={cn("relative border-t p-3", isNote && "bg-amber-50 dark:bg-amber-950/30")}
+      className={cn("relative border-t p-2 sm:p-3", isNote && "bg-amber-50 dark:bg-amber-950/30")}
     >
       {matches && (
         <div className="absolute inset-x-3 bottom-full z-10 mb-1 max-h-60 overflow-y-auto rounded-md border bg-popover text-popover-foreground shadow-md">
@@ -205,104 +205,12 @@ export function Composer({
           </Button>
         </div>
       )}
-      <div className="flex items-end gap-2">
-        {canAttach && (
-          <>
-            <input
-              ref={fileRef}
-              type="file"
-              className="hidden"
-              accept={ATTACH_ACCEPT}
-              aria-label={t("media.choose")}
-              onChange={(e) => {
-                attach(e.target.files?.[0]);
-                // Permite escolher o mesmo arquivo de novo.
-                e.target.value = "";
-              }}
-            />
-            <Button
-              type="button"
-              variant="outline"
-              size="icon"
-              className="shrink-0"
-              aria-label={t("media.attach")}
-              title={t("media.attach")}
-              disabled={sending}
-              onClick={() => fileRef.current?.click()}
-            >
-              <Paperclip className="h-4 w-4" />
-            </Button>
-          </>
+      <div
+        className={cn(
+          "rounded-2xl border bg-background transition-colors focus-within:border-primary",
+          isNote && "border-amber-400/60",
         )}
-        {canNote && canSend && (
-          <Button
-            type="button"
-            variant={isNote ? "default" : "outline"}
-            size="icon"
-            className="shrink-0"
-            aria-label={t("note.toggle")}
-            title={t("note.toggle")}
-            aria-pressed={isNote}
-            onClick={() => {
-              setNoteMode(!noteMode);
-              inputRef.current?.focus();
-            }}
-          >
-            <StickyNote className="h-4 w-4" />
-          </Button>
-        )}
-        {!isNote && canSend && (
-          <Button
-            type="button"
-            variant="outline"
-            size="icon"
-            className="shrink-0"
-            aria-label={t("quick.title")}
-            title={t("quick.open")}
-            // O atalho ocupa o campo inteiro: com texto digitado, ele seria perdido.
-            disabled={body !== "" && !pickerOpen}
-            onClick={() => {
-              change(pickerOpen ? "" : "/");
-              inputRef.current?.focus();
-            }}
-          >
-            <Zap className="h-4 w-4" />
-          </Button>
-        )}
-        {onSchedule && (!isNote || !canSend) && (
-          <Button
-            type="button"
-            variant="outline"
-            size="icon"
-            className="shrink-0"
-            aria-label={t("schedule.title")}
-            title={t("schedule.title")}
-            // Sem poder enviar, o texto do campo é uma anotação: não vai para o cliente.
-            onClick={() => (isNote ? onSchedule("", () => {}) : onSchedule(body, () => change("")))}
-          >
-            <CalendarClock className="h-4 w-4" />
-          </Button>
-        )}
-        {!isNote && canSuggest && (
-          <Button
-            type="button"
-            variant="outline"
-            size="icon"
-            className="shrink-0"
-            aria-label={t("conv.suggest")}
-            title={t("conv.suggest")}
-            disabled={suggestReply.isPending}
-            onClick={() =>
-              suggestReply.mutate(conversationId, { onSuccess: (res) => change(res.suggestion) })
-            }
-          >
-            {suggestReply.isPending ? (
-              <Loader2 className="h-4 w-4 animate-spin" />
-            ) : (
-              <Sparkles className="h-4 w-4" />
-            )}
-          </Button>
-        )}
+      >
         <Textarea
           ref={inputRef}
           value={body}
@@ -323,17 +231,118 @@ export function Composer({
           rows={Math.min(6, body.split("\n").length)}
           maxLength={isNote ? NOTE_MAX : MESSAGE_MAX}
           disabled={!isNote && (!canSend || sending)}
-          className="max-h-40 min-h-10 resize-none [field-sizing:content]"
+          className="max-h-40 min-h-11 resize-none border-0 bg-transparent px-3 py-2.5 shadow-none [field-sizing:content] focus-visible:ring-0 focus-visible:ring-offset-0"
         />
-        <Button
-          type="submit"
-          size="icon"
-          className="shrink-0"
-          aria-label={isNote ? t("note.save") : t("conv.send")}
-          disabled={busy || (!body.trim() && !attached)}
-        >
-          <Send className="h-4 w-4" />
-        </Button>
+        <div className="flex items-center gap-0.5 px-2 pb-2">
+          {canAttach && (
+            <>
+              <input
+                ref={fileRef}
+                type="file"
+                className="hidden"
+                accept={ATTACH_ACCEPT}
+                aria-label={t("media.choose")}
+                onChange={(e) => {
+                  attach(e.target.files?.[0]);
+                  // Permite escolher o mesmo arquivo de novo.
+                  e.target.value = "";
+                }}
+              />
+              <Button
+                type="button"
+                variant="ghost"
+                size="icon"
+                className="h-9 w-9 shrink-0"
+                aria-label={t("media.attach")}
+                title={t("media.attach")}
+                disabled={sending}
+                onClick={() => fileRef.current?.click()}
+              >
+                <Paperclip className="h-4 w-4" />
+              </Button>
+            </>
+          )}
+          {canNote && canSend && (
+            <Button
+              type="button"
+              variant={isNote ? "default" : "ghost"}
+              size="icon"
+              className="h-9 w-9 shrink-0"
+              aria-label={t("note.toggle")}
+              title={t("note.toggle")}
+              aria-pressed={isNote}
+              onClick={() => {
+                setNoteMode(!noteMode);
+                inputRef.current?.focus();
+              }}
+            >
+              <StickyNote className="h-4 w-4" />
+            </Button>
+          )}
+          {!isNote && canSend && (
+            <Button
+              type="button"
+              variant="ghost"
+              size="icon"
+              className="h-9 w-9 shrink-0"
+              aria-label={t("quick.title")}
+              title={t("quick.open")}
+              // O atalho ocupa o campo inteiro: com texto digitado, ele seria perdido.
+              disabled={body !== "" && !pickerOpen}
+              onClick={() => {
+                change(pickerOpen ? "" : "/");
+                inputRef.current?.focus();
+              }}
+            >
+              <Zap className="h-4 w-4" />
+            </Button>
+          )}
+          {onSchedule && (!isNote || !canSend) && (
+            <Button
+              type="button"
+              variant="ghost"
+              size="icon"
+              className="h-9 w-9 shrink-0"
+              aria-label={t("schedule.title")}
+              title={t("schedule.title")}
+              // Sem poder enviar, o texto do campo é uma anotação: não vai para o cliente.
+              onClick={() =>
+                isNote ? onSchedule("", () => {}) : onSchedule(body, () => change(""))
+              }
+            >
+              <CalendarClock className="h-4 w-4" />
+            </Button>
+          )}
+          {!isNote && canSuggest && (
+            <Button
+              type="button"
+              variant="ghost"
+              size="icon"
+              className="h-9 w-9 shrink-0"
+              aria-label={t("conv.suggest")}
+              title={t("conv.suggest")}
+              disabled={suggestReply.isPending}
+              onClick={() =>
+                suggestReply.mutate(conversationId, { onSuccess: (res) => change(res.suggestion) })
+              }
+            >
+              {suggestReply.isPending ? (
+                <Loader2 className="h-4 w-4 animate-spin" />
+              ) : (
+                <Sparkles className="h-4 w-4" />
+              )}
+            </Button>
+          )}
+          <Button
+            type="submit"
+            size="icon"
+            className="ml-auto h-9 w-9 shrink-0 rounded-full"
+            aria-label={isNote ? t("note.save") : t("conv.send")}
+            disabled={busy || (!body.trim() && !attached)}
+          >
+            <Send className="h-4 w-4" />
+          </Button>
+        </div>
       </div>
     </form>
   );

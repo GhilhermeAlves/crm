@@ -94,7 +94,13 @@ function dayLabel(iso: string) {
   });
 }
 
-export function NotificationBell() {
+type NotificationBellProps = {
+  /** "sidebar": no rodapé do menu lateral, com o painel abrindo ao lado. */
+  placement?: "header" | "sidebar";
+};
+
+export function NotificationBell({ placement = "header" }: NotificationBellProps) {
+  const inSidebar = placement === "sidebar";
   const { user } = useAuth();
   const router = useRouter();
   const companyId = user?.companyId ?? null;
@@ -141,7 +147,15 @@ export function NotificationBell() {
   return (
     <Popover open={open} onOpenChange={setOpen}>
       <PopoverTrigger asChild>
-        <Button variant="ghost" size="icon" className="relative h-9 w-9" aria-label="Notificações">
+        <Button
+          variant="ghost"
+          size="icon"
+          className={cn(
+            "relative h-9 w-9 shrink-0",
+            inSidebar && "text-slate-300 hover:bg-purple-500/20 hover:text-white",
+          )}
+          aria-label="Notificações"
+        >
           <Bell className="h-4 w-4" />
           {unread > 0 && (
             <span className="absolute -right-0.5 -top-0.5 flex h-4 min-w-4 items-center justify-center rounded-full bg-red-500 px-1 text-[10px] font-semibold text-white">
@@ -151,7 +165,9 @@ export function NotificationBell() {
         </Button>
       </PopoverTrigger>
       <PopoverContent
+        side={inSidebar ? "right" : "bottom"}
         align="end"
+        collisionPadding={8}
         sideOffset={8}
         className="w-[min(400px,calc(100vw-16px))] rounded-2xl p-0 shadow-xl"
       >

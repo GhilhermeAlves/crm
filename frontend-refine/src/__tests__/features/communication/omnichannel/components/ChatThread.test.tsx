@@ -166,6 +166,14 @@ function detail(
   };
 }
 
+/** As ações menos usadas ficam no menu Opções. */
+function option(name: RegExp | string) {
+  if (!screen.queryByRole("menu")) {
+    fireEvent.keyDown(screen.getByRole("button", { name: "Opções" }), { key: "Enter" });
+  }
+  return screen.queryByRole("menuitem", { name });
+}
+
 describe("ChatThread (Sprint 3 - Human Takeover / Sprint 4 - Follow-ups)", () => {
   beforeEach(() => {
     canSuggestMock.mockReset();
@@ -228,8 +236,7 @@ describe("ChatThread (Sprint 3 - Human Takeover / Sprint 4 - Follow-ups)", () =>
       />,
     );
 
-    expect(screen.getByText("Atendimento humano")).toBeTruthy();
-    const button = screen.getByRole("button", { name: /Devolver ao assistente/i });
+    const button = option(/Devolver ao assistente/i)!;
     fireEvent.click(button);
 
     expect(releaseMutateMock).toHaveBeenCalledWith("conv-1");
@@ -264,7 +271,7 @@ describe("ChatThread (Sprint 3 - Human Takeover / Sprint 4 - Follow-ups)", () =>
       />,
     );
 
-    fireEvent.click(screen.getByRole("button", { name: /Ignorar contato/i }));
+    fireEvent.click(option(/Ignorar contato/i)!);
 
     expect(onIgnore).toHaveBeenCalled();
   });
@@ -364,7 +371,7 @@ describe("ChatThread (Sprint 4 - Follow-ups)", () => {
     followUpsDataMock.mockReturnValue(undefined);
   });
 
-  it("mostra estado vazio quando não há follow-ups agendados", () => {
+  it("sem follow-up agendado não ocupa espaço na conversa", () => {
     render(
       <ChatThread
         detail={detail("AUTOMATIC")}
@@ -375,7 +382,7 @@ describe("ChatThread (Sprint 4 - Follow-ups)", () => {
       />,
     );
 
-    expect(screen.getByText("Nenhum follow-up agendado.")).toBeTruthy();
+    expect(screen.queryByText("Próximo follow-up")).toBeNull();
   });
 
   it("mostra o próximo follow-up pendente e permite cancelar", () => {
@@ -430,9 +437,9 @@ describe("ChatThread (Sprint 4 - Follow-ups)", () => {
       />,
     );
 
-    const button = screen.getByRole("button", { name: /Agendar follow-up/i }) as HTMLButtonElement;
-    expect(button.disabled).toBe(true);
-    expect(button.title).toContain("Follow-ups automáticos ficam suspensos");
+    const button = option(/Agendar follow-up/i)!;
+    expect(button.getAttribute("aria-disabled")).toBe("true");
+    expect(button.textContent).toContain("Follow-ups automáticos ficam suspensos");
   });
 
   it("não mostra o botão de agendamento sem a permissão omnichannel:followup", () => {
@@ -447,7 +454,7 @@ describe("ChatThread (Sprint 4 - Follow-ups)", () => {
       />,
     );
 
-    expect(screen.queryByRole("button", { name: /Agendar follow-up/i })).toBeNull();
+    expect(option(/Agendar follow-up/i)).toBeNull();
   });
 
   it("não mostra o painel de follow-ups sem nenhuma permissão de follow-up", () => {
@@ -478,7 +485,7 @@ describe("ChatThread (Sprint 4 - Follow-ups)", () => {
       />,
     );
 
-    fireEvent.click(screen.getByRole("button", { name: /Agendar follow-up/i }));
+    fireEvent.click(option(/Agendar follow-up/i)!);
 
     fireEvent.change(screen.getByLabelText("Data e hora do envio"), {
       target: { value: "2030-01-01T10:00" },
@@ -706,7 +713,7 @@ describe("ChatThread (adiar)", () => {
 
   it("recusa horário no passado e adia para a data escolhida", () => {
     render(<ChatThread {...props} detail={detail("HUMAN")} />);
-    fireEvent.click(screen.getByRole("button", { name: "Colocar em espera" }));
+    fireEvent.click(option("Colocar em espera")!);
     const submit = () => fireEvent.submit(screen.getByLabelText("Outra data e hora"));
 
     fireEvent.change(screen.getByLabelText("Outra data e hora"), {
@@ -732,7 +739,7 @@ describe("ChatThread (adiar)", () => {
     );
     expect(screen.getByText(/Em espera até/)).toBeTruthy();
 
-    fireEvent.click(screen.getByRole("button", { name: "Colocar em espera" }));
+    fireEvent.click(option("Colocar em espera")!);
     fireEvent.click(screen.getByRole("button", { name: "Em 1 hora" }));
     expect(snoozeMutateMock).toHaveBeenCalledTimes(1);
   });
@@ -753,8 +760,8 @@ describe("ChatThread (grupo)", () => {
     );
     expect(screen.getByText("Grupo 0000")).toBeTruthy();
     expect(screen.getByLabelText("Grupo")).toBeTruthy();
-    expect(screen.queryByRole("button", { name: /Devolver ao assistente/ })).toBeNull();
-    expect(screen.queryByRole("button", { name: /Agendar follow-up/ })).toBeNull();
+    expect(option(/Devolver ao assistente/)).toBeNull();
+    expect(option(/Agendar follow-up/)).toBeNull();
   });
 });
 
