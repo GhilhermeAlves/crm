@@ -103,8 +103,17 @@ export const AiService = {
     return response.data;
   },
 
-  async chat(request: AiChatRequest): Promise<AiChatResponse> {
-    const response = await api.post<AiChatResponse>("/ai/chat", request);
+  async chat({ file, ...request }: AiChatRequest): Promise<AiChatResponse> {
+    if (!file) {
+      const response = await api.post<AiChatResponse>("/ai/chat", request);
+      return response.data;
+    }
+    const form = new FormData();
+    form.append("file", file);
+    form.append("request", new Blob([JSON.stringify(request)], { type: "application/json" }));
+    const response = await api.post<AiChatResponse>("/ai/chat/file", form, {
+      headers: { "Content-Type": null },
+    });
     return response.data;
   },
 

@@ -2,7 +2,7 @@
 
 import { Fragment, type ReactNode } from "react";
 import Link from "next/link";
-import { UserRound } from "lucide-react";
+import { Paperclip, UserRound } from "lucide-react";
 import { LionIcon } from "@/components/brand/LionIcon";
 import { ROUTES } from "@/lib/constants";
 import { cn } from "@/lib/utils";
@@ -32,6 +32,18 @@ export function linkifyRoutes(text: string): ReactNode[] {
   return nodes;
 }
 
+/** Separa a pergunta do arquivo que foi junto (o conteúdo lido não aparece na bolha). */
+export function splitFileMessage(content: string): { text: string; fileName: string | null } {
+  const at = content.indexOf("\n\n[Arquivo: ");
+  const start = content.startsWith("[Arquivo: ") ? 0 : at < 0 ? -1 : at + 2;
+  if (start < 0) return { text: content, fileName: null };
+  const end = content.indexOf("]", start);
+  return {
+    text: content.slice(0, Math.max(at, 0)),
+    fileName: content.slice(start + "[Arquivo: ".length, end < 0 ? undefined : end),
+  };
+}
+
 type Props = {
   role: AiChatRole;
   content: string;
@@ -48,6 +60,7 @@ type Props = {
  */
 export function AiMessageBubble({ role, content, error = false, pending = false }: Props) {
   const isUser = role === "user";
+  const file = splitFileMessage(content);
 
   return (
     <div className={cn("flex items-end gap-2", isUser ? "justify-end" : "justify-start")}>
@@ -78,11 +91,19 @@ export function AiMessageBubble({ role, content, error = false, pending = false 
             IA está analisando...
           </span>
         ) : (
-          <p className="whitespace-pre-wrap break-words">
-            {isUser
-              ? content
-              : linkifyRoutes(content).map((node, i) => <Fragment key={i}>{node}</Fragment>)}
-          </p>
+          <>
+            {isUser && file.fileName && (
+              <span className="mb-1 flex items-center gap-1 text-xs font-medium opacity-90">
+                <Paperclip className="h-3.5 w-3.5" />
+                {file.fileName}
+              </span>
+            )}
+            <p className="whitespace-pre-wrap break-words">
+              {isUser
+                ? file.text
+                : linkifyRoutes(content).map((node, i) => <Fragment key={i}>{node}</Fragment>)}
+            </p>
+          </>
         )}
       </div>
       {isUser && (

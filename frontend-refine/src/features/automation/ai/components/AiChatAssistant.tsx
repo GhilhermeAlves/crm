@@ -1,8 +1,9 @@
 "use client";
 
-import { useCallback, useEffect, useRef, useState, type FormEvent } from "react";
+import { Fragment, useCallback, useEffect, useRef, useState, type FormEvent } from "react";
 import { useQueryClient } from "@tanstack/react-query";
-import { BrainCircuit, Loader2, Plus, Send, Sparkles } from "lucide-react";
+import { BrainCircuit, Loader2, Paperclip, Plus, Send, X } from "lucide-react";
+import { toast } from "sonner";
 import { LionIcon } from "@/components/brand/LionIcon";
 import { cn } from "@/lib/utils";
 import { Button } from "@/components/ui/button";
@@ -24,6 +25,7 @@ import { aiAnalysisErrorMessage, aiErrorMessage } from "../services/ai.service";
 import { AiActionProposalCard } from "./AiActionProposalCard";
 import { AiAnalysisCard } from "./AiAnalysisCard";
 import { AiMessageBubble } from "./AiMessageBubble";
+import { AiFileSaveActions } from "./AiFileSaveActions";
 import { AiConversationList } from "./AiConversationList";
 import type { AiAnalysisResponse, AiChatRole, AiChatState } from "../types/ai.types";
 
@@ -33,6 +35,8 @@ type UiMessage = {
   content: string;
   error?: boolean;
   pending?: boolean;
+  /** Arquivo enviado nesta conversa (só enquanto a tela está aberta), para salvar depois. */
+  file?: File;
 };
 
 /**
@@ -58,6 +62,8 @@ export function AiChatAssistant({ embedded = false }: { embedded?: boolean } = {
   const [input, setInput] = useState("");
   const [chatState, setChatState] = useState<AiChatState>("idle");
   const bottomRef = useRef<HTMLDivElement>(null);
+  const fileRef = useRef<HTMLInputElement>(null);
+  const [attachment, setAttachment] = useState<File | null>(null);
   const lastSeededRef = useRef<string | null>(null);
 
   const enabled = !!user?.companyId && canChat;
@@ -116,21 +122,32 @@ export function AiChatAssistant({ embedded = false }: { embedded?: boolean } = {
     (event: FormEvent) => {
       event.preventDefault();
       const trimmed = input.trim();
-      if (!trimmed || processing) {
+      const file = attachment;
+      if ((!trimmed && !file) || processing) {
         return;
       }
       const userKey = `user-${Date.now()}`;
       const pendingKey = `assistant-${Date.now() + 1}`;
       setUiMessages((prev) => [
         ...prev,
-        { key: userKey, role: "user", content: trimmed },
+        {
+          key: userKey,
+          role: "user",
+          content: file ? `${trimmed}\n\n[Arquivo: ${file.name}]` : trimmed,
+        },
         { key: pendingKey, role: "assistant", content: "", pending: true },
       ]);
       setInput("");
+      setAttachment(null);
       setChatState("processing");
 
       chatMutation.mutate(
-        { message: trimmed, conversationId, context: context ?? screenContext },
+        {
+          message: trimmed,
+          conversationId,
+          context: context ?? screenContext,
+          ...(file ? { file } : {}),
+        },
         {
           onSuccess: (res) => {
             setConversationId(res.conversationId);
@@ -146,6 +163,7 @@ export function AiChatAssistant({ embedded = false }: { embedded?: boolean } = {
                       key: `answer-${res.conversationId}-${Date.now()}`,
                       role: "assistant",
                       content: res.message,
+                      file: file ?? undefined,
                     }
                   : m,
               ),
@@ -169,7 +187,16 @@ export function AiChatAssistant({ embedded = false }: { embedded?: boolean } = {
         },
       );
     },
-    [chatMutation, context, screenContext, conversationId, input, processing, queryClient],
+    [
+      chatMutation,
+      context,
+      screenContext,
+      conversationId,
+      input,
+      attachment,
+      processing,
+      queryClient,
+    ],
   );
 
   const runAnalysis = useCallback(() => {
@@ -335,13 +362,15 @@ export function AiChatAssistant({ embedded = false }: { embedded?: boolean } = {
               </p>
             )}
             {uiMessages.map((message) => (
-              <AiMessageBubble
-                key={message.key}
-                role={message.role}
-                content={message.content}
-                error={message.error}
-                pending={message.pending}
-              />
+              <Fragment key={message.key}>
+                <AiMessageBubble
+                  role={message.role}
+                  content={message.content}
+                  error={message.error}
+                  pending={message.pending}
+                />
+                {message.file && <AiFileSaveActions file={message.file} />}
+              </Fragment>
             ))}
             {conversationActions.length > 0 && (
               <div className="space-y-2 pt-1" aria-label="Acoes do assistente">
@@ -360,12 +389,56 @@ export function AiChatAssistant({ embedded = false }: { embedded?: boolean } = {
         </div>
 
         <form onSubmit={sendMessage} className="border-t p-3">
+          {attachment && (
+            <div className="mb-2 flex items-center gap-2 rounded-md border bg-muted/50 px-2 py-1 text-xs">
+              <Paperclip className="h-3.5 w-3.5 shrink-0" />
+              <span className="min-w-0 flex-1 truncate">{attachment.name}</span>
+              <button
+                type="button"
+                aria-label="Remover arquivo"
+                className="rounded p-0.5 hover:bg-muted"
+                onClick={() => setAttachment(null)}
+              >
+                <X className="h-3.5 w-3.5" />
+              </button>
+            </div>
+          )}
           <div className="flex items-end gap-2">
+            <input
+              ref={fileRef}
+              type="file"
+              accept="application/pdf,image/jpeg,image/png,image/webp"
+              className="hidden"
+              aria-label="Arquivo para o Léo"
+              onChange={(e) => {
+                const picked = e.target.files?.[0];
+                e.target.value = "";
+                if (!picked) return;
+                if (picked.size > 10 * 1024 * 1024) {
+                  toast.error("O arquivo passa de 10 MB.");
+                  return;
+                }
+                setAttachment(picked);
+              }}
+            />
+            <Button
+              type="button"
+              size="icon"
+              variant="outline"
+              className="h-10 w-10 shrink-0"
+              aria-label="Anexar PDF ou imagem"
+              title="Anexar PDF ou imagem"
+              disabled={processing}
+              onClick={() => fileRef.current?.click()}
+            >
+              <Paperclip className="h-4 w-4" />
+            </Button>
             <Textarea
               value={input}
               onChange={(e) => setInput(e.target.value)}
-              placeholder="Digite sua mensagem para o assistente..."
-              className="max-h-40 min-h-10 flex-1 resize-none"
+              rows={1}
+              placeholder="Digite sua mensagem para o Léo..."
+              className="max-h-40 min-h-10 flex-1 resize-none py-2 leading-6"
               onKeyDown={(e) => {
                 if (e.key === "Enter" && !e.shiftKey) {
                   e.preventDefault();
@@ -378,7 +451,8 @@ export function AiChatAssistant({ embedded = false }: { embedded?: boolean } = {
             <Button
               type="submit"
               size="icon"
-              disabled={processing || !input.trim()}
+              className="h-10 w-10 shrink-0"
+              disabled={processing || (!input.trim() && !attachment)}
               aria-label="Enviar mensagem"
             >
               {processing ? (

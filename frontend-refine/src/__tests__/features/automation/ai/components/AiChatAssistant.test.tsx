@@ -55,6 +55,20 @@ vi.mock("@/features/automation/ai/hooks/useAiContext", () => ({
   useAiScreenContext: () => null,
 }));
 
+const uploadStorageMock = vi.hoisted(() => vi.fn());
+vi.mock("@/features/masterdata/storage/services/storage.service", () => ({
+  StorageService: { upload: uploadStorageMock },
+}));
+vi.mock("@/features/clinical/patients/services/patient.service", () => ({
+  PatientService: { uploadFile: vi.fn() },
+}));
+vi.mock("@/features/masterdata/contacts/hooks/useContacts", () => ({
+  useContacts: () => ({ data: [] }),
+}));
+vi.mock("@/features/identity/auth/hooks/useAuthorization", () => ({
+  useAuthorization: () => ({ can: () => true }),
+}));
+
 vi.mock("@/features/identity/auth/hooks/useAuth", () => ({
   useAuth: () => ({ user: { id: "u-1", companyId: "c-1" } }),
 }));
@@ -420,5 +434,36 @@ describe("AiChatAssistant análise contextual (AI-06)", () => {
     // nenhum botão de confirmação de Write Tool (AI-05) deve surgir da análise
     expect(screen.queryByLabelText("Confirmar ação")).toBeNull();
     expect(screen.queryByLabelText("Cancelar ação")).toBeNull();
+  });
+
+  it("envia PDF junto com a pergunta, mostra só o nome e oferece salvar", async () => {
+    let options: { onSuccess?: (res: unknown) => void } = {};
+    chatMutateMock.mockImplementation((_req: unknown, opts: typeof options) => {
+      options = opts;
+    });
+    uploadStorageMock.mockResolvedValue({});
+    render(<AiChatAssistant />);
+
+    const pdf = new File(["%PDF"], "contrato.pdf", { type: "application/pdf" });
+    fireEvent.change(screen.getByLabelText("Arquivo para o Léo"), { target: { files: [pdf] } });
+    expect(screen.getByText("contrato.pdf")).toBeTruthy();
+    // Só o arquivo, sem texto, já pode ser enviado.
+    fireEvent.click(screen.getByLabelText("Enviar mensagem"));
+
+    expect(chatMutateMock).toHaveBeenCalledWith(
+      { message: "", conversationId: null, context: null, file: pdf },
+      expect.any(Object),
+    );
+    options.onSuccess?.({
+      conversationId: "conv-1",
+      message: "Prazo de 12 meses.",
+      provider: "FAKE",
+    });
+    await waitFor(() => expect(screen.getByText("Prazo de 12 meses.")).toBeTruthy());
+    expect(screen.queryByLabelText("Remover arquivo")).toBeNull();
+
+    fireEvent.click(screen.getByRole("button", { name: /Salvar em Arquivos/ }));
+    await waitFor(() => expect(uploadStorageMock).toHaveBeenCalledWith("c-1", pdf));
+    expect(screen.getByRole("button", { name: /Salvar na ficha do cliente/ })).toBeTruthy();
   });
 });
