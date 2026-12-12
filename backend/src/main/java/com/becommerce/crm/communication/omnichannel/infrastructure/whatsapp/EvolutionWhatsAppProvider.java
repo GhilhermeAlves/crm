@@ -140,6 +140,36 @@ public class EvolutionWhatsAppProvider implements WhatsAppProvider {
         }
     }
 
+    /** {@code POST /chat/findContacts/{instance}} com {@code where.remoteJid} → {@code [{pushName, ...}]}. */
+    @Override
+    public Optional<String> profileName(String instance, String number, String secretsRef) {
+        requireConfigured(instance);
+        String digits = number.replaceAll("[^0-9]", "");
+        try {
+            Object response = restClient.post()
+                    .uri(baseUrl + "/chat/findContacts/{instance}", instance)
+                    .header("apikey", resolveApiKey(secretsRef))
+                    .contentType(MediaType.APPLICATION_JSON)
+                    .body(Map.of("where", Map.of("remoteJid", digits + "@s.whatsapp.net")))
+                    .retrieve()
+                    .onStatus(HttpStatusCode::isError, (req, res) -> {
+                        throw new OmnichannelProviderException("Evolution HTTP " + res.getStatusCode().value());
+                    })
+                    .body(Object.class);
+            if (response instanceof java.util.List<?> list && !list.isEmpty() && list.getFirst() instanceof Map<?, ?> c) {
+                Object name = c.get("pushName");
+                if (name != null && !String.valueOf(name).isBlank() && !String.valueOf(name).equals(digits)) {
+                    return Optional.of(String.valueOf(name).trim());
+                }
+            }
+            return Optional.empty();
+        } catch (OmnichannelProviderException e) {
+            throw e;
+        } catch (RuntimeException e) {
+            throw new OmnichannelProviderException("Falha Evolution: " + e.getMessage(), e);
+        }
+    }
+
     private SendResult sendMessage(String path, SendRequest request, Map<String, Object> body) {
         String instance = request.phoneNumberId();
         requireConfigured(instance);

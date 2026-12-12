@@ -62,4 +62,13 @@ class ContactProfileServiceTest {
         service.firstMessage(company, c, channel, null);
         verify(profiles, never()).setAvatarIfMissing(any(), any(), any());
     }
+
+    @Test
+    void conversaAntiga_semNomeNaMensagem_buscaONomeNaApi() {
+        Conversation c = conversation();
+        when(provider.profileName("inst", "5511999998888", null)).thenReturn(Optional.of("Bruno Alves"));
+        service.fill(company, c, channel, null);
+        verify(profiles).setNameIfPlaceholder(company, contact, "Bruno", "Alves");
+        verify(profiles, never()).isFirstInbound(any(), any());
+    }
 }

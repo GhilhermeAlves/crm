@@ -31,12 +31,26 @@ public class ContactProfileService {
 
     /** Chamar com o TenantContext da empresa já aberto. */
     public void firstMessage(UUID companyId, Conversation conversation, Channel channel, String senderName) {
+        if (conversation.getContactId() != null && !conversation.isGroup()
+                && profiles.isFirstInbound(companyId, conversation.getId())) {
+            fill(companyId, conversation, channel, senderName);
+        }
+    }
+
+    /**
+     * Grava nome e foto do perfil, sem olhar se é a primeira mensagem (conversas antigas). Sem
+     * {@code senderName}, pergunta o nome à API do canal.
+     */
+    public void fill(UUID companyId, Conversation conversation, Channel channel, String senderName) {
         UUID contactId = conversation.getContactId();
-        if (contactId == null || conversation.isGroup() || channel.getType() != ChannelType.WHATSAPP
-                || !profiles.isFirstInbound(companyId, conversation.getId())) {
+        if (contactId == null || conversation.isGroup() || channel.getType() != ChannelType.WHATSAPP) {
             return;
         }
         try {
+            if ((senderName == null || senderName.isBlank()) && conversation.getExternalPhone() != null) {
+                senderName = provider.profileName(channel.getExternalId(), conversation.getExternalPhone(),
+                        channel.getSecretsRef()).orElse(null);
+            }
             if (senderName != null && !senderName.isBlank()) {
                 String[] parts = senderName.trim().split("\\s+", 2);
                 profiles.setNameIfPlaceholder(companyId, contactId, cut(parts[0]),

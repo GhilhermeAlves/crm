@@ -47,6 +47,11 @@ public interface WhatsAppProvider {
         return java.util.Optional.empty();
     }
 
+    /** Nome do perfil (pushName) guardado pelo provider para o número. Vazio quando não há. */
+    default java.util.Optional<String> profileName(String instance, String number, String secretsRef) {
+        return java.util.Optional.empty();
+    }
+
     /**
      * Envia uma mensagem de voz (nota de voz do WhatsApp). Providers sem suporte
      * lançam {@link com.becommerce.crm.communication.omnichannel.domain.OmnichannelProviderException}
