@@ -3,8 +3,9 @@
 import { ClosedOpportunities } from "@/features/sales/pipeline/components/ClosedOpportunitiesTable";
 import { useEffect, useMemo, useRef, useState } from "react";
 import Link from "next/link";
-import { BookOpen, Plus, Settings, ShieldOff, Target } from "lucide-react";
+import { Plus, Settings, ShieldOff, Target } from "lucide-react";
 import { t } from "@/i18n";
+import { LionIcon } from "@/components/brand/LionIcon";
 import { useDebouncedValue } from "@/hooks/useDebouncedValue";
 import { useAuth } from "@/features/identity/auth/hooks/useAuth";
 import { useAuthorization } from "@/features/identity/auth/hooks/useAuthorization";
@@ -254,8 +255,8 @@ export default function PipelinePage() {
             {activePipeline && (
               <Button asChild variant="outline" size="sm">
                 <Link href={`/pipeline/playbook?pipeline=${activePipeline.id}`}>
-                  <BookOpen className="mr-2 h-4 w-4" />
-                  {t("playbook.title")}
+                  <LionIcon className="mr-2 h-4 w-4" />
+                  {t("funnel.pipelineMenu.playbook")}
                 </Link>
               </Button>
             )}

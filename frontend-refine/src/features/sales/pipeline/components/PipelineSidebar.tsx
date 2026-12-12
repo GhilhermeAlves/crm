@@ -2,7 +2,6 @@
 
 import { useEffect, useState } from "react";
 import {
-  BookOpen,
   ChevronLeft,
   ChevronRight,
   Filter,
@@ -15,6 +14,7 @@ import {
   UserPlus,
 } from "lucide-react";
 import { t } from "@/i18n";
+import { LionIcon } from "@/components/brand/LionIcon";
 import { cn } from "@/lib/utils";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -180,7 +180,7 @@ export function PipelineSidebar({
                       </DropdownMenuItem>
                     )}
                     <DropdownMenuItem onSelect={() => onAction("playbook", p)}>
-                      <BookOpen className="mr-2 h-4 w-4" />
+                      <LionIcon className="mr-2 h-4 w-4" />
                       {t("funnel.pipelineMenu.playbook")}
                     </DropdownMenuItem>
                     {canManage && (

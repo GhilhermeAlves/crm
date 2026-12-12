@@ -890,7 +890,7 @@
   "funnel.pipelineMenu.edit": "Editar pipeline",
   "funnel.pipelineMenu.card": "Personalizar cartão",
   "funnel.pipelineMenu.entry": "Entrada de leads",
-  "funnel.pipelineMenu.playbook": "Manual de vendas",
+  "funnel.pipelineMenu.playbook": "IA do pipeline (Léo)",
   "funnel.pipelineMenu.delete": "Excluir pipeline",
   "funnel.pipelineMenu.deleteConfirm": "Excluir o pipeline \"{name}\"? Só dá para excluir pipeline sem negócios. Essa ação não pode ser desfeita.",
   "funnel.pipelines.collapse": "Recolher lista de pipelines",
