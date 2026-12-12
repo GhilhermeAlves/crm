@@ -17,7 +17,7 @@ type Props = { companyId: string | null; details: OpportunityDetails; canEdit: b
 
 /** Dados da oportunidade. Com produtos, o valor é a soma deles. */
 export function SummaryTab({ companyId, details, canEdit }: Props) {
-  const { opportunity, summary, items } = details;
+  const { opportunity, summary } = details;
   const { can } = useAuthorization();
   const { data: people = [] } = useOpportunityAssignees(companyId);
   const update = useUpdateOpportunity(companyId, opportunity.id);
@@ -36,7 +36,7 @@ export function SummaryTab({ companyId, details, canEdit }: Props) {
         e.preventDefault();
         update.mutate({
           title: title.trim(),
-          value: items.length > 0 ? opportunity.value : Number(value),
+          value: Number(value),
           assignedTo: assignedTo || undefined,
           expectedCloseDate: closeDate ? `${closeDate.slice(0, 10)}T00:00:00` : undefined,
           notes,
@@ -72,13 +72,9 @@ export function SummaryTab({ companyId, details, canEdit }: Props) {
             required
             min={0.01}
             step={0.01}
-            disabled={items.length > 0}
-            value={items.length > 0 ? opportunity.value : value}
+            value={value}
             onChange={(e) => setValue(e.target.value)}
           />
-          {items.length > 0 && (
-            <p className="text-xs text-muted-foreground">{t("funnel.detail.valueFromItems")}</p>
-          )}
         </div>
         <div className="space-y-2">
           <Label htmlFor="detail-assignee">{t("funnel.entry.assignee")}</Label>

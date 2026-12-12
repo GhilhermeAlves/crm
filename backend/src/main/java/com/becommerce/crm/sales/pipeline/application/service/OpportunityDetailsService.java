@@ -31,8 +31,6 @@ import java.util.function.Supplier;
 @Service
 public class OpportunityDetailsService {
 
-    /** Limite da coluna {@code opportunities.value}, com folga para a soma. */
-    private static final BigDecimal MAX_VALUE = new BigDecimal("9999999999.99");
     private static final int MAX_ITEMS = 100;
 
     private final OpportunityUseCase opportunities;
@@ -69,9 +67,10 @@ public class OpportunityDetailsService {
             }
             CatalogPrice catalog = details.catalogItem(companyId, request.catalogItemId()).orElseThrow(
                     () -> new PipelineValidationException("Este produto não está mais disponível no catálogo."));
-            BigDecimal price = request.unitPrice() != null ? request.unitPrice() : catalog.price();
+            // O preço é sempre digitado pelo vendedor, mesmo que o catálogo tenha um.
+            BigDecimal price = request.unitPrice();
             if (price == null) {
-                throw new PipelineValidationException("Este produto não tem preço no catálogo. Informe o preço.");
+                throw new PipelineValidationException("Digite o preço do produto.");
             }
             var item = new OpportunityItem(UUID.randomUUID(), request.catalogItemId(), catalog.name(),
                     request.quantity(), price);
@@ -103,7 +102,7 @@ public class OpportunityDetailsService {
         });
     }
 
-    /** Trava, altera, registra e acerta o valor. Sem produtos (ou com soma zero), o valor fica como está. */
+    /** Trava, altera e registra. O valor do negócio é sempre o que o vendedor digitou; os produtos não mudam. */
     private void change(UUID companyId, UUID opportunityId, UUID userId, Function<Opportunity, Entry> action) {
         inTenant(companyId, () -> {
             board.lockByOpportunity(companyId, opportunityId);
@@ -118,18 +117,6 @@ public class OpportunityDetailsService {
                 return null;
             }
             events.add(companyId, opportunityId, userId, entry);
-            BigDecimal before = opportunity.getValue();
-            BigDecimal total = details.items(companyId, opportunityId).stream().map(OpportunityItem::total)
-                    .reduce(BigDecimal.ZERO, BigDecimal::add);
-            if (total.compareTo(MAX_VALUE) > 0) {
-                throw new PipelineValidationException("A soma dos produtos passou do limite.");
-            }
-            if (total.signum() > 0 && total.compareTo(before) != 0) {
-                opportunity.update(null, total, null, null, null);
-                repository.save(opportunity);
-                events.add(companyId, opportunityId, userId, Entry.change(OpportunityEventType.VALUE,
-                        before.toPlainString(), opportunity.getValue().toPlainString()));
-            }
             return null;
         });
     }
