@@ -84,7 +84,7 @@ public class LeadEntryService {
             requireOwned(companyId, pipelineId);
             EntryRule fallback = entries.defaultPipeline(companyId).filter(pipelineId::equals).isPresent()
                     ? EntryRule.DEFAULT : EntryRule.OFF;
-            EntryRule saved = entries.find(companyId, pipelineId).filter(EntryRule::enabled).orElse(fallback);
+            EntryRule saved = entries.find(companyId, pipelineId).orElse(fallback);
             return new EntryRuleResponse(saved,
                     entries.channels(companyId));
         });
@@ -102,7 +102,9 @@ public class LeadEntryService {
                     && people.findActive(companyId).stream().noneMatch(p -> p.id().equals(rule.assignedTo()))) {
                 throw new PipelineValidationException("Esta pessoa não está ativa na empresa.");
             }
-            entries.save(companyId, pipelineId, rule);
+            // A entrada não se desliga: toda conversa vira lead, inclusive de quem já é contato.
+            entries.save(companyId, pipelineId, new EntryRule(true, rule.target(), rule.channelIds(), false,
+                    rule.repeatDays(), rule.defaultValue(), rule.assignedTo()));
             auditor.record(companyId, AuditAction.UPDATE, AuditModule.PIPELINE, "Pipeline", pipelineId.toString(),
                     "Entrada automática " + (rule.enabled() ? "ligada" : "desligada"), userId,
                     Map.of("target", rule.target().name()));
@@ -147,7 +149,9 @@ public class LeadEntryService {
         if (active == null) {
             return;
         }
-        EntryRule rule = active.rule();
+        EntryRule saved = active.rule();
+        EntryRule rule = new EntryRule(true, saved.target(), saved.channelIds(), false, saved.repeatDays(),
+                saved.defaultValue(), saved.assignedTo());
         boolean instagram = channel.getType() == ChannelType.INSTAGRAM;
         LocalDateTime now = LocalDateTime.now();
         record Known(UUID contactId, String phone, Lead lead) {

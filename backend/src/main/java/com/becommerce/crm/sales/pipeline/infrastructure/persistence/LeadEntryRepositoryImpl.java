@@ -75,7 +75,7 @@ public class LeadEntryRepositoryImpl implements LeadEntryRepository {
         return jdbc.query("""
                 SELECT r.* FROM pipeline_entry_rules r
                   JOIN pipelines p ON p.id = r.pipeline_id AND p.is_active
-                 WHERE r.company_id = :companyId AND r.enabled
+                 WHERE r.company_id = :companyId
                    AND (cardinality(r.channel_ids) = 0 OR :channelId = ANY (r.channel_ids))
                  ORDER BY p.created_at, p.id LIMIT 1
                 """, params(companyId).addValue("channelId", channelId),
