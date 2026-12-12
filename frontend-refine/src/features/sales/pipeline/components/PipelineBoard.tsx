@@ -7,6 +7,7 @@ import { cn } from "@/lib/utils";
 import type { Board, BoardCard, BoardColumn } from "../types/pipeline.types";
 import { isStageColumn, shiftTarget } from "../utils/board";
 import { OpportunityCard, type StageOption } from "./OpportunityCard";
+import type { CardFields } from "../utils/cardFields";
 
 type Props = {
   board: Board;
@@ -26,6 +27,7 @@ type Props = {
   onReopen: (card: BoardCard) => void;
   /** "+ Novo negócio" no fim de cada etapa. */
   onCreate?: (stageId: string) => void;
+  cardFields?: CardFields;
 };
 
 const compactCurrency = new Intl.NumberFormat("pt-BR", {
@@ -50,6 +52,7 @@ export function PipelineBoard({
   onOpen,
   onReopen,
   onCreate,
+  cardFields,
 }: Props) {
   const [dragging, setDragging] = useState<BoardCard | null>(null);
   const stages: StageOption[] = board.columns
@@ -81,7 +84,7 @@ export function PipelineBoard({
   };
 
   return (
-    <div className="flex min-h-0 flex-1 gap-3 overflow-x-auto pb-2">
+    <div className="flex min-h-0 flex-1 gap-2 overflow-x-auto pb-1">
       {leading}
       {board.columns.map((column) => (
         <Column
@@ -111,6 +114,7 @@ export function PipelineBoard({
               <OpportunityCard
                 card={card}
                 stages={stages}
+                fields={cardFields}
                 canMove={canMove}
                 canWin={canWin}
                 canLose={canLose}
@@ -175,7 +179,7 @@ function Column({
     <section
       aria-label={name}
       className={cn(
-        "flex max-h-full w-72 shrink-0 flex-col rounded-xl border bg-muted/40",
+        "flex max-h-full min-w-[13rem] flex-1 basis-0 flex-col rounded-xl border bg-muted/40",
         over && accepts && "ring-2 ring-primary",
       )}
       onDragOver={(e) => {
@@ -191,16 +195,16 @@ function Column({
       }}
     >
       <header
-        className="space-y-0.5 rounded-t-xl border-t-[3px] px-3 pb-2 pt-2.5"
+        className="rounded-t-xl border-t-[3px] px-2.5 pb-1.5 pt-1.5"
         style={{ borderTopColor: column.color ?? "hsl(var(--border))" }}
       >
         <div className="flex items-center justify-between gap-2">
-          <p className="truncate text-sm font-semibold">{name}</p>
+          <p className="truncate text-xs font-semibold">{name}</p>
           <span className="shrink-0 rounded-full bg-background px-2 text-xs tabular-nums text-muted-foreground">
             {column.total}
           </span>
         </div>
-        <p className="text-xs text-muted-foreground">
+        <p className="text-[11px] text-muted-foreground">
           <span className="font-medium tabular-nums text-foreground/80">
             {compactCurrency.format(column.value)}
           </span>
@@ -212,7 +216,7 @@ function Column({
           )}
         </p>
       </header>
-      <ul className="flex flex-1 flex-col gap-2 overflow-y-auto p-2">
+      <ul className="flex flex-1 flex-col gap-1.5 overflow-y-auto p-1.5">
         {column.cards.length === 0 && (
           <li className="py-4 text-center text-xs text-muted-foreground">
             {t("funnel.column.empty")}
@@ -224,7 +228,7 @@ function Column({
         <button
           type="button"
           onClick={onCreate}
-          className="flex items-center justify-center gap-1 rounded-b-xl border-t px-3 py-2 text-xs text-muted-foreground transition-colors hover:bg-muted hover:text-foreground"
+          className="flex items-center justify-center gap-1 rounded-b-xl border-t px-2 py-1 text-[11px] text-muted-foreground transition-colors hover:bg-muted hover:text-foreground"
         >
           <Plus className="h-3.5 w-3.5" />
           {t("funnel.column.new")}

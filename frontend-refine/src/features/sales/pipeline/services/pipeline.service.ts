@@ -40,6 +40,10 @@ export const PipelineService = {
     return response.data;
   },
 
+  async remove(companyId: string, id: string): Promise<void> {
+    await api.delete(`${BASE}/${companyId}/pipelines/${id}`);
+  },
+
   async metrics(companyId: string, pipelineId: string): Promise<PipelineMetrics> {
     const response = await api.get<PipelineMetrics>(
       `${BASE}/${companyId}/pipelines/${pipelineId}/metrics`,

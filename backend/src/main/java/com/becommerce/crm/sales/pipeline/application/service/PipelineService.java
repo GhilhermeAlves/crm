@@ -71,18 +71,26 @@ public class PipelineService implements PipelineUseCase {
     public PipelineResponse create(UUID companyId, CreatePipelineRequest request, UUID createdBy) {
         try {
             TenantContext.setCompanyId(companyId);
+            List<CreatePipelineRequest.StageTemplate> stages = request.stages() == null || request.stages().isEmpty()
+                    ? DEFAULT_STAGES.entrySet().stream()
+                        .map(e -> new CreatePipelineRequest.StageTemplate(e.getKey(), null, e.getValue())).toList()
+                    : request.stages();
+            if (stages.size() < Pipeline.MIN_STAGES || stages.size() > Pipeline.MAX_STAGES) {
+                throw new PipelineValidationException("O funil deve ter de " + Pipeline.MIN_STAGES + " a "
+                        + Pipeline.MAX_STAGES + " etapas.");
+            }
             Pipeline pipeline = Pipeline.create(companyId, request.name(), request.description());
             pipelineRepository.save(pipeline);
 
             int order = 1;
-            for (Map.Entry<String, Integer> defaultStage : DEFAULT_STAGES.entrySet()) {
+            for (CreatePipelineRequest.StageTemplate stage : stages) {
                 stageRepository.save(Stage.create(pipeline.getId(), companyId,
-                        defaultStage.getKey(), null, order++, defaultStage.getValue()));
+                        stage.name().trim(), stage.color(), order++, stage.probability()));
             }
 
             auditor.record(companyId, AuditAction.CREATE, AuditModule.PIPELINE, "Pipeline",
                     pipeline.getId().toString(), "Pipeline criado: " + pipeline.getName(),
-                    createdBy, Map.of("stages", String.valueOf(DEFAULT_STAGES.size())));
+                    createdBy, Map.of("stages", String.valueOf(stages.size())));
 
             return toResponse(pipeline, stagesOf(pipeline.getId()));
         } finally {
@@ -141,6 +149,11 @@ public class PipelineService implements PipelineUseCase {
         try {
             TenantContext.setCompanyId(companyId);
             Pipeline pipeline = requireOwned(companyId, pipelineId);
+            // A exclusão apaga em cascata: com negócios dentro, eles se perderiam.
+            if (!opportunityRepository.findByPipelineId(pipelineId).isEmpty()) {
+                throw new PipelineValidationException(
+                        "Este pipeline tem negócios. Mova ou exclua os negócios antes de excluir o pipeline.");
+            }
             pipelineRepository.delete(pipeline);
 
             auditor.record(companyId, AuditAction.DELETE, AuditModule.PIPELINE, "Pipeline",

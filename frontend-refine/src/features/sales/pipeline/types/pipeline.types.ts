@@ -76,9 +76,13 @@ export type PipelineMetrics = {
   byStage: StageMetric[];
 };
 
+export type StageTemplate = { name: string; color?: string | null; probability: number };
+
 export type CreatePipelineRequest = {
   name: string;
   description?: string;
+  /** Etapas de um modelo pronto; sem elas o funil nasce com as etapas padrão. */
+  stages?: StageTemplate[];
 };
 
 export type CreateOpportunityRequest = {

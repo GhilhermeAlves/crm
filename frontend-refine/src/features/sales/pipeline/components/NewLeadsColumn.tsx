@@ -29,12 +29,12 @@ export function NewLeadsColumn({ data, onConvert, onDiscard }: Props) {
   return (
     <section
       aria-label={t("funnel.leads.title")}
-      className="flex max-h-full w-72 shrink-0 flex-col rounded-xl border border-dashed bg-muted/40"
+      className="flex max-h-full min-w-[13rem] flex-1 basis-0 flex-col rounded-xl border border-dashed bg-muted/40"
     >
-      <header className="flex items-center justify-between rounded-t-xl border-t-[3px] border-t-muted-foreground/30 px-3 pb-2 pt-2.5">
+      <header className="flex items-center justify-between rounded-t-xl border-t-[3px] border-t-muted-foreground/30 px-2.5 pb-1.5 pt-1.5">
         <div className="min-w-0 space-y-0.5">
-          <p className="truncate text-sm font-semibold">{t("funnel.leads.title")}</p>
-          <p className="text-xs text-muted-foreground">{t("funnel.leads.subtitle")}</p>
+          <p className="truncate text-xs font-semibold">{t("funnel.leads.title")}</p>
+          <p className="text-[11px] text-muted-foreground">{t("funnel.leads.subtitle")}</p>
         </div>
         <p className="text-xs tabular-nums text-muted-foreground">{data.total}</p>
       </header>
@@ -45,18 +45,21 @@ export function NewLeadsColumn({ data, onConvert, onDiscard }: Props) {
           </li>
         )}
         {data.leads.map((lead) => (
-          <li key={lead.id} className="space-y-1.5 rounded-lg border bg-card p-3 shadow-sm">
+          <li
+            key={lead.id}
+            className="space-y-0.5 rounded-lg border bg-card px-2 py-1.5 text-[11px] shadow-sm"
+          >
             <div className="flex items-start gap-2">
-              <PersonAvatar name={lead.contactName ?? lead.phone} />
+              <PersonAvatar name={lead.contactName ?? lead.phone} className="h-6 w-6 text-[10px]" />
               <div className="min-w-0 flex-1">
-                <p className="truncate text-sm font-semibold">{leadName(lead)}</p>
+                <p className="truncate text-xs font-semibold">{leadName(lead)}</p>
                 {lead.contactName && lead.phone && (
                   <p className="text-xs text-muted-foreground">{lead.phone}</p>
                 )}
               </div>
             </div>
             {lead.notes && (
-              <p className="line-clamp-2 whitespace-pre-wrap break-words text-xs italic text-muted-foreground">
+              <p className="line-clamp-1 whitespace-pre-wrap break-words text-xs italic text-muted-foreground">
                 “{lead.notes}”
               </p>
             )}

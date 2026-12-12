@@ -3,6 +3,8 @@ import { fireEvent, render, screen } from "@testing-library/react";
 import { PipelineSidebar } from "@/features/sales/pipeline/components/PipelineSidebar";
 import { waitingFor } from "@/features/sales/pipeline/components/NewLeadsColumn";
 import { initials } from "@/features/sales/pipeline/components/PersonAvatar";
+import { NewPipelineDialog } from "@/features/sales/pipeline/components/NewPipelineDialog";
+import { loadCardFields, saveCardFields } from "@/features/sales/pipeline/utils/cardFields";
 import type { Pipeline } from "@/features/sales/pipeline/types/pipeline.types";
 
 const pipeline = (id: string, name: string) => ({ id, name, active: true }) as Pipeline;
@@ -24,8 +26,8 @@ describe("PipelineSidebar", () => {
     expect(onSelect).toHaveBeenCalledWith("p2");
   });
 
-  it("adiciona pipeline só com permissão", () => {
-    const onCreate = vi.fn();
+  it("Adicionar pipeline só com permissão e abre o modal", () => {
+    const onAdd = vi.fn();
     const { rerender } = render(
       <PipelineSidebar pipelines={pipelines} activeId="p1" activeCount={0} onSelect={vi.fn()} />,
     );
@@ -36,15 +38,63 @@ describe("PipelineSidebar", () => {
         activeId="p1"
         activeCount={0}
         onSelect={vi.fn()}
-        onCreate={onCreate}
+        onAdd={onAdd}
       />,
     );
     fireEvent.click(screen.getByText("Adicionar pipeline"));
-    fireEvent.change(screen.getByLabelText("Nome do pipeline"), {
-      target: { value: " Pós-venda " },
+    expect(onAdd).toHaveBeenCalled();
+  });
+
+  it("recolhe e mostra a lista de novo", () => {
+    render(
+      <PipelineSidebar pipelines={pipelines} activeId="p1" activeCount={0} onSelect={vi.fn()} />,
+    );
+    fireEvent.click(screen.getByLabelText("Recolher lista de pipelines"));
+    expect(screen.queryByText("Vendas")).toBeNull();
+    fireEvent.click(screen.getByLabelText("Mostrar lista de pipelines"));
+    expect(screen.getByText("Vendas")).toBeTruthy();
+  });
+});
+
+describe("NewPipelineDialog", () => {
+  it("cria a partir do modelo com as etapas dele", () => {
+    const onCreate = vi.fn();
+    render(<NewPipelineDialog open onOpenChange={vi.fn()} onCreate={onCreate} />);
+    fireEvent.click(screen.getByRole("button", { name: /Suporte/ }));
+    expect((screen.getByLabelText("Nome do pipeline") as HTMLInputElement).value).toBe("Suporte");
+    fireEvent.submit(screen.getByText("Criar pipeline").closest("form")!);
+    const sent = onCreate.mock.calls[0][0];
+    expect(sent.name).toBe("Suporte");
+    expect(sent.stages.map((st: { name: string }) => st.name)).toEqual([
+      "Novo chamado",
+      "Em análise",
+      "Aguardando cliente",
+      "Resolvido",
+    ]);
+    expect(sent.stages[3].probability).toBe(90);
+  });
+
+  it("do zero vai sem etapas (o backend usa as padrão)", () => {
+    const onCreate = vi.fn();
+    render(<NewPipelineDialog open onOpenChange={vi.fn()} onCreate={onCreate} />);
+    fireEvent.change(screen.getByLabelText("Nome do pipeline"), { target: { value: "Meu" } });
+    fireEvent.submit(screen.getByText("Criar pipeline").closest("form")!);
+    expect(onCreate).toHaveBeenCalledWith({
+      name: "Meu",
+      description: undefined,
+      stages: undefined,
     });
-    fireEvent.submit(screen.getByText("Salvar").closest("form")!);
-    expect(onCreate).toHaveBeenCalledWith("Pós-venda");
+  });
+});
+
+describe("campos do cartão", () => {
+  it("guarda por pipeline e o que não está salvo aparece", () => {
+    window.localStorage.clear();
+    expect(loadCardFields("p1").value).toBe(true);
+    saveCardFields("p1", { ...loadCardFields("p1"), value: false });
+    expect(loadCardFields("p1").value).toBe(false);
+    expect(loadCardFields("p1").avatar).toBe(true);
+    expect(loadCardFields("p2").value).toBe(true);
   });
 });
 

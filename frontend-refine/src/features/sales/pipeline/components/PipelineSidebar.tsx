@@ -1,12 +1,33 @@
 "use client";
 
-import { useState, type FormEvent } from "react";
-import { Filter, Plus, Search } from "lucide-react";
+import { useEffect, useState } from "react";
+import {
+  BookOpen,
+  ChevronLeft,
+  ChevronRight,
+  Filter,
+  LayoutList,
+  MoreHorizontal,
+  Pencil,
+  Plus,
+  Search,
+  Trash2,
+  UserPlus,
+} from "lucide-react";
 import { t } from "@/i18n";
 import { cn } from "@/lib/utils";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuSeparator,
+  DropdownMenuTrigger,
+} from "@/components/ui/dropdown-menu";
 import type { Pipeline } from "../types/pipeline.types";
+
+export type PipelineAction = "edit" | "card" | "entry" | "playbook" | "delete";
 
 type Props = {
   pipelines: Pipeline[];
@@ -14,39 +35,83 @@ type Props = {
   /** Negócios em aberto do pipeline aberto (os outros só mostram o número ao abrir). */
   activeCount: number;
   onSelect: (id: string) => void;
-  /** Só para quem pode criar pipelines. */
-  onCreate?: (name: string) => void;
-  creating?: boolean;
+  /** Abre o "Novo pipeline"; só para quem pode criar pipelines. */
+  onAdd?: () => void;
+  /** Ações do menu "…"; sem ele (sem permissão), o menu só tem o que todos podem. */
+  onAction?: (action: PipelineAction, pipeline: Pipeline) => void;
+  /** Pode editar, entrada de leads e excluir. */
+  canManage?: boolean;
 };
 
-/** Lista de pipelines ao lado do quadro, com busca e "Adicionar pipeline". */
+const COLLAPSED_KEY = "crm.pipeline.sidebarCollapsed";
+
+/** Lista de pipelines ao lado do quadro: busca, menu de cada um, recolher e "Adicionar pipeline". */
 export function PipelineSidebar({
   pipelines,
   activeId,
   activeCount,
   onSelect,
-  onCreate,
-  creating,
+  onAdd,
+  onAction,
+  canManage = false,
 }: Props) {
   const [q, setQ] = useState("");
-  const [adding, setAdding] = useState(false);
-  const [name, setName] = useState("");
+  const [collapsed, setCollapsed] = useState(false);
+  useEffect(() => {
+    try {
+      setCollapsed(window.localStorage.getItem(COLLAPSED_KEY) === "1");
+    } catch {
+      // Sem acesso ao armazenamento: começa aberta.
+    }
+  }, []);
+  const toggle = () => {
+    setCollapsed(!collapsed);
+    try {
+      window.localStorage.setItem(COLLAPSED_KEY, collapsed ? "0" : "1");
+    } catch {
+      // Só não lembra na próxima visita.
+    }
+  };
   const shown = pipelines.filter((p) => p.name.toLowerCase().includes(q.trim().toLowerCase()));
 
-  const submit = (e: FormEvent) => {
-    e.preventDefault();
-    if (!name.trim() || !onCreate) return;
-    onCreate(name.trim());
-    setName("");
-    setAdding(false);
-  };
+  if (collapsed) {
+    return (
+      <aside
+        aria-label={t("funnel.pipelines")}
+        className="hidden w-10 shrink-0 flex-col items-center rounded-xl border bg-card py-2 lg:flex"
+      >
+        <Button
+          variant="ghost"
+          size="icon"
+          className="h-7 w-7"
+          aria-label={t("funnel.pipelines.expand")}
+          title={t("funnel.pipelines.expand")}
+          onClick={toggle}
+        >
+          <ChevronRight className="h-4 w-4" />
+        </Button>
+      </aside>
+    );
+  }
 
   return (
     <aside
       aria-label={t("funnel.pipelines")}
       className="hidden w-56 shrink-0 flex-col rounded-xl border bg-card lg:flex"
     >
-      <p className="px-3 pb-2 pt-3 text-sm font-semibold">{t("funnel.pipelines")}</p>
+      <div className="flex items-center justify-between px-3 pb-2 pt-3">
+        <p className="text-sm font-semibold">{t("funnel.pipelines")}</p>
+        <Button
+          variant="ghost"
+          size="icon"
+          className="h-6 w-6"
+          aria-label={t("funnel.pipelines.collapse")}
+          title={t("funnel.pipelines.collapse")}
+          onClick={toggle}
+        >
+          <ChevronLeft className="h-4 w-4" />
+        </Button>
+      </div>
       <div className="relative px-3">
         <Search className="pointer-events-none absolute left-5 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-muted-foreground" />
         <Input
@@ -61,14 +126,20 @@ export function PipelineSidebar({
         {shown.map((p) => {
           const active = p.id === activeId;
           return (
-            <li key={p.id}>
+            <li
+              key={p.id}
+              className={cn(
+                "group flex items-center rounded-lg transition-colors hover:bg-muted",
+                active && "bg-primary/10 text-primary",
+              )}
+            >
               <button
                 type="button"
                 aria-current={active ? "page" : undefined}
                 onClick={() => onSelect(p.id)}
                 className={cn(
-                  "flex w-full items-center gap-2 rounded-lg px-2 py-1.5 text-left text-sm transition-colors hover:bg-muted",
-                  active && "bg-primary/10 font-medium text-primary",
+                  "flex min-w-0 flex-1 items-center gap-2 px-2 py-1.5 text-left text-sm",
+                  active && "font-medium",
                 )}
               >
                 <Filter className="h-3.5 w-3.5 shrink-0" />
@@ -79,43 +150,64 @@ export function PipelineSidebar({
                   </span>
                 )}
               </button>
+              {onAction && (
+                <DropdownMenu>
+                  <DropdownMenuTrigger asChild>
+                    <Button
+                      variant="ghost"
+                      size="icon"
+                      className="mr-1 h-6 w-6 shrink-0 opacity-0 focus-visible:opacity-100 group-hover:opacity-100 data-[state=open]:opacity-100"
+                      aria-label={t("funnel.pipelineMenu.more", { name: p.name })}
+                    >
+                      <MoreHorizontal className="h-4 w-4" />
+                    </Button>
+                  </DropdownMenuTrigger>
+                  <DropdownMenuContent align="start">
+                    {canManage && (
+                      <DropdownMenuItem onSelect={() => onAction("edit", p)}>
+                        <Pencil className="mr-2 h-4 w-4" />
+                        {t("funnel.pipelineMenu.edit")}
+                      </DropdownMenuItem>
+                    )}
+                    <DropdownMenuItem onSelect={() => onAction("card", p)}>
+                      <LayoutList className="mr-2 h-4 w-4" />
+                      {t("funnel.pipelineMenu.card")}
+                    </DropdownMenuItem>
+                    {canManage && (
+                      <DropdownMenuItem onSelect={() => onAction("entry", p)}>
+                        <UserPlus className="mr-2 h-4 w-4" />
+                        {t("funnel.pipelineMenu.entry")}
+                      </DropdownMenuItem>
+                    )}
+                    <DropdownMenuItem onSelect={() => onAction("playbook", p)}>
+                      <BookOpen className="mr-2 h-4 w-4" />
+                      {t("funnel.pipelineMenu.playbook")}
+                    </DropdownMenuItem>
+                    {canManage && (
+                      <>
+                        <DropdownMenuSeparator />
+                        <DropdownMenuItem
+                          className="text-destructive"
+                          onSelect={() => onAction("delete", p)}
+                        >
+                          <Trash2 className="mr-2 h-4 w-4" />
+                          {t("funnel.pipelineMenu.delete")}
+                        </DropdownMenuItem>
+                      </>
+                    )}
+                  </DropdownMenuContent>
+                </DropdownMenu>
+              )}
             </li>
           );
         })}
       </ul>
-      {onCreate && (
+      {onAdd && (
         <div className="border-t p-2">
-          {adding ? (
-            <form onSubmit={submit} className="space-y-2">
-              <Input
-                autoFocus
-                value={name}
-                maxLength={100}
-                onChange={(e) => setName(e.target.value)}
-                placeholder={t("funnel.pipelines.name")}
-                aria-label={t("funnel.pipelines.name")}
-                className="h-8 text-sm"
-              />
-              <div className="flex justify-end gap-1">
-                <Button type="button" variant="ghost" size="sm" onClick={() => setAdding(false)}>
-                  {t("common.cancel")}
-                </Button>
-                <Button type="submit" size="sm" disabled={!name.trim() || creating}>
-                  {t("common.save")}
-                </Button>
-              </div>
-            </form>
-          ) : (
-            <Button
-              variant="outline"
-              size="sm"
-              className="w-full border-dashed"
-              onClick={() => setAdding(true)}
-            >
-              <Plus className="h-4 w-4" />
-              {t("funnel.pipelines.add")}
-            </Button>
-          )}
+          <Button variant="outline" size="sm" className="w-full border-dashed" onClick={onAdd}>
+            <Plus className="h-4 w-4" />
+            {t("funnel.pipelines.add")}
+          </Button>
         </div>
       )}
     </aside>

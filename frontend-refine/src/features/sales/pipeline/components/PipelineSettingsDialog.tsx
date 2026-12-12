@@ -17,10 +17,18 @@ import type { PipelineSettings, ReasonKind, StageSettings } from "../types/pipel
 
 const MAX_STAGES = 15;
 
-type Props = { companyId: string; pipelineId: string; onClose: () => void };
+type SettingsTab = "stages" | "reasons" | "entry";
+
+type Props = {
+  companyId: string;
+  pipelineId: string;
+  onClose: () => void;
+  /** Aba que abre primeiro. */
+  tab?: SettingsTab;
+};
 
 /** Configuração do funil: nome, etapas, ordem e prazo para o selo de parada. */
-export function PipelineSettingsDialog({ companyId, pipelineId, onClose }: Props) {
+export function PipelineSettingsDialog({ companyId, pipelineId, onClose, tab = "stages" }: Props) {
   const settings = usePipelineSettings(companyId, pipelineId);
   return (
     <Dialog open onOpenChange={(open) => !open && onClose()}>
@@ -31,7 +39,7 @@ export function PipelineSettingsDialog({ companyId, pipelineId, onClose }: Props
         <DialogHeader>
           <DialogTitle>{t("funnel.settings.title")}</DialogTitle>
         </DialogHeader>
-        <Tabs defaultValue="stages">
+        <Tabs defaultValue={tab}>
           <TabsList>
             <TabsTrigger value="stages">{t("funnel.settings.tabStages")}</TabsTrigger>
             <TabsTrigger value="reasons">{t("funnel.settings.tabReasons")}</TabsTrigger>

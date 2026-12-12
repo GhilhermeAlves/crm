@@ -17,7 +17,7 @@ import {
 } from "@/components/ui/dropdown-menu";
 import type { BoardFilters, BoardSort } from "../types/pipeline.types";
 
-const SELECT_CLASS = "h-9 rounded-md border border-input bg-background px-2 text-sm";
+const SELECT_CLASS = "h-8 rounded-md border border-input bg-background px-1.5 text-xs";
 const NOBODY = "none";
 
 const SORTS: Record<BoardSort, string> = {
@@ -113,11 +113,11 @@ export function BoardToolbar({
   };
 
   return (
-    <div className="flex flex-wrap items-center gap-2">
+    <div className="flex flex-wrap items-center gap-1.5">
       <div className="relative">
-        <Search className="absolute left-2 top-2.5 h-4 w-4 text-muted-foreground" />
+        <Search className="absolute left-2 top-2 h-4 w-4 text-muted-foreground" />
         <Input
-          className="h-9 w-64 pl-8"
+          className="h-8 w-56 pl-7 text-xs"
           aria-label={t("funnel.filter.search")}
           placeholder={t("funnel.filter.searchHint")}
           value={filters.q ?? ""}
@@ -127,7 +127,11 @@ export function BoardToolbar({
 
       <Popover>
         <PopoverTrigger asChild>
-          <Button variant="outline" size="sm" className={cn("h-9", active > 0 && "border-primary")}>
+          <Button
+            variant="outline"
+            size="sm"
+            className={cn("h-8 text-xs", active > 0 && "border-primary")}
+          >
             <Filter className="h-4 w-4" />
             {t("funnel.filter.open")}
             {active > 0 && (
@@ -212,7 +216,7 @@ export function BoardToolbar({
         }}
       >
         <DropdownMenuTrigger asChild>
-          <Button variant="outline" size="sm" className="h-9">
+          <Button variant="outline" size="sm" className="h-8 text-xs">
             <Bookmark className="h-4 w-4" />
             {t("funnel.saved.title")}
           </Button>
@@ -280,7 +284,7 @@ export function BoardToolbar({
         </DropdownMenuContent>
       </DropdownMenu>
 
-      <label className="flex items-center gap-1 text-sm text-muted-foreground">
+      <label className="flex items-center gap-1 text-xs text-muted-foreground">
         {t("funnel.show.label")}
         <select
           className={SELECT_CLASS}
@@ -294,7 +298,7 @@ export function BoardToolbar({
       </label>
 
       {show === "OPEN" && (
-        <label className="flex items-center gap-1 text-sm text-muted-foreground">
+        <label className="flex items-center gap-1 text-xs text-muted-foreground">
           {t("funnel.sort.short")}
           <select
             className={SELECT_CLASS}
@@ -312,7 +316,7 @@ export function BoardToolbar({
       )}
 
       {summary && show === "OPEN" && (
-        <p className="ml-auto text-sm tabular-nums text-muted-foreground">
+        <p className="ml-auto text-xs tabular-nums text-muted-foreground">
           {summary.count === 1
             ? t("funnel.summary.one", { value: compactCurrency.format(summary.value) })
             : t("funnel.summary.many", {

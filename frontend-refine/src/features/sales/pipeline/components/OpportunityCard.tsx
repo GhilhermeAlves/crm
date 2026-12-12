@@ -22,6 +22,7 @@ import { formatCurrency } from "../schemas/pipeline.schema";
 import { daysWithoutReply, stageAge, temperature } from "../utils/board";
 import { Button } from "@/components/ui/button";
 import { PersonAvatar } from "./PersonAvatar";
+import { ALL_CARD_FIELDS, type CardFields } from "../utils/cardFields";
 import { Card, CardContent, CardFooter, CardHeader, CardTitle } from "@/components/ui/card";
 import {
   DropdownMenu,
@@ -56,6 +57,8 @@ type Props = {
   onDelete?: () => void;
   onOpen?: () => void;
   onReopen?: () => void;
+  /** O que aparece no cartão; sem ele, tudo. */
+  fields?: CardFields;
 };
 
 export function OpportunityCard({
@@ -72,6 +75,7 @@ export function OpportunityCard({
   onDelete,
   onOpen,
   onReopen,
+  fields: show = ALL_CARD_FIELDS,
 }: Props) {
   const open = card.status === "OPEN";
   const index = stages.findIndex((stage) => stage.id === card.stageId);
@@ -94,20 +98,22 @@ export function OpportunityCard({
       )}
       style={{ borderLeftColor: accent }}
     >
-      <CardHeader className="flex flex-row items-start gap-2 space-y-0 p-3 pb-1">
-        <PersonAvatar name={card.contactName ?? card.title} />
+      <CardHeader className="flex flex-row items-center gap-1.5 space-y-0 px-2 pb-0 pt-1.5">
+        {show.avatar && (
+          <PersonAvatar name={card.contactName ?? card.title} className="h-6 w-6 text-[10px]" />
+        )}
         <div className="min-w-0 flex-1">
-          <CardTitle className="text-sm font-semibold leading-snug">
+          <CardTitle className="text-xs font-semibold leading-snug">
             {onOpen ? (
               <button
                 type="button"
-                className="line-clamp-2 text-left hover:underline"
+                className="line-clamp-1 text-left hover:underline"
                 onClick={onOpen}
               >
                 {card.title}
               </button>
             ) : (
-              <span className="line-clamp-2">{card.title}</span>
+              <span className="line-clamp-1">{card.title}</span>
             )}
           </CardTitle>
           {card.contactName && card.contactName !== card.title && (
@@ -118,23 +124,27 @@ export function OpportunityCard({
           <span className="shrink-0 text-xs text-muted-foreground">#{card.number}</span>
         )}
       </CardHeader>
-      <CardContent className="space-y-1 p-3 pt-1">
+      <CardContent className="space-y-0.5 px-2 pb-1.5 pt-1 text-[11px] [&_.text-xs]:text-[11px]">
         <div className="flex flex-wrap items-center gap-x-3 gap-y-0.5 text-xs">
-          <span
-            className={cn(
-              "flex items-center gap-1",
-              card.assigneeName ? "text-muted-foreground" : "text-amber-600 dark:text-amber-400",
-            )}
-          >
-            <UserRound className="h-3 w-3" />
-            {card.assigneeName ?? t("funnel.card.noAssignee")}
-          </span>
-          <span className="font-semibold tabular-nums">{formatCurrency(card.value)}</span>
+          {show.assignee && (
+            <span
+              className={cn(
+                "flex items-center gap-1",
+                card.assigneeName ? "text-muted-foreground" : "text-amber-600 dark:text-amber-400",
+              )}
+            >
+              <UserRound className="h-3 w-3" />
+              {card.assigneeName ?? t("funnel.card.noAssignee")}
+            </span>
+          )}
+          {show.value && (
+            <span className="font-semibold tabular-nums">{formatCurrency(card.value)}</span>
+          )}
         </div>
-        {open && stage && (
+        {open && show.stage && stage && (
           <p className="text-xs text-muted-foreground">{`${stage.name} · ${stage.probability}%`}</p>
         )}
-        {open && (
+        {open && show.stageAge && (
           <p
             className={cn(
               "flex items-center gap-1 text-xs text-muted-foreground",
@@ -146,7 +156,7 @@ export function OpportunityCard({
             {stageAge(card.stageEnteredAt)}
           </p>
         )}
-        {open && noReply != null && (
+        {open && show.noReply && noReply != null && (
           <p className="flex items-center gap-1 text-xs text-orange-600 dark:text-orange-400">
             <MessageCircleOff className="h-3 w-3" />
             {noReply === 0
@@ -156,10 +166,10 @@ export function OpportunityCard({
                 : t("funnel.card.noReplyMany", { n: noReply })}
           </p>
         )}
-        {open && temp && (
+        {open && show.temperature && temp && (
           <span
             className={cn(
-              "inline-block rounded-full px-2 py-0.5 text-[11px] font-medium",
+              "inline-block rounded-full px-1.5 text-[10px] font-medium",
               TEMP_STYLE[temp],
             )}
           >
@@ -178,7 +188,7 @@ export function OpportunityCard({
         )}
       </CardContent>
       {open && (
-        <CardFooter className="items-center justify-between gap-1 p-1.5 pt-0 transition-opacity lg:opacity-0 lg:focus-within:opacity-100 lg:group-hover:opacity-100">
+        <CardFooter className="items-center justify-between gap-1 p-1 pt-0 lg:hidden lg:focus-within:flex lg:group-hover:flex">
           <Button
             variant="ghost"
             size="icon"

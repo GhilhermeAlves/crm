@@ -12,6 +12,7 @@ import com.becommerce.crm.sales.pipeline.domain.OpportunityStatus;
 import com.becommerce.crm.sales.pipeline.domain.Pipeline;
 import com.becommerce.crm.sales.pipeline.domain.Stage;
 import com.becommerce.crm.sales.pipeline.domain.exception.PipelineNotFoundException;
+import com.becommerce.crm.sales.pipeline.domain.exception.PipelineValidationException;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
@@ -70,6 +71,32 @@ class PipelineServiceTest {
         assertEquals("Vendas", response.name());
         verify(pipelineRepository).save(any(Pipeline.class));
         verify(stageRepository, times(5)).save(any(Stage.class));
+    }
+
+    @Test
+    void criaComAsEtapasDoModelo_eRecusaModeloComUmaEtapaSo() {
+        when(stageRepository.findByPipelineIdOrdered(any(UUID.class))).thenReturn(List.of());
+        var stages = List.of(new CreatePipelineRequest.StageTemplate("Novo", "#3b82f6", 10),
+                new CreatePipelineRequest.StageTemplate("Agendado", null, 50),
+                new CreatePipelineRequest.StageTemplate("Atendido", null, 90));
+
+        pipelineService.create(companyId, new CreatePipelineRequest("Agenda", null, stages), UUID.randomUUID());
+        verify(stageRepository, times(3)).save(any(Stage.class));
+
+        assertThrows(PipelineValidationException.class, () -> pipelineService.create(companyId,
+                new CreatePipelineRequest("Curto", null, stages.subList(0, 1)), UUID.randomUUID()));
+        verify(pipelineRepository, times(1)).save(any(Pipeline.class));
+    }
+
+    @Test
+    void naoExcluiPipelineComNegocios() {
+        Pipeline own = Pipeline.reconstitute(UUID.randomUUID(), companyId, "Vendas", null,
+                true, LocalDateTime.now(), LocalDateTime.now());
+        when(pipelineRepository.findById(own.getId())).thenReturn(Optional.of(own));
+        when(opportunityRepository.findByPipelineId(own.getId())).thenReturn(List.of(mock(Opportunity.class)));
+
+        assertThrows(PipelineValidationException.class, () -> pipelineService.delete(companyId, own.getId()));
+        verify(pipelineRepository, never()).delete(any());
     }
 
     @Test
