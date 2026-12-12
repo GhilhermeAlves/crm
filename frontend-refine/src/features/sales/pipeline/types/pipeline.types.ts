@@ -117,6 +117,9 @@ export type BoardCard = {
   stale: boolean;
   /** Motivo do ganho ou da perda. */
   reason: string | null;
+  /** Última mensagem do cliente e a última nossa, em qualquer conversa do contato. */
+  lastInboundAt?: string | null;
+  lastOutboundAt?: string | null;
 };
 
 /** key: id da etapa, "WON" ou "LOST". Os totais contam a coluna inteira. */

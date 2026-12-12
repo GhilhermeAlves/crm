@@ -43,7 +43,13 @@ public class PipelineBoardRepositoryImpl implements PipelineBoardRepository {
                    (o.status = 'OPEN' AND COALESCE(s.stale_days, p.stale_days, 0) > 0
                     AND COALESCE(o.stage_entered_at, o.created_at)
                         <= CAST(:now AS TIMESTAMP) - make_interval(days => COALESCE(s.stale_days, p.stale_days, 0))
-                   ) AS is_stale
+                   ) AS is_stale,
+                   (SELECT MAX(m.created_at) FROM omnichannel_conversations cv
+                      JOIN omnichannel_messages m ON m.conversation_id = cv.id AND m.direction = 'INBOUND'
+                     WHERE cv.company_id = o.company_id AND cv.contact_id = o.contact_id) AS last_inbound_at,
+                   (SELECT MAX(m.created_at) FROM omnichannel_conversations cv
+                      JOIN omnichannel_messages m ON m.conversation_id = cv.id AND m.direction = 'OUTBOUND'
+                     WHERE cv.company_id = o.company_id AND cv.contact_id = o.contact_id) AS last_outbound_at
               FROM opportunities o
               JOIN pipelines p ON p.id = o.pipeline_id
               JOIN stages s ON s.id = o.stage_id
@@ -223,7 +229,8 @@ public class PipelineBoardRepositoryImpl implements PipelineBoardRepository {
                 rs.getObject("contact_id", UUID.class), rs.getString("contact_name"),
                 rs.getObject("assigned_to", UUID.class), rs.getString("assignee_name"),
                 time(rs, "expected_close_date"), time(rs, "entered_at"), time(rs, "closed_at"),
-                time(rs, "created_at"), rs.getBoolean("is_stale"), rs.getString("reason")));
+                time(rs, "created_at"), rs.getBoolean("is_stale"), rs.getString("reason"),
+                time(rs, "last_inbound_at"), time(rs, "last_outbound_at")));
     }
 
     private static LocalDateTime time(ResultSet rs, String column) throws SQLException {

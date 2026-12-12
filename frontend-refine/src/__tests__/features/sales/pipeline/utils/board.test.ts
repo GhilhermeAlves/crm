@@ -1,5 +1,11 @@
 import { describe, expect, it } from "vitest";
-import { moveCard, shiftTarget, stageAge } from "@/features/sales/pipeline/utils/board";
+import {
+  daysWithoutReply,
+  moveCard,
+  shiftTarget,
+  stageAge,
+  temperature,
+} from "@/features/sales/pipeline/utils/board";
 import { board, card } from "../fixtures";
 
 const ids = (b: ReturnType<typeof board>, index: number) => b.columns[index].cards.map((c) => c.id);
@@ -41,5 +47,33 @@ describe("quadro do funil", () => {
     expect(stageAge("2026-12-10T09:00:00", now)).toBe("Na etapa desde hoje");
     expect(stageAge("2026-12-09T15:00:00", now)).toBe("Na etapa há 1 dia");
     expect(stageAge("2026-12-05T09:00:00", now)).toBe("Na etapa há 5 dias");
+  });
+});
+
+describe("temperatura e retorno do cliente", () => {
+  const now = new Date("2026-12-11T12:00:00");
+
+  it("temperatura pela última mensagem do cliente", () => {
+    expect(temperature(null, now)).toBeNull();
+    expect(temperature("2026-12-11T08:00:00", now)).toBe("HOT");
+    expect(temperature("2026-12-09T08:00:00", now)).toBe("WARM");
+    expect(temperature("2026-11-20T08:00:00", now)).toBe("COLD");
+  });
+
+  it("sem retorno só quando falamos por último", () => {
+    expect(daysWithoutReply({}, now)).toBeNull();
+    expect(
+      daysWithoutReply(
+        { lastInboundAt: "2026-12-10T10:00:00", lastOutboundAt: "2026-12-09T10:00:00" },
+        now,
+      ),
+    ).toBeNull();
+    expect(
+      daysWithoutReply(
+        { lastInboundAt: "2026-12-08T10:00:00", lastOutboundAt: "2026-12-09T10:00:00" },
+        now,
+      ),
+    ).toBe(2);
+    expect(daysWithoutReply({ lastOutboundAt: "2026-12-11T09:00:00" }, now)).toBe(0);
   });
 });

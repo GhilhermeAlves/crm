@@ -1,6 +1,5 @@
 "use client";
 
-import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { ClosedOpportunities } from "@/features/sales/pipeline/components/ClosedOpportunitiesTable";
 import { useEffect, useMemo, useRef, useState } from "react";
 import Link from "next/link";
@@ -32,7 +31,7 @@ import { useUpdateLead } from "@/features/sales/leads/hooks/useLeads";
 import { NewLeadsColumn } from "@/features/sales/pipeline/components/NewLeadsColumn";
 import { ConvertLeadDialog } from "@/features/sales/pipeline/components/ConvertLeadDialog";
 import { isStageColumn } from "@/features/sales/pipeline/utils/board";
-import { BoardToolbar } from "@/features/sales/pipeline/components/BoardToolbar";
+import { BoardToolbar, type BoardShow } from "@/features/sales/pipeline/components/BoardToolbar";
 import { PipelineSettingsDialog } from "@/features/sales/pipeline/components/PipelineSettingsDialog";
 import { PipelineBoard } from "@/features/sales/pipeline/components/PipelineBoard";
 import { PipelineSidebar } from "@/features/sales/pipeline/components/PipelineSidebar";
@@ -112,6 +111,10 @@ export default function PipelinePage() {
   const openCount = columns
     .filter((column) => isStageColumn(column.key))
     .reduce((sum, column) => sum + column.total, 0);
+  const openValue = columns
+    .filter((column) => isStageColumn(column.key))
+    .reduce((sum, column) => sum + column.value, 0);
+  const [show, setShow] = useState<BoardShow>("OPEN");
   const filtering = !!(
     filters.q ||
     filters.assignedTo ||
@@ -262,87 +265,99 @@ export default function PipelinePage() {
             </CardContent>
           </Card>
         ) : (
-          <Tabs defaultValue="open" className="flex min-h-0 flex-1 flex-col gap-4">
-            <TabsList>
-              <TabsTrigger value="open">Em andamento ({openCount})</TabsTrigger>
-              <TabsTrigger value="closed">Concluídas</TabsTrigger>
-            </TabsList>
-            <TabsContent
-              value="open"
-              className="mt-0 flex min-h-0 flex-1 flex-col gap-3 data-[state=inactive]:hidden"
-            >
-              {nothingYet ? (
-                <Card>
-                  <CardContent>
-                    <EmptyState
-                      icon={<Target className="h-8 w-8" />}
-                      title="Nenhuma oportunidade"
-                      description="Crie sua primeira oportunidade para começar a acompanhar o pipeline comercial."
-                      action={
-                        canCreate ? (
-                          <Button variant="outline" size="sm" onClick={() => openCreate()}>
-                            Nova oportunidade
-                          </Button>
-                        ) : undefined
-                      }
-                    />
-                  </CardContent>
-                </Card>
-              ) : (
-                <>
-                  <BoardToolbar filters={filters} people={people} onChange={setFilters} />
-                  <PipelineBoard
-                    board={{ columns }}
-                    leading={
-                      leads.data &&
-                      !filtering && (
-                        <NewLeadsColumn
-                          data={leads.data}
-                          onConvert={canCreate ? setConverting : undefined}
-                          onDiscard={
-                            can("lead:update")
-                              ? (lead) =>
-                                  updateLead.mutate({
-                                    id: lead.id,
-                                    data: { status: "UNQUALIFIED" },
-                                  })
-                              : undefined
-                          }
-                        />
-                      )
+          <div className="flex min-h-0 flex-1 flex-col gap-3">
+            {nothingYet && show === "OPEN" ? (
+              <Card>
+                <CardContent>
+                  <EmptyState
+                    icon={<Target className="h-8 w-8" />}
+                    title="Nenhuma oportunidade"
+                    description="Crie sua primeira oportunidade para começar a acompanhar o pipeline comercial."
+                    action={
+                      canCreate ? (
+                        <Button variant="outline" size="sm" onClick={() => openCreate()}>
+                          Nova oportunidade
+                        </Button>
+                      ) : undefined
                     }
-                    manualOrder={filters.sort === "POSITION"}
-                    canMove={canMove}
-                    canWin={canWin}
-                    canLose={canLose}
-                    canDelete={canDelete}
-                    onMove={(card, stageId, afterId) => moveCard.mutate({ card, stageId, afterId })}
-                    onWin={(card) => setConcluding({ card, kind: "WON" })}
-                    onLost={(card) => setConcluding({ card, kind: "LOST" })}
-                    onDelete={setToDelete}
-                    onOpen={(card) => openDetails(card.id)}
-                    onReopen={(card) => reopen.mutate(card.id)}
-                    onCreate={canCreate ? (stageId) => openCreate(stageId) : undefined}
                   />
-                  {hasMore && limit < MAX_CARDS && (
-                    <Button variant="outline" size="sm" onClick={() => setLimit(limit + PAGE_SIZE)}>
-                      {t("funnel.more")}
-                    </Button>
-                  )}
-                </>
-              )}
-            </TabsContent>
-            <TabsContent value="closed">
-              {activePipeline && (
-                <ClosedOpportunities
-                  companyId={companyId}
-                  pipelineId={activePipeline.id}
-                  canReopen={canWin || canLose}
-                  onOpen={openDetails}
-                />
-              )}
-            </TabsContent>
-          </Tabs>
+                </CardContent>
+              </Card>
+            ) : (
+              <>
+                {activePipeline && (
+                  <BoardToolbar
+                    filters={filters}
+                    people={people}
+                    onChange={setFilters}
+                    pipelineId={activePipeline.id}
+                    show={show}
+                    onShowChange={setShow}
+                    summary={{ count: openCount, value: openValue }}
+                  />
+                )}
+                {show === "CLOSED" ? (
+                  <>
+                    {activePipeline && (
+                      <ClosedOpportunities
+                        companyId={companyId}
+                        pipelineId={activePipeline.id}
+                        canReopen={canWin || canLose}
+                        onOpen={openDetails}
+                      />
+                    )}
+                  </>
+                ) : (
+                  <>
+                    <PipelineBoard
+                      board={{ columns }}
+                      leading={
+                        leads.data &&
+                        !filtering && (
+                          <NewLeadsColumn
+                            data={leads.data}
+                            onConvert={canCreate ? setConverting : undefined}
+                            onDiscard={
+                              can("lead:update")
+                                ? (lead) =>
+                                    updateLead.mutate({
+                                      id: lead.id,
+                                      data: { status: "UNQUALIFIED" },
+                                    })
+                                : undefined
+                            }
+                          />
+                        )
+                      }
+                      manualOrder={filters.sort === "POSITION"}
+                      canMove={canMove}
+                      canWin={canWin}
+                      canLose={canLose}
+                      canDelete={canDelete}
+                      onMove={(card, stageId, afterId) =>
+                        moveCard.mutate({ card, stageId, afterId })
+                      }
+                      onWin={(card) => setConcluding({ card, kind: "WON" })}
+                      onLost={(card) => setConcluding({ card, kind: "LOST" })}
+                      onDelete={setToDelete}
+                      onOpen={(card) => openDetails(card.id)}
+                      onReopen={(card) => reopen.mutate(card.id)}
+                      onCreate={canCreate ? (stageId) => openCreate(stageId) : undefined}
+                    />
+                    {hasMore && limit < MAX_CARDS && (
+                      <Button
+                        variant="outline"
+                        size="sm"
+                        onClick={() => setLimit(limit + PAGE_SIZE)}
+                      >
+                        {t("funnel.more")}
+                      </Button>
+                    )}
+                  </>
+                )}
+              </>
+            )}
+          </div>
         )}
       </div>
 

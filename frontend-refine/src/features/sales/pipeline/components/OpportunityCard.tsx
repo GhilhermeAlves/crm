@@ -10,6 +10,7 @@ import {
   PanelRight,
   RotateCcw,
   Trash2,
+  MessageCircleOff,
   Trophy,
   UserRound,
   XCircle,
@@ -18,7 +19,7 @@ import { t } from "@/i18n";
 import { cn } from "@/lib/utils";
 import type { BoardCard } from "../types/pipeline.types";
 import { formatCurrency } from "../schemas/pipeline.schema";
-import { stageAge } from "../utils/board";
+import { daysWithoutReply, stageAge, temperature } from "../utils/board";
 import { Button } from "@/components/ui/button";
 import { PersonAvatar } from "./PersonAvatar";
 import { Card, CardContent, CardFooter, CardHeader, CardTitle } from "@/components/ui/card";
@@ -30,6 +31,12 @@ import {
   DropdownMenuSeparator,
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
+
+const TEMP_STYLE = {
+  HOT: "bg-red-500/15 text-red-700 dark:text-red-400",
+  WARM: "bg-amber-500/15 text-amber-700 dark:text-amber-400",
+  COLD: "bg-sky-500/15 text-sky-700 dark:text-sky-400",
+} as const;
 
 export type StageOption = { id: string; name: string; probability: number };
 
@@ -76,6 +83,8 @@ export function OpportunityCard({
   );
   const accent = card.status === "LOST" ? "hsl(0 70% 45%)" : `hsl(${open ? hue : 142} 70% 45%)`;
   const conclude = isLast && (canWin || canLose);
+  const temp = temperature(card.lastInboundAt);
+  const noReply = daysWithoutReply(card);
 
   return (
     <Card
@@ -136,6 +145,26 @@ export function OpportunityCard({
             {card.stale && `${t("funnel.card.stale")} · `}
             {stageAge(card.stageEnteredAt)}
           </p>
+        )}
+        {open && noReply != null && (
+          <p className="flex items-center gap-1 text-xs text-orange-600 dark:text-orange-400">
+            <MessageCircleOff className="h-3 w-3" />
+            {noReply === 0
+              ? t("funnel.card.noReplyToday")
+              : noReply === 1
+                ? t("funnel.card.noReplyOne")
+                : t("funnel.card.noReplyMany", { n: noReply })}
+          </p>
+        )}
+        {open && temp && (
+          <span
+            className={cn(
+              "inline-block rounded-full px-2 py-0.5 text-[11px] font-medium",
+              TEMP_STYLE[temp],
+            )}
+          >
+            {t(`funnel.temp.${temp}`)}
+          </span>
         )}
         {!open && card.reason && (
           <p className="line-clamp-2 text-xs text-muted-foreground">{card.reason}</p>

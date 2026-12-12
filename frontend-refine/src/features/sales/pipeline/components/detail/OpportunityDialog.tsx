@@ -23,7 +23,7 @@ import type { OpportunityDetails, ReasonKind } from "../../types/pipeline.types"
 import { opportunityLink } from "../../utils/link";
 import { OpportunityTimeline } from "../OpportunityTimeline";
 import { ActivitiesTab } from "./ActivitiesTab";
-import { ConversationTab } from "./ConversationTab";
+import { DealConversation } from "./DealConversation";
 import { ItemsTab } from "./ItemsTab";
 import { StageTrail } from "./StageTrail";
 import { SummaryTab } from "./SummaryTab";
@@ -40,7 +40,7 @@ export function OpportunityDialog({ companyId, id, onConclude, onClose }: Props)
   const { data, isError } = useOpportunityDetails(companyId, id);
   return (
     <Dialog open onOpenChange={(open) => !open && onClose()}>
-      <DialogContent className="max-h-[92vh] max-w-4xl overflow-y-auto">
+      <DialogContent className="max-h-[92vh] max-w-5xl overflow-y-auto">
         {data ? (
           <Details companyId={companyId} details={data} onConclude={onConclude} />
         ) : (
@@ -165,7 +165,7 @@ function Details({
           />
         </TabsContent>
         <TabsContent value="conversation" className="pt-2">
-          <ConversationTab conversationId={details.conversationId} />
+          <DealConversation conversationId={details.conversationId} />
         </TabsContent>
         <TabsContent value="history" className="pt-2">
           <OpportunityTimeline companyId={companyId} id={opportunity.id} />

@@ -57,3 +57,18 @@ describe("OpportunityCard (Sprint 11)", () => {
     expect(screen.queryByLabelText("Avançar")).toBeNull();
   });
 });
+
+describe("OpportunityCard › conversa", () => {
+  it("mostra temperatura e sem retorno do cliente", () => {
+    const now = Date.now();
+    const iso = (daysAgo: number) => new Date(now - daysAgo * 86_400_000).toISOString();
+    render(
+      <OpportunityCard
+        card={card("x", { stageId: "s0", lastInboundAt: iso(3), lastOutboundAt: iso(2) })}
+        stages={STAGES}
+      />,
+    );
+    expect(screen.getByText("Morno")).toBeTruthy();
+    expect(screen.getByText("Sem retorno do cliente há 2 dias")).toBeTruthy();
+  });
+});
