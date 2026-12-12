@@ -1,5 +1,7 @@
 package com.becommerce.crm.sales.pipeline.application.port.in;
 
+import com.becommerce.crm.sales.pipeline.application.dto.PipelineDisplay;
+
 import com.becommerce.crm.sales.pipeline.application.dto.CreatePipelineRequest;
 import com.becommerce.crm.sales.pipeline.application.dto.CreateStageRequest;
 import com.becommerce.crm.sales.pipeline.application.dto.PipelineMetricsResponse;
@@ -31,4 +33,6 @@ public interface PipelineUseCase {
     PipelineResponse reorderStages(UUID companyId, UUID pipelineId, ReorderStagesRequest request);
 
     PipelineMetricsResponse metrics(UUID companyId, UUID pipelineId);
+
+    PipelineResponse saveDisplay(UUID companyId, UUID pipelineId, PipelineDisplay display);
 }

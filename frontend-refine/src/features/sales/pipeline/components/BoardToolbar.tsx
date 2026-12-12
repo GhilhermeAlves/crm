@@ -76,7 +76,15 @@ type Props = {
   show: BoardShow;
   onShowChange: (show: BoardShow) => void;
   /** Negócios em aberto que aparecem no quadro e a soma deles. */
-  summary?: { count: number; value: number };
+  summary?: {
+    count: number;
+    value: number;
+    /** Nome do item ("negócio", "cliente"…). */
+    one?: string;
+    many?: string;
+    /** Pipeline de gestão: sem valor. */
+    showValue?: boolean;
+  };
 };
 
 /** Busca, filtros, filtros salvos, o que mostrar e a ordem do quadro. */
@@ -317,12 +325,8 @@ export function BoardToolbar({
 
       {summary && show === "OPEN" && (
         <p className="ml-auto text-xs tabular-nums text-muted-foreground">
-          {summary.count === 1
-            ? t("funnel.summary.one", { value: compactCurrency.format(summary.value) })
-            : t("funnel.summary.many", {
-                n: summary.count,
-                value: compactCurrency.format(summary.value),
-              })}
+          {`${summary.count} ${summary.count === 1 ? (summary.one ?? "negócio") : (summary.many ?? "negócios")}`}
+          {summary.showValue !== false && ` · ${compactCurrency.format(summary.value)}`}
         </p>
       )}
     </div>

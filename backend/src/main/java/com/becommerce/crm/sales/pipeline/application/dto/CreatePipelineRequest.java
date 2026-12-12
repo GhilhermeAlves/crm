@@ -16,10 +16,15 @@ public record CreatePipelineRequest(
         String name,
         @Size(max = 500, message = "Descrição deve ter no máximo 500 caracteres.")
         String description,
-        @Valid List<StageTemplate> stages
+        @Valid List<StageTemplate> stages,
+        @Valid PipelineDisplay display
 ) {
     public CreatePipelineRequest(String name, String description) {
-        this(name, description, null);
+        this(name, description, null, null);
+    }
+
+    public CreatePipelineRequest(String name, String description, List<StageTemplate> stages) {
+        this(name, description, stages, null);
     }
 
     public record StageTemplate(

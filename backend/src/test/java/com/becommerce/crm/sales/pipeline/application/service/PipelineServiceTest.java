@@ -8,6 +8,8 @@ import com.becommerce.crm.sales.pipeline.application.port.out.OpportunityReposit
 import com.becommerce.crm.sales.pipeline.application.port.out.PipelineRepository;
 import com.becommerce.crm.sales.pipeline.application.port.out.StageRepository;
 import com.becommerce.crm.sales.pipeline.domain.Opportunity;
+import com.becommerce.crm.sales.pipeline.application.dto.PipelineDisplay;
+import com.becommerce.crm.sales.pipeline.application.port.out.PipelineDisplayRepository;
 import com.becommerce.crm.sales.pipeline.domain.OpportunityStatus;
 import com.becommerce.crm.sales.pipeline.domain.Pipeline;
 import com.becommerce.crm.sales.pipeline.domain.Stage;
@@ -38,6 +40,7 @@ class PipelineServiceTest {
     @Mock StageRepository stageRepository;
     @Mock OpportunityRepository opportunityRepository;
     @Mock TenantAuditRecorder auditor;
+    @Mock PipelineDisplayRepository displayRepository;
 
     @InjectMocks PipelineService pipelineService;
 
@@ -86,6 +89,21 @@ class PipelineServiceTest {
         assertThrows(PipelineValidationException.class, () -> pipelineService.create(companyId,
                 new CreatePipelineRequest("Curto", null, stages.subList(0, 1)), UUID.randomUUID()));
         verify(pipelineRepository, times(1)).save(any(Pipeline.class));
+    }
+
+    @Test
+    void criaComAExibicao_limpaOsTextos_eSemExibicaoNaoGrava() {
+        when(stageRepository.findByPipelineIdOrdered(any(UUID.class))).thenReturn(List.of());
+        var display = new PipelineDisplay("  Comercial ", "MANAGEMENT", "Caso", " ", false, null, null,
+                true, " Arquivado ", "#ff0000");
+
+        pipelineService.create(companyId, new CreatePipelineRequest("Jurídico", null, null, display),
+                UUID.randomUUID());
+        verify(displayRepository).save(eq(companyId), any(UUID.class), eq(new PipelineDisplay("Comercial",
+                "MANAGEMENT", "Caso", null, false, null, null, true, "Arquivado", "#ff0000")));
+
+        pipelineService.create(companyId, new CreatePipelineRequest("Vendas", null), UUID.randomUUID());
+        verify(displayRepository, times(1)).save(any(), any(), any());
     }
 
     @Test

@@ -11,6 +11,24 @@ export type Pipeline = {
   stages: Stage[];
   createdAt: string;
   updatedAt: string;
+  /** Como o pipeline aparece; ausente em respostas antigas = padrão. */
+  display?: PipelineDisplay;
+};
+
+export type PipelineKind = "SALES" | "MANAGEMENT";
+
+export type PipelineDisplay = {
+  groupName: string | null;
+  kind: PipelineKind;
+  /** Nome do item no singular e plural; nulos = "negócio" / "negócios". */
+  itemLabel: string | null;
+  itemPlural: string | null;
+  showWon: boolean;
+  wonName: string | null;
+  wonColor: string | null;
+  showLost: boolean;
+  lostName: string | null;
+  lostColor: string | null;
 };
 
 export type Stage = {
@@ -83,6 +101,7 @@ export type CreatePipelineRequest = {
   description?: string;
   /** Etapas de um modelo pronto; sem elas o funil nasce com as etapas padrão. */
   stages?: StageTemplate[];
+  display?: PipelineDisplay;
 };
 
 export type CreateOpportunityRequest = {

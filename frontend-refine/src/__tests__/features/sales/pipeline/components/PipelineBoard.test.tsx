@@ -96,3 +96,26 @@ describe("PipelineBoard › Novo negócio por coluna", () => {
     expect(screen.queryByRole("button", { name: "Novo negócio" })).toBeNull();
   });
 });
+
+describe("PipelineBoard › exibição do pipeline", () => {
+  it("esconde as colunas de fechamento desligadas e usa o nome do item", () => {
+    setup({
+      onCreate: vi.fn(),
+      display: {
+        groupName: null,
+        kind: "MANAGEMENT",
+        itemLabel: "caso",
+        itemPlural: "casos",
+        showWon: false,
+        wonName: null,
+        wonColor: null,
+        showLost: true,
+        lostName: "Arquivado",
+        lostColor: null,
+      },
+    });
+    expect(screen.queryByRole("region", { name: "Ganhas" })).toBeNull();
+    expect(screen.getByRole("region", { name: "Arquivado" })).toBeTruthy();
+    expect(screen.getAllByRole("button", { name: "Novo caso" })).toHaveLength(2);
+  });
+});

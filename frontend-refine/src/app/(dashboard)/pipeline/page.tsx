@@ -50,6 +50,11 @@ import { CreateActivityDialog } from "@/features/sales/activities/components/Cre
 import { useCreateActivity } from "@/features/sales/activities/hooks/useActivities";
 import { PipelineBoard } from "@/features/sales/pipeline/components/PipelineBoard";
 import { NewPipelineDialog } from "@/features/sales/pipeline/components/NewPipelineDialog";
+import {
+  displayOf,
+  itemNames,
+  newItemLabel,
+} from "@/features/sales/pipeline/utils/pipelineDisplay";
 import { PipelineSidebar } from "@/features/sales/pipeline/components/PipelineSidebar";
 import { CreateOpportunityDialog } from "@/features/sales/pipeline/components/CreateOpportunityDialog";
 import { ConcludeDialog } from "@/features/sales/pipeline/components/ConcludeDialog";
@@ -166,6 +171,7 @@ export default function PipelinePage() {
   useEffect(() => {
     setOpenId(new URLSearchParams(window.location.search).get("opportunity"));
   }, []);
+  const display = displayOf(activePipeline);
   const [openTab, setOpenTab] = useState<CardTab | undefined>(undefined);
   const [activityFor, setActivityFor] = useState<BoardCard | null>(null);
   const createActivity = useCreateActivity(companyId);
@@ -305,7 +311,7 @@ export default function PipelinePage() {
             {canCreate && (
               <Button size="sm" onClick={() => openCreate()} disabled={!activePipeline}>
                 <Plus className="mr-2 h-4 w-4" />
-                Novo negócio
+                {newItemLabel(display)}
               </Button>
             )}
           </div>
@@ -358,7 +364,12 @@ export default function PipelinePage() {
                     pipelineId={activePipeline.id}
                     show={show}
                     onShowChange={setShow}
-                    summary={{ count: openCount, value: openValue }}
+                    summary={{
+                      count: openCount,
+                      value: openValue,
+                      ...itemNames(display),
+                      showValue: display.kind === "SALES",
+                    }}
                   />
                 )}
                 {show === "CLOSED" ? (
@@ -410,6 +421,7 @@ export default function PipelinePage() {
                       onReopen={(card) => reopen.mutate(card.id)}
                       onCreate={canCreate ? (stageId) => openCreate(stageId) : undefined}
                       cardFields={cardFields}
+                      display={display}
                     />
                     {hasMore && limit < MAX_CARDS && (
                       <Button

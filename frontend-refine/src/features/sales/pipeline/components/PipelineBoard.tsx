@@ -7,7 +7,9 @@ import { cn } from "@/lib/utils";
 import type { Board, BoardCard, BoardColumn } from "../types/pipeline.types";
 import { isStageColumn } from "../utils/board";
 import { OpportunityCard, type CardTab, type StageOption } from "./OpportunityCard";
-import type { CardFields } from "../utils/cardFields";
+import { ALL_CARD_FIELDS, type CardFields } from "../utils/cardFields";
+import type { PipelineDisplay } from "../types/pipeline.types";
+import { DEFAULT_DISPLAY, itemNames, newItemLabel } from "../utils/pipelineDisplay";
 
 type Props = {
   board: Board;
@@ -30,6 +32,8 @@ type Props = {
   /** "+ Novo negócio" no fim de cada etapa. */
   onCreate?: (stageId: string) => void;
   cardFields?: CardFields;
+  /** Nome do item, tipo e colunas de fechamento do pipeline. */
+  display?: PipelineDisplay;
 };
 
 const compactCurrency = new Intl.NumberFormat("pt-BR", {
@@ -56,7 +60,11 @@ export function PipelineBoard({
   onReopen,
   onCreate,
   cardFields,
+  display,
 }: Props) {
+  const view = display ?? DEFAULT_DISPLAY;
+  const sales = view.kind === "SALES";
+  const fields = cardFields && !sales ? { ...cardFields, value: false } : cardFields;
   const [dragging, setDragging] = useState<BoardCard | null>(null);
   const stages: StageOption[] = board.columns
     .filter((column) => isStageColumn(column.key))
@@ -90,47 +98,55 @@ export function PipelineBoard({
   return (
     <div className="flex min-h-[24rem] flex-1 items-stretch gap-2 overflow-x-auto pb-1 lg:min-h-0">
       {leading}
-      {board.columns.map((column) => (
-        <Column
-          key={column.key}
-          column={column}
-          accepts={accepts(column)}
-          draggingId={dragging?.id}
-          onDropCard={(afterId) => drop(column, afterId)}
-          onCreate={onCreate && isStageColumn(column.key) ? () => onCreate(column.key) : undefined}
-        >
-          {column.cards.map((card) => (
-            <li
-              key={card.id}
-              data-card={card.id}
-              draggable={card.status === "OPEN" && (canMove || canWin || canLose)}
-              onDragStart={(e) => {
-                e.dataTransfer.setData("text/plain", card.id);
-                e.dataTransfer.effectAllowed = "move";
-                setDragging(card);
-              }}
-              onDragEnd={() => setDragging(null)}
-              className={cn(
-                card.status === "OPEN" && canMove && "cursor-grab",
-                dragging?.id === card.id && "opacity-50",
-              )}
-            >
-              <OpportunityCard
-                card={card}
-                stages={stages}
-                fields={cardFields}
-                canMove={canMove}
-                canDelete={canDelete}
-                onMoveTo={(stageId) => onMove(card, stageId)}
-                onDelete={() => onDelete(card)}
-                onOpen={(tab) => onOpen(card, tab)}
-                onActivity={onActivity ? () => onActivity(card) : undefined}
-                onReopen={canWin || canLose ? () => onReopen(card) : undefined}
-              />
-            </li>
-          ))}
-        </Column>
-      ))}
+      {board.columns
+        .filter(
+          (column) =>
+            (column.key !== "WON" || view.showWon) && (column.key !== "LOST" || view.showLost),
+        )
+        .map((column) => (
+          <Column
+            display={view}
+            key={column.key}
+            column={column}
+            accepts={accepts(column)}
+            draggingId={dragging?.id}
+            onDropCard={(afterId) => drop(column, afterId)}
+            onCreate={
+              onCreate && isStageColumn(column.key) ? () => onCreate(column.key) : undefined
+            }
+          >
+            {column.cards.map((card) => (
+              <li
+                key={card.id}
+                data-card={card.id}
+                draggable={card.status === "OPEN" && (canMove || canWin || canLose)}
+                onDragStart={(e) => {
+                  e.dataTransfer.setData("text/plain", card.id);
+                  e.dataTransfer.effectAllowed = "move";
+                  setDragging(card);
+                }}
+                onDragEnd={() => setDragging(null)}
+                className={cn(
+                  card.status === "OPEN" && canMove && "cursor-grab",
+                  dragging?.id === card.id && "opacity-50",
+                )}
+              >
+                <OpportunityCard
+                  card={card}
+                  stages={stages}
+                  fields={fields ?? (sales ? undefined : { ...ALL_CARD_FIELDS, value: false })}
+                  canMove={canMove}
+                  canDelete={canDelete}
+                  onMoveTo={(stageId) => onMove(card, stageId)}
+                  onDelete={() => onDelete(card)}
+                  onOpen={(tab) => onOpen(card, tab)}
+                  onActivity={onActivity ? () => onActivity(card) : undefined}
+                  onReopen={canWin || canLose ? () => onReopen(card) : undefined}
+                />
+              </li>
+            ))}
+          </Column>
+        ))}
     </div>
   );
 }
@@ -152,8 +168,10 @@ function Column({
   draggingId,
   onDropCard,
   onCreate,
+  display,
   children,
 }: {
+  display: PipelineDisplay;
   column: BoardColumn;
   accepts: boolean;
   draggingId?: string;
@@ -166,8 +184,14 @@ function Column({
   const name = stage
     ? (column.name ?? "")
     : column.key === "WON"
-      ? t("funnel.column.won")
-      : t("funnel.column.lost");
+      ? (display.wonName ?? t("funnel.column.won"))
+      : (display.lostName ?? t("funnel.column.lost"));
+  const color =
+    column.key === "WON"
+      ? (display.wonColor ?? column.color)
+      : column.key === "LOST"
+        ? (display.lostColor ?? column.color)
+        : column.color;
   return (
     <section
       aria-label={name}
@@ -189,7 +213,7 @@ function Column({
     >
       <header
         className="rounded-t-xl border-t-[3px] px-2.5 pb-1.5 pt-1.5"
-        style={{ borderTopColor: column.color ?? "hsl(var(--border))" }}
+        style={{ borderTopColor: color ?? "hsl(var(--border))" }}
       >
         <div className="flex items-center justify-between gap-2">
           <p className="truncate text-xs font-semibold">{name}</p>
@@ -198,10 +222,16 @@ function Column({
           </span>
         </div>
         <p className="text-[11px] text-muted-foreground">
-          <span className="font-medium tabular-nums text-foreground/80">
-            {compactCurrency.format(column.value)}
-          </span>
-          {` · ${stage ? `${column.probability ?? 0}%` : t("funnel.column.last30")}`}
+          {display.kind === "SALES" && (
+            <span className="font-medium tabular-nums text-foreground/80">
+              {`${compactCurrency.format(column.value)} · `}
+            </span>
+          )}
+          {stage
+            ? display.kind === "SALES"
+              ? `${column.probability ?? 0}%`
+              : t("funnel.column.items", { n: column.total, items: itemNames(display).many })
+            : t("funnel.column.last30")}
           {column.stale > 0 && (
             <span className="text-amber-700 dark:text-amber-400">
               {` · ${t("funnel.column.stale", { n: column.stale })}`}
@@ -224,7 +254,7 @@ function Column({
           className="flex items-center justify-center gap-1 rounded-b-xl border-t px-2 py-1 text-[11px] text-muted-foreground transition-colors hover:bg-muted hover:text-foreground"
         >
           <Plus className="h-3.5 w-3.5" />
-          {t("funnel.column.new")}
+          {newItemLabel(display)}
         </button>
       )}
     </section>

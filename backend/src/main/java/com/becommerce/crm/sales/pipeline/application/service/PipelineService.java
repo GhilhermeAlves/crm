@@ -17,6 +17,8 @@ import com.becommerce.crm.analytics.audit.domain.AuditAction;
 import com.becommerce.crm.analytics.audit.domain.AuditModule;
 import com.becommerce.crm.sales.pipeline.domain.Opportunity;
 import com.becommerce.crm.sales.pipeline.domain.Pipeline;
+import com.becommerce.crm.sales.pipeline.application.dto.PipelineDisplay;
+import com.becommerce.crm.sales.pipeline.application.port.out.PipelineDisplayRepository;
 import com.becommerce.crm.sales.pipeline.domain.Stage;
 import com.becommerce.crm.sales.pipeline.domain.exception.PipelineNotFoundException;
 import com.becommerce.crm.sales.pipeline.domain.exception.PipelineValidationException;
@@ -57,9 +59,12 @@ public class PipelineService implements PipelineUseCase {
     private final StageRepository stageRepository;
     private final OpportunityRepository opportunityRepository;
     private final TenantAuditRecorder auditor;
+    private final PipelineDisplayRepository displayRepository;
 
     public PipelineService(PipelineRepository pipelineRepository, StageRepository stageRepository,
-                           OpportunityRepository opportunityRepository, TenantAuditRecorder auditor) {
+                           OpportunityRepository opportunityRepository, TenantAuditRecorder auditor,
+                           PipelineDisplayRepository displayRepository) {
+        this.displayRepository = displayRepository;
         this.pipelineRepository = pipelineRepository;
         this.stageRepository = stageRepository;
         this.opportunityRepository = opportunityRepository;
@@ -81,6 +86,10 @@ public class PipelineService implements PipelineUseCase {
             }
             Pipeline pipeline = Pipeline.create(companyId, request.name(), request.description());
             pipelineRepository.save(pipeline);
+
+            if (request.display() != null) {
+                displayRepository.save(companyId, pipeline.getId(), request.display().clean());
+            }
 
             int order = 1;
             for (CreatePipelineRequest.StageTemplate stage : stages) {
@@ -344,12 +353,27 @@ public class PipelineService implements PipelineUseCase {
         return stageRepository.findByPipelineIdOrdered(pipelineId);
     }
 
-    private static PipelineResponse toResponse(Pipeline p, List<Stage> stages) {
+    private PipelineResponse toResponse(Pipeline p, List<Stage> stages) {
         List<StageResponse> stageResponses = stages.stream()
                 .map(s -> new StageResponse(s.getId(), s.getPipelineId(), s.getName(), s.getColor(),
                         s.getOrderNum(), s.getProbability(), s.getCreatedAt(), s.getUpdatedAt()))
                 .toList();
+        PipelineDisplay display = displayRepository == null ? PipelineDisplay.DEFAULT
+                : displayRepository.find(p.getCompanyId(), p.getId()).orElse(PipelineDisplay.DEFAULT);
         return new PipelineResponse(p.getId(), p.getCompanyId(), p.getName(), p.getDescription(),
-                p.isActive(), stageResponses, p.getCreatedAt(), p.getUpdatedAt());
+                p.isActive(), stageResponses, p.getCreatedAt(), p.getUpdatedAt(), display);
+    }
+
+    @Transactional
+    @Override
+    public PipelineResponse saveDisplay(UUID companyId, UUID pipelineId, PipelineDisplay display) {
+        try {
+            TenantContext.setCompanyId(companyId);
+            Pipeline pipeline = requireOwned(companyId, pipelineId);
+            displayRepository.save(companyId, pipelineId, display.clean());
+            return toResponse(pipeline, stagesOf(pipelineId));
+        } finally {
+            TenantContext.clear();
+        }
     }
 }
