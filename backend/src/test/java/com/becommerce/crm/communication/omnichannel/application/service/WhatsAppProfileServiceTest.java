@@ -19,13 +19,13 @@ import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.when;
 
-class ContactProfileServiceTest {
+class WhatsAppProfileServiceTest {
 
     private final UUID company = UUID.randomUUID();
     private final UUID contact = UUID.randomUUID();
     private final ContactProfileRepository profiles = mock(ContactProfileRepository.class);
     private final WhatsAppProvider provider = mock(WhatsAppProvider.class);
-    private final ContactProfileService service = new ContactProfileService(profiles, provider);
+    private final WhatsAppProfileService service = new WhatsAppProfileService(profiles, provider);
     private final Channel channel = Channel.create(company, ChannelType.WHATSAPP, ChannelProvider.EVOLUTION, "Canal",
             "inst", null, null);
 

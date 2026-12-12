@@ -16,15 +16,15 @@ import java.util.UUID;
  * no lugar do nome provisório. Não usa IA. Falhar aqui não pode impedir o atendimento.
  */
 @Service
-public class ContactProfileService {
+public class WhatsAppProfileService {
 
-    private static final Logger log = LoggerFactory.getLogger(ContactProfileService.class);
+    private static final Logger log = LoggerFactory.getLogger(WhatsAppProfileService.class);
     private static final int MAX_NAME = 100;
 
     private final ContactProfileRepository profiles;
     private final WhatsAppProvider provider;
 
-    public ContactProfileService(ContactProfileRepository profiles, WhatsAppProvider provider) {
+    public WhatsAppProfileService(ContactProfileRepository profiles, WhatsAppProvider provider) {
         this.profiles = profiles;
         this.provider = provider;
     }

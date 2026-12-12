@@ -60,7 +60,7 @@ class WhatsAppInboundProcessorTest {
     @BeforeEach
     void setUp() {
         processor = new WhatsAppInboundProcessor(conversationRepository, eventPublisher, channelRepository,
-                messageRepository, mediaService, leadEntry, mock(ContactProfileService.class));
+                messageRepository, mediaService, leadEntry, mock(WhatsAppProfileService.class));
         conversation = Conversation.reconstitute(conversationId, companyId, UUID.randomUUID(), null,
                 "+5511999998888", ConversationStatus.OPEN, ConversationMode.AUTOMATIC, null, 0,
                 LocalDateTime.now(), LocalDateTime.now());

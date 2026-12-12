@@ -32,11 +32,11 @@ public class ConversationBackfillService {
     private final OmnichannelConversationRepository conversations;
     private final OmnichannelChannelRepository channels;
     private final LeadEntryService leadEntry;
-    private final ContactProfileService profile;
+    private final WhatsAppProfileService profile;
 
     public ConversationBackfillService(OmnichannelConversationRepository conversations,
                                        OmnichannelChannelRepository channels, LeadEntryService leadEntry,
-                                       ContactProfileService profile) {
+                                       WhatsAppProfileService profile) {
         this.conversations = conversations;
         this.channels = channels;
         this.leadEntry = leadEntry;

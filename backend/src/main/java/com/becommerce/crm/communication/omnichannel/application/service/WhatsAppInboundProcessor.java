@@ -41,7 +41,7 @@ public class WhatsAppInboundProcessor {
     private final OmnichannelMessageRepository messageRepository;
     private final MessageMediaService mediaService;
     private final LeadEntryService leadEntry;
-    private final ContactProfileService profile;
+    private final WhatsAppProfileService profile;
 
     public WhatsAppInboundProcessor(OmnichannelConversationRepository conversationRepository,
                                     WhatsAppEventPublisher eventPublisher,
@@ -49,7 +49,7 @@ public class WhatsAppInboundProcessor {
                                     OmnichannelMessageRepository messageRepository,
                                     MessageMediaService mediaService,
                                     LeadEntryService leadEntry,
-                                    ContactProfileService profile) {
+                                    WhatsAppProfileService profile) {
         this.leadEntry = leadEntry;
         this.profile = profile;
         this.channelRepository = channelRepository;
