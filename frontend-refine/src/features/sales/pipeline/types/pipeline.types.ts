@@ -146,6 +146,7 @@ export type BoardCard = {
   /** Última mensagem do cliente e a última nossa, em qualquer conversa do contato. */
   lastInboundAt?: string | null;
   lastOutboundAt?: string | null;
+  avatarUrl?: string | null;
 };
 
 /** key: id da etapa, "WON" ou "LOST". Os totais contam a coluna inteira. */
@@ -242,6 +243,10 @@ export type NewLead = {
   assigneeName: string | null;
   notes: string | null;
   createdAt: string;
+  /** Foto do perfil e a última mensagem da conversa. */
+  avatarUrl?: string | null;
+  lastMessage?: string | null;
+  lastMessageAt?: string | null;
 };
 
 export type NewLeads = { total: number; leads: NewLead[] };

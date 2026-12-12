@@ -144,13 +144,18 @@ public class LeadEntryRepositoryImpl implements LeadEntryRepository {
         long[] total = {0};
         List<NewLead> leads = jdbc.query("""
                 SELECT l.id, l.contact_id, l.status, l.source, l.notes, l.created_at, ch.name AS channel_name,
-                       COALESCE(c.mobile, c.phone) AS phone, COUNT(*) OVER () AS total,
+                       COALESCE(c.mobile, c.phone) AS phone, COUNT(*) OVER () AS total, c.avatar_url,
+                       lm.body AS last_message, lm.created_at AS last_message_at,
                        NULLIF(TRIM(CONCAT_WS(' ', c.first_name, c.last_name)), '') AS contact_name,
                        COALESCE(NULLIF(TRIM(CONCAT_WS(' ', u.first_name, u.last_name)), ''), u.email) AS assignee_name
                   FROM leads l
                   JOIN contacts c ON c.id = l.contact_id AND c.deleted_at IS NULL
                   LEFT JOIN omnichannel_channels ch ON ch.id = l.channel_id
                   LEFT JOIN users u ON u.id = l.assigned_to
+                  LEFT JOIN LATERAL (SELECT m.body, m.created_at FROM omnichannel_conversations cv
+                                       JOIN omnichannel_messages m ON m.conversation_id = cv.id
+                                      WHERE cv.company_id = l.company_id AND cv.contact_id = l.contact_id
+                                      ORDER BY m.created_at DESC LIMIT 1) lm ON TRUE
                  WHERE l.company_id = :companyId AND l.status IN %s
                    AND (l.pipeline_id IS NULL OR l.pipeline_id = :pipelineId)
                    AND NOT EXISTS (SELECT 1 FROM opportunities o
@@ -164,7 +169,10 @@ public class LeadEntryRepositoryImpl implements LeadEntryRepository {
                             rs.getString("contact_name"), rs.getString("phone"),
                             LeadStatus.valueOf(rs.getString("status")), LeadSource.valueOf(rs.getString("source")),
                             rs.getString("channel_name"), rs.getString("assignee_name"), rs.getString("notes"),
-                            rs.getTimestamp("created_at").toLocalDateTime());
+                            rs.getTimestamp("created_at").toLocalDateTime(), rs.getString("avatar_url"),
+                            rs.getString("last_message"),
+                            rs.getTimestamp("last_message_at") == null ? null
+                                    : rs.getTimestamp("last_message_at").toLocalDateTime());
                 });
         return new NewLeadsResponse(total[0], leads);
     }
