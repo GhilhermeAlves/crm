@@ -2,7 +2,8 @@
 
 import { ClosedOpportunities } from "@/features/sales/pipeline/components/ClosedOpportunitiesTable";
 import { useEffect, useMemo, useRef, useState } from "react";
-import { Menu, Plus, Settings, ShieldOff, Target } from "lucide-react";
+import { Menu, Plus, Settings, ShieldOff, Target, Upload } from "lucide-react";
+import { ImportOpportunitiesDialog } from "@/features/sales/pipeline/components/ImportOpportunitiesDialog";
 import { t } from "@/i18n";
 import { useDebouncedValue } from "@/hooks/useDebouncedValue";
 import { useAuth } from "@/features/identity/auth/hooks/useAuth";
@@ -82,6 +83,7 @@ export default function PipelinePage() {
   const { user } = useAuth();
   const { can } = useAuthorization();
   const companyId = user?.companyId ?? null;
+  const [importing, setImporting] = useState(false);
   const { canCreate, canMove, canWin, canLose, canDelete } = useOpportunityPermissions();
 
   const {
@@ -307,6 +309,24 @@ export default function PipelinePage() {
               >
                 <Settings className="h-4 w-4" />
               </Button>
+            )}
+            {canCreate && (
+              <Button
+                variant="outline"
+                size="sm"
+                onClick={() => setImporting(true)}
+                disabled={!activePipeline}
+              >
+                <Upload className="mr-2 h-4 w-4" />
+                {t("funnel.import.action")}
+              </Button>
+            )}
+            {importing && activePipeline && companyId && (
+              <ImportOpportunitiesDialog
+                companyId={companyId}
+                pipelineId={activePipeline.id}
+                onClose={() => setImporting(false)}
+              />
             )}
             {canCreate && (
               <Button size="sm" onClick={() => openCreate()} disabled={!activePipeline}>
