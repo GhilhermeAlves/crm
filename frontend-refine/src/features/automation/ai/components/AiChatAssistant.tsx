@@ -265,19 +265,19 @@ export function AiChatAssistant({ embedded = false }: { embedded?: boolean } = {
 
       {/* Área do chat */}
       <Card className="flex min-h-0 flex-1 flex-col overflow-hidden">
-        <div className="flex items-center justify-between gap-3 border-b px-4 py-3">
-          <div className="flex items-center gap-2">
+        <div className="flex items-center justify-between gap-2 border-b px-3 py-3 sm:px-4">
+          <div className="flex min-w-0 items-center gap-2">
             <LionIcon className="h-5 w-5 text-primary" />
             <div>
               <p className="font-semibold leading-tight">Léo</p>
-              <p className="text-xs text-muted-foreground">
-                {context
-                  ? `${context.screen} • ${context.route}`
-                  : "Assistente de IA do CRM — converse com seus dados"}
-              </p>
+              {context && (
+                <p className="truncate text-xs text-muted-foreground">
+                  {`${context.screen} • ${context.route}`}
+                </p>
+              )}
             </div>
           </div>
-          <div className="flex items-center gap-2">
+          <div className="flex shrink-0 items-center gap-2">
             {!embedded && (
               <TooltipProvider delayDuration={200}>
                 <Tooltip>
@@ -296,9 +296,9 @@ export function AiChatAssistant({ embedded = false }: { embedded?: boolean } = {
                       {analyzing ? (
                         <Loader2 className="mr-1 h-4 w-4 animate-spin" />
                       ) : (
-                        <BrainCircuit className="mr-1 h-4 w-4" />
+                        <BrainCircuit className="h-4 w-4 sm:mr-1" />
                       )}
-                      Analisar
+                      <span className="hidden sm:inline">Analisar</span>
                     </Button>
                   </TooltipTrigger>
                   {!context && (
@@ -310,9 +310,15 @@ export function AiChatAssistant({ embedded = false }: { embedded?: boolean } = {
               </TooltipProvider>
             )}
             {!embedded && (
-              <Button variant="outline" size="sm" onClick={startNewConversation}>
-                <Plus className="mr-1 h-4 w-4" />
-                Nova conversa
+              <Button
+                variant="outline"
+                size="sm"
+                onClick={startNewConversation}
+                aria-label="Nova conversa"
+                title="Nova conversa"
+              >
+                <Plus className="h-4 w-4 sm:mr-1" />
+                <span className="hidden sm:inline">Nova conversa</span>
               </Button>
             )}
           </div>
