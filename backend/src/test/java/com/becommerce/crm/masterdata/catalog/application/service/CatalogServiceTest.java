@@ -71,10 +71,10 @@ class CatalogServiceTest {
     }
 
     @Test
-    void createRejectsInvalidProductCategory() {
-        assertThrows(InvalidCatalogItemException.class, () -> service.create(COMPANY,
-                new CatalogItemRequest(CatalogItemType.PRODUCT, "X", null, "INVALID",
-                        null, "BRL", null, null, null)));
+    void createAcceptsFreeProductCategory() {
+        assertEquals("Camisetas", service.create(COMPANY,
+                new CatalogItemRequest(CatalogItemType.PRODUCT, "X", null, " Camisetas ",
+                        null, "BRL", null, null, null)).category());
     }
 
     @Test

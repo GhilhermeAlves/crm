@@ -31,6 +31,7 @@ export const ROUTES = {
   PEOPLE_LOCATIONS: "/people/locations",
   SETTINGS_PERSON_FIELDS: "/settings/person-fields",
   PIPELINE: "/pipeline",
+  PRODUCTS: "/produtos",
   CAMPAIGNS: "/campaigns",
   CAMPAIGNS_NEW: "/campaigns/new",
   REPORTS: "/reports",

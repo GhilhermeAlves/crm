@@ -7,6 +7,7 @@ import {
   Users,
   Contact,
   GitBranch,
+  ShoppingBag,
   MessageSquare,
   MessagesSquare,
   Megaphone,
@@ -151,6 +152,13 @@ export const NAVIGATION: NavGroup[] = [
         href: ROUTES.PIPELINE,
         icon: GitBranch,
         permission: "pipeline:page:view",
+        module: "CRM",
+      },
+      {
+        label: "Produtos",
+        href: ROUTES.PRODUCTS,
+        icon: ShoppingBag,
+        permission: "catalog:read",
         module: "CRM",
       },
       {
