@@ -834,5 +834,9 @@
   "inbox.tabShort.resolved": "Fechadas",
   "inbox.tabShort.all": "Todas",
   "profile.company": "Empresa onde trabalha",
-  "profile.jobTitle": "Cargo"
+  "profile.jobTitle": "Cargo",
+  "event.flowStarted": "{name} iniciou o fluxo {detail}",
+  "event.flowFinished": "Fluxo {detail} concluído",
+  "event.flowStoppedBy": "{name} parou o fluxo {detail}",
+  "event.flowStopped": "Fluxo parado: {detail}"
 }

@@ -19,5 +19,10 @@ public enum ConversationEventType {
     SCHEDULE_CANCELED,
     SCHEDULE_FAILED,
     /** O assistente passa a ignorar as mensagens anteriores a este ponto. */
-    AI_RESTARTED
+    AI_RESTARTED,
+    /** Fluxo iniciado na conversa (detalhe: nome do fluxo). */
+    FLOW_STARTED,
+    FLOW_FINISHED,
+    /** Fluxo parado: por alguém, porque o cliente respondeu ou por falha (detalhe: motivo). */
+    FLOW_STOPPED
 }

@@ -254,7 +254,10 @@ export type ConversationEventType =
   | "MESSAGE_SCHEDULED"
   | "SCHEDULE_CANCELED"
   | "SCHEDULE_FAILED"
-  | "AI_RESTARTED";
+  | "AI_RESTARTED"
+  | "FLOW_STARTED"
+  | "FLOW_FINISHED"
+  | "FLOW_STOPPED";
 
 /** Registro do que aconteceu na conversa. */
 export type ConversationEvent = {

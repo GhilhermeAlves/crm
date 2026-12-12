@@ -13,6 +13,7 @@ import {
   RotateCcw,
   Undo2,
   UserX,
+  Workflow,
 } from "lucide-react";
 import { LionIcon } from "@/components/brand/LionIcon";
 import { cn } from "@/lib/utils";
@@ -69,6 +70,8 @@ import { ScheduledList } from "./thread/ScheduledList";
 import { TemplateDialog } from "./thread/TemplateDialog";
 import { WindowNotice } from "./thread/WindowNotice";
 import { ChannelNotice } from "./thread/ChannelNotice";
+import { FlowRunBar } from "./thread/FlowRunBar";
+import { RunFlowDialog } from "./thread/RunFlowDialog";
 import { conversationTitle, firstResponseMinutes, isAutomaticOrigin } from "../utils/inbox";
 import { isMediaLabel } from "../utils/media";
 import { formatSnooze, isSnoozed } from "../utils/snooze";
@@ -127,6 +130,7 @@ export function ChatThread({
   const [followUpDialogOpen, setFollowUpDialogOpen] = useState(false);
   const [snoozeOpen, setSnoozeOpen] = useState(false);
   const [restartOpen, setRestartOpen] = useState(false);
+  const [flowOpen, setFlowOpen] = useState(false);
   const [resolveOpen, setResolveOpen] = useState(false);
   const [searchOpen, setSearchOpen] = useState(false);
   const [searchTerm, setSearchTerm] = useState("");
@@ -270,6 +274,12 @@ export function ChatThread({
         icon: RefreshCw,
         hint: t("conv.restartAiHint"),
         onSelect: () => setRestartOpen(true),
+      },
+    canSend &&
+      !detail.isGroup && {
+        label: "Executar fluxo",
+        icon: Workflow,
+        onSelect: () => setFlowOpen(true),
       },
     !!onIgnore && { label: t("conv.ignore"), icon: UserX, onSelect: onIgnore },
   ];
@@ -458,6 +468,7 @@ export function ChatThread({
       </ScrollArea>
 
       <ScheduledList conversationId={detail.id} canSend={canSend} />
+      <FlowRunBar conversationId={detail.id} canStop={canSend} />
       {detail.window && (
         <WindowNotice
           window={detail.window}
@@ -513,6 +524,7 @@ export function ChatThread({
           }
         />
       )}
+      <RunFlowDialog conversationId={detail.id} open={flowOpen} onOpenChange={setFlowOpen} />
       <ConfirmDialog
         open={restartOpen}
         onOpenChange={setRestartOpen}

@@ -52,6 +52,13 @@ vi.mock("@/features/communication/omnichannel/hooks/useMonitor", () => ({
   usePresence: () => ({}),
   useSetPaused: () => ({ mutate: vi.fn(), isPending: false }),
 }));
+vi.mock("@/features/communication/omnichannel/hooks/useFlows", () => ({
+  useFlows: () => ({ data: [], isLoading: false }),
+  useChangeFlow: () => ({ mutate: vi.fn(), isPending: false }),
+  useConversationFlow: () => ({ data: null }),
+  useStartFlow: () => ({ mutate: vi.fn(), isPending: false }),
+  useStopFlow: () => ({ mutate: vi.fn(), isPending: false }),
+}));
 vi.mock("@/features/communication/omnichannel/hooks/useOmnichannel", () => ({
   MESSAGES_PAGE_SIZE: 30,
   useMessageSearch: () => ({ data: undefined, isFetching: false, isError: false }),

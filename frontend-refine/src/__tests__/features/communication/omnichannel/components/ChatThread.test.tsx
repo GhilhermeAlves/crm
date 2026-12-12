@@ -60,6 +60,13 @@ vi.mock("@/features/automation/ai/hooks/useAi", () => ({
   useAiPermissions: () => ({ canSuggest: canSuggestMock() }),
 }));
 
+vi.mock("@/features/communication/omnichannel/hooks/useFlows", () => ({
+  useFlows: () => ({ data: [], isLoading: false }),
+  useChangeFlow: () => ({ mutate: vi.fn(), isPending: false }),
+  useConversationFlow: () => ({ data: null }),
+  useStartFlow: () => ({ mutate: vi.fn(), isPending: false }),
+  useStopFlow: () => ({ mutate: vi.fn(), isPending: false }),
+}));
 vi.mock("@/features/communication/omnichannel/hooks/useOmnichannel", () => ({
   useOmnichannelPermissions: () => ({
     canRead: true,

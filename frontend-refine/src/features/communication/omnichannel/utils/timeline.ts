@@ -69,6 +69,15 @@ export function eventText(event: ConversationEvent): string {
       return t("event.scheduleCanceled", { name, detail });
     case "AI_RESTARTED":
       return t("event.aiRestarted", { name });
+    case "FLOW_STARTED":
+      return t("event.flowStarted", { name, detail });
+    case "FLOW_FINISHED":
+      return t("event.flowFinished", { detail });
+    case "FLOW_STOPPED":
+      // Com autor: alguém parou. Sem autor: o cliente respondeu ou um passo falhou (motivo no detalhe).
+      return event.actorName
+        ? t("event.flowStoppedBy", { name, detail })
+        : t("event.flowStopped", { detail });
     case "SCHEDULE_FAILED":
       return t("event.scheduleFailed", { detail });
     default:
