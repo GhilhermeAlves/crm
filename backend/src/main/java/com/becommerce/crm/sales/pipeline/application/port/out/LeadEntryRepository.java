@@ -27,6 +27,9 @@ public interface LeadEntryRepository {
     /** Regra ligada que atende o canal; com mais de um funil, vale o mais antigo. */
     Optional<ActiveRule> findActive(UUID companyId, UUID channelId);
 
+    /** Primeiro funil ativo da empresa: recebe os leads quando nenhuma regra ligada cobre o canal. */
+    Optional<UUID> defaultPipeline(UUID companyId);
+
     /** Uma entrada por vez na empresa, até o fim da transação. */
     void lockEntry(UUID companyId);
 

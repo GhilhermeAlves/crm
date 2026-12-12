@@ -7,7 +7,6 @@ import { Checkbox } from "@/components/ui/checkbox";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Skeleton } from "@/components/ui/skeleton";
-import { Switch } from "@/components/ui/switch";
 import { useOpportunityAssignees } from "../hooks/useBoard";
 import { useEntryRule, useSaveEntryRule } from "../hooks/useLeadEntry";
 import type { EntryRule, EntryRuleResponse } from "../types/pipeline.types";
@@ -42,17 +41,10 @@ function Form({ companyId, pipelineId, initial }: Props & { initial: EntryRuleRe
       className="space-y-4"
       onSubmit={(e) => {
         e.preventDefault();
-        save.mutate(rule);
+        save.mutate({ ...rule, enabled: true, onlyNew: false });
       }}
     >
-      <div className="flex items-center gap-3">
-        <Switch
-          id="entry-enabled"
-          checked={rule.enabled}
-          onCheckedChange={(enabled) => set({ enabled })}
-        />
-        <Label htmlFor="entry-enabled">{t("funnel.entry.enabled")}</Label>
-      </div>
+      <p className="text-sm font-medium">{t("funnel.entry.enabled")}</p>
       <p className="text-sm text-muted-foreground">{t("funnel.entry.hint")}</p>
 
       <div className="grid gap-4 sm:grid-cols-2">
@@ -102,15 +94,7 @@ function Form({ companyId, pipelineId, initial }: Props & { initial: EntryRuleRe
         </div>
       </div>
 
-      <div className="flex items-center gap-2">
-        <Checkbox
-          id="entry-only-new"
-          checked={rule.onlyNew}
-          onCheckedChange={(checked) => set({ onlyNew: checked === true })}
-        />
-        <Label htmlFor="entry-only-new">{t("funnel.entry.onlyNew")}</Label>
-      </div>
-      {!rule.onlyNew && direct && (
+      {direct && (
         <div className="space-y-2">
           <Label htmlFor="entry-repeat">{t("funnel.entry.repeatDays")}</Label>
           <Input

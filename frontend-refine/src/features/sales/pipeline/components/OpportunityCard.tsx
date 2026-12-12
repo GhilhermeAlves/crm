@@ -94,7 +94,11 @@ export function OpportunityCard({
     >
       <div className="flex items-center gap-1.5">
         {show.avatar && (
-          <PersonAvatar name={card.contactName ?? card.title} className="h-5 w-5 text-[9px]" />
+          <PersonAvatar
+            name={card.contactName ?? card.title}
+            src={card.avatarUrl}
+            className="h-5 w-5 text-[9px]"
+          />
         )}
         {onOpen ? (
           <button

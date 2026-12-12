@@ -1,6 +1,8 @@
 "use client";
 
+import { useState } from "react";
 import Link from "next/link";
+import { useQueryClient } from "@tanstack/react-query";
 import { t } from "@/i18n";
 import { Button } from "@/components/ui/button";
 import { ChatThread } from "@/features/communication/omnichannel/components/ChatThread";
@@ -10,16 +12,46 @@ import {
   useOmnichannelPermissions,
   useSendMessage,
 } from "@/features/communication/omnichannel/hooks/useOmnichannel";
+import { StartConversationDialog } from "@/features/communication/omnichannel/components/inbox/StartConversationDialog";
 
 /** A conversa do contato dentro do negócio: responde, resolve e usa as opções do Atendimento. */
-export function DealConversation({ conversationId }: { conversationId: string | null }) {
+export function DealConversation({
+  conversationId,
+  contactId,
+}: {
+  conversationId: string | null;
+  contactId: string;
+}) {
+  const queryClient = useQueryClient();
+  const [starting, setStarting] = useState(false);
   const conversation = useConversation(conversationId);
   const channels = useChannels();
   const send = useSendMessage();
   const { canSend } = useOmnichannelPermissions();
 
   if (!conversationId) {
-    return <p className="text-sm text-muted-foreground">{t("funnel.detail.noConversation")}</p>;
+    return (
+      <div className="space-y-3">
+        <p className="text-sm text-muted-foreground">{t("funnel.detail.noConversation")}</p>
+        {canSend && (
+          <Button size="sm" onClick={() => setStarting(true)}>
+            {t("funnel.detail.startConversation")}
+          </Button>
+        )}
+        {starting && (
+          <StartConversationDialog
+            channels={channels.data ?? []}
+            initialContactId={contactId}
+            onClose={() => setStarting(false)}
+            onStarted={() => {
+              setStarting(false);
+              // A ficha recarrega e passa a mostrar a conversa nova.
+              void queryClient.invalidateQueries({ queryKey: ["opportunities"] });
+            }}
+          />
+        )}
+      </div>
+    );
   }
   if (conversation.isError) {
     return (

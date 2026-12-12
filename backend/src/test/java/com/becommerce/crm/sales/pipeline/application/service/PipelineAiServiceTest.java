@@ -9,6 +9,10 @@ import com.becommerce.crm.sales.pipeline.application.dto.PipelineAiGuide;
 import com.becommerce.crm.sales.pipeline.application.port.out.PipelineAiGuideRepository;
 import com.becommerce.crm.sales.pipeline.application.port.out.PipelineRepository;
 import com.becommerce.crm.sales.pipeline.domain.OpportunityStatus;
+import com.becommerce.crm.sales.playbook.application.dto.PlaybookItem;
+import com.becommerce.crm.sales.playbook.application.dto.SalesGuide;
+import com.becommerce.crm.sales.playbook.application.service.PlaybookService;
+import com.becommerce.crm.sales.playbook.domain.PlaybookItemKind;
 import org.junit.jupiter.api.Test;
 import org.mockito.ArgumentCaptor;
 
@@ -36,8 +40,9 @@ class PipelineAiServiceTest {
     private final PipelineAiGuideRepository guides = mock(PipelineAiGuideRepository.class);
     private final OmnichannelMessageRepository messages = mock(OmnichannelMessageRepository.class);
     private final AiChatFailover ai = mock(AiChatFailover.class);
+    private final PlaybookService playbook = mock(PlaybookService.class);
     private final PipelineAiService service = new PipelineAiService(details, guides,
-            mock(PipelineRepository.class), messages, ai);
+            mock(PipelineRepository.class), messages, ai, playbook);
 
     private OpportunityDetails deal(UUID conversationId) {
         var o = new OpportunityResponse(UUID.randomUUID(), company, "Implante", new BigDecimal("3500"),
@@ -73,8 +78,34 @@ class PipelineAiServiceTest {
 
     @Test
     void semDocumentacao_avisaNoPedido() {
-        String prompt = PipelineAiService.prompt(deal(null), "", List.of());
+        String prompt = PipelineAiService.prompt(deal(null), "", "", List.of());
         assertTrue(prompt.contains("Documentação do pipeline:\n(nenhuma)"));
+        assertTrue(prompt.contains("Roteiro da Central de vendas (etapa atual):\n(nada escrito)"));
         assertFalse(prompt.contains("Observações"));
+    }
+
+    @Test
+    void semDocumentacao_usaORoteiroDaCentralDeVendas() {
+        var d = deal(null);
+        UUID stage = d.opportunity().stageId();
+        when(details.details(company, d.opportunity().id(), false)).thenReturn(d);
+        when(guides.find(company, pipeline)).thenReturn(Optional.empty());
+        when(playbook.guide(company, d.opportunity().id())).thenReturn(new SalesGuide("Avaliação", true,
+                List.of(new SalesGuide.Step(UUID.randomUUID(), "Agendar a avaliação", true, false, null, null)),
+                List.of(new PlaybookItem(UUID.randomUUID(), PlaybookItemKind.QUESTION, stage, null,
+                                "Há quanto tempo percebeu a queda?", false, null, null),
+                        new PlaybookItem(UUID.randomUUID(), PlaybookItemKind.OBJECTION, null, "Está caro",
+                                "Mostrar o parcelamento.", false, null, null))));
+        when(ai.chat(any())).thenReturn(AiProvider.ChatResult.content("- Agendar a avaliação."));
+
+        var result = service.nextStep(company, UUID.randomUUID(), d.opportunity().id(), false);
+
+        assertTrue(result.usedGuide());
+        var request = ArgumentCaptor.forClass(AiProvider.ChatRequest.class);
+        verify(ai).chat(request.capture());
+        String prompt = request.getValue().messages().get(1).content();
+        assertTrue(prompt.contains("- Há quanto tempo percebeu a queda?"));
+        assertTrue(prompt.contains("- [pendente] Agendar a avaliação (obrigatório)"));
+        assertTrue(prompt.contains("- Está caro: Mostrar o parcelamento."));
     }
 }

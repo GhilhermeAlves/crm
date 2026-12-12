@@ -61,23 +61,20 @@ class OpportunityDetailsServiceTest {
     }
 
     @Test
-    void incluir_usaOPrecoDoCatalogo_eSomaOsProdutosNoValor() {
-        when(details.items(company, deal.getId())).thenReturn(List.of())
-                .thenReturn(List.of(item("2", "120.50"), item("1.5", "10.01")));
-        service.addItem(company, deal.getId(), new AddItemRequest(catalog, new BigDecimal("2"), null), null);
+    void incluir_usaOPrecoDigitado_eNaoMudaOValorDoNegocio() {
+        when(details.items(company, deal.getId())).thenReturn(List.of());
+        service.addItem(company, deal.getId(), new AddItemRequest(catalog, new BigDecimal("2"),
+                new BigDecimal("99.90")), null);
 
         verify(details).addItem(eq(company), eq(deal.getId()), argThat(i -> "Limpeza".equals(i.name())
-                && i.unitPrice().compareTo(new BigDecimal("120.50")) == 0));
-        assertEquals(new BigDecimal("256.02"), deal.getValue());
-        verify(events).add(eq(company), eq(deal.getId()), any(), argThat(e -> e.type() == OpportunityEventType.ITEM
-                && "2 × Limpeza a R$ 120,50".equals(e.to())));
-        verify(events).add(eq(company), eq(deal.getId()), any(), argThat(e -> e.type() == OpportunityEventType.VALUE
-                && "256.02".equals(e.to())));
+                && i.unitPrice().compareTo(new BigDecimal("99.90")) == 0));
+        assertEquals(new BigDecimal("50.00"), deal.getValue());
+        verify(repository, never()).save(any());
+        verify(events, never()).add(any(), any(), any(), argThat(e -> e.type() == OpportunityEventType.VALUE));
     }
 
     @Test
-    void produtoSemPreco_exigeInformar() {
-        when(details.catalogItem(company, catalog)).thenReturn(Optional.of(new CatalogPrice("Avaliação", null)));
+    void semPrecoDigitado_exigeInformar_mesmoComPrecoNoCatalogo() {
         assertThrows(PipelineValidationException.class, () -> service.addItem(company, deal.getId(),
                 new AddItemRequest(catalog, BigDecimal.ONE, null), null));
         verify(details, never()).addItem(any(), any(), any());

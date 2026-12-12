@@ -5,6 +5,7 @@ import com.becommerce.crm.sales.pipeline.application.dto.PipelineAiGuide;
 import com.becommerce.crm.sales.pipeline.application.service.PipelineAiService;
 import com.becommerce.crm.shared.security.config.CurrentCompanyId;
 import com.becommerce.crm.shared.security.filter.CurrentUser;
+import com.becommerce.crm.sales.pipeline.application.service.PlaybookAiService;
 import jakarta.validation.Valid;
 import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
@@ -26,9 +27,11 @@ public class PipelineAiController {
     private static final String DENIED = "Você só pode acessar pipelines da sua própria empresa.";
 
     private final PipelineAiService service;
+    private final PlaybookAiService playbookAi;
 
-    public PipelineAiController(PipelineAiService service) {
+    public PipelineAiController(PipelineAiService service, PlaybookAiService playbookAi) {
         this.service = service;
+        this.playbookAi = playbookAi;
     }
 
     @GetMapping("/pipelines/{pipelineId}/ai-guide")
@@ -43,6 +46,15 @@ public class PipelineAiController {
                                      @Valid @RequestBody PipelineAiGuide request,
                                      @AuthenticationPrincipal CurrentUser principal) {
         return service.saveGuide(companyId, pipelineId, request.content(), principal.userId());
+    }
+
+    @PostMapping("/pipelines/{pipelineId}/playbook/ai-draft")
+    @PreAuthorize("hasAuthority('pipeline:update')")
+    public PlaybookAiService.Draft playbookDraft(
+            @CurrentCompanyId(DENIED) UUID companyId, @PathVariable UUID pipelineId,
+            @RequestBody PlaybookAiService.DraftRequest request,
+            @AuthenticationPrincipal CurrentUser principal) {
+        return playbookAi.draft(companyId, principal.userId(), pipelineId, request);
     }
 
     @PostMapping("/opportunities/{opportunityId}/next-step")

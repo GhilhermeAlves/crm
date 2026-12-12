@@ -11,7 +11,7 @@ import { useNextStep } from "../../hooks/useLeo";
 type Props = { companyId: string | null; opportunityId: string; pipelineId: string };
 
 /** Aba "Léo" do negócio: sugestão do próximo passo, a partir da documentação do pipeline. */
-export function LeoNextStep({ companyId, opportunityId, pipelineId }: Props) {
+export function LeoNextStep({ companyId, opportunityId }: Props) {
   const next = useNextStep(companyId, opportunityId);
   const result = next.data;
 
@@ -54,7 +54,7 @@ export function LeoNextStep({ companyId, opportunityId, pipelineId }: Props) {
           {!result.usedGuide && (
             <p className="text-xs text-amber-700 dark:text-amber-400">
               {t("leo.noGuide")}{" "}
-              <Link className="underline" href={`/pipeline/leo?pipeline=${pipelineId}`}>
+              <Link className="underline" href="/central-vendas">
                 {t("leo.writeGuide")}
               </Link>
             </p>

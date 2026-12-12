@@ -20,19 +20,21 @@ type Props = {
   channels: Channel[];
   onClose: () => void;
   onStarted: (conversationId: string) => void;
+  /** Contato já escolhido (ex.: aberto de dentro do negócio). */
+  initialContactId?: string;
 };
 
 const SELECT_CLASS = "h-10 w-full rounded-md border border-input bg-background px-3 text-sm";
 
 /** A equipe escreve primeiro. Monte só quando for abrir: o formulário começa limpo. */
-export function StartConversationDialog({ channels, onClose, onStarted }: Props) {
+export function StartConversationDialog({ channels, onClose, onStarted, initialContactId }: Props) {
   const options = channels.filter((c) => c.type === "WHATSAPP" && c.status === "ACTIVE");
   const { can } = useAuthorization();
   const companyId = useAuth().user?.companyId ?? null;
   const askContact = can("contact:read");
   const { data: contacts = [] } = useContacts(askContact ? companyId : null);
   const [channelId, setChannelId] = useState(options.length === 1 ? options[0].id : "");
-  const [contactId, setContactId] = useState<string>();
+  const [contactId, setContactId] = useState<string | undefined>(initialContactId);
   const [phone, setPhone] = useState("");
   const [body, setBody] = useState("");
   const [choice, setChoice] = useState<TemplateChoice | null>(null);

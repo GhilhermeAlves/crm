@@ -37,7 +37,7 @@ export function ConvertLeadDialog({ companyId, pipelineId, lead, onClose }: Prop
           onSubmit={(e) => {
             e.preventDefault();
             convert.mutate(
-              { leadId: lead.id, title: title.trim(), value: Number(value) },
+              { leadId: lead.id, title: title.trim(), value: value === "" ? null : Number(value) },
               { onSuccess: onClose },
             );
           }}
@@ -61,7 +61,6 @@ export function ConvertLeadDialog({ companyId, pipelineId, lead, onClose }: Prop
             <Input
               id="convert-value"
               type="number"
-              required
               min={0.01}
               step={0.01}
               value={value}

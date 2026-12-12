@@ -68,7 +68,8 @@ class LeadEntryIT {
     void regra_gravaPorInteiro_eSoValeLigadaENoCanalEscolhido() {
         assertTrue(entries.find(company, pipeline).isEmpty());
         entries.save(company, pipeline, rule(false, List.of()));
-        assertTrue(entries.findActive(company, channel).isEmpty());
+        // Regra salva vale mesmo desligada: toda conversa vira lead.
+        assertTrue(entries.findActive(company, channel).isPresent());
 
         entries.save(company, pipeline, rule(true, List.of(channel)));
         var active = entries.findActive(company, channel).orElseThrow();

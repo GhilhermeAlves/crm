@@ -35,6 +35,12 @@ public record EntryRule(
 
     public static final EntryRule OFF = new EntryRule(false, Target.LEAD, List.of(), true, 30, null, null);
 
+    /**
+     * Toda conversa de entrada vira lead, sem IA: quando nenhuma regra ligada cobre o canal, vale esta,
+     * no primeiro funil ativo. Assim o funil enche mesmo com o módulo de IA desligado.
+     */
+    public static final EntryRule DEFAULT = new EntryRule(true, Target.LEAD, List.of(), false, 30, null, null);
+
     public EntryRule {
         channelIds = channelIds == null ? List.of() : channelIds;
     }

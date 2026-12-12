@@ -19,6 +19,19 @@ export const PlaybookService = {
     return response.data;
   },
 
+  /** Sugestão da IA para uma etapa; não grava nada. */
+  async aiDraft(
+    companyId: string,
+    pipelineId: string,
+    request: { stageId: string; instruction?: string; current: string[] },
+  ): Promise<{ questions: string[]; steps: string[] }> {
+    const response = await api.post<{ questions: string[]; steps: string[] }>(
+      `${BASE}/${companyId}/pipelines/${pipelineId}/playbook/ai-draft`,
+      request,
+    );
+    return response.data;
+  },
+
   async guide(companyId: string, opportunityId: string): Promise<SalesGuide> {
     const response = await api.get<SalesGuide>(
       `${BASE}/${companyId}/opportunities/${opportunityId}/playbook`,

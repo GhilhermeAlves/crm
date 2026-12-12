@@ -48,7 +48,8 @@ public class ConversationContactResolver {
                 null, null, null), null).id();
     }
 
-    private UUID findByPhone(UUID companyId, String phone) {
+    /** Contato com o mesmo telefone (aceita variações com/sem 9 e +55). */
+    public UUID findByPhone(UUID companyId, String phone) {
         if (phone == null) {
             return null;
         }

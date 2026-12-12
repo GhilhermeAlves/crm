@@ -160,18 +160,13 @@ public class OpportunityService implements OpportunityUseCase {
             BigDecimal value = opportunity.getValue();
             UUID assignee = opportunity.getAssignedTo();
             LocalDateTime closeDate = opportunity.getExpectedCloseDate();
-            if (request.value() != null && request.value().compareTo(value) != 0
-                    && !details.items(companyId, opportunityId).isEmpty()) {
-                throw new PipelineValidationException(
-                        "O valor desta oportunidade é a soma dos produtos. Altere os produtos.");
-            }
-            opportunity.update(request.title(), request.value(), request.assignedTo(),
+            opportunity.update(request.title(), request.value(), request.clearValue(), request.assignedTo(),
                     request.expectedCloseDate(), request.notes());
             opportunityRepository.save(opportunity);
             recordChange(opportunity, changedBy, OpportunityEventType.TITLE, title, opportunity.getTitle());
-            if (value.compareTo(opportunity.getValue()) != 0) {
-                recordChange(opportunity, changedBy, OpportunityEventType.VALUE, value.toPlainString(),
-                        opportunity.getValue().toPlainString());
+            if (!sameValue(value, opportunity.getValue())) {
+                recordChange(opportunity, changedBy, OpportunityEventType.VALUE, plain(value),
+                        plain(opportunity.getValue()));
             }
             if (!Objects.equals(assignee, opportunity.getAssignedTo())) {
                 recordChange(opportunity, changedBy, OpportunityEventType.ASSIGNEE, events.personName(assignee),
@@ -257,7 +252,7 @@ public class OpportunityService implements OpportunityUseCase {
 
             auditor.record(companyId, AuditAction.UPDATE, AuditModule.PIPELINE, "Opportunity",
                     opportunity.getId().toString(), "Oportunidade ganha: " + opportunity.getTitle(),
-                    changedBy, Map.of("value", opportunity.getValue().toPlainString()));
+                    changedBy, Map.of("value", String.valueOf(plain(opportunity.getValue()))));
             eventPublisher.publish(WorkflowTriggerEvent.opportunityWon(companyId, opportunity.getId(),
                     opportunity.getContactId(), current.getName(), opportunity.getValue()));
 
@@ -533,5 +528,13 @@ public class OpportunityService implements OpportunityUseCase {
                 o.getContactId(), o.getPipelineId(), o.getStageId(), stageName, probability,
                 o.getAssignedTo(), o.getExpectedCloseDate(), o.getStatus(), o.getWonAt(), o.getLostAt(),
                 o.getLossReason(), o.getNotes(), o.getCreatedAt(), o.getUpdatedAt());
+    }
+
+    private static boolean sameValue(BigDecimal a, BigDecimal b) {
+        return a == null ? b == null : b != null && a.compareTo(b) == 0;
+    }
+
+    private static String plain(BigDecimal value) {
+        return value == null ? null : value.toPlainString();
     }
 }

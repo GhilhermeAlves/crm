@@ -95,13 +95,14 @@ class OpportunityControllerTest {
     }
 
     @Test
-    void shouldReturn400WhenCreatingOpportunityWithoutValue() throws Exception {
+    void shouldReturn400WhenCreatingOpportunityWithZeroValue() throws Exception {
+        // Valor é opcional ("Sem dados"); quando vem, tem de ser maior que zero.
         login();
         UUID pipelineId = UUID.randomUUID();
 
         mockMvc.perform(post("/api/v1/companies/" + companyId + "/pipelines/" + pipelineId + "/opportunities")
                         .contentType(MediaType.APPLICATION_JSON)
-                        .content("{\"title\":\"Sem valor\",\"contactId\":\"" + UUID.randomUUID() + "\"}"))
+                        .content("{\"title\":\"Zero\",\"value\":0,\"contactId\":\"" + UUID.randomUUID() + "\"}"))
                 .andExpect(status().isBadRequest());
     }
 

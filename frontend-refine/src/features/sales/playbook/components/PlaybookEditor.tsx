@@ -1,7 +1,9 @@
 "use client";
 
 import { useRef, useState } from "react";
-import { Plus, Trash2 } from "lucide-react";
+import { Plus, Sparkles, Trash2 } from "lucide-react";
+import { useMutation } from "@tanstack/react-query";
+import { toast } from "sonner";
 import { t, type TextKey } from "@/i18n";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -11,6 +13,7 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
 import { useSavePlaybook } from "../hooks/usePlaybook";
+import { PlaybookService } from "../services/playbook.service";
 import type { Playbook, PlaybookItemKind } from "../types/playbook.types";
 import {
   emptyItem,
@@ -69,6 +72,24 @@ export function PlaybookEditor({ companyId, pipelineId, stages, playbook, canEdi
     setItems(next);
     setChanged(true);
   };
+  /** Põe a sugestão da IA no editor; "refazer" troca as perguntas e passos da etapa. */
+  const applyDraft = (
+    stageId: string,
+    draft: { questions: string[]; steps: string[] },
+    replace: boolean,
+  ) => {
+    const fresh = (kind: PlaybookItemKind, body: string): DraftItem => ({
+      ...emptyItem(`new-${nextKey.current++}`, kind, stageId),
+      body,
+      required: false,
+    });
+    const kept = replace ? items.filter((item) => item.stageId !== stageId) : items;
+    edit([
+      ...kept,
+      ...draft.questions.map((body) => fresh("QUESTION", body)),
+      ...draft.steps.map((body) => fresh("STEP", body)),
+    ]);
+  };
   const section = (info: Section, stageId: string | null) => (
     <ItemSection
       key={info.kind}
@@ -108,6 +129,17 @@ export function PlaybookEditor({ companyId, pipelineId, stages, playbook, canEdi
                   <Badge variant="outline">{t("playbook.nothing")}</Badge>
                 )}
               </CardTitle>
+              {canEdit && companyId && (
+                <StageAi
+                  companyId={companyId}
+                  pipelineId={pipelineId}
+                  stageId={stage.id}
+                  current={items
+                    .filter((item) => item.stageId === stage.id && item.body.trim())
+                    .map((item) => item.body)}
+                  onDraft={(draft, replace) => applyDraft(stage.id, draft, replace)}
+                />
+              )}
             </CardHeader>
             <CardContent className="grid gap-6 lg:grid-cols-2">
               {STAGE_SECTIONS.map((info) => section(info, stage.id))}
@@ -276,6 +308,84 @@ function ItemFields({
           )}
         </div>
       )}
+    </div>
+  );
+}
+
+/** "Pedir à IA" (acrescenta) e "Refazer com IA" (troca). Só chama a IA no clique. */
+function StageAi({
+  companyId,
+  pipelineId,
+  stageId,
+  current,
+  onDraft,
+}: {
+  companyId: string;
+  pipelineId: string;
+  stageId: string;
+  current: string[];
+  onDraft: (draft: { questions: string[]; steps: string[] }, replace: boolean) => void;
+}) {
+  const [asking, setAsking] = useState(false);
+  const [instruction, setInstruction] = useState("");
+  const run = useMutation({
+    mutationFn: ({ replace }: { replace: boolean }) =>
+      PlaybookService.aiDraft(companyId, pipelineId, {
+        stageId,
+        instruction: replace ? undefined : instruction.trim() || undefined,
+        current: replace ? [] : current,
+      }).then((draft) => ({ draft, replace })),
+    onSuccess: ({ draft, replace }) => {
+      onDraft(draft, replace);
+      setAsking(false);
+      setInstruction("");
+      toast.success(t("playbook.ai.done"));
+    },
+    onError: () => toast.error(t("playbook.ai.error")),
+  });
+  return (
+    <div className="space-y-2">
+      <div className="flex flex-wrap gap-2">
+        <Button
+          type="button"
+          variant="outline"
+          size="sm"
+          disabled={run.isPending}
+          onClick={() => setAsking((v) => !v)}
+        >
+          <Sparkles className="mr-2 h-3.5 w-3.5" />
+          {t("playbook.ai.ask")}
+        </Button>
+        <Button
+          type="button"
+          variant="ghost"
+          size="sm"
+          disabled={run.isPending}
+          onClick={() => run.mutate({ replace: true })}
+        >
+          {t("playbook.ai.redo")}
+        </Button>
+      </div>
+      {asking && (
+        <div className="flex gap-2">
+          <Input
+            aria-label={t("playbook.ai.instruction")}
+            placeholder={t("playbook.ai.placeholder")}
+            maxLength={500}
+            value={instruction}
+            onChange={(e) => setInstruction(e.target.value)}
+          />
+          <Button
+            type="button"
+            size="sm"
+            disabled={run.isPending}
+            onClick={() => run.mutate({ replace: false })}
+          >
+            {t("playbook.ai.generate")}
+          </Button>
+        </div>
+      )}
+      {run.isPending && <p className="text-xs text-muted-foreground">{t("playbook.ai.wait")}</p>}
     </div>
   );
 }

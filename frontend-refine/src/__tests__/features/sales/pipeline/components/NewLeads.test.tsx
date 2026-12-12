@@ -63,7 +63,7 @@ describe("Novos leads", () => {
   it("configura a entrada direta com valor inicial e canal", () => {
     render(<EntryRuleForm companyId="c1" pipelineId="p1" />);
     expect(screen.queryByLabelText("Valor inicial (R$)")).toBeNull();
-    fireEvent.click(screen.getByLabelText("Incluir no funil quem escrever para a empresa"));
+    expect(screen.queryByRole("switch")).toBeNull();
     fireEvent.change(screen.getByLabelText("Colocar em"), { target: { value: "OPPORTUNITY" } });
     fireEvent.change(screen.getByLabelText("Valor inicial (R$)"), { target: { value: "100" } });
     fireEvent.click(screen.getByLabelText("Loja"));
@@ -71,6 +71,7 @@ describe("Novos leads", () => {
     expect(save.mock.calls[0][0]).toEqual({
       ...rule,
       enabled: true,
+      onlyNew: false,
       target: "OPPORTUNITY",
       defaultValue: 100,
       channelIds: ["ch1"],

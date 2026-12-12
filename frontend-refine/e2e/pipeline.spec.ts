@@ -66,7 +66,7 @@ test.describe("Pipeline — seed E2E (Task 4.3)", () => {
 
     await page.getByRole("button", { name: "Novo negócio" }).first().click();
     await page.getByLabel("Título *").fill(newTitle);
-    await page.getByLabel("Valor (R$) *").fill("1200");
+    await page.getByLabel("Valor (R$)", { exact: true }).fill("1200");
     const dialog = page.getByRole("dialog");
     await dialog.getByRole("combobox").click();
     await page.getByPlaceholder("Buscar contato…").fill(contact.lastName);

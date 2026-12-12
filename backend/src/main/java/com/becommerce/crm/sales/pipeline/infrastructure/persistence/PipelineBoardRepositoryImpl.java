@@ -38,7 +38,7 @@ public class PipelineBoardRepositoryImpl implements PipelineBoardRepository {
                    CASE WHEN o.status = 'OPEN' THEN CAST(o.stage_id AS TEXT) ELSE o.status END AS board_column,
                    COALESCE(o.stage_entered_at, o.created_at) AS entered_at,
                    COALESCE(o.won_at, o.lost_at) AS closed_at,
-                   NULLIF(TRIM(CONCAT_WS(' ', c.first_name, c.last_name)), '') AS contact_name,
+                   NULLIF(TRIM(CONCAT_WS(' ', c.first_name, c.last_name)), '') AS contact_name, c.avatar_url,
                    COALESCE(NULLIF(TRIM(CONCAT_WS(' ', u.first_name, u.last_name)), ''), u.email) AS assignee_name,
                    (o.status = 'OPEN' AND COALESCE(s.stale_days, p.stale_days, 0) > 0
                     AND COALESCE(o.stage_entered_at, o.created_at)
@@ -126,7 +126,7 @@ public class PipelineBoardRepositoryImpl implements PipelineBoardRepository {
         return jdbc.query("WITH cards AS (" + cards + "), ranked AS (SELECT cards.*,"
                 + " ROW_NUMBER() OVER (PARTITION BY board_column ORDER BY " + ORDER.get(filter.sort()) + ", id) AS rn,"
                 + " COUNT(*) OVER (PARTITION BY board_column) AS column_total,"
-                + " SUM(value) OVER (PARTITION BY board_column) AS column_value,"
+                + " COALESCE(SUM(value) OVER (PARTITION BY board_column), 0) AS column_value,"
                 + " COUNT(*) FILTER (WHERE is_stale) OVER (PARTITION BY board_column) AS column_stale"
                 + " FROM cards" + (filter.stale() ? " WHERE is_stale" : "") + ")"
                 + " SELECT * FROM ranked WHERE rn <= :limit ORDER BY board_column, rn", params, (rs, n) -> row(rs));
@@ -230,7 +230,7 @@ public class PipelineBoardRepositoryImpl implements PipelineBoardRepository {
                 rs.getObject("assigned_to", UUID.class), rs.getString("assignee_name"),
                 time(rs, "expected_close_date"), time(rs, "entered_at"), time(rs, "closed_at"),
                 time(rs, "created_at"), rs.getBoolean("is_stale"), rs.getString("reason"),
-                time(rs, "last_inbound_at"), time(rs, "last_outbound_at")));
+                time(rs, "last_inbound_at"), time(rs, "last_outbound_at"), rs.getString("avatar_url")));
     }
 
     private static LocalDateTime time(ResultSet rs, String column) throws SQLException {

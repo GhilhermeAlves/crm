@@ -25,6 +25,7 @@ import java.util.UUID;
 import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.argThat;
+import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
@@ -59,7 +60,7 @@ class WhatsAppInboundProcessorTest {
     @BeforeEach
     void setUp() {
         processor = new WhatsAppInboundProcessor(conversationRepository, eventPublisher, channelRepository,
-                messageRepository, mediaService, leadEntry);
+                messageRepository, mediaService, leadEntry, mock(WhatsAppProfileService.class));
         conversation = Conversation.reconstitute(conversationId, companyId, UUID.randomUUID(), null,
                 "+5511999998888", ConversationStatus.OPEN, ConversationMode.AUTOMATIC, null, 0,
                 LocalDateTime.now(), LocalDateTime.now());

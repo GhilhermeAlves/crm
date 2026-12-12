@@ -11,5 +11,5 @@ public record BoardCard(UUID id, Long number, String title, BigDecimal value, Op
                         UUID stageId, UUID contactId, String contactName, UUID assignedTo, String assigneeName,
                         LocalDateTime expectedCloseDate, LocalDateTime stageEnteredAt, LocalDateTime closedAt,
                         LocalDateTime createdAt, boolean stale, String reason,
-                        LocalDateTime lastInboundAt, LocalDateTime lastOutboundAt) {
+                        LocalDateTime lastInboundAt, LocalDateTime lastOutboundAt, String avatarUrl) {
 }

@@ -165,11 +165,7 @@ function AddItem({
           required
           className="h-10 w-full rounded-md border border-input bg-background px-3 text-sm"
           value={catalogItemId}
-          onChange={(e) => {
-            const item = catalog.find((c) => c.id === e.target.value);
-            setCatalogItemId(e.target.value);
-            setPrice(item?.price == null ? "" : String(item.price));
-          }}
+          onChange={(e) => setCatalogItemId(e.target.value)}
         >
           <option value="">{t("funnel.items.choose")}</option>
           {catalog.map((item) => (

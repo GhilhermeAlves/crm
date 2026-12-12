@@ -13,7 +13,6 @@ public record CreateOpportunityRequest(
         @NotBlank(message = "Título da oportunidade é obrigatório.")
         @Size(max = 200, message = "Título deve ter no máximo 200 caracteres.")
         String title,
-        @NotNull(message = "Valor é obrigatório.")
         @DecimalMin(value = "0.01", message = "Valor deve ser maior que zero.")
         BigDecimal value,
         @NotNull(message = "Contato é obrigatório.")

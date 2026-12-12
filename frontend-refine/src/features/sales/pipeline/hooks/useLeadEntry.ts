@@ -25,7 +25,7 @@ export function useNewLeads(
 export function useConvertLead(companyId: string | null, pipelineId: string | null) {
   const queryClient = useQueryClient();
   return useMutation({
-    mutationFn: ({ leadId, ...data }: { leadId: string; title: string; value: number }) =>
+    mutationFn: ({ leadId, ...data }: { leadId: string; title: string; value: number | null }) =>
       LeadEntryService.convert(companyId as string, pipelineId as string, leadId, data),
     onSuccess: () => toast.success(t("funnel.leads.converted")),
     onError: (error: Error) => toast.error(error.message || t("funnel.leads.convertError")),

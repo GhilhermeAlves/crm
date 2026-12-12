@@ -50,7 +50,11 @@ export function NewLeadsColumn({ data, onConvert, onDiscard }: Props) {
             className="space-y-0.5 rounded-lg border bg-card px-2 py-1.5 text-[11px] shadow-sm"
           >
             <div className="flex items-start gap-2">
-              <PersonAvatar name={lead.contactName ?? lead.phone} className="h-6 w-6 text-[10px]" />
+              <PersonAvatar
+                name={lead.contactName ?? lead.phone}
+                src={lead.avatarUrl}
+                className="h-6 w-6 text-[10px]"
+              />
               <div className="min-w-0 flex-1">
                 <p className="truncate text-xs font-semibold">{leadName(lead)}</p>
                 {lead.contactName && lead.phone && (
@@ -58,14 +62,14 @@ export function NewLeadsColumn({ data, onConvert, onDiscard }: Props) {
                 )}
               </div>
             </div>
-            {lead.notes && (
+            {(lead.lastMessage ?? lead.notes) && (
               <p className="line-clamp-1 whitespace-pre-wrap break-words text-xs italic text-muted-foreground">
-                “{lead.notes}”
+                “{lead.lastMessage ?? lead.notes}”
               </p>
             )}
             <p className="flex items-center gap-1 text-xs text-muted-foreground">
               <Clock className="h-3 w-3" />
-              {t("funnel.leads.waiting", { age: waitingFor(lead.createdAt) })}
+              {t("funnel.leads.waiting", { age: waitingFor(lead.lastMessageAt ?? lead.createdAt) })}
               <span className="truncate">
                 {` · ${lead.channelName ?? leadSourceLabels[lead.source]}`}
               </span>

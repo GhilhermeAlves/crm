@@ -56,11 +56,8 @@ public class Opportunity {
     public static Opportunity create(UUID companyId, String title, BigDecimal value, UUID contactId,
                                      UUID pipelineId, UUID stageId, UUID assignedTo,
                                      LocalDateTime expectedCloseDate, String notes) {
-        if (value == null || value.compareTo(BigDecimal.ZERO) <= 0) {
-            throw new PipelineValidationException("Valor da oportunidade deve ser maior que zero.");
-        }
         LocalDateTime now = LocalDateTime.now();
-        BigDecimal normalized = value.setScale(2, java.math.RoundingMode.HALF_UP);
+        BigDecimal normalized = normalize(value);
         return new Opportunity(UUID.randomUUID(), companyId, title, normalized, contactId,
                 pipelineId, stageId, assignedTo, expectedCloseDate, OpportunityStatus.OPEN,
                 null, null, null, notes, now, now);
@@ -75,16 +72,18 @@ public class Opportunity {
                 expectedCloseDate, status, wonAt, lostAt, lossReason, notes, createdAt, updatedAt);
     }
 
-    public void update(String title, BigDecimal value, UUID assignedTo,
+    /** Valor nulo mantém o atual; {@code clearValue} deixa o negócio sem valor ("Sem dados"). */
+    public void update(String title, BigDecimal value, boolean clearValue, UUID assignedTo,
                        LocalDateTime expectedCloseDate, String notes) {
         requireOpen();
-        if (value == null || value.compareTo(BigDecimal.ZERO) <= 0) {
-            throw new PipelineValidationException("Valor da oportunidade deve ser maior que zero.");
-        }
         if (title != null && !title.isBlank()) {
             this.title = title.trim();
         }
-        this.value = value.setScale(2, java.math.RoundingMode.HALF_UP);
+        if (clearValue) {
+            this.value = null;
+        } else if (value != null) {
+            this.value = normalize(value);
+        }
         if (assignedTo != null) {
             this.assignedTo = assignedTo;
         }
@@ -158,6 +157,17 @@ public class Opportunity {
     public UUID getCompanyId() { return companyId; }
     public String getTitle() { return title; }
     public BigDecimal getValue() { return value; }
+
+    /** Valor é opcional; quando vem, tem de ser maior que zero. */
+    private static BigDecimal normalize(BigDecimal value) {
+        if (value == null) {
+            return null;
+        }
+        if (value.compareTo(BigDecimal.ZERO) <= 0) {
+            throw new PipelineValidationException("Valor da oportunidade deve ser maior que zero.");
+        }
+        return value.setScale(2, java.math.RoundingMode.HALF_UP);
+    }
     public UUID getContactId() { return contactId; }
     public UUID getPipelineId() { return pipelineId; }
     public UUID getStageId() { return stageId; }

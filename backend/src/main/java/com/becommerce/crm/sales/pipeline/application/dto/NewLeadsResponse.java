@@ -12,6 +12,7 @@ public record NewLeadsResponse(long total, List<NewLead> leads) {
 
     public record NewLead(UUID id, UUID contactId, String contactName, String phone, LeadStatus status,
                           LeadSource source, String channelName, String assigneeName, String notes,
-                          LocalDateTime createdAt) {
+                          LocalDateTime createdAt, String avatarUrl, String lastMessage,
+                          LocalDateTime lastMessageAt) {
     }
 }
