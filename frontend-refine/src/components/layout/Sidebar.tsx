@@ -8,6 +8,7 @@ import { Sheet, SheetContent, SheetTitle } from "@/components/ui/sheet";
 import { NotificationBell } from "@/features/communication/notifications/components/NotificationBell";
 import { t } from "@/i18n";
 import { useSidebar } from "@/stores/sidebar.store";
+import { useMediaQuery } from "@/hooks/useMediaQuery";
 import { cn } from "@/lib/utils";
 import { GoToDialog } from "./GoToDialog";
 import type { MenuBadges } from "./menuBadges";
@@ -113,6 +114,8 @@ export function Sidebar() {
   const [mounted, setMounted] = useState(false);
   const [searchOpen, setSearchOpen] = useState(false);
   const badges = useMenuBadges();
+  // Tela média (meia tela, tablet deitado): o menu fica só com ícones para o conteúdo caber.
+  const medium = useMediaQuery("(max-width: 1279px)");
 
   useEffect(() => {
     setMounted(true);
@@ -129,7 +132,7 @@ export function Sidebar() {
     return () => window.removeEventListener("keydown", onKeyDown);
   }, []);
 
-  const effectiveCollapsed = mounted ? collapsed : false;
+  const effectiveCollapsed = mounted ? collapsed || medium : false;
   const ToggleIcon = effectiveCollapsed ? ChevronRight : ChevronLeft;
 
   return (
@@ -143,6 +146,7 @@ export function Sidebar() {
       >
         <button
           type="button"
+          hidden={medium}
           onClick={toggle}
           aria-label={effectiveCollapsed ? t("nav.expand") : t("nav.collapse")}
           className="absolute -right-3 top-4 z-10 flex h-6 w-6 items-center justify-center rounded-full border border-white/20 bg-slate-800 text-slate-300 shadow transition-colors hover:bg-slate-700 hover:text-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-crm-secondary-indigo"

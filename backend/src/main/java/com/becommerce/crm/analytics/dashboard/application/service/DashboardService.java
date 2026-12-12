@@ -85,6 +85,7 @@ public class DashboardService {
 
         var openValue = open.stream()
                 .map(Opportunity::getValue)
+                .filter(java.util.Objects::nonNull)
                 .reduce(BigDecimal.ZERO, BigDecimal::add);
 
         LocalDateTime now = LocalDateTime.now();

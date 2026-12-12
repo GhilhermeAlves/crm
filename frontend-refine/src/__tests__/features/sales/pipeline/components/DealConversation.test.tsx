@@ -23,16 +23,24 @@ vi.mock("@/features/communication/omnichannel/hooks/useOmnichannel", () => ({
   useOmnichannelPermissions: () => ({ canSend: true }),
 }));
 
+vi.mock("@tanstack/react-query", () => ({
+  useQueryClient: () => ({ invalidateQueries: vi.fn() }),
+}));
+vi.mock("@/features/communication/omnichannel/components/inbox/StartConversationDialog", () => ({
+  StartConversationDialog: () => null,
+}));
+
 import { DealConversation } from "@/features/sales/pipeline/components/detail/DealConversation";
 
 describe("DealConversation", () => {
   it("sem conversa avisa", () => {
-    render(<DealConversation conversationId={null} />);
+    render(<DealConversation conversationId={null} contactId="c1" />);
+    expect(screen.getByRole("button", { name: "Iniciar conversa" })).toBeTruthy();
     expect(screen.queryByText("conversa")).toBeNull();
   });
 
   it("abre a conversa e responde pelo canal ativo", () => {
-    render(<DealConversation conversationId="c1" />);
+    render(<DealConversation conversationId="c1" contactId="c1" />);
     expect(screen.getByText("conversa")).toBeTruthy();
     expect(thread).toHaveBeenLastCalledWith(
       expect.objectContaining({ canSend: true, channelProblem: null }),
@@ -41,7 +49,7 @@ describe("DealConversation", () => {
 
   it("canal desligado não deixa responder", () => {
     channelStatus.value = "INACTIVE";
-    render(<DealConversation conversationId="c1" />);
+    render(<DealConversation conversationId="c1" contactId="c1" />);
     expect(thread).toHaveBeenLastCalledWith(
       expect.objectContaining({ canSend: false, channelProblem: "inactive" }),
     );

@@ -8,7 +8,7 @@ interface CreateOpportunityDialogProps {
   onOpenChange: (open: boolean) => void;
   onSubmit: (values: {
     title: string;
-    value: number;
+    value: number | null;
     contactId: string;
     expectedCloseDate?: string;
     notes?: string;

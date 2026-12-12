@@ -34,7 +34,7 @@ export function column(
     color: null,
     probability: 10,
     total: cards.length,
-    value: cards.reduce((sum, c) => sum + c.value, 0),
+    value: cards.reduce((sum, c) => sum + (c.value ?? 0), 0),
     stale: cards.filter((c) => c.stale).length,
     cards,
     ...extra,

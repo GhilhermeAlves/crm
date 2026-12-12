@@ -45,7 +45,7 @@ const columns: ColumnDef<Opportunity>[] = [
     id: "value",
     header: "Valor",
     sortValue: (o) => o.value,
-    cell: (o) => currency.format(o.value),
+    cell: (o) => (o.value == null ? "Sem dados" : currency.format(o.value)),
   },
   {
     id: "stage",

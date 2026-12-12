@@ -15,5 +15,12 @@ public record UpdateOpportunityRequest(
         UUID assignedTo,
         LocalDateTime expectedCloseDate,
         @Size(max = 1000, message = "Notas devem ter no máximo 1000 caracteres.")
-        String notes
-) {}
+        String notes,
+        /** Deixa o negócio sem valor. */
+        boolean clearValue
+) {
+    public UpdateOpportunityRequest(String title, BigDecimal value, UUID assignedTo,
+                                    LocalDateTime expectedCloseDate, String notes) {
+        this(title, value, assignedTo, expectedCloseDate, notes, false);
+    }
+}

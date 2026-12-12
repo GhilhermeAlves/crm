@@ -17,7 +17,7 @@ interface CreateOpportunityFormProps {
   contactId?: string;
   onSubmit: (values: {
     title: string;
-    value: number;
+    value: number | null;
     contactId: string;
     expectedCloseDate?: string;
     notes?: string;
@@ -56,7 +56,7 @@ export function CreateOpportunityForm({
       onSubmit={handleSubmit((values) =>
         onSubmit({
           title: values.title,
-          value: Number(values.value),
+          value: values.value.trim() === "" ? null : Number(values.value.replace(",", ".")),
           contactId: values.contactId,
           expectedCloseDate: values.expectedCloseDate
             ? `${values.expectedCloseDate.slice(0, 10)}T00:00:00`
@@ -74,7 +74,7 @@ export function CreateOpportunityForm({
 
       <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
         <div className="space-y-2">
-          <Label htmlFor="value">Valor (R$) *</Label>
+          <Label htmlFor="value">Valor (R$)</Label>
           <Input
             id="value"
             type="text"

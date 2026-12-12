@@ -12,7 +12,27 @@ export function initials(name: string | null | undefined): string {
 }
 
 /** Círculo com as iniciais, na cor derivada do nome (a mesma pessoa tem sempre a mesma cor). */
-export function PersonAvatar({ name, className }: { name: string | null; className?: string }) {
+export function PersonAvatar({
+  name,
+  src,
+  className,
+}: {
+  name: string | null;
+  /** Foto do perfil; sem ela, as iniciais. */
+  src?: string | null;
+  className?: string;
+}) {
+  if (src) {
+    return (
+      // eslint-disable-next-line @next/next/no-img-element
+      <img
+        src={src}
+        alt=""
+        aria-hidden
+        className={cn("h-8 w-8 shrink-0 rounded-full object-cover", className)}
+      />
+    );
+  }
   let hash = 0;
   for (const ch of name ?? "") hash = (hash * 31 + ch.charCodeAt(0)) >>> 0;
   return (

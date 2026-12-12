@@ -80,9 +80,19 @@ class LeadEntryServiceTest {
     }
 
     @Test
-    void semRegraLigada_naoFazNada() {
+    void semFunilAtivo_naoFazNada() {
         receive();
         verifyNoInteractions(leads, opportunities, contacts);
+    }
+
+    @Test
+    void semRegraLigada_todaConversaViraLeadNoPrimeiroFunil() {
+        when(entries.defaultPipeline(company)).thenReturn(Optional.of(pipeline));
+        receive();
+        verify(leads).create(eq(company), argThat(r -> r.contactId().equals(contact)
+                && r.status() == LeadStatus.NEW), isNull());
+        verify(entries).markEntry(company, contact, pipeline, channel.getId());
+        verifyNoInteractions(opportunities);
     }
 
     @Test
@@ -106,17 +116,20 @@ class LeadEntryServiceTest {
     }
 
     @Test
-    void mensagemRepetidaOuPessoaJaCadastrada_naoDuplica() {
+    void pessoaJaCadastrada_comCartaoRecente_naoDuplica_mesmoComSoNovosSalvo() {
         rule(Target.OPPORTUNITY, true);
         when(contacts.find(company, conversation, ChannelType.WHATSAPP)).thenReturn(contact);
-        receive();
-        when(contacts.find(company, conversation, ChannelType.WHATSAPP)).thenReturn(null);
-        when(entries.findContactByPhone(company, "5511999998888")).thenReturn(Optional.of(contact));
-        receive();
-        rule(Target.OPPORTUNITY, false);
         when(entries.hasOpportunity(eq(company), eq(contact), any())).thenReturn(true);
         receive();
         verifyNoInteractions(leads, opportunities);
+    }
+
+    @Test
+    void pessoaJaCadastrada_semLead_viraLead_mesmoComSoNovosSalvo() {
+        rule(Target.LEAD, true);
+        when(contacts.find(company, conversation, ChannelType.WHATSAPP)).thenReturn(contact);
+        receive();
+        verify(leads).create(eq(company), argThat(r -> r.contactId().equals(contact)), isNull());
     }
 
     @Test

@@ -72,6 +72,22 @@ public class RoutingWhatsAppProvider implements WhatsAppProvider {
     }
 
     @Override
+    public Optional<String> profilePictureUrl(String instance, String number, String secretsRef) {
+        Optional<Channel> channel = TenantContext.hasCompanyId() && instance != null
+                ? channelRepository.findByCompanyAndExternalId(TenantContext.getCompanyId(), instance)
+                : Optional.empty();
+        return byChannel(channel).profilePictureUrl(instance, number, secretsRef);
+    }
+
+    @Override
+    public Optional<String> profileName(String instance, String number, String secretsRef) {
+        Optional<Channel> channel = TenantContext.hasCompanyId() && instance != null
+                ? channelRepository.findByCompanyAndExternalId(TenantContext.getCompanyId(), instance)
+                : Optional.empty();
+        return byChannel(channel).profileName(instance, number, secretsRef);
+    }
+
+    @Override
     public String providerName() {
         return configured.providerName() + "+META_CLOUD+META_INSTAGRAM";
     }

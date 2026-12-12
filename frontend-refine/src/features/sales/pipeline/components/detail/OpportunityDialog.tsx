@@ -13,6 +13,9 @@ import {
 } from "@/components/ui/dialog";
 import { Skeleton } from "@/components/ui/skeleton";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
+import { FilesTab } from "@/features/communication/omnichannel/components/contact/FilesTab";
+import { OpportunitiesPanel } from "@/features/masterdata/contacts/components/OpportunitiesPanel";
+import { useCustomer360 } from "@/features/masterdata/contacts/hooks/useContacts";
 import { useAuthorization } from "@/features/identity/auth/hooks/useAuthorization";
 import { useMoveCard } from "../../hooks/useBoard";
 import { useOpportunityDetails } from "../../hooks/useDetails";
@@ -77,14 +80,13 @@ function Details({
   onConclude: Props["onConclude"];
   initialTab?: Props["initialTab"];
 }) {
-  const { opportunity, summary, stages } = details;
+  const { opportunity, summary } = details;
   const { can } = useAuthorization();
   const { canMove, canUpdate, canWin, canLose } = useOpportunityPermissions();
   const move = useMoveCard(companyId, opportunity.pipelineId);
   const reopen = useReopenOpportunity(companyId);
   const open = opportunity.status === "OPEN";
   const canEdit = open && canUpdate;
-  const isLast = stages[stages.length - 1]?.id === opportunity.stageId;
 
   const copyLink = () =>
     navigator.clipboard
@@ -119,7 +121,7 @@ function Details({
         }
       />
       <div className="flex flex-wrap gap-2">
-        {open && isLast && canWin && (
+        {open && canWin && (
           <Button size="sm" onClick={() => onConclude(opportunity, "WON")}>
             {t("funnel.card.win")}
           </Button>
@@ -155,6 +157,12 @@ function Details({
           {can("omnichannel:read") && (
             <TabsTrigger value="conversation">{t("funnel.detail.tabConversation")}</TabsTrigger>
           )}
+          {can("contact:read") && (
+            <TabsTrigger value="deals">{t("funnel.detail.tabDeals")}</TabsTrigger>
+          )}
+          {can("contact:read") && companyId && (
+            <TabsTrigger value="files">{t("funnel.detail.tabFiles")}</TabsTrigger>
+          )}
           <TabsTrigger value="history">{t("funnel.history.title")}</TabsTrigger>
         </TabsList>
         <TabsContent value="summary" className="pt-2">
@@ -178,12 +186,34 @@ function Details({
           />
         </TabsContent>
         <TabsContent value="conversation" className="pt-2">
-          <DealConversation conversationId={details.conversationId} />
+          <DealConversation
+            conversationId={details.conversationId}
+            contactId={opportunity.contactId}
+          />
+        </TabsContent>
+        <TabsContent value="deals" className="pt-2">
+          <ContactDeals companyId={companyId} contactId={opportunity.contactId} />
+        </TabsContent>
+        <TabsContent value="files" className="pt-2">
+          {companyId && <FilesTab companyId={companyId} contactId={opportunity.contactId} />}
         </TabsContent>
         <TabsContent value="history" className="pt-2">
           <OpportunityTimeline companyId={companyId} id={opportunity.id} />
         </TabsContent>
       </Tabs>
     </>
+  );
+}
+
+/** Os outros negócios do mesmo contato. */
+function ContactDeals({ companyId, contactId }: { companyId: string | null; contactId: string }) {
+  const { data } = useCustomer360(companyId, contactId);
+  if (!data) return <Skeleton className="h-24 w-full" />;
+  return (
+    <OpportunitiesPanel
+      opportunities={data.opportunities}
+      openCount={data.openOpportunities}
+      openValue={data.openValue}
+    />
   );
 }

@@ -213,7 +213,7 @@ export const LeadEntryService = {
     companyId: string,
     pipelineId: string,
     leadId: string,
-    data: { title: string; value: number },
+    data: { title: string; value: number | null },
   ): Promise<void> {
     await api.post(`${BASE}/${companyId}/pipelines/${pipelineId}/leads/${leadId}/convert`, data);
   },
