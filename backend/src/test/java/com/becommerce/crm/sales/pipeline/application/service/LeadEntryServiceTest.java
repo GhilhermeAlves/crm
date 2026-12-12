@@ -80,9 +80,19 @@ class LeadEntryServiceTest {
     }
 
     @Test
-    void semRegraLigada_naoFazNada() {
+    void semFunilAtivo_naoFazNada() {
         receive();
         verifyNoInteractions(leads, opportunities, contacts);
+    }
+
+    @Test
+    void semRegraLigada_todaConversaViraLeadNoPrimeiroFunil() {
+        when(entries.defaultPipeline(company)).thenReturn(Optional.of(pipeline));
+        receive();
+        verify(leads).create(eq(company), argThat(r -> r.contactId().equals(contact)
+                && r.status() == LeadStatus.NEW), isNull());
+        verify(entries).markEntry(company, contact, pipeline, channel.getId());
+        verifyNoInteractions(opportunities);
     }
 
     @Test

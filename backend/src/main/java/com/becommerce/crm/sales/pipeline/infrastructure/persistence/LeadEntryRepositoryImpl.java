@@ -83,6 +83,15 @@ public class LeadEntryRepositoryImpl implements LeadEntryRepository {
     }
 
     @Override
+    public Optional<UUID> defaultPipeline(UUID companyId) {
+        return jdbc.query("""
+                SELECT p.id FROM pipelines p
+                 WHERE p.company_id = :companyId AND p.is_active
+                 ORDER BY p.created_at, p.id LIMIT 1
+                """, params(companyId), (rs, n) -> rs.getObject("id", UUID.class)).stream().findFirst();
+    }
+
+    @Override
     public void lockEntry(UUID companyId) {
         jdbc.query("SELECT pg_advisory_xact_lock(hashtextextended(:key, 0))",
                 new MapSqlParameterSource("key", "lead-entry:" + companyId), rs -> { });

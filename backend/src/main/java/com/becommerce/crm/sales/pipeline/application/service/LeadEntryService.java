@@ -82,7 +82,10 @@ public class LeadEntryService {
     public EntryRuleResponse rule(UUID companyId, UUID pipelineId) {
         return inTenant(companyId, () -> {
             requireOwned(companyId, pipelineId);
-            return new EntryRuleResponse(entries.find(companyId, pipelineId).orElse(EntryRule.OFF),
+            EntryRule fallback = entries.defaultPipeline(companyId).filter(pipelineId::equals).isPresent()
+                    ? EntryRule.DEFAULT : EntryRule.OFF;
+            EntryRule saved = entries.find(companyId, pipelineId).filter(EntryRule::enabled).orElse(fallback);
+            return new EntryRuleResponse(saved,
                     entries.channels(companyId));
         });
     }
@@ -138,7 +141,9 @@ public class LeadEntryService {
     @Transactional
     public void messageReceived(UUID companyId, UUID conversationId, Channel channel, String senderName,
                                 String body) {
-        ActiveRule active = inTenant(companyId, () -> entries.findActive(companyId, channel.getId()).orElse(null));
+        ActiveRule active = inTenant(companyId, () -> entries.findActive(companyId, channel.getId())
+                .or(() -> entries.defaultPipeline(companyId).map(id -> new ActiveRule(id, EntryRule.DEFAULT)))
+                .orElse(null));
         if (active == null) {
             return;
         }
