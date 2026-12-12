@@ -281,7 +281,7 @@ export default function PipelinePage() {
                 value={activePipeline?.id ?? ""}
                 onValueChange={(id) => setSelectedPipelineId(id)}
               >
-                <SelectTrigger className="w-56 lg:hidden">
+                <SelectTrigger className="w-56 xl:hidden">
                   <SelectValue placeholder="Selecione o pipeline" />
                 </SelectTrigger>
                 <SelectContent>

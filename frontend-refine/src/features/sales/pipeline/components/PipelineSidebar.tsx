@@ -69,7 +69,7 @@ export function PipelineSidebar({
   return (
     <aside
       aria-label={t("funnel.pipelines")}
-      className="hidden w-56 shrink-0 flex-col rounded-xl border bg-card lg:flex"
+      className="hidden w-56 shrink-0 flex-col rounded-xl border bg-card xl:flex"
     >
       <div className="flex items-center justify-between px-3 pb-2 pt-3">
         <p className="text-sm font-semibold">{t("funnel.pipelines")}</p>
