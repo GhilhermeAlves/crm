@@ -40,8 +40,8 @@ jobs:
           tags: |
             ${{ steps.img.outputs.name }}/backend:latest
             ${{ steps.img.outputs.name }}/backend:${{ github.sha }}
-          cache-from: type=gha
-          cache-to: type=gha,mode=max
+          cache-from: type=gha,scope=backend
+          cache-to: type=gha,mode=min,scope=backend
 
       - name: Build and push auth-service
         uses: docker/build-push-action@v7
@@ -51,8 +51,8 @@ jobs:
           tags: |
             ${{ steps.img.outputs.name }}/auth-service:latest
             ${{ steps.img.outputs.name }}/auth-service:${{ github.sha }}
-          cache-from: type=gha
-          cache-to: type=gha,mode=max
+          cache-from: type=gha,scope=auth-service
+          cache-to: type=gha,mode=min,scope=auth-service
 
       - name: Build and push frontend
         uses: docker/build-push-action@v7
@@ -62,8 +62,8 @@ jobs:
           tags: |
             ${{ steps.img.outputs.name }}/frontend:latest
             ${{ steps.img.outputs.name }}/frontend:${{ github.sha }}
-          cache-from: type=gha
-          cache-to: type=gha,mode=max
+          cache-from: type=gha,scope=frontend
+          cache-to: type=gha,mode=min,scope=frontend
 
   deploy-staging:
     name: Deploy to Staging
