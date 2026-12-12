@@ -57,6 +57,45 @@ describe("ConversationList", () => {
     expect(onSelect).not.toHaveBeenCalled();
   });
 
+  it("fixa sem abrir a conversa e marca a fixada", () => {
+    const onSelect = vi.fn();
+    const onTogglePin = vi.fn();
+    const pinned = conv({ id: "c2", pinned: true, contactName: "Ana" });
+    render(
+      <ConversationList
+        conversations={[pinned, conv()]}
+        isLoading={false}
+        activeId={null}
+        onSelect={onSelect}
+        onTogglePin={onTogglePin}
+      />,
+    );
+
+    expect(screen.getByLabelText("Fixada")).toBeTruthy();
+    fireEvent.click(screen.getByRole("button", { name: "Desafixar conversa" }));
+    fireEvent.click(screen.getByRole("button", { name: "Fixar conversa" }));
+    expect(onTogglePin.mock.calls.map(([c]) => c.id)).toEqual(["c2", "c1"]);
+    expect(onSelect).not.toHaveBeenCalled();
+  });
+
+  it("mostra se a última mensagem enviada foi lida ou falhou", () => {
+    render(
+      <ConversationList
+        conversations={[
+          conv({ id: "a", lastMessageDirection: "OUTBOUND", lastMessageStatus: "READ" }),
+          conv({ id: "b", lastMessageDirection: "OUTBOUND", lastMessageStatus: "FAILED" }),
+          conv({ id: "c", lastMessageDirection: "INBOUND", lastMessageStatus: "SENT" }),
+        ]}
+        isLoading={false}
+        activeId={null}
+        onSelect={vi.fn()}
+      />,
+    );
+
+    expect(screen.getAllByLabelText("Lida")).toHaveLength(1);
+    expect(screen.getAllByLabelText("Não enviada")).toHaveLength(1);
+  });
+
   it("esconde a opção sem permissão", () => {
     render(
       <ConversationList

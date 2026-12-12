@@ -475,6 +475,35 @@ class WhatsAppInboundAutoReplyProcessorTest {
     }
 
     @Test
+    void reiniciarIa_ignoraMensagensAnterioresAoReinicio() {
+        config(true, true);
+        LocalDateTime restartedAt = LocalDateTime.now().minusMinutes(5);
+        Message before = Message.reconstitute(UUID.randomUUID(), companyId, conversationId, channelId,
+                MessageDirection.INBOUND, from, "120000000", MessageType.TEXT, "assunto antigo",
+                MessageStatus.SENT, "wamid-old", UUID.randomUUID(), null, null, null,
+                restartedAt.minusMinutes(1), restartedAt.minusMinutes(1));
+        Message after = Message.reconstitute(UUID.randomUUID(), companyId, conversationId, channelId,
+                MessageDirection.INBOUND, from, "120000000", MessageType.TEXT, "assunto novo",
+                MessageStatus.SENT, "wamid-new", UUID.randomUUID(), null, null, null,
+                restartedAt.plusMinutes(1), restartedAt.plusMinutes(1));
+        when(messageRepository.findRecentByConversation(conversationId, 40)).thenReturn(List.of(before, after));
+        var events = org.mockito.Mockito.mock(
+                com.becommerce.crm.communication.omnichannel.application.port.output.ConversationEventRepository.class);
+        when(events.lastAt(companyId, conversationId,
+                com.becommerce.crm.communication.omnichannel.domain.ConversationEventType.AI_RESTARTED))
+                .thenReturn(Optional.of(restartedAt));
+        processor.setEventRepository(events);
+
+        processor.processInbound(companyId, conversationId, inboundMessageId, from, body);
+
+        verify(aiProvider).chatWithTools(argThat(req -> {
+            assertFalse(req.messages().stream().anyMatch(m -> "assunto antigo".equals(m.content())));
+            assertTrue(req.messages().stream().anyMatch(m -> "assunto novo".equals(m.content())));
+            return true;
+        }));
+    }
+
+    @Test
     void shouldNotDuplicateCurrentInboundMessage() {
         config(true, true);
         // A mensagem entrante em processamento JÁ está persistida no histórico;

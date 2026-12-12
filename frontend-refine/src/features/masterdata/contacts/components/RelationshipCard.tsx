@@ -4,6 +4,7 @@ import { useState } from "react";
 import { t } from "@/i18n";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
+import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import {
   useInboxAgents,
@@ -20,7 +21,7 @@ import type {
 } from "../types/contact.types";
 import { ContactTags } from "./ContactTags";
 
-const CONSENT_LABELS: Record<MessagingConsent, string> = {
+export const CONSENT_LABELS: Record<MessagingConsent, string> = {
   UNKNOWN: t("profile.consent.unknown"),
   GRANTED: t("profile.consent.granted"),
   DENIED: t("profile.consent.denied"),
@@ -84,6 +85,8 @@ function ProfileForm({ companyId, contactId, profile }: Props & { profile: Conta
     defaultQueueId: profile.defaultQueueId,
     defaultAssigneeId: profile.defaultAssigneeId,
     preferredPhone: profile.preferredPhone,
+    companyName: profile.companyName,
+    jobTitle: profile.jobTitle,
   });
   const set = (patch: Partial<ContactProfileRequest>) => setForm({ ...form, ...patch });
   const phones = profile.phones.map((phone) => ({ id: phone, name: phone }));
@@ -96,6 +99,28 @@ function ProfileForm({ companyId, contactId, profile }: Props & { profile: Conta
         save.mutate(form);
       }}
     >
+      <div className="grid gap-3 sm:grid-cols-2">
+        <div className="space-y-1">
+          <Label htmlFor="profile-company">{t("profile.company")}</Label>
+          <Input
+            id="profile-company"
+            maxLength={150}
+            value={form.companyName ?? ""}
+            disabled={readOnly}
+            onChange={(e) => set({ companyName: e.target.value || null })}
+          />
+        </div>
+        <div className="space-y-1">
+          <Label htmlFor="profile-job">{t("profile.jobTitle")}</Label>
+          <Input
+            id="profile-job"
+            maxLength={100}
+            value={form.jobTitle ?? ""}
+            disabled={readOnly}
+            onChange={(e) => set({ jobTitle: e.target.value || null })}
+          />
+        </div>
+      </div>
       <div className="space-y-1">
         <Label htmlFor="profile-consent">{t("profile.consent")}</Label>
         <select

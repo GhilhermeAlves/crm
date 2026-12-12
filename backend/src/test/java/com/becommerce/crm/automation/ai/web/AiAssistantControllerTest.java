@@ -3,6 +3,13 @@ package com.becommerce.crm.automation.ai.web;
 import com.becommerce.crm.automation.ai.application.dto.AiChatRequest;
 import com.becommerce.crm.automation.ai.application.dto.AiChatResponse;
 import com.becommerce.crm.automation.ai.application.port.input.AiAssistantUseCase;
+import com.becommerce.crm.automation.ai.application.service.AiFileReader;
+import org.mockito.ArgumentCaptor;
+import org.springframework.mock.web.MockMultipartFile;
+import static org.junit.jupiter.api.Assertions.assertTrue;
+import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.mockito.Mockito.verify;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.multipart;
 import com.becommerce.crm.shared.security.filter.CurrentUser;
 import com.becommerce.crm.shared.web.handler.GlobalExceptionHandler;
 import org.junit.jupiter.api.AfterEach;
@@ -35,12 +42,13 @@ class AiAssistantControllerTest {
     private static final UUID USER_ID = UUID.fromString("974bbedb-298d-4ec6-a037-514b24c248e4");
 
     @Mock private AiAssistantUseCase aiAssistantUseCase;
+    @Mock private AiFileReader fileReader;
 
     private MockMvc mockMvc;
 
     @BeforeEach
     void setUp() {
-        AiAssistantController controller = new AiAssistantController(aiAssistantUseCase);
+        AiAssistantController controller = new AiAssistantController(aiAssistantUseCase, fileReader);
         mockMvc = MockMvcBuilders.standaloneSetup(controller)
                 .setControllerAdvice(new GlobalExceptionHandler())
                 .setCustomArgumentResolvers(new AuthenticationPrincipalArgumentResolver())
@@ -97,5 +105,28 @@ class AiAssistantControllerTest {
                         .content("{\"message\":\"oi\"}"))
                 .andExpect(status().isForbidden())
                 .andExpect(jsonPath("$.code").value("CRM_ACCESS_DENIED"));
+    }
+
+    @Test
+    void chatComArquivo_leOArquivoEMandaOConteudoJuntoComAPergunta() throws Exception {
+        login(List.of("ai:chat"));
+        UUID convId = UUID.randomUUID();
+        byte[] pdf = "%PDF-1.4".getBytes();
+        when(fileReader.read(any(), eq("application/pdf"), eq("contrato.pdf"))).thenReturn("Cláusula 1: prazo de 12 meses.");
+        when(aiAssistantUseCase.chat(eq(COMPANY_ID), eq(USER_ID), eq(List.of("ai:chat")), any(AiChatRequest.class)))
+                .thenReturn(new AiChatResponse(convId, "O prazo é de 12 meses.", "FAKE"));
+
+        mockMvc.perform(multipart("/api/v1/ai/chat/file")
+                        .file(new MockMultipartFile("file", "contrato.pdf", "application/pdf", pdf))
+                        .file(new MockMultipartFile("request", "", "application/json",
+                                "{\"message\":\"Qual o prazo?\"}".getBytes())))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.message").value("O prazo é de 12 meses."));
+
+        ArgumentCaptor<AiChatRequest> sent = ArgumentCaptor.forClass(AiChatRequest.class);
+        verify(aiAssistantUseCase).chat(eq(COMPANY_ID), eq(USER_ID), eq(List.of("ai:chat")), sent.capture());
+        String message = sent.getValue().message();
+        assertTrue(message.startsWith("Qual o prazo?\n\n[Arquivo: contrato.pdf]\n"));
+        assertTrue(message.endsWith("Cláusula 1: prazo de 12 meses."));
     }
 }

@@ -323,7 +323,23 @@ const ACTION_TOASTS: Record<ConversationAction["type"], string> = {
   unassign: t("toast.unassign.ok"),
   pending: t("toast.pending.ok"),
   unread: t("toast.unread.ok"),
+  "restart-ai": t("toast.restartAi.ok"),
 };
+
+export function usePinConversation() {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: ({ conversationId, pinned }: { conversationId: string; pinned: boolean }) =>
+      OmnichannelService.setPinned(conversationId, pinned),
+    onSuccess: (_, { pinned }) => {
+      queryClient.invalidateQueries({ queryKey: ["omnichannel", "conversations"] });
+      toast.success(pinned ? t("toast.pin.ok") : t("toast.unpin.ok"));
+    },
+    onError: (error: Error) => {
+      toast.error(error.message || t("toast.action.error"));
+    },
+  });
+}
 
 export function useConversationAction() {
   const queryClient = useQueryClient();

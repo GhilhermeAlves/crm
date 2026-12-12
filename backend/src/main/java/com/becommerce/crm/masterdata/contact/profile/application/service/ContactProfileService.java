@@ -105,7 +105,8 @@ public class ContactProfileService {
                 profile.assigneeId(), profile.assigneeName(), profile.preferredPhone(),
                 profiles.phones(companyId, contactId), profiles.tags(companyId, contactId),
                 profiles.consentHistory(companyId, contactId, CONSENT_HISTORY), stats.conversationId(),
-                stats.tickets(), stats.closedTickets(), stats.wonValue());
+                stats.tickets(), stats.closedTickets(), stats.wonValue(), profile.companyName(),
+                profile.jobTitle());
     }
 
     private void requireOwned(UUID companyId, UUID contactId) {

@@ -63,6 +63,20 @@ class ContactProfileIT {
     }
 
     @Test
+    void empresaECargo_gravamLimpamEVaziosViramNulo() {
+        repo.save(company, contact, new ContactProfileRequest(MessagingConsent.UNKNOWN, null, null, null,
+                "  Padaria Central ", "Gerente"));
+        var profile = repo.find(company, contact).orElseThrow();
+        assertEquals("Padaria Central", profile.companyName());
+        assertEquals("Gerente", profile.jobTitle());
+
+        repo.save(company, contact, new ContactProfileRequest(MessagingConsent.UNKNOWN, null, null, null, " ", null));
+        profile = repo.find(company, contact).orElseThrow();
+        assertEquals(null, profile.companyName());
+        assertEquals(null, profile.jobTitle());
+    }
+
+    @Test
     void gravaAFicha_eGuardaOHistoricoDaAutorizacao() {
         assertTrue(repo.find(company, contact).isEmpty());
         repo.save(company, contact, new ContactProfileRequest(MessagingConsent.GRANTED, null, ana, null));

@@ -1,9 +1,9 @@
 import type { ReactNode } from "react";
 import { t } from "@/i18n";
+import { LionIcon } from "../inbox/TabIcons";
 import {
   AlarmClock,
   ArrowLeft,
-  Bot,
   CheckCircle2,
   Loader2,
   PanelRight,
@@ -12,13 +12,11 @@ import {
   User,
   UserCheck,
   Users,
-  UserX,
 } from "lucide-react";
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import {
-  CONVERSATION_MODE_LABELS,
   type ConversationMode,
   type ConversationSla,
   type InboxQueue,
@@ -44,7 +42,6 @@ type Props = {
   /** Conversa de grupo: ícone próprio e sem os botões da IA. */
   isGroup?: boolean;
   mode: ConversationMode;
-  unreadCount: number;
   /** Minutos até a 1ª resposta; null = ainda sem resposta; undefined = não mostra. */
   firstResponseMinutes?: number | null;
   /** Prazo do protocolo aberto. */
@@ -53,14 +50,12 @@ type Props = {
   showOwner?: boolean;
   assigneeName?: string | null;
   hasAssignee?: boolean;
-  /** Sem ele, os botões de assumir/retomar não aparecem (sem permissão). */
-  onToggleMode?: () => void;
+  /** Assumir uma conversa do assistente. Sem ele, o botão não aparece. */
+  onTakeover?: () => void;
   modePending?: boolean;
   /** Sem ele, o botão Resolver não aparece (sem permissão ou já resolvida). */
   onResolve?: () => void;
   resolvePending?: boolean;
-  /** Sem ele, o botão Adiar não aparece (sem permissão ou resolvida). */
-  onSnooze?: () => void;
   /** Texto do prazo quando a conversa está adiada. */
   snoozedLabel?: string | null;
   /** Abre ou fecha a pesquisa nas mensagens. */
@@ -68,7 +63,6 @@ type Props = {
   searchOpen?: boolean;
   /** Mostra ou recolhe o painel do contato. */
   onToggleContact?: () => void;
-  onIgnore?: () => void;
   /** Menus Encaminhar e Opções. */
   actions?: ReactNode;
   /** No celular, volta para a lista. */
@@ -92,22 +86,19 @@ export function ThreadHeader({
   contactLinked,
   isGroup = false,
   mode,
-  unreadCount,
   firstResponseMinutes,
   sla,
   showOwner = false,
   assigneeName,
   hasAssignee = false,
-  onToggleMode,
+  onTakeover,
   modePending = false,
   onResolve,
   resolvePending = false,
-  onSnooze,
   snoozedLabel,
   onToggleSearch,
   onToggleContact,
   searchOpen = false,
-  onIgnore,
   actions,
   onBack,
 }: Props) {
@@ -125,39 +116,94 @@ export function ThreadHeader({
   ].filter(Boolean);
 
   return (
-    <div className="flex flex-wrap items-center justify-between gap-2 border-b px-3 py-2.5 sm:px-4">
-      <div className="flex min-w-0 items-center gap-3">
-        {onBack && (
-          <Button
-            type="button"
-            variant="ghost"
-            size="icon"
-            className="h-8 w-8 shrink-0 md:hidden"
-            aria-label={t("conv.back")}
-            onClick={onBack}
-          >
-            <ArrowLeft className="h-4 w-4" />
-          </Button>
-        )}
-        <Avatar className="h-10 w-10 shrink-0">
-          {avatarUrl && <AvatarImage src={avatarUrl} alt="" />}
-          <AvatarFallback className="bg-primary/10 text-sm font-semibold text-primary">
-            {isGroup ? <Users className="h-4 w-4" aria-label={t("conv.group")} /> : initials(title)}
-          </AvatarFallback>
-        </Avatar>
-        <div className="min-w-0">
-          <p className="truncate font-semibold">{title}</p>
-          <p className="truncate text-xs text-muted-foreground">{details.join(" · ")}</p>
+    <div className="space-y-2 border-b px-3 py-2.5 sm:px-4">
+      <div className="flex items-center gap-2">
+        <div className="flex min-w-0 flex-1 items-center gap-1 sm:gap-3">
+          {onBack && (
+            <Button
+              type="button"
+              variant="ghost"
+              size="icon"
+              className="h-8 w-8 shrink-0 md:hidden"
+              aria-label={t("conv.back")}
+              onClick={onBack}
+            >
+              <ArrowLeft className="h-4 w-4" />
+            </Button>
+          )}
+          <Avatar className="hidden h-10 w-10 shrink-0 sm:flex">
+            {avatarUrl && <AvatarImage src={avatarUrl} alt="" />}
+            <AvatarFallback className="bg-primary/10 text-sm font-semibold text-primary">
+              {isGroup ? (
+                <Users className="h-4 w-4" aria-label={t("conv.group")} />
+              ) : (
+                initials(title)
+              )}
+            </AvatarFallback>
+          </Avatar>
+          <div className="min-w-0">
+            <p className="truncate font-semibold">{title}</p>
+            <p className="truncate text-xs text-muted-foreground">{details.join(" · ")}</p>
+          </div>
+        </div>
+        <div className="flex shrink-0 items-center gap-0.5 sm:gap-1">
+          {onToggleSearch && (
+            <Button
+              type="button"
+              variant="ghost"
+              size="icon"
+              className="h-8 w-8"
+              aria-label={t("conv.find")}
+              title={t("conv.find")}
+              aria-pressed={searchOpen}
+              onClick={onToggleSearch}
+            >
+              <Search className="h-4 w-4" />
+            </Button>
+          )}
+          {onResolve && (
+            <Button
+              type="button"
+              variant="outline"
+              size="sm"
+              className="h-8 px-2"
+              aria-label={t("conv.resolve")}
+              title={t("conv.resolve")}
+              disabled={resolvePending}
+              onClick={onResolve}
+            >
+              {resolvePending ? (
+                <Loader2 className="h-4 w-4 animate-spin" />
+              ) : (
+                <CheckCircle2 className="h-4 w-4" />
+              )}
+              <span className="hidden 2xl:inline">{t("conv.resolve")}</span>
+            </Button>
+          )}
+          {actions}
+          {onToggleContact && (
+            <Button
+              type="button"
+              variant="ghost"
+              size="icon"
+              className="h-8 w-8"
+              aria-label={t("panel.contactData")}
+              title={t("panel.contactData")}
+              onClick={onToggleContact}
+            >
+              <PanelRight className="h-4 w-4" />
+            </Button>
+          )}
         </div>
       </div>
-      <div className="flex flex-wrap items-center gap-2">
+      <div className="flex flex-wrap items-center gap-1.5">
         {queuePicker && (
           <QueueSelect
             queues={queues}
             value={queueId ?? ""}
             onChange={(id) => onMoveQueue(id || null)}
             ariaLabel={t("conv.sector")}
-            className="h-8 text-xs"
+            className="h-7 text-xs"
           />
         )}
         {sla && <LiveSla sla={sla} />}
@@ -184,89 +230,26 @@ export function ThreadHeader({
             {t("conv.snoozedUntil", { time: snoozedLabel })}
           </Badge>
         )}
-        {humanMode ? (
-          <Badge variant="destructive">{CONVERSATION_MODE_LABELS.HUMAN}</Badge>
-        ) : (
+        {!humanMode && (
           <Badge variant="outline" className="gap-1">
-            <Bot className="h-3 w-3" aria-hidden />
+            <LionIcon className="h-3.5 w-3.5" />
             {t("inbox.tab.ai")}
           </Badge>
         )}
-        <Badge variant="secondary">
-          {unreadCount > 0 ? t("inbox.unread", { n: unreadCount }) : t("inbox.upToDate")}
-        </Badge>
-        {onToggleMode && (
+        {!humanMode && onTakeover && (
           <Button
             type="button"
-            variant={humanMode ? "outline" : "default"}
             size="sm"
+            className="ml-auto h-7 text-xs"
             disabled={modePending}
-            onClick={onToggleMode}
+            onClick={onTakeover}
           >
             {modePending ? (
-              <Loader2 className="h-4 w-4 animate-spin" />
-            ) : humanMode ? (
-              <Bot className="h-4 w-4" />
+              <Loader2 className="h-3.5 w-3.5 animate-spin" />
             ) : (
-              <UserCheck className="h-4 w-4" />
+              <UserCheck className="h-3.5 w-3.5" />
             )}
-            {humanMode ? t("conv.status.returnBot") : t("conv.takeover")}
-          </Button>
-        )}
-        {onSnooze && (
-          <Button type="button" variant="outline" size="sm" onClick={onSnooze}>
-            <AlarmClock className="h-4 w-4" />
-            {t("conv.status.snooze")}
-          </Button>
-        )}
-        {onResolve && (
-          <Button
-            type="button"
-            variant="outline"
-            size="sm"
-            disabled={resolvePending}
-            onClick={onResolve}
-          >
-            {resolvePending ? (
-              <Loader2 className="h-4 w-4 animate-spin" />
-            ) : (
-              <CheckCircle2 className="h-4 w-4" />
-            )}
-            {t("conv.resolve")}
-          </Button>
-        )}
-        {actions}
-        {onToggleSearch && (
-          <Button
-            type="button"
-            variant="outline"
-            size="icon"
-            className="h-8 w-8"
-            aria-label={t("conv.find")}
-            title={t("conv.find")}
-            aria-pressed={searchOpen}
-            onClick={onToggleSearch}
-          >
-            <Search className="h-4 w-4" />
-          </Button>
-        )}
-        {onToggleContact && (
-          <Button
-            type="button"
-            variant="outline"
-            size="icon"
-            className="h-8 w-8"
-            aria-label={t("panel.contactData")}
-            title={t("panel.contactData")}
-            onClick={onToggleContact}
-          >
-            <PanelRight className="h-4 w-4" />
-          </Button>
-        )}
-        {onIgnore && (
-          <Button type="button" variant="outline" size="sm" onClick={onIgnore}>
-            <UserX className="h-4 w-4" />
-            {t("conv.ignore")}
+            {t("conv.takeover")}
           </Button>
         )}
       </div>

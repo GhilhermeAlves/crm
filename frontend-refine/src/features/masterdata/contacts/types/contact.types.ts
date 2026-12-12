@@ -207,6 +207,9 @@ export type ContactProfileRequest = {
   defaultQueueId: string | null;
   defaultAssigneeId: string | null;
   preferredPhone: string | null;
+  /** Onde o cliente trabalha (texto livre). */
+  companyName: string | null;
+  jobTitle: string | null;
 };
 
 export type ContactProfile = ContactProfileRequest & {

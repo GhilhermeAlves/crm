@@ -27,6 +27,8 @@ export type AiChatRequest = {
   message: string;
   conversationId?: string | null;
   context?: AiContextPayload | null;
+  /** PDF ou imagem para o Léo ler junto com a pergunta (vai por /ai/chat/file). */
+  file?: File | null;
 };
 
 /** Resposta de POST /api/v1/ai/chat. */

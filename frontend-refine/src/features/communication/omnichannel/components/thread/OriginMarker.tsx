@@ -1,5 +1,6 @@
 import { t } from "@/i18n";
-import { Bot, Workflow } from "lucide-react";
+import { Workflow } from "lucide-react";
+import { LionIcon } from "@/components/brand/LionIcon";
 import { MESSAGE_ORIGIN_LABELS } from "../../types/omnichannel.types";
 import { formatEventDate } from "../../utils/messageDates";
 
@@ -24,7 +25,7 @@ export function OriginMarker({ origin, at }: Props) {
 
 /** Etiqueta do assistente ou do chatbot para bolhas de mensagens automáticas. */
 export function OriginTag({ origin }: { origin: AutomaticOrigin }) {
-  const Icon = origin === "AI" ? Bot : Workflow;
+  const Icon = origin === "AI" ? LionIcon : Workflow;
   return (
     <span className="inline-flex items-center gap-1 rounded-full bg-violet-100 px-1.5 py-0.5 text-[10px] font-semibold uppercase tracking-wide text-violet-700 dark:bg-violet-500/15 dark:text-violet-300">
       <Icon className="h-3 w-3" aria-hidden />

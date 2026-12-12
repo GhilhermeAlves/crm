@@ -1,5 +1,7 @@
 package com.becommerce.crm.communication.omnichannel.application.service;
 
+import com.becommerce.crm.communication.omnichannel.application.port.output.ConversationEventRepository;
+import com.becommerce.crm.communication.omnichannel.domain.ConversationEventType;
 import com.becommerce.crm.automation.ai.application.agent.AgentContextBuilder;
 import com.becommerce.crm.automation.ai.application.agent.AgentContextRenderer;
 import com.becommerce.crm.automation.ai.application.agent.context.AgentContext;
@@ -119,6 +121,14 @@ public class WhatsAppInboundAutoReplyProcessor {
     private final WhatsAppMediaInterpreter mediaInterpreter;
     /** Ponto único de montagem do contexto (configuração + CRM + memória + ferramentas). */
     private final AgentContextBuilder contextBuilder;
+
+    /** Onde o assistente foi reiniciado; ausente nos testes que montam o processador à mão. */
+    private ConversationEventRepository eventRepository;
+
+    @Autowired(required = false)
+    void setEventRepository(ConversationEventRepository eventRepository) {
+        this.eventRepository = eventRepository;
+    }
 
     /** Rodadas máximas de ferramenta por resposta (evita laço infinito do modelo). */
     private static final int MAX_TOOL_ROUNDS = 4;
@@ -288,7 +298,7 @@ public class WhatsAppInboundAutoReplyProcessor {
 
             AgentRuntimeInput input = new AgentRuntimeInput(companyId, conversationId, conversation.getContactId(),
                     conversation.getExternalPhone(), senderName, inboundMessageId, currentText,
-                    loadHistory(agentConfig, conversationId, inboundMessageId));
+                    loadHistory(agentConfig, companyId, conversationId, inboundMessageId));
             String reply = generateReply(agentConfig, input);
             if (reply == null) {
                 return;
@@ -400,11 +410,20 @@ public class WhatsAppInboundAutoReplyProcessor {
      * priorizando as mais recentes. A mensagem em processamento é excluída — ela
      * entra uma única vez como mensagem atual. Histórico NÃO é memória.
      */
-    private ConversationHistory loadHistory(AgentConfig agentConfig, UUID conversationId, UUID inboundMessageId) {
+    private ConversationHistory loadHistory(AgentConfig agentConfig, UUID companyId, UUID conversationId,
+                                            UUID inboundMessageId) {
+        // "Reiniciar IA": o que veio antes do reinício não entra no contexto.
+        LocalDateTime restartedAt = eventRepository == null ? null
+                : eventRepository.lastAt(companyId, conversationId, ConversationEventType.AI_RESTARTED).orElse(null);
         int outputBudget = agentConfig.getMaxTokens() != null && agentConfig.getMaxTokens() > 0
                 ? agentConfig.getMaxTokens() : DEFAULT_MAX_TOKENS;
         List<Message> content = messageRepository.findRecentByConversation(conversationId,
                 HUMAN_HANDOFF_HISTORY_LIMIT);
+        if (restartedAt != null) {
+            content = content.stream()
+                    .filter(m -> m.getCreatedAt() == null || !m.getCreatedAt().isBefore(restartedAt))
+                    .toList();
+        }
         // A equipe atendeu nesta janela: o agente retoma com contexto ampliado
         // (mais mensagens e o dobro do orçamento) para não perder o assunto.
         boolean humanHandled = content.stream().anyMatch(m -> m.getSentBy() == MessageAuthor.HUMAN);

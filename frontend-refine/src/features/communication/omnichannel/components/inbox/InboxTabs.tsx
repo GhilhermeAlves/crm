@@ -1,3 +1,4 @@
+import { t } from "@/i18n";
 import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { cn } from "@/lib/utils";
 import {
@@ -6,6 +7,17 @@ import {
   type InboxTabCounts,
 } from "../../types/omnichannel.types";
 import { INBOX_TABS } from "../../utils/inbox";
+import { TAB_ICONS } from "./TabIcons";
+
+/** Nomes curtos: as seis abas cabem na lista mais estreita sem cortar. */
+const TAB_SHORT: Record<ConversationQueueState, string> = {
+  MINE: t("inbox.tabShort.mine"),
+  PENDING: t("inbox.tabShort.pending"),
+  AI: t("inbox.tabShort.ai"),
+  SNOOZED: t("inbox.tabShort.snoozed"),
+  RESOLVED: t("inbox.tabShort.resolved"),
+  ALL: t("inbox.tabShort.all"),
+};
 
 type Props = {
   value: ConversationQueueState;
@@ -18,26 +30,40 @@ type Props = {
 export function InboxTabs({ value, counts, onChange, tabs = INBOX_TABS }: Props) {
   return (
     <Tabs value={value} onValueChange={(v) => onChange(v as ConversationQueueState)}>
-      <TabsList className="flex h-auto w-full justify-start gap-1 overflow-x-auto rounded-none border-b bg-transparent p-0 px-2">
-        {tabs.map((tab) => (
-          <TabsTrigger
-            key={tab}
-            value={tab}
-            className="shrink-0 gap-1.5 rounded-none border-b-2 border-transparent px-2 py-2 text-xs data-[state=active]:border-primary data-[state=active]:bg-transparent data-[state=active]:shadow-none"
-          >
-            {INBOX_TAB_LABELS[tab]}
-            <span
-              className={cn(
-                "rounded-full px-1.5 text-[10px] font-semibold tabular-nums",
-                tab === value
-                  ? "bg-primary text-primary-foreground"
-                  : "bg-muted text-muted-foreground",
-              )}
+      {/* Uma coluna por aba, sem rolagem: cabe na lista mais estreita (300px). */}
+      <TabsList
+        className="grid h-auto w-full items-stretch gap-0 rounded-none border-b bg-transparent p-0"
+        style={{ gridTemplateColumns: `repeat(${tabs.length}, minmax(0, 1fr))` }}
+      >
+        {tabs.map((tab) => {
+          const Icon = TAB_ICONS[tab];
+          return (
+            <TabsTrigger
+              key={tab}
+              value={tab}
+              // O nome vem primeiro no leitor de tela; na tela, o número fica em cima.
+              title={INBOX_TAB_LABELS[tab]}
+              aria-label={`${INBOX_TAB_LABELS[tab]}: ${counts[tab]}`}
+              className="min-w-0 flex-col-reverse justify-end gap-1 rounded-none border-b-2 border-transparent px-0 pb-1.5 pt-2 text-[10px] leading-none tracking-tighter data-[state=active]:border-primary data-[state=active]:bg-transparent data-[state=active]:font-semibold data-[state=active]:text-foreground data-[state=active]:shadow-none"
             >
-              {counts[tab]}
-            </span>
-          </TabsTrigger>
-        ))}
+              <span className="block w-full truncate">{TAB_SHORT[tab]}</span>
+              <span className="flex items-center gap-1 text-xs font-semibold tabular-nums">
+                <Icon
+                  className={cn("h-[18px] w-[18px] shrink-0", tab === value && "text-primary")}
+                />
+                <span
+                  className={cn(
+                    tab === "PENDING" &&
+                      counts[tab] > 0 &&
+                      "rounded-md border border-orange-400/60 bg-orange-500/10 px-1 text-orange-600 dark:text-orange-400",
+                  )}
+                >
+                  {counts[tab]}
+                </span>
+              </span>
+            </TabsTrigger>
+          );
+        })}
       </TabsList>
     </Tabs>
   );

@@ -10,7 +10,6 @@ import { Sheet, SheetContent, SheetTitle } from "@/components/ui/sheet";
 import { useLocalStorage } from "@/hooks/useLocalStorage";
 import { SidePanel } from "@/features/communication/omnichannel/components/contact/SidePanel";
 import { useDebouncedValue } from "@/hooks/useDebouncedValue";
-import { Card } from "@/components/ui/card";
 import { ConfirmDialog } from "@/components/common/ConfirmDialog";
 import { ConversationList } from "@/features/communication/omnichannel/components/ConversationList";
 import { ChatThread } from "@/features/communication/omnichannel/components/ChatThread";
@@ -31,6 +30,7 @@ import {
   useBulkAction,
   useInboxAgents,
   useChannels,
+  usePinConversation,
   useConversation,
   useAcceptConversation,
   useConversations,
@@ -41,6 +41,7 @@ import {
 } from "@/features/communication/omnichannel/hooks/useOmnichannel";
 import {
   INBOX_TAB_LABELS,
+  type Channel,
   type ChannelType,
   type Conversation,
   type ConversationQueueState,
@@ -52,6 +53,11 @@ import { INBOX_TABS, normalizeCounts } from "@/features/communication/omnichanne
 
 const CHANNEL_LABEL: Record<ChannelType, string> = { WHATSAPP: "WhatsApp", INSTAGRAM: "Instagram" };
 const CHANNEL_TYPES: ChannelType[] = ["WHATSAPP", "INSTAGRAM"];
+
+/** Painel da tela: cantos arredondados e rolagem própria. */
+const PANE = "min-h-0 min-w-0 flex-col overflow-hidden rounded-2xl border bg-card shadow-sm";
+
+const EMPTY_CHANNELS: Channel[] = [];
 
 const EMPTY_TEXT: Record<ConversationQueueState, string> = {
   MINE: t("inbox.empty.mine"),
@@ -89,7 +95,9 @@ export default function InboxPage() {
     ...extra,
   });
   const { data: queues = [] } = useQueues();
-  const { data: channels = [] } = useChannels();
+  const channelsQuery = useChannels();
+  const channels = channelsQuery.data ?? EMPTY_CHANNELS;
+  const pin = usePinConversation();
   const { can } = useAuthorization();
   const { data: tags = [] } = useContactTags(
     can("contact:read") ? (user?.companyId ?? null) : null,
@@ -137,6 +145,18 @@ export default function InboxPage() {
   const visibleMarked = marked?.filter((id) => conversations.some((c) => c.id === id)) ?? [];
   const counts = normalizeCounts(page?.counts);
 
+  // Só depois de carregar os canais: sem a lista, não dá para saber se o canal sumiu.
+  const selectedChannel = selected
+    ? channels.find((ch) => ch.id === selected.channelId)
+    : undefined;
+  const channelProblem =
+    !selected || !channelsQuery.isSuccess
+      ? null
+      : !selectedChannel
+        ? ("removed" as const)
+        : selectedChannel.status !== "ACTIVE"
+          ? ("inactive" as const)
+          : null;
   const channelName = selected
     ? (channels.find((ch) => ch.id === selected.channelId)?.name ?? null)
     : null;
@@ -177,7 +197,7 @@ export default function InboxPage() {
 
   const channelSwitch = (
     <div
-      className="inline-flex rounded-md border p-0.5"
+      className="inline-flex shrink-0 rounded-lg border p-0.5"
       role="group"
       aria-label={t("inbox.channel")}
     >
@@ -187,7 +207,7 @@ export default function InboxPage() {
           type="button"
           aria-pressed={channelFilter === type}
           className={cn(
-            "rounded px-2 py-0.5 text-xs font-medium transition-colors",
+            "rounded-md px-2 py-0.5 text-xs font-medium transition-colors",
             channelFilter === type
               ? "bg-primary text-primary-foreground"
               : "text-muted-foreground hover:text-foreground",
@@ -206,182 +226,183 @@ export default function InboxPage() {
 
   return (
     <>
-      <Card className="h-[calc(100dvh-140px)] min-h-[480px] overflow-hidden">
-        <div
-          className={cn(
-            "grid h-full grid-cols-1 md:grid-cols-[340px_minmax(0,1fr)]",
-            showPanel && "xl:grid-cols-[340px_minmax(0,1fr)_340px]",
-          )}
+      {/* Celular: um painel por vez. Tablet: lista e conversa. Tela larga: mais o cliente. */}
+      <div
+        className={cn(
+          "grid h-full grid-cols-1 grid-rows-[minmax(0,1fr)] gap-2 md:grid-cols-[300px_minmax(0,1fr)] 2xl:grid-cols-[350px_minmax(0,1fr)]",
+          showPanel &&
+            "xl:grid-cols-[300px_minmax(0,1fr)_300px] 2xl:grid-cols-[350px_minmax(0,1fr)_340px]",
+        )}
+      >
+        <section
+          aria-label={t("inbox.title")}
+          className={cn(PANE, "md:flex", selected ? "hidden" : "flex")}
         >
-          <div
-            className={cn(
-              "min-h-0 flex-col overflow-hidden md:flex md:border-r",
-              selected ? "hidden" : "flex",
-            )}
-          >
-            <InboxHeader
-              mine={counts.MINE}
-              queue={counts.PENDING}
-              withAi={counts.AI}
-              actions={
-                <span className="flex items-center gap-1">
-                  {(canSend || canTakeover) && <PauseButton />}
-                  {canSend && (
+          <InboxHeader
+            mine={counts.MINE}
+            queue={counts.PENDING}
+            withAi={counts.AI}
+            actions={
+              <span className="flex items-center gap-1">
+                {(canSend || canTakeover) && <PauseButton />}
+                {canSend && (
+                  <Button
+                    type="button"
+                    variant="outline"
+                    size="icon"
+                    className="h-8 w-8"
+                    aria-label={t("start.title")}
+                    title={t("start.title")}
+                    onClick={() => setStarting(true)}
+                  >
+                    <MessageSquarePlus className="h-4 w-4" />
+                  </Button>
+                )}
+              </span>
+            }
+            channels={channelSwitch}
+          />
+          {searchingMessages ? (
+            <MessageSearch
+              channelType={channelFilter}
+              queueId={queueId}
+              onClose={() => setSearchingMessages(false)}
+              onSelect={handleSelectHit}
+            />
+          ) : (
+            <>
+              <InboxSearchBar
+                query={query}
+                onQueryChange={setQuery}
+                sort={sort}
+                onSortChange={setSort}
+                queues={queues}
+                queueId={queueId}
+                onQueueChange={setQueueId}
+                actions={
+                  <>
+                    <InboxFilters value={extra} onChange={setExtra} agents={agents} tags={tags} />
                     <Button
                       type="button"
                       variant="outline"
                       size="icon"
-                      className="h-8 w-8"
-                      aria-label={t("start.title")}
-                      title={t("start.title")}
-                      onClick={() => setStarting(true)}
+                      className="h-9 w-9 shrink-0"
+                      aria-label={t("msgSearch.open")}
+                      title={t("msgSearch.open")}
+                      onClick={() => setSearchingMessages(true)}
                     >
-                      <MessageSquarePlus className="h-4 w-4" />
+                      <MessageSquareText className="h-4 w-4" />
                     </Button>
-                  )}
-                  {channelSwitch}
-                </span>
-              }
-            />
-            {searchingMessages ? (
-              <MessageSearch
-                channelType={channelFilter}
-                queueId={queueId}
-                onClose={() => setSearchingMessages(false)}
-                onSelect={handleSelectHit}
-              />
-            ) : (
-              <>
-                <InboxSearchBar
-                  query={query}
-                  onQueryChange={setQuery}
-                  sort={sort}
-                  onSortChange={setSort}
-                  queues={queues}
-                  queueId={queueId}
-                  onQueueChange={setQueueId}
-                  actions={
-                    <>
-                      <InboxFilters value={extra} onChange={setExtra} agents={agents} tags={tags} />
+                    {(canSend || canAssign) && (
                       <Button
                         type="button"
                         variant="outline"
                         size="icon"
                         className="h-9 w-9 shrink-0"
-                        aria-label={t("msgSearch.open")}
-                        title={t("msgSearch.open")}
-                        onClick={() => setSearchingMessages(true)}
+                        aria-label={t("bulk.open")}
+                        title={t("bulk.open")}
+                        aria-pressed={marked !== null}
+                        onClick={() => setMarked(marked === null ? [] : null)}
                       >
-                        <MessageSquareText className="h-4 w-4" />
+                        <ListChecks className="h-4 w-4" />
                       </Button>
-                      {(canSend || canAssign) && (
-                        <Button
-                          type="button"
-                          variant="outline"
-                          size="icon"
-                          className="h-9 w-9 shrink-0"
-                          aria-label={t("bulk.open")}
-                          title={t("bulk.open")}
-                          aria-pressed={marked !== null}
-                          onClick={() => setMarked(marked === null ? [] : null)}
-                        >
-                          <ListChecks className="h-4 w-4" />
-                        </Button>
-                      )}
-                    </>
+                    )}
+                  </>
+                }
+              />
+              <InboxTabs value={tab} counts={counts} onChange={setTab} tabs={tabs} />
+              {marked !== null && (
+                <BulkSelectBar
+                  selected={visibleMarked}
+                  total={conversations.length}
+                  onSelectAll={() => setMarked(conversations.map((c) => c.id))}
+                  onClose={() => setMarked(null)}
+                  pending={bulk.isPending}
+                  agents={agents}
+                  queues={queues}
+                  canAssign={canAssign}
+                  canResolve={canUpdate}
+                  onRun={(request) =>
+                    // O que falhou continua marcado, para tentar de novo.
+                    bulk.mutate(request, {
+                      onSuccess: (r) => setMarked(r.failed.map((f) => f.conversationId)),
+                    })
                   }
                 />
-                <InboxTabs value={tab} counts={counts} onChange={setTab} tabs={tabs} />
-                {marked !== null && (
-                  <BulkSelectBar
-                    selected={visibleMarked}
-                    total={conversations.length}
-                    onSelectAll={() => setMarked(conversations.map((c) => c.id))}
-                    onClose={() => setMarked(null)}
-                    pending={bulk.isPending}
-                    agents={agents}
-                    queues={queues}
-                    canAssign={canAssign}
-                    canResolve={canUpdate}
-                    onRun={(request) =>
-                      // O que falhou continua marcado, para tentar de novo.
-                      bulk.mutate(request, {
-                        onSuccess: (r) => setMarked(r.failed.map((f) => f.conversationId)),
-                      })
-                    }
-                  />
-                )}
-                <div className="min-h-0 flex-1">
-                  <ConversationList
-                    conversations={conversations}
-                    channelType={channelFilter}
-                    selection={
-                      marked === null
-                        ? undefined
-                        : {
-                            ids: visibleMarked,
-                            onToggle: (id) =>
-                              setMarked(
-                                visibleMarked.includes(id)
-                                  ? visibleMarked.filter((m) => m !== id)
-                                  : [...visibleMarked, id],
-                              ),
-                          }
-                    }
-                    onAccept={
-                      canSend || canTakeover
-                        ? (c) => {
-                            handleSelect(c);
-                            accept.mutate(c.id);
-                          }
-                        : undefined
-                    }
-                    isLoading={!page}
-                    activeId={selected?.id ?? null}
-                    onSelect={handleSelect}
-                    onIgnore={canUpdate ? setToIgnore : undefined}
-                    emptyTitle={query ? t("inbox.empty.searchTitle") : t("inbox.empty.title")}
-                    emptyDescription={
-                      query
-                        ? t("inbox.empty.searchText", { tab: INBOX_TAB_LABELS[tab], query })
-                        : EMPTY_TEXT[tab]
-                    }
-                  />
-                </div>
-              </>
-            )}
-          </div>
-          <div
-            className={cn("min-h-0 flex-col overflow-hidden md:flex", selected ? "flex" : "hidden")}
-          >
-            <ChatThread
-              detail={conversation.data}
-              focus={focus}
-              isLoading={conversation.isLoading}
-              canSend={canSend}
-              sending={sendMessage.isPending}
-              channelName={channelName}
-              onNeedMessages={(count) =>
-                // Em múltiplos da página, para não refazer a busca a cada resultado.
-                setMessageCount((n) =>
-                  Math.max(n, Math.ceil(count / MESSAGES_PAGE_SIZE) * MESSAGES_PAGE_SIZE),
-                )
-              }
-              onToggleContact={toggleContact}
-              onBack={() => setSelected(null)}
-              onIgnore={canUpdate && selected ? () => setToIgnore(selected) : undefined}
-              onSend={(body) => {
-                if (selected) sendMessage.mutate({ conversationId: selected.id, body });
-              }}
-            />
-          </div>
-          {showPanel && conversation.data && (
-            <div className="hidden min-h-0 border-l xl:block">
-              <SidePanel conversation={conversation.data} onClose={() => setPanelOpen(false)} />
-            </div>
+              )}
+              <div className="min-h-0 flex-1">
+                <ConversationList
+                  conversations={conversations}
+                  channelType={channelFilter}
+                  selection={
+                    marked === null
+                      ? undefined
+                      : {
+                          ids: visibleMarked,
+                          onToggle: (id) =>
+                            setMarked(
+                              visibleMarked.includes(id)
+                                ? visibleMarked.filter((m) => m !== id)
+                                : [...visibleMarked, id],
+                            ),
+                        }
+                  }
+                  onAccept={
+                    canSend || canTakeover
+                      ? (c) => {
+                          handleSelect(c);
+                          accept.mutate(c.id);
+                        }
+                      : undefined
+                  }
+                  isLoading={!page}
+                  activeId={selected?.id ?? null}
+                  onSelect={handleSelect}
+                  onIgnore={canUpdate ? setToIgnore : undefined}
+                  onTogglePin={(c) => pin.mutate({ conversationId: c.id, pinned: !c.pinned })}
+                  emptyTitle={query ? t("inbox.empty.searchTitle") : t("inbox.empty.title")}
+                  emptyDescription={
+                    query
+                      ? t("inbox.empty.searchText", { tab: INBOX_TAB_LABELS[tab], query })
+                      : EMPTY_TEXT[tab]
+                  }
+                />
+              </div>
+            </>
           )}
-        </div>
-      </Card>
+        </section>
+        <section
+          aria-label={t("conv.pane")}
+          className={cn(PANE, "md:flex", selected ? "flex" : "hidden")}
+        >
+          <ChatThread
+            detail={conversation.data}
+            focus={focus}
+            isLoading={conversation.isLoading}
+            canSend={canSend && !channelProblem}
+            channelProblem={channelProblem}
+            sending={sendMessage.isPending}
+            channelName={channelName}
+            onNeedMessages={(count) =>
+              // Em múltiplos da página, para não refazer a busca a cada resultado.
+              setMessageCount((n) =>
+                Math.max(n, Math.ceil(count / MESSAGES_PAGE_SIZE) * MESSAGES_PAGE_SIZE),
+              )
+            }
+            onToggleContact={toggleContact}
+            onBack={() => setSelected(null)}
+            onIgnore={canUpdate && selected ? () => setToIgnore(selected) : undefined}
+            onSend={(body) => {
+              if (selected) sendMessage.mutate({ conversationId: selected.id, body });
+            }}
+          />
+        </section>
+        {showPanel && conversation.data && (
+          <div className={cn(PANE, "hidden xl:block")}>
+            <SidePanel conversation={conversation.data} onClose={() => setPanelOpen(false)} />
+          </div>
+        )}
+      </div>
 
       <Sheet open={sheetOpen && !!conversation.data} onOpenChange={setSheetOpen}>
         <SheetContent side="right" className="p-0" aria-describedby={undefined}>

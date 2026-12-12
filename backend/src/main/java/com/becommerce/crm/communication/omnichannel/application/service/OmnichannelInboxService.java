@@ -57,6 +57,7 @@ import java.time.LocalDateTime;
 import java.time.format.DateTimeFormatter;
 import java.util.List;
 import java.util.Map;
+import com.becommerce.crm.communication.omnichannel.application.port.output.ConversationPinRepository;
 import java.util.UUID;
 import java.util.function.Consumer;
 import java.util.function.Supplier;
@@ -83,6 +84,7 @@ public class OmnichannelInboxService implements OmnichannelInboxUseCase {
     private final MessageMediaRepository mediaRepository;
     private final CompanyQuotaService quota;
     private final ChannelTemplateRepository templateRepository;
+    private final ConversationPinRepository pinRepository;
 
     public OmnichannelInboxService(OmnichannelConversationRepository conversationRepository,
                                    OmnichannelMessageRepository messageRepository,
@@ -99,8 +101,10 @@ public class OmnichannelInboxService implements OmnichannelInboxUseCase {
                                    MessageWindowPolicy windowPolicy,
                                    MessageMediaRepository mediaRepository,
                                    CompanyQuotaService quota,
-                                   ChannelTemplateRepository templateRepository) {
+                                   ChannelTemplateRepository templateRepository,
+                                   ConversationPinRepository pinRepository) {
         this.templateRepository = templateRepository;
+        this.pinRepository = pinRepository;
         this.mediaRepository = mediaRepository;
         this.quota = quota;
         this.windowPolicy = windowPolicy;
@@ -385,6 +389,28 @@ public class OmnichannelInboxService implements OmnichannelInboxUseCase {
 
     @Override
     @Transactional
+    public ConversationResponse restartAi(UUID companyId, UUID conversationId, Actor actor) {
+        // Nada muda na conversa: o evento marca de onde o assistente volta a ler.
+        return change(companyId, conversationId, c -> { }, actor, ConversationEventType.AI_RESTARTED, null,
+                "Assistente reiniciado: mensagens anteriores deixam de ser consideradas");
+    }
+
+    @Override
+    @Transactional
+    public void setPinned(UUID companyId, UUID conversationId, UUID userId, boolean pinned) {
+        inTenant(companyId, () -> {
+            requireOwned(companyId, conversationId);
+            if (pinned) {
+                pinRepository.pin(companyId, userId, conversationId);
+            } else {
+                pinRepository.unpin(companyId, userId, conversationId);
+            }
+            return null;
+        });
+    }
+
+    @Override
+    @Transactional
     public ConversationResponse markUnread(UUID companyId, UUID conversationId, Actor actor) {
         return change(companyId, conversationId, Conversation::markUnread, actor,
                 ConversationEventType.MARKED_UNREAD, null, "Conversa marcada como não lida");
@@ -425,7 +451,8 @@ public class OmnichannelInboxService implements OmnichannelInboxUseCase {
         return new ConversationResponse(r.id(), r.channelId(), r.contactId(), r.externalPhone(), r.status(),
                 r.mode(), r.lastMessageAt(), r.lastMessage(), r.unreadCount(), r.createdAt(), r.contactName(),
                 r.contactAvatarUrl(), r.channelName(), queueId, queueName, r.assigneeId(), assigneeName,
-                r.waitingSince(), r.firstResponseAt(), r.snoozedUntil(), r.isGroup(), r.sla(), r.window());
+                r.waitingSince(), r.firstResponseAt(), r.snoozedUntil(), r.isGroup(), r.sla(), r.window(),
+                r.lastMessageDirection(), r.lastMessageStatus(), r.pinned());
     }
 
     /** Muda a conversa e grava o registro na mesma transação: não há mudança sem autor e hora. */
@@ -481,7 +508,8 @@ public class OmnichannelInboxService implements OmnichannelInboxUseCase {
                 c.getCreatedAt(), row.contactName(), row.contactAvatarUrl(), row.channelName(), c.getQueueId(),
                 java.util.Objects.equals(row.queueId(), c.getQueueId()) ? row.queueName() : null,
                 c.getAssigneeId(), java.util.Objects.equals(row.assigneeId(), c.getAssigneeId()) ? row.assigneeName() : null,
-                c.getWaitingSince(), c.getFirstResponseAt(), c.getSnoozedUntil(), c.isGroup(), row.sla(), row.window());
+                c.getWaitingSince(), c.getFirstResponseAt(), c.getSnoozedUntil(), c.isGroup(), row.sla(), row.window(),
+                row.lastMessageDirection(), row.lastMessageStatus(), row.pinned());
     }
 
     private Conversation requireOwned(UUID companyId, UUID conversationId) {

@@ -36,9 +36,16 @@ export function TransferMenu({ assigneeId, pending, onAssign, onUnassign }: Prop
   return (
     <Popover open={open} onOpenChange={setOpen}>
       <PopoverTrigger asChild>
-        <Button type="button" variant="outline" size="sm" disabled={pending}>
+        <Button
+          type="button"
+          variant="outline"
+          size="icon"
+          className="h-8 w-8"
+          aria-label={t("conv.transfer")}
+          title={t("conv.transfer")}
+          disabled={pending}
+        >
           {pending ? <Loader2 className="h-4 w-4 animate-spin" /> : <Forward className="h-4 w-4" />}
-          {t("conv.transfer")}
         </Button>
       </PopoverTrigger>
       <PopoverContent align="end" className="w-64 p-2">

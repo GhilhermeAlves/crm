@@ -1,18 +1,16 @@
 "use client";
 
-import { Menu, ChevronLeft, ChevronRight } from "lucide-react";
+import { Menu } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { UserMenu } from "@/components/layout/UserMenu";
 import { ThemeToggle } from "@/components/common/ThemeToggle";
 import { Breadcrumb } from "@/components/navigation/Breadcrumb";
 import { QuickActionMenu } from "@/components/layout/QuickActionMenu";
 import { useSidebar } from "@/stores/sidebar.store";
-import { useAuth } from "@/features/identity/auth/hooks/useAuth";
 import { NotificationBell } from "@/features/communication/notifications/components/NotificationBell";
 
 export function Header() {
-  const { collapsed, toggle, setMobileOpen } = useSidebar();
-  const { user } = useAuth();
+  const { setMobileOpen } = useSidebar();
 
   return (
     <header className="relative flex h-14 items-center gap-4 border-b bg-card px-4 shadow-sm lg:px-6">
@@ -31,17 +29,6 @@ export function Header() {
         <Menu className="h-5 w-5" />
       </Button>
 
-      {/* Desktop sidebar collapse button */}
-      <Button
-        variant="ghost"
-        size="icon"
-        className="hidden h-9 w-9 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-crm-secondary-indigo lg:inline-flex"
-        onClick={toggle}
-        aria-label={collapsed ? "Expandir sidebar" : "Recolher sidebar"}
-      >
-        {collapsed ? <ChevronRight className="h-5 w-5" /> : <ChevronLeft className="h-5 w-5" />}
-      </Button>
-
       {/* Quick Action */}
       <QuickActionMenu />
 
@@ -53,14 +40,14 @@ export function Header() {
       {/* Spacer */}
       <div className="flex-1" />
 
-      {/* Notifications */}
-      <NotificationBell />
-
       {/* Theme Toggle */}
       <ThemeToggle />
 
-      {/* User Menu */}
-      <UserMenu />
+      {/* No computador, o sino e o usuário ficam no rodapé do menu lateral. */}
+      <div className="flex items-center gap-2 lg:hidden">
+        <NotificationBell />
+        <UserMenu />
+      </div>
     </header>
   );
 }

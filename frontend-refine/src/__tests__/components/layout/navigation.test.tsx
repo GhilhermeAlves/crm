@@ -3,8 +3,10 @@ import { fireEvent, render, screen } from "@testing-library/react";
 import { NAVIGATION } from "@/components/layout/navigation";
 import { navItemForPath } from "@/components/layout/recentShortcuts";
 import { SidebarGroup } from "@/components/layout/SidebarGroup";
+import { useSidebarStore } from "@/stores/sidebar.store";
 
-vi.mock("next/navigation", () => ({ usePathname: () => "/crm" }));
+const nav = vi.hoisted(() => ({ pathname: "/crm" }));
+vi.mock("next/navigation", () => ({ usePathname: () => nav.pathname }));
 const state = vi.hoisted(() => ({ permissions: [] as string[], off: [] as string[] }));
 vi.mock("@/features/identity/auth/hooks/useAuth", () => ({
   useAuth: () => ({ permissions: state.permissions, roles: [] }),
@@ -35,6 +37,8 @@ describe("Menu Atendimento", () => {
   beforeEach(() => {
     state.permissions = AGENT;
     state.off = [];
+    nav.pathname = "/crm";
+    useSidebarStore.setState({ openGroup: null });
   });
 
   const everyone = [
@@ -42,16 +46,20 @@ describe("Menu Atendimento", () => {
     "Chat interno /team-chat",
     "Contatos /contacts",
     "Atividades /tasks",
-    "Agenda /agenda",
   ];
 
-  it("gestor vê as seis páginas, na ordem combinada", () => {
+  it("gestor vê as cinco páginas, na ordem combinada", () => {
     state.permissions = [...AGENT, "omnichannel:monitor"];
     expect(links("Atendimento")).toEqual([...everyone, "Painel ao vivo /live"]);
   });
 
   it("atendente não vê o painel ao vivo", () => {
     expect(links("Atendimento")).toEqual(everyone);
+  });
+
+  it("a agenda fica só em Principal", () => {
+    expect(links("Principal")).toContain("Agenda /agenda");
+    expect(links("Atendimento")).not.toContain("Agenda /agenda");
   });
 
   it("cada item respeita a própria permissão", () => {
@@ -70,5 +78,21 @@ describe("Menu Atendimento", () => {
     for (const path of ["/follow-up-sequences", "/campaigns", "/workflows"]) {
       expect(navItemForPath(path)?.href).toBe(path);
     }
+  });
+
+  it("Relatórios e Configurações ficam fixos no rodapé", () => {
+    const pinned = NAVIGATION.filter((g) => g.pinned).flatMap((g) => g.items.map((i) => i.href));
+    expect(pinned).toEqual(["/reports", "/settings"]);
+  });
+
+  it("página em dois grupos mantém aberto o grupo usado", () => {
+    const groups = NAVIGATION.filter((g) => g.title);
+    const menu = () =>
+      groups.map((g) => <SidebarGroup key={g.title} group={g} collapsed={false} />);
+    const { rerender } = render(<>{menu()}</>);
+    fireEvent.click(screen.getByRole("button", { name: "Atendimento" }));
+    nav.pathname = "/tasks";
+    rerender(<>{menu()}</>);
+    expect(useSidebarStore.getState().openGroup).toBe("Atendimento");
   });
 });

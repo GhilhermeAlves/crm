@@ -60,6 +60,13 @@ vi.mock("@/features/automation/ai/hooks/useAi", () => ({
   useAiPermissions: () => ({ canSuggest: canSuggestMock() }),
 }));
 
+vi.mock("@/features/communication/omnichannel/hooks/useFlows", () => ({
+  useFlows: () => ({ data: [], isLoading: false }),
+  useChangeFlow: () => ({ mutate: vi.fn(), isPending: false }),
+  useConversationFlow: () => ({ data: null }),
+  useStartFlow: () => ({ mutate: vi.fn(), isPending: false }),
+  useStopFlow: () => ({ mutate: vi.fn(), isPending: false }),
+}));
 vi.mock("@/features/communication/omnichannel/hooks/useOmnichannel", () => ({
   useOmnichannelPermissions: () => ({
     canRead: true,
@@ -166,6 +173,14 @@ function detail(
   };
 }
 
+/** As ações menos usadas ficam no menu Opções. */
+function option(name: RegExp | string) {
+  if (!screen.queryByRole("menu")) {
+    fireEvent.keyDown(screen.getByRole("button", { name: "Opções" }), { key: "Enter" });
+  }
+  return screen.queryByRole("menuitem", { name });
+}
+
 describe("ChatThread (Sprint 3 - Human Takeover / Sprint 4 - Follow-ups)", () => {
   beforeEach(() => {
     canSuggestMock.mockReset();
@@ -228,8 +243,7 @@ describe("ChatThread (Sprint 3 - Human Takeover / Sprint 4 - Follow-ups)", () =>
       />,
     );
 
-    expect(screen.getByText("Atendimento humano")).toBeTruthy();
-    const button = screen.getByRole("button", { name: /Devolver ao assistente/i });
+    const button = option(/Devolver ao Léo/i)!;
     fireEvent.click(button);
 
     expect(releaseMutateMock).toHaveBeenCalledWith("conv-1");
@@ -264,9 +278,31 @@ describe("ChatThread (Sprint 3 - Human Takeover / Sprint 4 - Follow-ups)", () =>
       />,
     );
 
-    fireEvent.click(screen.getByRole("button", { name: /Ignorar contato/i }));
+    fireEvent.click(option(/Ignorar contato/i)!);
 
     expect(onIgnore).toHaveBeenCalled();
+  });
+
+  it("reinicia o assistente só depois de confirmar", () => {
+    actionMutateMock.mockClear();
+    render(
+      <ChatThread
+        detail={detail("AUTOMATIC")}
+        isLoading={false}
+        canSend={true}
+        onSend={vi.fn()}
+        sending={false}
+      />,
+    );
+
+    fireEvent.click(option(/Reiniciar IA/)!);
+    expect(actionMutateMock).not.toHaveBeenCalled();
+    fireEvent.click(screen.getByRole("button", { name: "Reiniciar IA" }));
+
+    expect(actionMutateMock.mock.lastCall?.[0]).toEqual({
+      conversationId: detail("AUTOMATIC").id,
+      action: { type: "restart-ai" },
+    });
   });
 });
 
@@ -292,7 +328,7 @@ describe("ChatThread (layout ClickMassa - cabeçalho)", () => {
 
     expect(screen.getByText("+5511999998888")).toBeTruthy();
     expect(screen.getByText("suporte · Cliente vinculado")).toBeTruthy();
-    expect(screen.getByText("Com o assistente")).toBeTruthy();
+    expect(screen.getByText("Léo")).toBeTruthy();
     expect(screen.getByText("88")).toBeTruthy();
   });
 
@@ -330,6 +366,22 @@ describe("ChatThread (layout ClickMassa - cabeçalho)", () => {
     expect(onBack).toHaveBeenCalled();
   });
 
+  it("avisa do canal removido e leva aos canais", () => {
+    render(
+      <ChatThread
+        detail={detail("HUMAN")}
+        isLoading={false}
+        canSend={false}
+        channelProblem="removed"
+        onSend={vi.fn()}
+        sending={false}
+      />,
+    );
+
+    expect(screen.getByRole("status").textContent).toContain("canal desta conversa foi removido");
+    expect(screen.getByRole("link", { name: "Ver canais" }).getAttribute("href")).toBe("/channels");
+  });
+
   it("mantém a sugestão de resposta com IA no campo", () => {
     suggestMutateMock.mockImplementation((_id, opts) =>
       opts.onSuccess({ suggestion: "Atendemos das 8h às 18h." }),
@@ -364,7 +416,7 @@ describe("ChatThread (Sprint 4 - Follow-ups)", () => {
     followUpsDataMock.mockReturnValue(undefined);
   });
 
-  it("mostra estado vazio quando não há follow-ups agendados", () => {
+  it("sem follow-up agendado não ocupa espaço na conversa", () => {
     render(
       <ChatThread
         detail={detail("AUTOMATIC")}
@@ -375,7 +427,7 @@ describe("ChatThread (Sprint 4 - Follow-ups)", () => {
       />,
     );
 
-    expect(screen.getByText("Nenhum follow-up agendado.")).toBeTruthy();
+    expect(screen.queryByText("Próximo follow-up")).toBeNull();
   });
 
   it("mostra o próximo follow-up pendente e permite cancelar", () => {
@@ -430,9 +482,9 @@ describe("ChatThread (Sprint 4 - Follow-ups)", () => {
       />,
     );
 
-    const button = screen.getByRole("button", { name: /Agendar follow-up/i }) as HTMLButtonElement;
-    expect(button.disabled).toBe(true);
-    expect(button.title).toContain("Follow-ups automáticos ficam suspensos");
+    const button = option(/Agendar follow-up/i)!;
+    expect(button.getAttribute("aria-disabled")).toBe("true");
+    expect(button.textContent).toContain("Follow-ups automáticos ficam suspensos");
   });
 
   it("não mostra o botão de agendamento sem a permissão omnichannel:followup", () => {
@@ -447,7 +499,7 @@ describe("ChatThread (Sprint 4 - Follow-ups)", () => {
       />,
     );
 
-    expect(screen.queryByRole("button", { name: /Agendar follow-up/i })).toBeNull();
+    expect(option(/Agendar follow-up/i)).toBeNull();
   });
 
   it("não mostra o painel de follow-ups sem nenhuma permissão de follow-up", () => {
@@ -478,7 +530,7 @@ describe("ChatThread (Sprint 4 - Follow-ups)", () => {
       />,
     );
 
-    fireEvent.click(screen.getByRole("button", { name: /Agendar follow-up/i }));
+    fireEvent.click(option(/Agendar follow-up/i)!);
 
     fireEvent.change(screen.getByLabelText("Data e hora do envio"), {
       target: { value: "2030-01-01T10:00" },
@@ -706,7 +758,7 @@ describe("ChatThread (adiar)", () => {
 
   it("recusa horário no passado e adia para a data escolhida", () => {
     render(<ChatThread {...props} detail={detail("HUMAN")} />);
-    fireEvent.click(screen.getByRole("button", { name: "Colocar em espera" }));
+    fireEvent.click(option("Colocar em espera")!);
     const submit = () => fireEvent.submit(screen.getByLabelText("Outra data e hora"));
 
     fireEvent.change(screen.getByLabelText("Outra data e hora"), {
@@ -732,7 +784,7 @@ describe("ChatThread (adiar)", () => {
     );
     expect(screen.getByText(/Em espera até/)).toBeTruthy();
 
-    fireEvent.click(screen.getByRole("button", { name: "Colocar em espera" }));
+    fireEvent.click(option("Colocar em espera")!);
     fireEvent.click(screen.getByRole("button", { name: "Em 1 hora" }));
     expect(snoozeMutateMock).toHaveBeenCalledTimes(1);
   });
@@ -753,8 +805,8 @@ describe("ChatThread (grupo)", () => {
     );
     expect(screen.getByText("Grupo 0000")).toBeTruthy();
     expect(screen.getByLabelText("Grupo")).toBeTruthy();
-    expect(screen.queryByRole("button", { name: /Devolver ao assistente/ })).toBeNull();
-    expect(screen.queryByRole("button", { name: /Agendar follow-up/ })).toBeNull();
+    expect(option(/Devolver ao Léo/)).toBeNull();
+    expect(option(/Agendar follow-up/)).toBeNull();
   });
 });
 
@@ -818,6 +870,15 @@ describe("Campo de mensagem: anotação e atalhos", () => {
     notesMock.mockReturnValue([]);
     canFollowUpReadMock.mockReturnValue(false);
     canFollowUpManageMock.mockReturnValue(false);
+  });
+
+  it("põe o emoji onde está o cursor", () => {
+    render(view());
+    fireEvent.change(input(), { target: { value: "Oi tudo bem" } });
+    input().setSelectionRange(2, 2);
+    fireEvent.click(screen.getByRole("button", { name: "Emojis" }));
+    fireEvent.click(screen.getByRole("button", { name: "👋" }));
+    expect(input().value).toBe("Oi👋 tudo bem");
   });
 
   it("Enter envia e Shift+Enter não", () => {

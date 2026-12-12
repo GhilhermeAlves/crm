@@ -236,6 +236,29 @@ public class OmnichannelInboxController {
         return ResponseEntity.ok(inboxUseCase.markUnread(principal.companyId(), conversationId, actor(principal)));
     }
 
+    @PostMapping("/{conversationId}/restart-ai")
+    @PreAuthorize("hasAuthority('omnichannel:takeover')")
+    public ResponseEntity<ConversationResponse> restartAi(@PathVariable UUID conversationId,
+                                                          @AuthenticationPrincipal CurrentUser principal) {
+        return ResponseEntity.ok(inboxUseCase.restartAi(principal.companyId(), conversationId, actor(principal)));
+    }
+
+    @PutMapping("/{conversationId}/pin")
+    @PreAuthorize("hasAuthority('omnichannel:read')")
+    public ResponseEntity<Void> pin(@PathVariable UUID conversationId,
+                                    @AuthenticationPrincipal CurrentUser principal) {
+        inboxUseCase.setPinned(principal.companyId(), conversationId, principal.userId(), true);
+        return ResponseEntity.noContent().build();
+    }
+
+    @DeleteMapping("/{conversationId}/pin")
+    @PreAuthorize("hasAuthority('omnichannel:read')")
+    public ResponseEntity<Void> unpin(@PathVariable UUID conversationId,
+                                      @AuthenticationPrincipal CurrentUser principal) {
+        inboxUseCase.setPinned(principal.companyId(), conversationId, principal.userId(), false);
+        return ResponseEntity.noContent().build();
+    }
+
     @GetMapping("/{conversationId}/events")
     @PreAuthorize("hasAuthority('omnichannel:read')")
     public ResponseEntity<List<ConversationEventResponse>> listEvents(

@@ -40,7 +40,9 @@ import static org.mockito.ArgumentMatchers.isNull;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.when;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.delete;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.put;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
@@ -86,6 +88,31 @@ class OmnichannelInboxControllerTest {
                 "+5511999998888", ConversationStatus.OPEN, mode, LocalDateTime.now(),
                 "Bom dia!", 1, LocalDateTime.now(), "Maria Souza", null, "suporte", null, null,
                 mode == ConversationMode.HUMAN ? USER_ID : null, null, null, null, null, false);
+    }
+
+    @Test
+    void reiniciarIa_registraQuemPediu() throws Exception {
+        login(List.of("omnichannel:takeover"));
+        UUID convId = UUID.randomUUID();
+        when(inboxUseCase.restartAi(org.mockito.ArgumentMatchers.eq(COMPANY_ID),
+                org.mockito.ArgumentMatchers.eq(convId), org.mockito.ArgumentMatchers.any()))
+                .thenReturn(response(convId, ConversationMode.AUTOMATIC));
+
+        mockMvc.perform(post("/api/v1/omnichannel/inbox/{id}/restart-ai", convId))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.id").value(convId.toString()));
+    }
+
+    @Test
+    void fixarESoltar_valemSoParaQuemPede() throws Exception {
+        login(List.of("omnichannel:read"));
+        UUID convId = UUID.randomUUID();
+
+        mockMvc.perform(put("/api/v1/omnichannel/inbox/{id}/pin", convId)).andExpect(status().isNoContent());
+        mockMvc.perform(delete("/api/v1/omnichannel/inbox/{id}/pin", convId)).andExpect(status().isNoContent());
+
+        org.mockito.Mockito.verify(inboxUseCase).setPinned(COMPANY_ID, convId, USER_ID, true);
+        org.mockito.Mockito.verify(inboxUseCase).setPinned(COMPANY_ID, convId, USER_ID, false);
     }
 
     @Test

@@ -52,6 +52,13 @@ vi.mock("@/features/communication/omnichannel/hooks/useMonitor", () => ({
   usePresence: () => ({}),
   useSetPaused: () => ({ mutate: vi.fn(), isPending: false }),
 }));
+vi.mock("@/features/communication/omnichannel/hooks/useFlows", () => ({
+  useFlows: () => ({ data: [], isLoading: false }),
+  useChangeFlow: () => ({ mutate: vi.fn(), isPending: false }),
+  useConversationFlow: () => ({ data: null }),
+  useStartFlow: () => ({ mutate: vi.fn(), isPending: false }),
+  useStopFlow: () => ({ mutate: vi.fn(), isPending: false }),
+}));
 vi.mock("@/features/communication/omnichannel/hooks/useOmnichannel", () => ({
   MESSAGES_PAGE_SIZE: 30,
   useMessageSearch: () => ({ data: undefined, isFetching: false, isError: false }),
@@ -96,6 +103,7 @@ vi.mock("@/features/communication/omnichannel/hooks/useOmnichannel", () => ({
     isLoading: false,
     isError: false,
   }),
+  usePinConversation: () => ({ mutate: vi.fn(), isPending: false }),
   useAcceptConversation: () => ({ mutate: vi.fn(), isPending: false }),
   useCloseReasons: () => ({ data: [{ id: "r-1", name: "Venda realizada" }] }),
   useResolveConversation: () => ({ mutate: vi.fn(), isPending: false }),
@@ -176,9 +184,9 @@ describe("Inbox (layout ClickMassa, servidor)", () => {
     render(<InboxPage />);
 
     expect(screen.getByTestId("inbox-summary").textContent).toBe(
-      "2 suas · 3 aguardando · 4 com o assistente",
+      "2 suas · 3 aguardando · 4 com o Léo",
     );
-    expect(screen.getByRole("tab", { name: /Em espera/ }).textContent).toBe("Em espera0");
+    expect(screen.getByRole("tab", { name: /Em espera/ }).textContent).toBe("Espera0");
     expect(screen.getByText("Maria Souza")).toBeTruthy();
     expect(lastFilter()).toEqual({ tab: "MINE", q: "", channelType: "WHATSAPP", sort: "RECENT" });
   });

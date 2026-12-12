@@ -11,5 +11,13 @@ public record ContactProfileRequest(
         @NotNull(message = "Informe a autorização de mensagens.") MessagingConsent consent,
         UUID defaultQueueId,
         UUID defaultAssigneeId,
-        @Size(max = 30, message = "Número muito longo.") String preferredPhone) {
+        @Size(max = 30, message = "Número muito longo.") String preferredPhone,
+        @Size(max = 150, message = "Nome da empresa muito longo.") String companyName,
+        @Size(max = 100, message = "Cargo muito longo.") String jobTitle) {
+
+    /** Sem empresa nem cargo. */
+    public ContactProfileRequest(MessagingConsent consent, UUID defaultQueueId, UUID defaultAssigneeId,
+                                 String preferredPhone) {
+        this(consent, defaultQueueId, defaultAssigneeId, preferredPhone, null, null);
+    }
 }

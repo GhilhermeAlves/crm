@@ -1,4 +1,5 @@
 import type { LucideIcon } from "lucide-react";
+import { LionIcon } from "@/components/brand/LionIcon";
 import {
   Activity,
   Blocks,
@@ -33,7 +34,6 @@ import {
   Settings,
   ServerCog,
   CreditCard,
-  Microscope,
 } from "lucide-react";
 import { ROUTES } from "@/lib/constants";
 import type { CompanyModuleName } from "@/features/identity/modules/types/modules.types";
@@ -42,7 +42,6 @@ export interface NavItem {
   label: string;
   href: string;
   icon: LucideIcon;
-  badge?: string;
   permission?: string;
   /** Módulo da empresa exigido (V104); some do menu quando desligado. */
   module?: CompanyModuleName;
@@ -65,6 +64,8 @@ export interface NavGroup {
   title?: string;
   /** Ícone do grupo: aparece no título e, com a barra recolhida, abre o menu do grupo. */
   icon?: LucideIcon;
+  /** Fixo no rodapé do menu, fora da rolagem. */
+  pinned?: boolean;
   items: NavItem[];
 }
 
@@ -121,7 +122,7 @@ export const NAVIGATION: NavGroup[] = [
       {
         label: "Léo · Assistente IA",
         href: ROUTES.ASSISTANT,
-        icon: Sparkles,
+        icon: LionIcon,
         permission: "ai:chat",
         module: "ASSISTANT",
       },
@@ -198,14 +199,6 @@ export const NAVIGATION: NavGroup[] = [
         groupModule: "INBOX",
       },
       {
-        label: "Agenda",
-        href: ROUTES.AGENDA,
-        icon: CalendarDays,
-        permission: "appointment:read",
-        module: "AGENDA",
-        groupModule: "INBOX",
-      },
-      {
         label: "Painel ao vivo",
         href: ROUTES.LIVE,
         icon: Activity,
@@ -252,8 +245,6 @@ export const NAVIGATION: NavGroup[] = [
     title: "Gestão",
     icon: LineChart,
     items: [
-      // O painel de relatórios já lista todos os relatórios disponíveis.
-      { label: "Relatórios", href: ROUTES.REPORTS, icon: BarChart3, module: "REPORTS" },
       {
         label: "Catálogo",
         href: ROUTES.CATALOG,
@@ -272,8 +263,13 @@ export const NAVIGATION: NavGroup[] = [
     ],
   },
   {
-    // As seções ficam na página de Configurações (SETTINGS_SECTIONS), não no menu.
-    items: [{ label: "Configurações", href: ROUTES.SETTINGS, icon: Settings }],
+    pinned: true,
+    items: [
+      // O painel de relatórios já lista todos os relatórios disponíveis.
+      { label: "Relatórios", href: ROUTES.REPORTS, icon: BarChart3, module: "REPORTS" },
+      // As seções ficam na página de Configurações (SETTINGS_SECTIONS), não no menu.
+      { label: "Configurações", href: ROUTES.SETTINGS, icon: Settings },
+    ],
   },
   {
     title: "Sistema",
@@ -337,6 +333,13 @@ export const SETTINGS_SECTIONS: SettingsSection[] = [
       { label: "Dados da empresa", href: ROUTES.SETTINGS_COMPANY },
       { label: "Preferências", href: `${ROUTES.SETTINGS_COMPANY}/preferences` },
       { label: "Cadastro de pessoas", href: ROUTES.SETTINGS_PERSON_FIELDS, module: "PEOPLE" },
+      // Tricologia é a especialidade da empresa, não um módulo: só aparece para quem a tem.
+      {
+        label: "Especialidade",
+        href: ROUTES.SETTINGS_TRICHOLOGY,
+        permission: "trichology:settings",
+        module: "TRICHOLOGY",
+      },
       { label: "Migração de dados", href: ROUTES.SETTINGS_IMPORT, module: "DATA_MIGRATION" },
     ],
   },
@@ -394,7 +397,7 @@ export const SETTINGS_SECTIONS: SettingsSection[] = [
   {
     label: "Agente de IA",
     description: "Como o Léo atende e responde",
-    icon: Bot,
+    icon: LionIcon,
     tone: { accent: "purple", iconGradient: "bg-crm-gradient-info" },
     permission: "ai:agent-config",
     module: "AI_AGENT",
@@ -411,15 +414,6 @@ export const SETTINGS_SECTIONS: SettingsSection[] = [
       { label: "Modelos de anamnese", href: `${ROUTES.SETTINGS_DOCUMENTS}/anamnesis` },
       { label: "Receituários", href: `${ROUTES.SETTINGS_DOCUMENTS}/prescriptions` },
     ],
-  },
-  {
-    label: "Tricologia",
-    description: "Ajustes das avaliações capilares",
-    icon: Microscope,
-    tone: { accent: "success", iconGradient: "bg-crm-gradient-success" },
-    permission: "trichology:settings",
-    module: "TRICHOLOGY",
-    tabs: [{ label: "Tricologia", href: ROUTES.SETTINGS_TRICHOLOGY }],
   },
   {
     label: "Plano e cobrança",

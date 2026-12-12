@@ -12,6 +12,13 @@ import type {
   AiMessage,
 } from "../types/ai.types";
 
+/** Resumo da conversa do atendimento; `summary` nulo = conversa sem mensagens. */
+export interface ConversationSummaryResponse {
+  conversationId: string;
+  summary: string | null;
+  messageCount: number;
+}
+
 export interface AiSuggestionResponse {
   conversationId: string;
   suggestion: string;
@@ -84,13 +91,29 @@ export function aiAnalysisErrorMessage(error: unknown): string {
 }
 
 export const AiService = {
+  async summarizeConversation(conversationId: string): Promise<ConversationSummaryResponse> {
+    const response = await api.post<ConversationSummaryResponse>(
+      `/ai/inbox/${conversationId}/summary`,
+    );
+    return response.data;
+  },
+
   async suggest(conversationId: string): Promise<AiSuggestionResponse> {
     const response = await api.get<AiSuggestionResponse>(`/ai/suggestions/${conversationId}`);
     return response.data;
   },
 
-  async chat(request: AiChatRequest): Promise<AiChatResponse> {
-    const response = await api.post<AiChatResponse>("/ai/chat", request);
+  async chat({ file, ...request }: AiChatRequest): Promise<AiChatResponse> {
+    if (!file) {
+      const response = await api.post<AiChatResponse>("/ai/chat", request);
+      return response.data;
+    }
+    const form = new FormData();
+    form.append("file", file);
+    form.append("request", new Blob([JSON.stringify(request)], { type: "application/json" }));
+    const response = await api.post<AiChatResponse>("/ai/chat/file", form, {
+      headers: { "Content-Type": null },
+    });
     return response.data;
   },
 

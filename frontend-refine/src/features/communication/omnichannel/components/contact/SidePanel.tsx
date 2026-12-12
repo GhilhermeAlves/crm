@@ -13,16 +13,19 @@ import {
   X,
   type LucideIcon,
 } from "lucide-react";
+import { LionIcon } from "@/components/brand/LionIcon";
 import { t } from "@/i18n";
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
 import { Button } from "@/components/ui/button";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
+import { useAiPermissions } from "@/features/automation/ai/hooks/useAi";
 import { useAuthorization } from "@/features/identity/auth/hooks/useAuthorization";
 import { useCompanyId } from "@/features/identity/auth/hooks/useCompanyId";
 import { useLocalStorage } from "@/hooks/useLocalStorage";
 import { cn } from "@/lib/utils";
 import type { ConversationDetail } from "../../types/omnichannel.types";
 import { conversationTitle, initials } from "../../utils/inbox";
+import { AiTab } from "./AiTab";
 import { CustomerTab } from "./CustomerTab";
 import { DealTab } from "./DealTab";
 import { FilesTab } from "./FilesTab";
@@ -30,7 +33,7 @@ import { LogTab } from "./LogTab";
 import { PendingTab } from "./PendingTab";
 import { ProtocolTab } from "./ProtocolTab";
 
-type Tab = "deal" | "customer" | "protocol" | "pending" | "files" | "log";
+type Tab = "deal" | "customer" | "protocol" | "pending" | "files" | "ai" | "log";
 type TabInfo = { id: Tab; label: string; icon: LucideIcon };
 
 const CUSTOMER_TAB: TabInfo = { id: "customer", label: t("panel.tab.customer"), icon: User };
@@ -41,6 +44,7 @@ const TABS: TabInfo[] = [
   { id: "protocol", label: t("panel.tab.protocol"), icon: ClipboardList },
   { id: "pending", label: t("panel.tab.pending"), icon: ListTodo },
   { id: "files", label: t("panel.tab.files"), icon: Paperclip },
+  { id: "ai", label: t("panel.tab.ai"), icon: LionIcon },
   { id: "log", label: t("panel.tab.log"), icon: History },
 ];
 
@@ -53,6 +57,7 @@ type Props = {
 /** Painel à direita da conversa. Só a aba aberta busca os próprios dados. */
 export function SidePanel({ conversation, onClose }: Props) {
   const { can } = useAuthorization();
+  const { canSuggest } = useAiPermissions();
   const companyId = useCompanyId();
   const contactId = can("contact:read") && !conversation.isGroup ? conversation.contactId : null;
   const customer = companyId && contactId ? { companyId, contactId } : null;
@@ -66,6 +71,7 @@ export function SidePanel({ conversation, onClose }: Props) {
     protocol: true,
     pending: !!customer && can("task:read"),
     files: !!customer,
+    ai: canSuggest,
     log: true,
   };
   const tabs = TABS.filter((tab) => allowed[tab.id]);
@@ -156,6 +162,7 @@ export function SidePanel({ conversation, onClose }: Props) {
           )}
           {active.id === "files" && customer && <FilesTab {...customer} />}
           {active.id === "protocol" && <ProtocolTab conversation={conversation} />}
+          {active.id === "ai" && <AiTab conversationId={conversation.id} />}
           {active.id === "log" && <LogTab conversationId={conversation.id} />}
         </TabsContent>
       </Tabs>

@@ -3,7 +3,6 @@
 import { t } from "@/i18n";
 import { CheckCheck, Loader2 } from "lucide-react";
 import { Checkbox } from "@/components/ui/checkbox";
-import { ScrollArea } from "@/components/ui/scroll-area";
 import { EmptyState } from "@/components/common/EmptyState";
 import { useNow } from "../hooks/useOmnichannel";
 import type { ChannelType, Conversation } from "../types/omnichannel.types";
@@ -17,6 +16,7 @@ type Props = {
   onSelect: (conversation: Conversation) => void;
   /** Sem ele, a opção de ignorar não aparece (usuário sem permissão). */
   onIgnore?: (conversation: Conversation) => void;
+  onTogglePin?: (conversation: Conversation) => void;
   /** Texto do estado vazio (muda por aba e busca). */
   emptyTitle?: string;
   emptyDescription?: string;
@@ -34,6 +34,7 @@ export function ConversationList({
   activeId,
   onSelect,
   onIgnore,
+  onTogglePin,
   emptyTitle = t("inbox.empty.title"),
   emptyDescription = t("inbox.empty.text"),
   channelType,
@@ -61,7 +62,8 @@ export function ConversationList({
   }
 
   return (
-    <ScrollArea className="h-full" type="always">
+    // Rolagem nativa: o ScrollArea do Radix alarga o item e esconde o horário e os não lidos.
+    <div className="h-full overflow-y-auto overscroll-contain">
       <div className="divide-y">
         {conversations.map((c) => (
           <div key={c.id} className="flex items-center">
@@ -81,12 +83,13 @@ export function ConversationList({
                 channelType={channelType}
                 onSelect={selection ? () => selection.onToggle(c.id) : onSelect}
                 onIgnore={selection ? undefined : onIgnore}
+                onTogglePin={selection ? undefined : onTogglePin}
                 onAccept={selection ? undefined : onAccept}
               />
             </div>
           </div>
         ))}
       </div>
-    </ScrollArea>
+    </div>
   );
 }

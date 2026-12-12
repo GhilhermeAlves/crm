@@ -15,8 +15,14 @@ public interface ContactProfileRepository {
 
     /** O que foi gravado, com os nomes do setor e do responsável. */
     record Profile(MessagingConsent consent, UUID queueId, String queueName, UUID assigneeId,
-                   String assigneeName, String preferredPhone) {
+                   String assigneeName, String preferredPhone, String companyName, String jobTitle) {
         public static final Profile EMPTY = new Profile(MessagingConsent.UNKNOWN, null, null, null, null, null);
+
+        /** Sem empresa nem cargo. */
+        public Profile(MessagingConsent consent, UUID queueId, String queueName, UUID assigneeId,
+                       String assigneeName, String preferredPhone) {
+            this(consent, queueId, queueName, assigneeId, assigneeName, preferredPhone, null, null);
+        }
     }
 
     record Stats(UUID conversationId, long tickets, long closedTickets, BigDecimal wonValue) {

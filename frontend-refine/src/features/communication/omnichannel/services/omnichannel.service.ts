@@ -230,6 +230,11 @@ export const OmnichannelService = {
   },
 
   /** Encaminhar, tirar responsável, voltar para Aguardando ou marcar como não lida. */
+  async setPinned(conversationId: string, pinned: boolean): Promise<void> {
+    const url = `${BASE}/inbox/${conversationId}/pin`;
+    await (pinned ? api.put(url) : api.delete(url));
+  },
+
   async runAction(conversationId: string, action: ConversationAction): Promise<Conversation> {
     const response = await api.post<Conversation>(
       `${BASE}/inbox/${conversationId}/${action.type}`,

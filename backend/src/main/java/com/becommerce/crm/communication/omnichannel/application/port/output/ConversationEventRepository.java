@@ -19,6 +19,9 @@ public interface ConversationEventRepository {
         append(companyId, conversationId, type, actor, detail, LocalDateTime.now());
     }
 
+    /** Quando o tipo de evento aconteceu pela última vez na conversa. */
+    java.util.Optional<LocalDateTime> lastAt(UUID companyId, UUID conversationId, ConversationEventType type);
+
     /** Os mais recentes, do mais antigo para o mais novo. */
     List<ConversationEventResponse> findRecent(UUID companyId, UUID conversationId, int limit);
 }
