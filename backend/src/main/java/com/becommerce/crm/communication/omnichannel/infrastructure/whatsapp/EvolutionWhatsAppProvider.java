@@ -116,6 +116,30 @@ public class EvolutionWhatsAppProvider implements WhatsAppProvider {
         }
     }
 
+    /** {@code POST /chat/fetchProfilePictureUrl/{instance}} → {@code {wuid, profilePictureUrl}}. */
+    @Override
+    public Optional<String> profilePictureUrl(String instance, String number, String secretsRef) {
+        requireConfigured(instance);
+        try {
+            Map<?, ?> response = restClient.post()
+                    .uri(baseUrl + "/chat/fetchProfilePictureUrl/{instance}", instance)
+                    .header("apikey", resolveApiKey(secretsRef))
+                    .contentType(MediaType.APPLICATION_JSON)
+                    .body(Map.of("number", number))
+                    .retrieve()
+                    .onStatus(HttpStatusCode::isError, (req, res) -> {
+                        throw new OmnichannelProviderException("Evolution HTTP " + res.getStatusCode().value());
+                    })
+                    .body(Map.class);
+            Object url = response != null ? response.get("profilePictureUrl") : null;
+            return url == null || String.valueOf(url).isBlank() ? Optional.empty() : Optional.of(String.valueOf(url));
+        } catch (OmnichannelProviderException e) {
+            throw e;
+        } catch (RuntimeException e) {
+            throw new OmnichannelProviderException("Falha Evolution: " + e.getMessage(), e);
+        }
+    }
+
     private SendResult sendMessage(String path, SendRequest request, Map<String, Object> body) {
         String instance = request.phoneNumberId();
         requireConfigured(instance);

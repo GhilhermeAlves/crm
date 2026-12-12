@@ -1,0 +1,57 @@
+package com.becommerce.crm.communication.omnichannel.application.service;
+
+import com.becommerce.crm.communication.omnichannel.application.port.output.ContactProfileRepository;
+import com.becommerce.crm.communication.omnichannel.application.port.output.WhatsAppProvider;
+import com.becommerce.crm.communication.omnichannel.domain.Channel;
+import com.becommerce.crm.communication.omnichannel.domain.ChannelType;
+import com.becommerce.crm.communication.omnichannel.domain.Conversation;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
+import org.springframework.stereotype.Service;
+
+import java.util.UUID;
+
+/**
+ * Na primeira mensagem da conversa, busca na API do canal a foto do perfil e usa o nome do perfil
+ * no lugar do nome provisório. Não usa IA. Falhar aqui não pode impedir o atendimento.
+ */
+@Service
+public class ContactProfileService {
+
+    private static final Logger log = LoggerFactory.getLogger(ContactProfileService.class);
+    private static final int MAX_NAME = 100;
+
+    private final ContactProfileRepository profiles;
+    private final WhatsAppProvider provider;
+
+    public ContactProfileService(ContactProfileRepository profiles, WhatsAppProvider provider) {
+        this.profiles = profiles;
+        this.provider = provider;
+    }
+
+    /** Chamar com o TenantContext da empresa já aberto. */
+    public void firstMessage(UUID companyId, Conversation conversation, Channel channel, String senderName) {
+        UUID contactId = conversation.getContactId();
+        if (contactId == null || conversation.isGroup() || channel.getType() != ChannelType.WHATSAPP
+                || !profiles.isFirstInbound(companyId, conversation.getId())) {
+            return;
+        }
+        try {
+            if (senderName != null && !senderName.isBlank()) {
+                String[] parts = senderName.trim().split("\\s+", 2);
+                profiles.setNameIfPlaceholder(companyId, contactId, cut(parts[0]),
+                        parts.length > 1 ? cut(parts[1]) : null);
+            }
+            if (conversation.getExternalPhone() != null) {
+                provider.profilePictureUrl(channel.getExternalId(), conversation.getExternalPhone(),
+                        channel.getSecretsRef()).ifPresent(url -> profiles.setAvatarIfMissing(companyId, contactId, url));
+            }
+        } catch (RuntimeException e) {
+            log.warn("[PERFIL] company={} conversation={} falhou: {}", companyId, conversation.getId(), e.getMessage());
+        }
+    }
+
+    private static String cut(String s) {
+        return s.length() <= MAX_NAME ? s : s.substring(0, MAX_NAME);
+    }
+}

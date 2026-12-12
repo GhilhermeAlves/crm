@@ -41,14 +41,17 @@ public class WhatsAppInboundProcessor {
     private final OmnichannelMessageRepository messageRepository;
     private final MessageMediaService mediaService;
     private final LeadEntryService leadEntry;
+    private final ContactProfileService profile;
 
     public WhatsAppInboundProcessor(OmnichannelConversationRepository conversationRepository,
                                     WhatsAppEventPublisher eventPublisher,
                                     OmnichannelChannelRepository channelRepository,
                                     OmnichannelMessageRepository messageRepository,
                                     MessageMediaService mediaService,
-                                    LeadEntryService leadEntry) {
+                                    LeadEntryService leadEntry,
+                                    ContactProfileService profile) {
         this.leadEntry = leadEntry;
+        this.profile = profile;
         this.channelRepository = channelRepository;
         this.messageRepository = messageRepository;
         this.mediaService = mediaService;
@@ -76,6 +79,10 @@ public class WhatsAppInboundProcessor {
                     channelRepository.findById(conversation.getChannelId())
                             .ifPresent(channel -> mediaService.keepReceived(channel, message)));
             enterFunnel(event, conversation);
+            // A entrada no funil liga o contato à conversa: relê para pegar o contato.
+            conversationRepository.findById(event.conversationId()).ifPresent(current ->
+                    channelRepository.findById(current.getChannelId()).ifPresent(channel ->
+                            profile.firstMessage(companyId, current, channel, event.senderName())));
             if (conversation.isInHumanMode()) {
                 log.info("[WHATSAPP][INBOUND] eventId={} companyId={} conversationId={} HUMAN; IA não acionada",
                         event.eventId(), companyId, event.conversationId());

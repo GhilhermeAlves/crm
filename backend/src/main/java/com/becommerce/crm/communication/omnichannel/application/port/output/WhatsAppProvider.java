@@ -40,6 +40,14 @@ public interface WhatsAppProvider {
     }
 
     /**
+     * Endereço da foto de perfil de quem escreveu. {@code instance} é o externalId do canal. Vazio quando o
+     * provider não suporta ou a pessoa esconde a foto.
+     */
+    default java.util.Optional<String> profilePictureUrl(String instance, String number, String secretsRef) {
+        return java.util.Optional.empty();
+    }
+
+    /**
      * Envia uma mensagem de voz (nota de voz do WhatsApp). Providers sem suporte
      * lançam {@link com.becommerce.crm.communication.omnichannel.domain.OmnichannelProviderException}
      * — o chamador cai para texto.
