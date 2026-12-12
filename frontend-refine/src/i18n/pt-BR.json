@@ -266,6 +266,7 @@
   "funnel.leads.subtitle": "Ainda sem oportunidade",
   "funnel.leads.title": "Novos leads",
   "funnel.leads.titleField": "Título",
+  "funnel.noValue": "Sem dados",
   "funnel.leads.valueField": "Valor (R$)",
   "funnel.more": "Mostrar mais oportunidades",
   "funnel.moveError": "Erro ao mover oportunidade",

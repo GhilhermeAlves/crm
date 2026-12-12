@@ -27,7 +27,7 @@ export function moveCard(board: Board, cardId: string, toKey: string, afterId?: 
         ...column,
         cards,
         total: column.total + delta,
-        value: column.value + delta * card.value,
+        value: column.value + delta * (card.value ?? 0),
         stale: column.stale - (delta < 0 && card.stale ? 1 : 0),
       };
     }),

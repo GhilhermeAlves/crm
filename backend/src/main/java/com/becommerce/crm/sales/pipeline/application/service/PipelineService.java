@@ -281,26 +281,28 @@ public class PipelineService implements PipelineUseCase {
             Map<UUID, BigDecimal> stageValue = new LinkedHashMap<>();
 
             for (Opportunity opp : opportunities) {
+                // Negócio sem valor ("Sem dados") entra na contagem e soma zero.
+                BigDecimal oppValue = opp.getValue() == null ? BigDecimal.ZERO : opp.getValue();
                 switch (opp.getStatus()) {
                     case WON -> {
                         wonCount++;
-                        wonValue = wonValue.add(opp.getValue());
+                        wonValue = wonValue.add(oppValue);
                         closedCount++;
                         cycleSeconds += Duration.between(opp.getCreatedAt(), opp.getWonAt()).getSeconds();
                     }
                     case LOST -> {
                         lostCount++;
-                        lostValue = lostValue.add(opp.getValue());
+                        lostValue = lostValue.add(oppValue);
                         closedCount++;
                         cycleSeconds += Duration.between(opp.getCreatedAt(), opp.getLostAt()).getSeconds();
                     }
                     default -> {
-                        totalValue = totalValue.add(opp.getValue());
+                        totalValue = totalValue.add(oppValue);
                         Stage s = stageById.get(opp.getStageId());
                         double prob = (s != null ? s.getProbability() : 0) / 100.0;
-                        forecast = forecast.add(opp.getValue().multiply(BigDecimal.valueOf(prob), MathContext.DECIMAL64));
+                        forecast = forecast.add(oppValue.multiply(BigDecimal.valueOf(prob), MathContext.DECIMAL64));
                         stageCount.merge(opp.getStageId(), 1, Integer::sum);
-                        stageValue.merge(opp.getStageId(), opp.getValue(), BigDecimal::add);
+                        stageValue.merge(opp.getStageId(), oppValue, BigDecimal::add);
                     }
                 }
             }

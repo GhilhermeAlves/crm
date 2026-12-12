@@ -46,7 +46,8 @@ export type Opportunity = {
   id: string;
   companyId: string;
   title: string;
-  value: number;
+  /** Vazio = "Sem dados". */
+  value: number | null;
   contactId: string;
   pipelineId: string;
   stageId: string;
@@ -106,7 +107,7 @@ export type CreatePipelineRequest = {
 
 export type CreateOpportunityRequest = {
   title: string;
-  value: number;
+  value: number | null;
   contactId: string;
   assignedTo?: string;
   expectedCloseDate?: string;
@@ -116,6 +117,8 @@ export type CreateOpportunityRequest = {
 export type UpdateOpportunityRequest = {
   title?: string;
   value?: number;
+  /** Deixa o negócio sem valor. */
+  clearValue?: boolean;
   assignedTo?: string;
   expectedCloseDate?: string;
   notes?: string;
@@ -126,7 +129,7 @@ export type BoardCard = {
   id: string;
   number: number | null;
   title: string;
-  value: number;
+  value: number | null;
   status: OpportunityStatus;
   stageId: string;
   contactId: string;
