@@ -33,18 +33,13 @@ export default function SalesCenterPage() {
   const failed = pipelines.isError ? pipelines : playbook.isError ? playbook : null;
   const stages = [...(pipeline?.stages ?? [])]
     .sort((a, b) => a.order - b.order)
-    .map((s) => ({ id: s.id, name: s.name }));
+    .map((s) => ({ id: s.id, name: s.name, color: s.color }));
 
   return (
     <div className="w-full space-y-5 pb-4">
       <div className="flex flex-wrap items-end justify-between gap-3">
         <div>
           <PageTitle>Central de vendas</PageTitle>
-          <p className="text-sm text-muted-foreground">
-            {pipeline
-              ? `O pipeline ${pipeline.name} tem ${stages.length} ${stages.length === 1 ? "etapa" : "etapas"}. Escreva o que o vendedor faz em cada uma.`
-              : "Escreva o roteiro que o vendedor segue em cada etapa."}
-          </p>
         </div>
         {active.length > 1 && (
           <select
@@ -75,6 +70,7 @@ export default function SalesCenterPage() {
           companyId={companyId}
           pipelineId={pipeline.id}
           stages={stages}
+          pipelineName={pipeline.name}
           playbook={playbook.data}
           canEdit={canEdit}
         />

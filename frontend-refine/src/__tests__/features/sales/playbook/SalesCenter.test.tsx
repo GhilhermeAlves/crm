@@ -35,6 +35,7 @@ const show = (canEdit = true) =>
         companyId="c1"
         pipelineId="p1"
         stages={stages}
+        pipelineName="Vendas"
         playbook={playbook}
         canEdit={canEdit}
       />
@@ -73,7 +74,7 @@ describe("SalesCenter", () => {
     show();
     fireEvent.click(screen.getByText("outra pergunta"));
     fireEvent.click(screen.getAllByText("Objeções")[0]);
-    fireEvent.click(screen.getByText("outra objeção"));
+    fireEvent.click(screen.getByText("escreva a primeira objeção"));
     fireEvent.change(screen.getByLabelText("Ex.: está caro"), { target: { value: "está caro" } });
     fireEvent.change(screen.getByLabelText("Ex.: dá para parcelar em 10x sem juros"), {
       target: { value: "parcela em 10x" },
