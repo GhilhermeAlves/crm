@@ -296,7 +296,7 @@ export function SalesCenter({ companyId, pipelineId, stages, playbook, canEdit }
         });
       }}
     >
-      <fieldset disabled={save.isPending} className="grid gap-6 lg:grid-cols-[15rem_1fr_15rem]">
+      <fieldset disabled={save.isPending} className="grid gap-6 lg:grid-cols-[16rem_1fr_18rem]">
         <nav aria-label="Seções do roteiro" className="space-y-4">
           <div className="space-y-1">
             <p className="px-3 text-xs font-semibold uppercase text-muted-foreground">Etapas</p>

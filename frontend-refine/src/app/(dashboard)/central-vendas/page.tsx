@@ -36,7 +36,7 @@ export default function SalesCenterPage() {
     .map((s) => ({ id: s.id, name: s.name }));
 
   return (
-    <div className="mx-auto w-full max-w-7xl space-y-5 pb-4">
+    <div className="w-full space-y-5 pb-4">
       <div className="flex flex-wrap items-end justify-between gap-3">
         <div>
           <PageTitle>Central de vendas</PageTitle>

@@ -21,6 +21,7 @@ const routeLabels: Record<string, string> = {
   pipeline: "Pipeline",
   "central-vendas": "Central de vendas",
   produtos: "Produtos",
+  pedidos: "Pedidos",
   chat: "Chat",
   campaigns: "Campanhas",
   estoque: "Estoque",

@@ -33,6 +33,7 @@ export const ROUTES = {
   PIPELINE: "/pipeline",
   PRODUCTS: "/produtos",
   SALES_CENTER: "/central-vendas",
+  ORDERS: "/pedidos",
   CAMPAIGNS: "/campaigns",
   CAMPAIGNS_NEW: "/campaigns/new",
   REPORTS: "/reports",

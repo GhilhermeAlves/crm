@@ -9,6 +9,7 @@ import {
   GitBranch,
   ShoppingBag,
   BookOpenCheck,
+  ReceiptText,
   MessageSquare,
   MessagesSquare,
   Megaphone,
@@ -167,6 +168,13 @@ export const NAVIGATION: NavGroup[] = [
         href: ROUTES.SALES_CENTER,
         icon: BookOpenCheck,
         permission: "pipeline:page:view",
+        module: "CRM",
+      },
+      {
+        label: "Pedidos",
+        href: ROUTES.ORDERS,
+        icon: ReceiptText,
+        permission: "opportunity:read",
         module: "CRM",
       },
       {
