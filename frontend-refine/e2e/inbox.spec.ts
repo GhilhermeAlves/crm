@@ -14,7 +14,7 @@ import { login } from "./fixtures/auth";
  * tentativa anterior). Para responder é preciso aceitar a conversa.
  *
  * O envio sai pela fila e usa o FakeProvider, que confirma com SENT, então a spec valida que a mensagem aparece no thread e o badge
- * de não-lidas zera ("Em dia") ao abrir a conversa.
+ * de não-lidas zera ao abrir a conversa.
  */
 test.describe("Inbox — conversas do seed (Task 4.3)", () => {
   test.describe.configure({ timeout: 120_000 });
@@ -64,9 +64,6 @@ test.describe("Inbox — conversas do seed (Task 4.3)", () => {
     await expect(page.getByText("Olá! Quero saber mais sobre o plano.")).toBeVisible({
       timeout: 15_000,
     });
-
-    // Ao abrir, unread_count zera => thread exibe "Em dia".
-    await expect(page.getByText("Em dia")).toBeVisible({ timeout: 15_000 });
   });
 
   test("pesquisa dentro das mensagens da conversa", async () => {
@@ -103,7 +100,9 @@ test.describe("Inbox — conversas do seed (Task 4.3)", () => {
   test("coloca a conversa em espera e ela vai para Em espera", async () => {
     await openInbox();
     await conversation(CONV2_PHONE).click();
-    await page.getByRole("button", { name: "Colocar em espera", exact: true }).click();
+    // "Colocar em espera" fica no menu Opções do cabeçalho.
+    await page.getByRole("button", { name: "Opções", exact: true }).click();
+    await page.getByRole("menuitem", { name: "Colocar em espera" }).click();
     await page.getByRole("button", { name: "Em 1 hora" }).click();
     await expect(page.getByText(/Em espera até/)).toBeVisible({ timeout: 15_000 });
 

@@ -92,7 +92,7 @@ public class OmnichannelInboxQueryRepositoryImpl implements OmnichannelInboxQuer
                    tk.first_responded_at, tk.first_attention_at, tk.first_critical_at,
                    tk.resolution_attention_at, tk.resolution_critical_at, tk.sla_paused_since,
                    ch.provider, CASE WHEN %s THEN %s END AS last_inbound_at
-            """.formatted(pinned, HUMAN, WINDOWED, LAST_INBOUND);
+            """.formatted(HUMAN, pinned, WINDOWED, LAST_INBOUND);
     }
 
     static final RowMapper<ConversationResponse> MAPPER = OmnichannelInboxQueryRepositoryImpl::map;
