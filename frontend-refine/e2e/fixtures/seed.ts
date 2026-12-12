@@ -168,12 +168,27 @@ export async function cleanupLeadsByContacts(page: Page, contactIds: string[]): 
   }
 }
 
+/** O pipeline só é excluído vazio: apaga os negócios dele antes. */
+async function deletePipeline(page: Page, pipelineId: string): Promise<void> {
+  const opportunities = await api<{ id: string }[]>(
+    page,
+    "GET",
+    `${COMPANY}/pipelines/${pipelineId}/opportunities`,
+  );
+  for (const opportunity of opportunities) {
+    await api(page, "DELETE", `${COMPANY}/opportunities/${opportunity.id}`);
+  }
+  await api(page, "DELETE", `${COMPANY}/pipelines/${pipelineId}`);
+}
+
 export async function cleanupBusiness(page: Page, ctx: SeedContext): Promise<void> {
   if (ctx.pipeline) {
-    // Deleção do pipeline remove em cascata estágios/board/oportunidades (V017).
-    await api(page, "DELETE", `${COMPANY}/pipelines/${ctx.pipeline.id}`);
+    await deletePipeline(page, ctx.pipeline.id);
   }
-  await cleanupLeadsByContacts(page, ctx.contacts.map((c) => c.id));
+  await cleanupLeadsByContacts(
+    page,
+    ctx.contacts.map((c) => c.id),
+  );
   for (const contact of ctx.contacts) {
     // DELETE de contato é soft-delete (deleted_at); leads explicitamente antes.
     await api(page, "DELETE", `${COMPANY}/contacts/${contact.id}`);
@@ -183,7 +198,7 @@ export async function cleanupBusiness(page: Page, ctx: SeedContext): Promise<voi
 export async function purgeE2EPipelines(page: Page): Promise<void> {
   const pipelines = await api<SeedPipeline[]>(page, "GET", `${COMPANY}/pipelines`);
   for (const pipeline of pipelines.filter((p) => p.name.startsWith("E2E Pipeline"))) {
-    await api(page, "DELETE", `${COMPANY}/pipelines/${pipeline.id}`);
+    await deletePipeline(page, pipeline.id);
   }
 }
 

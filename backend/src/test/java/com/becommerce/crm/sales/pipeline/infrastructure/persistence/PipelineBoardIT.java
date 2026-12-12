@@ -98,6 +98,42 @@ class PipelineBoardIT {
     }
 
     @Test
+    void cartaoTrazAUltimaMensagemDoClienteEANossa_soDoMesmoContato() {
+        UUID id = deal("Implante", 100, first, 1);
+        UUID channel = UUID.randomUUID();
+        RealSchemaDatabase.admin().update("""
+                INSERT INTO omnichannel_channels (id, company_id, type, provider, name, external_id)
+                VALUES (?, ?, 'WHATSAPP', 'FAKE', 'WhatsApp', ?)
+                """, channel, company, channel.toString());
+        UUID conversation = UUID.randomUUID();
+        RealSchemaDatabase.admin().update("""
+                INSERT INTO omnichannel_conversations (id, company_id, channel_id, external_phone, contact_id)
+                VALUES (?, ?, ?, '5511988887777', ?)
+                """, conversation, company, channel, contact);
+        message(conversation, channel, "INBOUND", now.minusDays(3));
+        message(conversation, channel, "INBOUND", now.minusDays(2));
+        message(conversation, channel, "OUTBOUND", now.minusDays(1));
+
+        var card = rows(ALL, 50).stream().filter(r -> r.card().id().equals(id)).findFirst().orElseThrow().card();
+        assertEquals(now.minusDays(2), card.lastInboundAt());
+        assertEquals(now.minusDays(1), card.lastOutboundAt());
+
+        RealSchemaDatabase.admin().update("UPDATE omnichannel_conversations SET contact_id = NULL WHERE id = ?",
+                conversation);
+        var without = rows(ALL, 50).stream().filter(r -> r.card().id().equals(id)).findFirst().orElseThrow().card();
+        assertNull(without.lastInboundAt());
+        assertNull(without.lastOutboundAt());
+    }
+
+    private void message(UUID conversation, UUID channel, String direction, LocalDateTime at) {
+        RealSchemaDatabase.admin().update("""
+                INSERT INTO omnichannel_messages (id, company_id, conversation_id, channel_id, direction, body,
+                    status, client_message_id, created_at)
+                VALUES (gen_random_uuid(), ?, ?, ?, ?, 'Oi', 'SENT', gen_random_uuid(), ?)
+                """, company, conversation, channel, direction, Timestamp.valueOf(at));
+    }
+
+    @Test
     void cartaoFicaOndeFoiSolto_eReferenciaPerdidaVaiParaOTopo() {
         UUID a = deal("A", 10, first, 0);
         UUID b = deal("B", 20, first, 0);

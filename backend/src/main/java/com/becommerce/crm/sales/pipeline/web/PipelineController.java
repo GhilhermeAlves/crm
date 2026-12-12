@@ -4,6 +4,7 @@ import com.becommerce.crm.sales.pipeline.application.dto.CreatePipelineRequest;
 import com.becommerce.crm.sales.pipeline.application.dto.CreateStageRequest;
 import com.becommerce.crm.sales.pipeline.application.dto.PipelineMetricsResponse;
 import com.becommerce.crm.sales.pipeline.application.dto.PipelineResponse;
+import com.becommerce.crm.sales.pipeline.application.dto.PipelineDisplay;
 import com.becommerce.crm.sales.pipeline.application.dto.ReorderStagesRequest;
 import com.becommerce.crm.sales.pipeline.application.dto.UpdatePipelineRequest;
 import com.becommerce.crm.sales.pipeline.application.dto.UpdateStageRequest;
@@ -67,6 +68,14 @@ public class PipelineController {
             @PathVariable UUID pipelineId,
             @Valid @RequestBody UpdatePipelineRequest request) {
         return ResponseEntity.ok(pipelineUseCase.update(companyId, pipelineId, request));
+    }
+
+    @PutMapping("/{pipelineId}/display")
+    @PreAuthorize("hasAuthority('pipeline:update')")
+    public PipelineResponse saveDisplay(
+            @CurrentCompanyId("Você só pode acessar pipelines da sua própria empresa.") UUID companyId,
+            @PathVariable UUID pipelineId, @Valid @RequestBody PipelineDisplay display) {
+        return pipelineUseCase.saveDisplay(companyId, pipelineId, display);
     }
 
     @DeleteMapping("/{pipelineId}")

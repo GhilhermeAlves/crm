@@ -164,15 +164,12 @@ public class CatalogService {
         }
     }
 
-    /** Produtos só aceitam as categorias fixas; serviços mantêm texto livre. */
+    /**
+     * Categoria em texto livre (a tela Produtos deixa criar as próprias). As fixas antigas de produto
+     * (EPI, INSTRUMENTO…) continuam valendo.
+     */
     private String normalizeCategory(CatalogItemType type, String category) {
-        String normalized = blankToNull(category);
-        if (type == CatalogItemType.PRODUCT && normalized != null
-                && !Set.of("EPI", "INSTRUMENTO", "MATERIAL_DE_CONSUMO", "MEDICAMENTO", "OUTROS")
-                    .contains(normalized)) {
-            throw new InvalidCatalogItemException("Categoria inválida para produto: " + normalized);
-        }
-        return normalized;
+        return blankToNull(category);
     }
 
     /** Produtos só aceitam as unidades fixas; serviços não têm unidade de estoque. */

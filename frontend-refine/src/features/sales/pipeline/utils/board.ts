@@ -55,3 +55,26 @@ export function stageAge(value: string, now = new Date()): string {
   if (days === 0) return t("funnel.age.today");
   return days === 1 ? t("funnel.age.one") : t("funnel.age.many", { n: days });
 }
+
+export type Temperature = "HOT" | "WARM" | "COLD";
+
+/** Quente se o cliente falou até 1 dia atrás, morno até 7, frio depois; sem conversa, nada. */
+export function temperature(
+  lastInboundAt: string | null | undefined,
+  now = new Date(),
+): Temperature | null {
+  if (!lastInboundAt) return null;
+  const days = daysSince(lastInboundAt, now);
+  return days <= 1 ? "HOT" : days <= 7 ? "WARM" : "COLD";
+}
+
+/** Falamos por último e o cliente não respondeu: há quantos dias (0 = hoje). */
+export function daysWithoutReply(
+  card: { lastInboundAt?: string | null; lastOutboundAt?: string | null },
+  now = new Date(),
+): number | null {
+  if (!card.lastOutboundAt) return null;
+  if (card.lastInboundAt && Date.parse(card.lastInboundAt) >= Date.parse(card.lastOutboundAt))
+    return null;
+  return daysSince(card.lastOutboundAt, now);
+}

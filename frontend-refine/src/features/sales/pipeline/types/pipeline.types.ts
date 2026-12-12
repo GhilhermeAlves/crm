@@ -11,6 +11,24 @@ export type Pipeline = {
   stages: Stage[];
   createdAt: string;
   updatedAt: string;
+  /** Como o pipeline aparece; ausente em respostas antigas = padrão. */
+  display?: PipelineDisplay;
+};
+
+export type PipelineKind = "SALES" | "MANAGEMENT";
+
+export type PipelineDisplay = {
+  groupName: string | null;
+  kind: PipelineKind;
+  /** Nome do item no singular e plural; nulos = "negócio" / "negócios". */
+  itemLabel: string | null;
+  itemPlural: string | null;
+  showWon: boolean;
+  wonName: string | null;
+  wonColor: string | null;
+  showLost: boolean;
+  lostName: string | null;
+  lostColor: string | null;
 };
 
 export type Stage = {
@@ -76,9 +94,14 @@ export type PipelineMetrics = {
   byStage: StageMetric[];
 };
 
+export type StageTemplate = { name: string; color?: string | null; probability: number };
+
 export type CreatePipelineRequest = {
   name: string;
   description?: string;
+  /** Etapas de um modelo pronto; sem elas o funil nasce com as etapas padrão. */
+  stages?: StageTemplate[];
+  display?: PipelineDisplay;
 };
 
 export type CreateOpportunityRequest = {
@@ -117,6 +140,9 @@ export type BoardCard = {
   stale: boolean;
   /** Motivo do ganho ou da perda. */
   reason: string | null;
+  /** Última mensagem do cliente e a última nossa, em qualquer conversa do contato. */
+  lastInboundAt?: string | null;
+  lastOutboundAt?: string | null;
 };
 
 /** key: id da etapa, "WON" ou "LOST". Os totais contam a coluna inteira. */

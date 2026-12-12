@@ -264,6 +264,17 @@ public class GlobalExceptionHandler {
             ));
     }
 
+    @ExceptionHandler(com.becommerce.crm.masterdata.catalog.domain.exception.CatalogItemInUseException.class)
+    public ResponseEntity<Map<String, Object>> handleCatalogItemInUse(RuntimeException ex) {
+        return ResponseEntity.status(HttpStatus.CONFLICT)
+            .body(Map.of(
+                "status", 409,
+                "error", "Conflict",
+                "message", ex.getMessage(),
+                "timestamp", LocalDateTime.now().toString()
+            ));
+    }
+
     @ExceptionHandler(CatalogSkuConflictException.class)
     public ResponseEntity<Map<String, Object>> handleCatalogSkuConflict(CatalogSkuConflictException ex) {
         return ResponseEntity.status(HttpStatus.CONFLICT)

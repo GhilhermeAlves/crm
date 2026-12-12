@@ -32,3 +32,17 @@ export function useCreatePipeline(companyId: string | null) {
     },
   });
 }
+
+export function useDeletePipeline(companyId: string | null) {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: (id: string) => PipelineService.remove(companyId as string, id),
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ["pipelines", companyId] });
+      toast.success("Pipeline excluído");
+    },
+    onError: (error: Error) => {
+      toast.error(error.message || "Erro ao excluir pipeline");
+    },
+  });
+}

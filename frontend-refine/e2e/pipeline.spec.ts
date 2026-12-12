@@ -51,22 +51,20 @@ test.describe("Pipeline — seed E2E (Task 4.3)", () => {
 
   test("kanban renderiza as 5 etapas padrão e a oportunidade do seed", async () => {
     await page.goto("/pipeline");
-    await expect(page.getByRole("heading", { name: "Negociações" })).toBeVisible();
+    await expect(page.getByRole("heading", { name: pipeline.name })).toBeVisible();
 
     for (const stage of pipeline.stages) {
       await expect(page.getByText(stage.name, { exact: true }).first()).toBeVisible();
     }
 
-    // Card do seed na 1ª etapa (iso: subtitle "Novo · 10%").
     await expect(page.getByText(seedOppTitle)).toBeVisible();
-    await expect(page.getByText("Novo · 10%")).toBeVisible();
   });
 
   test("cria uma oportunidade pelo modal (toast + card novo)", async () => {
     await page.goto("/pipeline");
     const newTitle = `E2E Nova ${runId}`;
 
-    await page.getByRole("button", { name: "Nova oportunidade" }).click();
+    await page.getByRole("button", { name: "Novo negócio" }).first().click();
     await page.getByLabel("Título *").fill(newTitle);
     await page.getByLabel("Valor (R$) *").fill("1200");
     const dialog = page.getByRole("dialog");
@@ -79,15 +77,20 @@ test.describe("Pipeline — seed E2E (Task 4.3)", () => {
     await expect(page.getByText(newTitle)).toBeVisible({ timeout: 15_000 });
   });
 
-  test("move a oportunidade do seed para a etapa seguinte (toast + subtítulo)", async () => {
+  test("move a oportunidade do seed para a etapa seguinte pelo menu Mover para", async () => {
     await page.goto("/pipeline");
-    const card = page.locator("div.shadow-sm").filter({ hasText: seedOppTitle });
-    await expect(card).toBeVisible();
+    const title = page.getByRole("button", { name: seedOppTitle });
+    await expect(title).toBeVisible();
+    await title.hover();
 
-    await card.getByRole("button", { name: "Avançar" }).click();
+    const card = title.locator("xpath=ancestor::div[.//button[@aria-label='Mover para']][1]");
+    await card.getByRole("button", { name: "Mover para" }).click();
+    await page
+      .getByRole("menuitem", {
+        name: [...pipeline.stages].sort((a, b) => a.order - b.order)[1].name,
+      })
+      .click();
 
     await expect(page.getByText("Oportunidade movida")).toBeVisible();
-    // 2ª etapa padrão: Qualificação · 25% (verified: DEFAULT_STAGES).
-    await expect(card.getByText("Qualificação · 25%")).toBeVisible({ timeout: 15_000 });
   });
 });

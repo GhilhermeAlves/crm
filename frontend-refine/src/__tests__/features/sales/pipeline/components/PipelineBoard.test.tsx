@@ -69,14 +69,53 @@ describe("PipelineBoard", () => {
     expect(onMove).not.toHaveBeenCalled();
   });
 
-  it("os botões movem para a etapa vizinha", () => {
-    const { onMove } = setup();
-    fireEvent.click(screen.getAllByLabelText("Avançar")[0]);
-    expect(onMove).toHaveBeenCalledWith(expect.objectContaining({ id: "a" }), "s2");
+  it("o cartão não tem setas; muda de etapa pelo Mover para ou arrastando", () => {
+    setup();
+    expect(screen.queryByLabelText("Avançar")).toBeNull();
+    expect(screen.getAllByLabelText("Mover para").length).toBeGreaterThan(0);
   });
 
   it("sem permissão, o cartão não arrasta", () => {
     setup({ canMove: false, canWin: false, canLose: false });
     expect(document.querySelector('[data-card="a"]')!.getAttribute("draggable")).toBe("false");
+  });
+});
+
+describe("PipelineBoard › Novo negócio por coluna", () => {
+  it("só as etapas têm o botão e ele leva a etapa da coluna", () => {
+    const onCreate = vi.fn();
+    setup({ onCreate });
+    const buttons = screen.getAllByRole("button", { name: "Novo negócio" });
+    expect(buttons).toHaveLength(2);
+    fireEvent.click(buttons[1]);
+    expect(onCreate).toHaveBeenCalledWith("s2");
+  });
+
+  it("sem permissão de criar não mostra o botão", () => {
+    setup();
+    expect(screen.queryByRole("button", { name: "Novo negócio" })).toBeNull();
+  });
+});
+
+describe("PipelineBoard › exibição do pipeline", () => {
+  it("esconde as colunas de fechamento desligadas e usa o nome do item", () => {
+    setup({
+      onCreate: vi.fn(),
+      display: {
+        groupName: null,
+        kind: "MANAGEMENT",
+        itemLabel: "caso",
+        itemPlural: "casos",
+        showWon: false,
+        wonName: null,
+        wonColor: null,
+        showLost: true,
+        lostName: "Arquivado",
+        lostColor: null,
+      },
+    });
+    expect(screen.queryByRole("region", { name: "Ganhas" })).toBeNull();
+    expect(screen.getByRole("region", { name: "Arquivado" })).toBeTruthy();
+    expect(screen.getAllByRole("button", { name: "Novo caso" })).toHaveLength(2);
   });
 });

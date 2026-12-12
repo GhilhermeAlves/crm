@@ -1,15 +1,25 @@
 "use client";
 
-import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { ClosedOpportunities } from "@/features/sales/pipeline/components/ClosedOpportunitiesTable";
 import { useEffect, useMemo, useRef, useState } from "react";
-import Link from "next/link";
-import { BookOpen, Plus, Settings, ShieldOff, Target } from "lucide-react";
+import { Menu, Plus, Settings, ShieldOff, Target } from "lucide-react";
 import { t } from "@/i18n";
 import { useDebouncedValue } from "@/hooks/useDebouncedValue";
 import { useAuth } from "@/features/identity/auth/hooks/useAuth";
 import { useAuthorization } from "@/features/identity/auth/hooks/useAuthorization";
-import { useCreatePipeline, usePipelines } from "@/features/sales/pipeline/hooks/usePipelines";
+import {
+  useCreatePipeline,
+  useDeletePipeline,
+  usePipelines,
+} from "@/features/sales/pipeline/hooks/usePipelines";
+import { useRouter } from "next/navigation";
+import { CardFieldsDialog } from "@/features/sales/pipeline/components/CardFieldsDialog";
+import {
+  ALL_CARD_FIELDS,
+  loadCardFields,
+  saveCardFields,
+  type CardFields,
+} from "@/features/sales/pipeline/utils/cardFields";
 import {
   useCreateOpportunity,
   useDeleteOpportunity,
@@ -23,6 +33,7 @@ import {
 import { useOpportunityPermissions } from "@/features/sales/pipeline/schemas/pipeline.schema";
 import type {
   BoardCard,
+  Pipeline,
   BoardFilters,
   NewLead,
   ReasonKind,
@@ -32,9 +43,19 @@ import { useUpdateLead } from "@/features/sales/leads/hooks/useLeads";
 import { NewLeadsColumn } from "@/features/sales/pipeline/components/NewLeadsColumn";
 import { ConvertLeadDialog } from "@/features/sales/pipeline/components/ConvertLeadDialog";
 import { isStageColumn } from "@/features/sales/pipeline/utils/board";
-import { BoardToolbar } from "@/features/sales/pipeline/components/BoardToolbar";
+import { BoardToolbar, type BoardShow } from "@/features/sales/pipeline/components/BoardToolbar";
 import { PipelineSettingsDialog } from "@/features/sales/pipeline/components/PipelineSettingsDialog";
+import type { CardTab } from "@/features/sales/pipeline/components/OpportunityCard";
+import { CreateActivityDialog } from "@/features/sales/activities/components/CreateActivityDialog";
+import { useCreateActivity } from "@/features/sales/activities/hooks/useActivities";
 import { PipelineBoard } from "@/features/sales/pipeline/components/PipelineBoard";
+import { NewPipelineDialog } from "@/features/sales/pipeline/components/NewPipelineDialog";
+import {
+  displayOf,
+  itemNames,
+  newItemLabel,
+} from "@/features/sales/pipeline/utils/pipelineDisplay";
+import { PipelineSidebar } from "@/features/sales/pipeline/components/PipelineSidebar";
 import { CreateOpportunityDialog } from "@/features/sales/pipeline/components/CreateOpportunityDialog";
 import { ConcludeDialog } from "@/features/sales/pipeline/components/ConcludeDialog";
 import { OpportunityDialog } from "@/features/sales/pipeline/components/detail/OpportunityDialog";
@@ -111,6 +132,10 @@ export default function PipelinePage() {
   const openCount = columns
     .filter((column) => isStageColumn(column.key))
     .reduce((sum, column) => sum + column.total, 0);
+  const openValue = columns
+    .filter((column) => isStageColumn(column.key))
+    .reduce((sum, column) => sum + column.value, 0);
+  const [show, setShow] = useState<BoardShow>("OPEN");
   const filtering = !!(
     filters.q ||
     filters.assignedTo ||
@@ -131,6 +156,12 @@ export default function PipelinePage() {
   const deleteOpportunity = useDeleteOpportunity(companyId);
 
   const [createOpen, setCreateOpen] = useState(false);
+  // Etapa escolhida no "+ Novo negócio" da coluna; sem ela, o negócio entra na primeira etapa.
+  const [createStage, setCreateStage] = useState<string | null>(null);
+  const openCreate = (stageId: string | null = null) => {
+    setCreateStage(stageId);
+    setCreateOpen(true);
+  };
   const [concluding, setConcluding] = useState<{
     card: { id: string; title: string };
     kind: ReasonKind;
@@ -140,13 +171,45 @@ export default function PipelinePage() {
   useEffect(() => {
     setOpenId(new URLSearchParams(window.location.search).get("opportunity"));
   }, []);
-  const openDetails = (id: string | null) => {
+  const display = displayOf(activePipeline);
+  const [openTab, setOpenTab] = useState<CardTab | undefined>(undefined);
+  const [activityFor, setActivityFor] = useState<BoardCard | null>(null);
+  const createActivity = useCreateActivity(companyId);
+  const openDetails = (id: string | null, tab?: CardTab) => {
     setOpenId(id);
+    setOpenTab(tab);
     window.history.replaceState(null, "", id ? opportunityLink(id) : window.location.pathname);
   };
   const [converting, setConverting] = useState<NewLead | null>(null);
   const [toDelete, setToDelete] = useState<BoardCard | null>(null);
   const [configuring, setConfiguring] = useState(false);
+  const [addingPipeline, setAddingPipeline] = useState(false);
+  // Lista de pipelines escondida: lembra na próxima visita.
+  const [sidebarHidden, setSidebarHidden] = useState(false);
+  useEffect(() => {
+    try {
+      setSidebarHidden(window.localStorage.getItem("crm.pipeline.sidebarCollapsed") === "1");
+    } catch {
+      // Sem acesso ao armazenamento: começa aberta.
+    }
+  }, []);
+  const toggleSidebar = (hidden: boolean) => {
+    setSidebarHidden(hidden);
+    try {
+      window.localStorage.setItem("crm.pipeline.sidebarCollapsed", hidden ? "1" : "0");
+    } catch {
+      // Só não lembra na próxima visita.
+    }
+  };
+  const [settingsTab, setSettingsTab] = useState<"stages" | "entry">("stages");
+  const [customizing, setCustomizing] = useState(false);
+  const [pipelineToDelete, setPipelineToDelete] = useState<Pipeline | null>(null);
+  const deletePipeline = useDeletePipeline(companyId);
+  const router = useRouter();
+  const [cardFields, setCardFields] = useState<CardFields>(ALL_CARD_FIELDS);
+  useEffect(() => {
+    if (activePipeline) setCardFields(loadCardFields(activePipeline.id));
+  }, [activePipeline]);
 
   const isLoading = pipelinesLoading || board.isLoading || createPipeline.isPending;
   const error = pipelinesError ?? board.error;
@@ -168,81 +231,113 @@ export default function PipelinePage() {
   }
 
   return (
-    <div className="space-y-6">
-      <div className="flex flex-wrap items-center justify-between gap-3">
-        <div className="space-y-1">
-          <PageTitle>Negociações</PageTitle>
-          <p className="text-sm text-muted-foreground">
-            Acompanhe oportunidades e o pipeline comercial.
-          </p>
+    <div className="flex gap-3 lg:h-[calc(100dvh-6.5rem)]">
+      {activePipelines.length > 0 && !sidebarHidden && (
+        <PipelineSidebar
+          onCollapse={() => toggleSidebar(true)}
+          pipelines={activePipelines}
+          activeId={activePipeline?.id ?? null}
+          activeCount={openCount}
+          onSelect={setSelectedPipelineId}
+          onAdd={canManagePipeline ? () => setAddingPipeline(true) : undefined}
+          canManage={canManagePipeline}
+          onAction={(action, pipeline) => {
+            setSelectedPipelineId(pipeline.id);
+            if (action === "edit" || action === "entry") {
+              setSettingsTab(action === "edit" ? "stages" : "entry");
+              setConfiguring(true);
+            } else if (action === "card") {
+              setCustomizing(true);
+            } else if (action === "playbook") {
+              router.push(`/pipeline/leo?pipeline=${pipeline.id}`);
+            } else {
+              setPipelineToDelete(pipeline);
+            }
+          }}
+        />
+      )}
+      <div className="flex min-h-0 min-w-0 flex-1 flex-col gap-2">
+        <div className="flex flex-wrap items-center justify-between gap-3">
+          <div className="flex min-w-0 items-center gap-1">
+            <PageTitle className="text-xl lg:text-xl">
+              {activePipeline?.name ?? "Negociações"}
+            </PageTitle>
+            {sidebarHidden && activePipelines.length > 0 && (
+              <Button
+                variant="ghost"
+                size="icon"
+                className="hidden h-8 w-8 lg:inline-flex"
+                aria-label={t("funnel.pipelines.expand")}
+                title={t("funnel.pipelines.expand")}
+                onClick={() => toggleSidebar(false)}
+              >
+                <Menu className="h-4 w-4" />
+              </Button>
+            )}
+          </div>
+          <div className="flex flex-wrap items-center gap-2">
+            {activePipelines.length > 1 && (
+              <Select
+                value={activePipeline?.id ?? ""}
+                onValueChange={(id) => setSelectedPipelineId(id)}
+              >
+                <SelectTrigger className="w-56 lg:hidden">
+                  <SelectValue placeholder="Selecione o pipeline" />
+                </SelectTrigger>
+                <SelectContent>
+                  {activePipelines.map((pipeline) => (
+                    <SelectItem key={pipeline.id} value={pipeline.id}>
+                      {pipeline.name}
+                    </SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
+            )}
+            {canManagePipeline && activePipeline && (
+              <Button
+                variant="ghost"
+                size="icon"
+                className="h-8 w-8"
+                aria-label={t("funnel.settings.open")}
+                title={t("funnel.settings.open")}
+                onClick={() => {
+                  setSettingsTab("stages");
+                  setConfiguring(true);
+                }}
+              >
+                <Settings className="h-4 w-4" />
+              </Button>
+            )}
+            {canCreate && (
+              <Button size="sm" onClick={() => openCreate()} disabled={!activePipeline}>
+                <Plus className="mr-2 h-4 w-4" />
+                {newItemLabel(display)}
+              </Button>
+            )}
+          </div>
         </div>
-        <div className="flex items-center gap-3">
-          {activePipelines.length > 1 && (
-            <Select
-              value={activePipeline?.id ?? ""}
-              onValueChange={(id) => setSelectedPipelineId(id)}
-            >
-              <SelectTrigger className="w-56">
-                <SelectValue placeholder="Selecione o pipeline" />
-              </SelectTrigger>
-              <SelectContent>
-                {activePipelines.map((pipeline) => (
-                  <SelectItem key={pipeline.id} value={pipeline.id}>
-                    {pipeline.name}
-                  </SelectItem>
-                ))}
-              </SelectContent>
-            </Select>
-          )}
-          {activePipeline && (
-            <Button asChild variant="outline">
-              <Link href={`/pipeline/playbook?pipeline=${activePipeline.id}`}>
-                <BookOpen className="mr-2 h-4 w-4" />
-                {t("playbook.title")}
-              </Link>
-            </Button>
-          )}
-          {canManagePipeline && activePipeline && (
-            <Button variant="outline" onClick={() => setConfiguring(true)}>
-              <Settings className="mr-2 h-4 w-4" />
-              {t("funnel.settings.open")}
-            </Button>
-          )}
-          {canCreate && (
-            <Button onClick={() => setCreateOpen(true)} disabled={!activePipeline}>
-              <Plus className="mr-2 h-4 w-4" />
-              Nova oportunidade
-            </Button>
-          )}
-        </div>
-      </div>
 
-      {isLoading ? (
-        <SkeletonTable rows={6} columns={4} />
-      ) : error ? (
-        <ErrorCard message={error.message} onRetry={handleRetry} />
-      ) : activePipelines.length === 0 ? (
-        <Card>
-          <CardContent>
-            <EmptyState
-              icon={<Target className="h-8 w-8" />}
-              title="Nenhum pipeline"
-              description={
-                canManagePipeline
-                  ? "Não foi possível criar o funil padrão. Recarregue a página."
-                  : "Peça a um administrador para abrir esta página e criar o funil comercial."
-              }
-            />
-          </CardContent>
-        </Card>
-      ) : (
-        <Tabs defaultValue="open" className="space-y-4">
-          <TabsList>
-            <TabsTrigger value="open">Em andamento ({openCount})</TabsTrigger>
-            <TabsTrigger value="closed">Concluídas</TabsTrigger>
-          </TabsList>
-          <TabsContent value="open" className="space-y-4">
-            {nothingYet ? (
+        {isLoading ? (
+          <SkeletonTable rows={6} columns={4} />
+        ) : error ? (
+          <ErrorCard message={error.message} onRetry={handleRetry} />
+        ) : activePipelines.length === 0 ? (
+          <Card>
+            <CardContent>
+              <EmptyState
+                icon={<Target className="h-8 w-8" />}
+                title="Nenhum pipeline"
+                description={
+                  canManagePipeline
+                    ? "Não foi possível criar o funil padrão. Recarregue a página."
+                    : "Peça a um administrador para abrir esta página e criar o funil comercial."
+                }
+              />
+            </CardContent>
+          </Card>
+        ) : (
+          <div className="flex min-h-0 flex-1 flex-col gap-2">
+            {nothingYet && show === "OPEN" ? (
               <Card>
                 <CardContent>
                   <EmptyState
@@ -251,7 +346,7 @@ export default function PipelinePage() {
                     description="Crie sua primeira oportunidade para começar a acompanhar o pipeline comercial."
                     action={
                       canCreate ? (
-                        <Button variant="outline" size="sm" onClick={() => setCreateOpen(true)}>
+                        <Button variant="outline" size="sm" onClick={() => openCreate()}>
                           Nova oportunidade
                         </Button>
                       ) : undefined
@@ -261,61 +356,109 @@ export default function PipelinePage() {
               </Card>
             ) : (
               <>
-                <BoardToolbar filters={filters} people={people} onChange={setFilters} />
-                <PipelineBoard
-                  board={{ columns }}
-                  leading={
-                    leads.data &&
-                    !filtering && (
-                      <NewLeadsColumn
-                        data={leads.data}
-                        onConvert={canCreate ? setConverting : undefined}
-                        onDiscard={
-                          can("lead:update")
-                            ? (lead) =>
-                                updateLead.mutate({ id: lead.id, data: { status: "UNQUALIFIED" } })
-                            : undefined
-                        }
+                {activePipeline && (
+                  <BoardToolbar
+                    filters={filters}
+                    people={people}
+                    onChange={setFilters}
+                    pipelineId={activePipeline.id}
+                    show={show}
+                    onShowChange={setShow}
+                    summary={{
+                      count: openCount,
+                      value: openValue,
+                      ...itemNames(display),
+                      showValue: display.kind === "SALES",
+                    }}
+                  />
+                )}
+                {show === "CLOSED" ? (
+                  <>
+                    {activePipeline && (
+                      <ClosedOpportunities
+                        companyId={companyId}
+                        pipelineId={activePipeline.id}
+                        canReopen={canWin || canLose}
+                        onOpen={openDetails}
                       />
-                    )
-                  }
-                  manualOrder={filters.sort === "POSITION"}
-                  canMove={canMove}
-                  canWin={canWin}
-                  canLose={canLose}
-                  canDelete={canDelete}
-                  onMove={(card, stageId, afterId) => moveCard.mutate({ card, stageId, afterId })}
-                  onWin={(card) => setConcluding({ card, kind: "WON" })}
-                  onLost={(card) => setConcluding({ card, kind: "LOST" })}
-                  onDelete={setToDelete}
-                  onOpen={(card) => openDetails(card.id)}
-                  onReopen={(card) => reopen.mutate(card.id)}
-                />
-                {hasMore && limit < MAX_CARDS && (
-                  <Button variant="outline" size="sm" onClick={() => setLimit(limit + PAGE_SIZE)}>
-                    {t("funnel.more")}
-                  </Button>
+                    )}
+                  </>
+                ) : (
+                  <>
+                    <PipelineBoard
+                      board={{ columns }}
+                      leading={
+                        leads.data &&
+                        !filtering && (
+                          <NewLeadsColumn
+                            data={leads.data}
+                            onConvert={canCreate ? setConverting : undefined}
+                            onDiscard={
+                              can("lead:update")
+                                ? (lead) =>
+                                    updateLead.mutate({
+                                      id: lead.id,
+                                      data: { status: "UNQUALIFIED" },
+                                    })
+                                : undefined
+                            }
+                          />
+                        )
+                      }
+                      manualOrder={filters.sort === "POSITION"}
+                      canMove={canMove}
+                      canWin={canWin}
+                      canLose={canLose}
+                      canDelete={canDelete}
+                      onMove={(card, stageId, afterId) =>
+                        moveCard.mutate({ card, stageId, afterId })
+                      }
+                      onWin={(card) => setConcluding({ card, kind: "WON" })}
+                      onLost={(card) => setConcluding({ card, kind: "LOST" })}
+                      onDelete={setToDelete}
+                      onOpen={(card, tab) => openDetails(card.id, tab)}
+                      onActivity={can("activity:create") ? setActivityFor : undefined}
+                      onReopen={(card) => reopen.mutate(card.id)}
+                      onCreate={canCreate ? (stageId) => openCreate(stageId) : undefined}
+                      cardFields={cardFields}
+                      display={display}
+                    />
+                    {hasMore && limit < MAX_CARDS && (
+                      <Button
+                        variant="outline"
+                        size="sm"
+                        onClick={() => setLimit(limit + PAGE_SIZE)}
+                      >
+                        {t("funnel.more")}
+                      </Button>
+                    )}
+                  </>
                 )}
               </>
             )}
-          </TabsContent>
-          <TabsContent value="closed">
-            {activePipeline && (
-              <ClosedOpportunities
-                companyId={companyId}
-                pipelineId={activePipeline.id}
-                canReopen={canWin || canLose}
-                onOpen={openDetails}
-              />
-            )}
-          </TabsContent>
-        </Tabs>
-      )}
+          </div>
+        )}
+      </div>
+
+      <NewPipelineDialog
+        open={addingPipeline}
+        onOpenChange={setAddingPipeline}
+        creating={createPipeline.isPending}
+        onCreate={(data) =>
+          createPipeline.mutate(data, {
+            onSuccess: (created) => {
+              setAddingPipeline(false);
+              setSelectedPipelineId(created.id);
+            },
+          })
+        }
+      />
 
       {configuring && companyId && activePipeline && (
         <PipelineSettingsDialog
           companyId={companyId}
           pipelineId={activePipeline.id}
+          tab={settingsTab}
           onClose={() => setConfiguring(false)}
         />
       )}
@@ -326,7 +469,18 @@ export default function PipelinePage() {
           onOpenChange={setCreateOpen}
           isLoading={createOpportunity.isPending}
           onSubmit={(values) =>
-            createOpportunity.mutate(values, { onSuccess: () => setCreateOpen(false) })
+            createOpportunity.mutate(values, {
+              onSuccess: (created) => {
+                setCreateOpen(false);
+                // Criado pela coluna: leva para a etapa dela.
+                if (createStage && created.stageId !== createStage) {
+                  moveCard.mutate({
+                    card: { id: created.id, stageId: created.stageId } as BoardCard,
+                    stageId: createStage,
+                  });
+                }
+              },
+            })
           }
         />
       )}
@@ -335,6 +489,7 @@ export default function PipelinePage() {
         <OpportunityDialog
           companyId={companyId}
           id={openId}
+          initialTab={openTab}
           onConclude={(card, kind) => setConcluding({ card, kind })}
           onClose={() => openDetails(null)}
         />
@@ -357,6 +512,55 @@ export default function PipelinePage() {
           onClose={() => setConcluding(null)}
         />
       )}
+
+      {activityFor && (
+        <CreateActivityDialog
+          open
+          onOpenChange={(open) => !open && setActivityFor(null)}
+          isLoading={createActivity.isPending}
+          contactId={activityFor.contactId}
+          opportunityId={activityFor.id}
+          onSubmit={(values) =>
+            createActivity.mutate(
+              { ...values, contactId: activityFor.contactId, opportunityId: activityFor.id },
+              { onSuccess: () => setActivityFor(null) },
+            )
+          }
+        />
+      )}
+
+      {customizing && activePipeline && (
+        <CardFieldsDialog
+          initial={cardFields}
+          onClose={() => setCustomizing(false)}
+          onSave={(fields) => {
+            saveCardFields(activePipeline.id, fields);
+            setCardFields(fields);
+            setCustomizing(false);
+          }}
+        />
+      )}
+
+      <ConfirmDialog
+        open={!!pipelineToDelete}
+        onOpenChange={(open) => !open && setPipelineToDelete(null)}
+        title={t("funnel.pipelineMenu.delete")}
+        description={t("funnel.pipelineMenu.deleteConfirm", { name: pipelineToDelete?.name ?? "" })}
+        confirmLabel="Excluir"
+        variant="destructive"
+        isLoading={deletePipeline.isPending}
+        onConfirm={() => {
+          if (pipelineToDelete) {
+            const id = pipelineToDelete.id;
+            deletePipeline.mutate(id, {
+              onSuccess: () => {
+                if (selectedPipelineId === id) setSelectedPipelineId(null);
+              },
+            });
+          }
+          setPipelineToDelete(null);
+        }}
+      />
 
       <ConfirmDialog
         open={!!toDelete}
