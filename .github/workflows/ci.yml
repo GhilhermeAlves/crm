@@ -16,6 +16,14 @@ concurrency:
 permissions:
   contents: read
 
+# Maven Central às vezes responde 429 (limite por IP dos runners compartilhados):
+# tenta de novo com espera crescente em vez de reprovar o build de primeira.
+env:
+  MAVEN_ARGS: >-
+    -Daether.connector.http.retryHandler.count=5
+    -Daether.connector.http.retryHandler.interval=10000
+    -Daether.connector.http.retryHandler.intervalMax=120000
+
 jobs:
   backend:
     name: Backend CI
@@ -256,8 +264,8 @@ jobs:
           context: ./backend
           push: false
           tags: crm-backend:latest
-          cache-from: type=gha
-          cache-to: type=gha,mode=max
+          cache-from: type=gha,scope=backend
+          cache-to: type=gha,mode=min,scope=backend
 
       - name: Build auth-service image
         uses: docker/build-push-action@v7
@@ -265,8 +273,8 @@ jobs:
           context: ./auth-service
           push: false
           tags: crm-auth-service:latest
-          cache-from: type=gha
-          cache-to: type=gha,mode=max
+          cache-from: type=gha,scope=auth-service
+          cache-to: type=gha,mode=min,scope=auth-service
 
       - name: Build frontend image
         uses: docker/build-push-action@v7
@@ -274,5 +282,5 @@ jobs:
           context: ./frontend-refine
           push: false
           tags: crm-frontend:latest
-          cache-from: type=gha
-          cache-to: type=gha,mode=max
+          cache-from: type=gha,scope=frontend
+          cache-to: type=gha,mode=min,scope=frontend
