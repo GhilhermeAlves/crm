@@ -2,10 +2,8 @@
 
 import { ClosedOpportunities } from "@/features/sales/pipeline/components/ClosedOpportunitiesTable";
 import { useEffect, useMemo, useRef, useState } from "react";
-import Link from "next/link";
-import { Plus, Settings, ShieldOff, Target } from "lucide-react";
+import { Menu, Plus, Settings, ShieldOff, Target } from "lucide-react";
 import { t } from "@/i18n";
-import { LionIcon } from "@/components/brand/LionIcon";
 import { useDebouncedValue } from "@/hooks/useDebouncedValue";
 import { useAuth } from "@/features/identity/auth/hooks/useAuth";
 import { useAuthorization } from "@/features/identity/auth/hooks/useAuthorization";
@@ -47,6 +45,9 @@ import { ConvertLeadDialog } from "@/features/sales/pipeline/components/ConvertL
 import { isStageColumn } from "@/features/sales/pipeline/utils/board";
 import { BoardToolbar, type BoardShow } from "@/features/sales/pipeline/components/BoardToolbar";
 import { PipelineSettingsDialog } from "@/features/sales/pipeline/components/PipelineSettingsDialog";
+import type { CardTab } from "@/features/sales/pipeline/components/OpportunityCard";
+import { CreateActivityDialog } from "@/features/sales/activities/components/CreateActivityDialog";
+import { useCreateActivity } from "@/features/sales/activities/hooks/useActivities";
 import { PipelineBoard } from "@/features/sales/pipeline/components/PipelineBoard";
 import { NewPipelineDialog } from "@/features/sales/pipeline/components/NewPipelineDialog";
 import { PipelineSidebar } from "@/features/sales/pipeline/components/PipelineSidebar";
@@ -165,14 +166,35 @@ export default function PipelinePage() {
   useEffect(() => {
     setOpenId(new URLSearchParams(window.location.search).get("opportunity"));
   }, []);
-  const openDetails = (id: string | null) => {
+  const [openTab, setOpenTab] = useState<CardTab | undefined>(undefined);
+  const [activityFor, setActivityFor] = useState<BoardCard | null>(null);
+  const createActivity = useCreateActivity(companyId);
+  const openDetails = (id: string | null, tab?: CardTab) => {
     setOpenId(id);
+    setOpenTab(tab);
     window.history.replaceState(null, "", id ? opportunityLink(id) : window.location.pathname);
   };
   const [converting, setConverting] = useState<NewLead | null>(null);
   const [toDelete, setToDelete] = useState<BoardCard | null>(null);
   const [configuring, setConfiguring] = useState(false);
   const [addingPipeline, setAddingPipeline] = useState(false);
+  // Lista de pipelines escondida: lembra na próxima visita.
+  const [sidebarHidden, setSidebarHidden] = useState(false);
+  useEffect(() => {
+    try {
+      setSidebarHidden(window.localStorage.getItem("crm.pipeline.sidebarCollapsed") === "1");
+    } catch {
+      // Sem acesso ao armazenamento: começa aberta.
+    }
+  }, []);
+  const toggleSidebar = (hidden: boolean) => {
+    setSidebarHidden(hidden);
+    try {
+      window.localStorage.setItem("crm.pipeline.sidebarCollapsed", hidden ? "1" : "0");
+    } catch {
+      // Só não lembra na próxima visita.
+    }
+  };
   const [settingsTab, setSettingsTab] = useState<"stages" | "entry">("stages");
   const [customizing, setCustomizing] = useState(false);
   const [pipelineToDelete, setPipelineToDelete] = useState<Pipeline | null>(null);
@@ -204,8 +226,9 @@ export default function PipelinePage() {
 
   return (
     <div className="flex gap-3 lg:h-[calc(100dvh-6.5rem)]">
-      {activePipelines.length > 0 && (
+      {activePipelines.length > 0 && !sidebarHidden && (
         <PipelineSidebar
+          onCollapse={() => toggleSidebar(true)}
           pipelines={activePipelines}
           activeId={activePipeline?.id ?? null}
           activeCount={openCount}
@@ -220,7 +243,7 @@ export default function PipelinePage() {
             } else if (action === "card") {
               setCustomizing(true);
             } else if (action === "playbook") {
-              router.push(`/pipeline/playbook?pipeline=${pipeline.id}`);
+              router.push(`/pipeline/leo?pipeline=${pipeline.id}`);
             } else {
               setPipelineToDelete(pipeline);
             }
@@ -229,10 +252,22 @@ export default function PipelinePage() {
       )}
       <div className="flex min-h-0 min-w-0 flex-1 flex-col gap-2">
         <div className="flex flex-wrap items-center justify-between gap-3">
-          <div className="min-w-0 space-y-1">
+          <div className="flex min-w-0 items-center gap-1">
             <PageTitle className="text-xl lg:text-xl">
               {activePipeline?.name ?? "Negociações"}
             </PageTitle>
+            {sidebarHidden && activePipelines.length > 0 && (
+              <Button
+                variant="ghost"
+                size="icon"
+                className="hidden h-8 w-8 lg:inline-flex"
+                aria-label={t("funnel.pipelines.expand")}
+                title={t("funnel.pipelines.expand")}
+                onClick={() => toggleSidebar(false)}
+              >
+                <Menu className="h-4 w-4" />
+              </Button>
+            )}
           </div>
           <div className="flex flex-wrap items-center gap-2">
             {activePipelines.length > 1 && (
@@ -252,25 +287,19 @@ export default function PipelinePage() {
                 </SelectContent>
               </Select>
             )}
-            {activePipeline && (
-              <Button asChild variant="outline" size="sm">
-                <Link href={`/pipeline/playbook?pipeline=${activePipeline.id}`}>
-                  <LionIcon className="mr-2 h-4 w-4" />
-                  {t("funnel.pipelineMenu.playbook")}
-                </Link>
-              </Button>
-            )}
             {canManagePipeline && activePipeline && (
               <Button
-                variant="outline"
-                size="sm"
+                variant="ghost"
+                size="icon"
+                className="h-8 w-8"
+                aria-label={t("funnel.settings.open")}
+                title={t("funnel.settings.open")}
                 onClick={() => {
                   setSettingsTab("stages");
                   setConfiguring(true);
                 }}
               >
-                <Settings className="mr-2 h-4 w-4" />
-                {t("funnel.settings.open")}
+                <Settings className="h-4 w-4" />
               </Button>
             )}
             {canCreate && (
@@ -376,7 +405,8 @@ export default function PipelinePage() {
                       onWin={(card) => setConcluding({ card, kind: "WON" })}
                       onLost={(card) => setConcluding({ card, kind: "LOST" })}
                       onDelete={setToDelete}
-                      onOpen={(card) => openDetails(card.id)}
+                      onOpen={(card, tab) => openDetails(card.id, tab)}
+                      onActivity={can("activity:create") ? setActivityFor : undefined}
                       onReopen={(card) => reopen.mutate(card.id)}
                       onCreate={canCreate ? (stageId) => openCreate(stageId) : undefined}
                       cardFields={cardFields}
@@ -447,6 +477,7 @@ export default function PipelinePage() {
         <OpportunityDialog
           companyId={companyId}
           id={openId}
+          initialTab={openTab}
           onConclude={(card, kind) => setConcluding({ card, kind })}
           onClose={() => openDetails(null)}
         />
@@ -467,6 +498,22 @@ export default function PipelinePage() {
           opportunity={concluding.card}
           kind={concluding.kind}
           onClose={() => setConcluding(null)}
+        />
+      )}
+
+      {activityFor && (
+        <CreateActivityDialog
+          open
+          onOpenChange={(open) => !open && setActivityFor(null)}
+          isLoading={createActivity.isPending}
+          contactId={activityFor.contactId}
+          opportunityId={activityFor.id}
+          onSubmit={(values) =>
+            createActivity.mutate(
+              { ...values, contactId: activityFor.contactId, opportunityId: activityFor.id },
+              { onSuccess: () => setActivityFor(null) },
+            )
+          }
         />
       )}
 

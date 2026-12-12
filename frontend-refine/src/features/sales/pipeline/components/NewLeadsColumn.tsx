@@ -29,7 +29,7 @@ export function NewLeadsColumn({ data, onConvert, onDiscard }: Props) {
   return (
     <section
       aria-label={t("funnel.leads.title")}
-      className="flex max-h-full min-w-[13rem] flex-1 basis-0 flex-col rounded-xl border border-dashed bg-muted/40"
+      className="flex h-full min-w-[13rem] flex-1 basis-0 flex-col rounded-xl border border-dashed bg-muted/40"
     >
       <header className="flex items-center justify-between rounded-t-xl border-t-[3px] border-t-muted-foreground/30 px-2.5 pb-1.5 pt-1.5">
         <div className="min-w-0 space-y-0.5">
@@ -38,7 +38,7 @@ export function NewLeadsColumn({ data, onConvert, onDiscard }: Props) {
         </div>
         <p className="text-xs tabular-nums text-muted-foreground">{data.total}</p>
       </header>
-      <ul className="flex flex-1 flex-col gap-2 overflow-y-auto p-2">
+      <ul className="flex min-h-0 flex-1 flex-col gap-1.5 overflow-y-auto p-1.5">
         {data.leads.length === 0 && (
           <li className="py-4 text-center text-xs text-muted-foreground">
             {t("funnel.leads.empty")}

@@ -5,8 +5,8 @@ import { Plus } from "lucide-react";
 import { t } from "@/i18n";
 import { cn } from "@/lib/utils";
 import type { Board, BoardCard, BoardColumn } from "../types/pipeline.types";
-import { isStageColumn, shiftTarget } from "../utils/board";
-import { OpportunityCard, type StageOption } from "./OpportunityCard";
+import { isStageColumn } from "../utils/board";
+import { OpportunityCard, type CardTab, type StageOption } from "./OpportunityCard";
 import type { CardFields } from "../utils/cardFields";
 
 type Props = {
@@ -23,7 +23,9 @@ type Props = {
   onWin: (card: BoardCard) => void;
   onLost: (card: BoardCard) => void;
   onDelete: (card: BoardCard) => void;
-  onOpen: (card: BoardCard) => void;
+  onOpen: (card: BoardCard, tab?: CardTab) => void;
+  /** "+" do cartão: nova atividade. */
+  onActivity?: (card: BoardCard) => void;
   onReopen: (card: BoardCard) => void;
   /** "+ Novo negócio" no fim de cada etapa. */
   onCreate?: (stageId: string) => void;
@@ -50,6 +52,7 @@ export function PipelineBoard({
   onLost,
   onDelete,
   onOpen,
+  onActivity,
   onReopen,
   onCreate,
   cardFields,
@@ -61,6 +64,7 @@ export function PipelineBoard({
       id: column.key,
       name: column.name ?? "",
       probability: column.probability ?? 0,
+      color: column.color,
     }));
   const lastStageId = stages[stages.length - 1]?.id;
 
@@ -84,7 +88,7 @@ export function PipelineBoard({
   };
 
   return (
-    <div className="flex min-h-0 flex-1 gap-2 overflow-x-auto pb-1">
+    <div className="flex min-h-[24rem] flex-1 items-stretch gap-2 overflow-x-auto pb-1 lg:min-h-0">
       {leading}
       {board.columns.map((column) => (
         <Column
@@ -116,22 +120,11 @@ export function PipelineBoard({
                 stages={stages}
                 fields={cardFields}
                 canMove={canMove}
-                canWin={canWin}
-                canLose={canLose}
                 canDelete={canDelete}
                 onMoveTo={(stageId) => onMove(card, stageId)}
-                onShift={
-                  manualOrder
-                    ? (step) => {
-                        const target = shiftTarget(column.cards, card.id, step);
-                        if (target) onMove(card, column.key, target.afterId);
-                      }
-                    : undefined
-                }
-                onWin={() => onWin(card)}
-                onLost={() => onLost(card)}
                 onDelete={() => onDelete(card)}
-                onOpen={() => onOpen(card)}
+                onOpen={(tab) => onOpen(card, tab)}
+                onActivity={onActivity ? () => onActivity(card) : undefined}
                 onReopen={canWin || canLose ? () => onReopen(card) : undefined}
               />
             </li>
@@ -179,7 +172,7 @@ function Column({
     <section
       aria-label={name}
       className={cn(
-        "flex max-h-full min-w-[13rem] flex-1 basis-0 flex-col rounded-xl border bg-muted/40",
+        "flex h-full min-w-[13rem] flex-1 basis-0 flex-col rounded-xl border bg-muted/40",
         over && accepts && "ring-2 ring-primary",
       )}
       onDragOver={(e) => {
@@ -216,7 +209,7 @@ function Column({
           )}
         </p>
       </header>
-      <ul className="flex flex-1 flex-col gap-1.5 overflow-y-auto p-1.5">
+      <ul className="flex min-h-0 flex-1 flex-col gap-1.5 overflow-y-auto p-1.5">
         {column.cards.length === 0 && (
           <li className="py-4 text-center text-xs text-muted-foreground">
             {t("funnel.column.empty")}

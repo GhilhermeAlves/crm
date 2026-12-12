@@ -14,7 +14,13 @@ describe("PipelineSidebar", () => {
   it("lista, filtra pela busca e troca de pipeline", () => {
     const onSelect = vi.fn();
     render(
-      <PipelineSidebar pipelines={pipelines} activeId="p1" activeCount={3} onSelect={onSelect} />,
+      <PipelineSidebar
+        pipelines={pipelines}
+        onCollapse={vi.fn()}
+        activeId="p1"
+        activeCount={3}
+        onSelect={onSelect}
+      />,
     );
     expect(screen.getByRole("button", { name: /Vendas/ }).getAttribute("aria-current")).toBe(
       "page",
@@ -29,12 +35,19 @@ describe("PipelineSidebar", () => {
   it("Adicionar pipeline só com permissão e abre o modal", () => {
     const onAdd = vi.fn();
     const { rerender } = render(
-      <PipelineSidebar pipelines={pipelines} activeId="p1" activeCount={0} onSelect={vi.fn()} />,
+      <PipelineSidebar
+        pipelines={pipelines}
+        onCollapse={vi.fn()}
+        activeId="p1"
+        activeCount={0}
+        onSelect={vi.fn()}
+      />,
     );
     expect(screen.queryByText("Adicionar pipeline")).toBeNull();
     rerender(
       <PipelineSidebar
         pipelines={pipelines}
+        onCollapse={vi.fn()}
         activeId="p1"
         activeCount={0}
         onSelect={vi.fn()}
@@ -45,14 +58,19 @@ describe("PipelineSidebar", () => {
     expect(onAdd).toHaveBeenCalled();
   });
 
-  it("recolhe e mostra a lista de novo", () => {
+  it("recolher avisa a página", () => {
+    const onCollapse = vi.fn();
     render(
-      <PipelineSidebar pipelines={pipelines} activeId="p1" activeCount={0} onSelect={vi.fn()} />,
+      <PipelineSidebar
+        pipelines={pipelines}
+        activeId="p1"
+        activeCount={0}
+        onSelect={vi.fn()}
+        onCollapse={onCollapse}
+      />,
     );
     fireEvent.click(screen.getByLabelText("Recolher lista de pipelines"));
-    expect(screen.queryByText("Vendas")).toBeNull();
-    fireEvent.click(screen.getByLabelText("Mostrar lista de pipelines"));
-    expect(screen.getByText("Vendas")).toBeTruthy();
+    expect(onCollapse).toHaveBeenCalled();
   });
 });
 

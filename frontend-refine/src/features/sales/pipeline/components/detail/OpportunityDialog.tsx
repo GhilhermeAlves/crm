@@ -14,7 +14,6 @@ import {
 import { Skeleton } from "@/components/ui/skeleton";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { useAuthorization } from "@/features/identity/auth/hooks/useAuthorization";
-import { SalesGuide } from "@/features/sales/playbook/components/SalesGuide";
 import { useMoveCard } from "../../hooks/useBoard";
 import { useOpportunityDetails } from "../../hooks/useDetails";
 import { useReopenOpportunity } from "../../hooks/useOpportunities";
@@ -24,6 +23,7 @@ import { opportunityLink } from "../../utils/link";
 import { OpportunityTimeline } from "../OpportunityTimeline";
 import { ActivitiesTab } from "./ActivitiesTab";
 import { DealConversation } from "./DealConversation";
+import { LeoNextStep } from "./LeoNextStep";
 import { ItemsTab } from "./ItemsTab";
 import { StageTrail } from "./StageTrail";
 import { SummaryTab } from "./SummaryTab";
@@ -33,16 +33,23 @@ type Props = {
   id: string;
   onConclude: (opportunity: { id: string; title: string }, kind: ReasonKind) => void;
   onClose: () => void;
+  /** Aba que abre primeiro. */
+  initialTab?: "summary" | "conversation" | "activities";
 };
 
 /** Ficha da oportunidade. */
-export function OpportunityDialog({ companyId, id, onConclude, onClose }: Props) {
+export function OpportunityDialog({ companyId, id, onConclude, onClose, initialTab }: Props) {
   const { data, isError } = useOpportunityDetails(companyId, id);
   return (
     <Dialog open onOpenChange={(open) => !open && onClose()}>
       <DialogContent className="max-h-[92vh] max-w-5xl overflow-y-auto">
         {data ? (
-          <Details companyId={companyId} details={data} onConclude={onConclude} />
+          <Details
+            companyId={companyId}
+            details={data}
+            onConclude={onConclude}
+            initialTab={initialTab}
+          />
         ) : (
           <>
             <DialogHeader>
@@ -63,10 +70,12 @@ function Details({
   companyId,
   details,
   onConclude,
+  initialTab,
 }: {
   companyId: string | null;
   details: OpportunityDetails;
   onConclude: Props["onConclude"];
+  initialTab?: Props["initialTab"];
 }) {
   const { opportunity, summary, stages } = details;
   const { can } = useAuthorization();
@@ -135,10 +144,10 @@ function Details({
           {t("funnel.detail.copyLink")}
         </Button>
       </div>
-      <Tabs defaultValue="summary">
+      <Tabs defaultValue={initialTab ?? "summary"}>
         <TabsList className="h-auto flex-wrap">
           <TabsTrigger value="summary">{t("funnel.detail.tabSummary")}</TabsTrigger>
-          <TabsTrigger value="guide">{t("playbook.tab")}</TabsTrigger>
+          <TabsTrigger value="leo">{t("leo.tab")}</TabsTrigger>
           <TabsTrigger value="items">{t("funnel.detail.tabItems")}</TabsTrigger>
           {can("activity:read") && (
             <TabsTrigger value="activities">{t("funnel.detail.tabActivities")}</TabsTrigger>
@@ -151,8 +160,12 @@ function Details({
         <TabsContent value="summary" className="pt-2">
           <SummaryTab companyId={companyId} details={details} canEdit={canEdit} />
         </TabsContent>
-        <TabsContent value="guide" className="pt-2">
-          <SalesGuide companyId={companyId} opportunityId={opportunity.id} />
+        <TabsContent value="leo" className="pt-2">
+          <LeoNextStep
+            companyId={companyId}
+            opportunityId={opportunity.id}
+            pipelineId={opportunity.pipelineId}
+          />
         </TabsContent>
         <TabsContent value="items" className="pt-2">
           <ItemsTab companyId={companyId} details={details} canEdit={canEdit} />

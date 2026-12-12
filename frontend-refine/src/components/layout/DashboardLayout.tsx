@@ -34,7 +34,7 @@ export function DashboardLayout({ children }: DashboardLayoutProps) {
         <main
           className={cn(
             "min-h-0 flex-1",
-            fullScreen ? "overflow-hidden p-2" : "overflow-y-auto p-4 pb-24 lg:p-6 lg:pr-24",
+            fullScreen ? "overflow-hidden p-2" : "overflow-y-auto p-4 pb-24 lg:p-6",
           )}
         >
           <ModuleGate>{children}</ModuleGate>

@@ -1,9 +1,8 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useState } from "react";
 import {
   ChevronLeft,
-  ChevronRight,
   Filter,
   LayoutList,
   MoreHorizontal,
@@ -41,9 +40,9 @@ type Props = {
   onAction?: (action: PipelineAction, pipeline: Pipeline) => void;
   /** Pode editar, entrada de leads e excluir. */
   canManage?: boolean;
+  /** Esconde a lista; a página mostra o botão de três traços para voltar. */
+  onCollapse: () => void;
 };
-
-const COLLAPSED_KEY = "crm.pipeline.sidebarCollapsed";
 
 /** Lista de pipelines ao lado do quadro: busca, menu de cada um, recolher e "Adicionar pipeline". */
 export function PipelineSidebar({
@@ -54,45 +53,10 @@ export function PipelineSidebar({
   onAdd,
   onAction,
   canManage = false,
+  onCollapse,
 }: Props) {
   const [q, setQ] = useState("");
-  const [collapsed, setCollapsed] = useState(false);
-  useEffect(() => {
-    try {
-      setCollapsed(window.localStorage.getItem(COLLAPSED_KEY) === "1");
-    } catch {
-      // Sem acesso ao armazenamento: começa aberta.
-    }
-  }, []);
-  const toggle = () => {
-    setCollapsed(!collapsed);
-    try {
-      window.localStorage.setItem(COLLAPSED_KEY, collapsed ? "0" : "1");
-    } catch {
-      // Só não lembra na próxima visita.
-    }
-  };
   const shown = pipelines.filter((p) => p.name.toLowerCase().includes(q.trim().toLowerCase()));
-
-  if (collapsed) {
-    return (
-      <aside
-        aria-label={t("funnel.pipelines")}
-        className="hidden w-10 shrink-0 flex-col items-center rounded-xl border bg-card py-2 lg:flex"
-      >
-        <Button
-          variant="ghost"
-          size="icon"
-          className="h-7 w-7"
-          aria-label={t("funnel.pipelines.expand")}
-          title={t("funnel.pipelines.expand")}
-          onClick={toggle}
-        >
-          <ChevronRight className="h-4 w-4" />
-        </Button>
-      </aside>
-    );
-  }
 
   return (
     <aside
@@ -107,7 +71,7 @@ export function PipelineSidebar({
           className="h-6 w-6"
           aria-label={t("funnel.pipelines.collapse")}
           title={t("funnel.pipelines.collapse")}
-          onClick={toggle}
+          onClick={onCollapse}
         >
           <ChevronLeft className="h-4 w-4" />
         </Button>

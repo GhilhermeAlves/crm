@@ -69,10 +69,10 @@ describe("PipelineBoard", () => {
     expect(onMove).not.toHaveBeenCalled();
   });
 
-  it("os botões movem para a etapa vizinha", () => {
-    const { onMove } = setup();
-    fireEvent.click(screen.getAllByLabelText("Avançar")[0]);
-    expect(onMove).toHaveBeenCalledWith(expect.objectContaining({ id: "a" }), "s2");
+  it("o cartão não tem setas; muda de etapa pelo Mover para ou arrastando", () => {
+    setup();
+    expect(screen.queryByLabelText("Avançar")).toBeNull();
+    expect(screen.getAllByLabelText("Mover para").length).toBeGreaterThan(0);
   });
 
   it("sem permissão, o cartão não arrasta", () => {
