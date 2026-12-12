@@ -198,14 +198,6 @@ export const NAVIGATION: NavGroup[] = [
         groupModule: "INBOX",
       },
       {
-        label: "Agenda",
-        href: ROUTES.AGENDA,
-        icon: CalendarDays,
-        permission: "appointment:read",
-        module: "AGENDA",
-        groupModule: "INBOX",
-      },
-      {
         label: "Painel ao vivo",
         href: ROUTES.LIVE,
         icon: Activity,

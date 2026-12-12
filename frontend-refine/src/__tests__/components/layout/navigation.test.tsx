@@ -46,16 +46,20 @@ describe("Menu Atendimento", () => {
     "Chat interno /team-chat",
     "Contatos /contacts",
     "Atividades /tasks",
-    "Agenda /agenda",
   ];
 
-  it("gestor vê as seis páginas, na ordem combinada", () => {
+  it("gestor vê as cinco páginas, na ordem combinada", () => {
     state.permissions = [...AGENT, "omnichannel:monitor"];
     expect(links("Atendimento")).toEqual([...everyone, "Painel ao vivo /live"]);
   });
 
   it("atendente não vê o painel ao vivo", () => {
     expect(links("Atendimento")).toEqual(everyone);
+  });
+
+  it("a agenda fica só em Principal", () => {
+    expect(links("Principal")).toContain("Agenda /agenda");
+    expect(links("Atendimento")).not.toContain("Agenda /agenda");
   });
 
   it("cada item respeita a própria permissão", () => {
@@ -87,7 +91,7 @@ describe("Menu Atendimento", () => {
       groups.map((g) => <SidebarGroup key={g.title} group={g} collapsed={false} />);
     const { rerender } = render(<>{menu()}</>);
     fireEvent.click(screen.getByRole("button", { name: "Atendimento" }));
-    nav.pathname = "/agenda";
+    nav.pathname = "/tasks";
     rerender(<>{menu()}</>);
     expect(useSidebarStore.getState().openGroup).toBe("Atendimento");
   });
