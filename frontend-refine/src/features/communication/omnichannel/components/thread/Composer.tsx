@@ -9,6 +9,7 @@ import {
   X,
   Zap,
 } from "lucide-react";
+import { LionIcon } from "@/components/brand/LionIcon";
 import { toast } from "sonner";
 import { t } from "@/i18n";
 import { cn } from "@/lib/utils";
@@ -343,7 +344,7 @@ export function Composer({
               {suggestReply.isPending ? (
                 <Loader2 className="h-4 w-4 animate-spin" />
               ) : (
-                <Sparkles className="h-4 w-4" />
+                <LionIcon className="h-4 w-4" />
               )}
             </Button>
           )}

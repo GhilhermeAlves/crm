@@ -8,12 +8,12 @@ import {
   History,
   ListTodo,
   Paperclip,
-  Sparkles,
   User,
   Users,
   X,
   type LucideIcon,
 } from "lucide-react";
+import { LionIcon } from "@/components/brand/LionIcon";
 import { t } from "@/i18n";
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
 import { Button } from "@/components/ui/button";
@@ -44,7 +44,7 @@ const TABS: TabInfo[] = [
   { id: "protocol", label: t("panel.tab.protocol"), icon: ClipboardList },
   { id: "pending", label: t("panel.tab.pending"), icon: ListTodo },
   { id: "files", label: t("panel.tab.files"), icon: Paperclip },
-  { id: "ai", label: t("panel.tab.ai"), icon: Sparkles },
+  { id: "ai", label: t("panel.tab.ai"), icon: LionIcon },
   { id: "log", label: t("panel.tab.log"), icon: History },
 ];
 

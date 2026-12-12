@@ -115,10 +115,17 @@ const config: Config = {
           from: { height: "var(--radix-accordion-content-height)" },
           to: { height: "0" },
         },
+        // Leão do Léo: só a juba, balançando como se fosse vento.
+        "lion-wind": {
+          "0%, 100%": { transform: "rotate(0deg) skewX(0deg)" },
+          "30%": { transform: "rotate(4deg) skewX(-5deg)" },
+          "60%": { transform: "rotate(-2deg) skewX(3deg)" },
+        },
       },
       animation: {
         "accordion-down": "accordion-down 0.2s ease-out",
         "accordion-up": "accordion-up 0.2s ease-out",
+        "lion-wind": "lion-wind 2.2s ease-in-out infinite",
       },
     },
   },

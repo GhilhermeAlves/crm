@@ -14,6 +14,7 @@ import {
   Undo2,
   UserX,
 } from "lucide-react";
+import { LionIcon } from "@/components/brand/LionIcon";
 import { cn } from "@/lib/utils";
 import { Button } from "@/components/ui/button";
 import { ScrollArea } from "@/components/ui/scroll-area";
@@ -259,7 +260,7 @@ export function ChatThread({
       !detail.isGroup &&
       humanMode && {
         label: t("conv.status.returnBot"),
-        icon: Bot,
+        icon: LionIcon,
         disabled: handoffPending,
         onSelect: () => release.mutate(detail.id),
       },

@@ -1,4 +1,5 @@
 import type { LucideIcon } from "lucide-react";
+import { LionIcon } from "@/components/brand/LionIcon";
 import {
   Activity,
   Blocks,
@@ -121,7 +122,7 @@ export const NAVIGATION: NavGroup[] = [
       {
         label: "Léo · Assistente IA",
         href: ROUTES.ASSISTANT,
-        icon: Sparkles,
+        icon: LionIcon,
         permission: "ai:chat",
         module: "ASSISTANT",
       },
@@ -396,7 +397,7 @@ export const SETTINGS_SECTIONS: SettingsSection[] = [
   {
     label: "Agente de IA",
     description: "Como o Léo atende e responde",
-    icon: Bot,
+    icon: LionIcon,
     tone: { accent: "purple", iconGradient: "bg-crm-gradient-info" },
     permission: "ai:agent-config",
     module: "AI_AGENT",

@@ -25,8 +25,9 @@ export function SidebarItem({ item, collapsed, badge, onNavClick }: SidebarItemP
   const hasChildren = !!item.children?.length;
   const [submenuOpen, setSubmenuOpen] = useState(isActive);
 
+  // O submenu acompanha a seção: abre ao entrar e fecha ao sair dela.
   useEffect(() => {
-    if (isActive) setSubmenuOpen(true);
+    setSubmenuOpen(isActive);
   }, [isActive]);
 
   // Destaca o subitem de caminho mais específico (ex.: /anamnesis/123 → "Modelos de anamnese")

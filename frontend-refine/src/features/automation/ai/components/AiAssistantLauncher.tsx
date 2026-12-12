@@ -1,7 +1,8 @@
 "use client";
 
 import { useCallback, useEffect, useRef, useState } from "react";
-import { Maximize2, Sparkles, X } from "lucide-react";
+import { Maximize2, X } from "lucide-react";
+import { LionIcon } from "@/components/brand/LionIcon";
 import { usePathname, useRouter } from "next/navigation";
 import { Button } from "@/components/ui/button";
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from "@/components/ui/tooltip";
@@ -141,7 +142,7 @@ export function AiAssistantLauncher() {
         aria-expanded={open}
         aria-haspopup="dialog"
       >
-        <Sparkles className="h-6 w-6 animate-pulse" />
+        <LionIcon animated className="h-9 w-9" />
       </button>
       {open && (
         <div className="fixed bottom-24 right-4 z-50 flex h-[min(80vh,560px)] w-[min(400px,calc(100vw-32px))] flex-col overflow-hidden rounded-xl border bg-card shadow-2xl">

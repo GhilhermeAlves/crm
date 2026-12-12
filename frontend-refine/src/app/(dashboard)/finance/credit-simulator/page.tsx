@@ -16,7 +16,7 @@ export default function CreditSimulatorPage() {
   const valid = cents != null && cents > 0;
 
   return (
-    <div className="mx-auto w-full max-w-5xl space-y-6 p-4 sm:p-6">
+    <div className="w-full space-y-6 p-4 sm:p-6">
       <div>
         <h1 className="text-2xl font-semibold">Simulador de crédito</h1>
         <p className="text-sm text-muted-foreground">

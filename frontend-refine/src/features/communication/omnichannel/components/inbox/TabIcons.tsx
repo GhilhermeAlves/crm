@@ -1,4 +1,5 @@
 import type { SVGProps } from "react";
+import { LionIcon } from "@/components/brand/LionIcon";
 import type { ConversationQueueState } from "../../types/omnichannel.types";
 
 type IconProps = SVGProps<SVGSVGElement>;
@@ -51,38 +52,6 @@ export function WaitingIcon(props: IconProps) {
   );
 }
 
-/** Léo: o leãozinho do assistente, sempre colorido. */
-export function LionIcon(props: IconProps) {
-  const petals = Array.from({ length: 10 }, (_, i) => {
-    const a = (i * Math.PI) / 5;
-    return { x: 12 + Math.cos(a) * 7.2, y: 12.5 + Math.sin(a) * 7.2 };
-  });
-  return (
-    <svg viewBox="0 0 24 24" aria-hidden {...props}>
-      {/* Juba */}
-      {petals.map((p, i) => (
-        <circle key={i} cx={p.x} cy={p.y} r={3.2} fill="#F59E0B" />
-      ))}
-      <circle cx="12" cy="12.5" r="7.2" fill="#F59E0B" />
-      {/* Orelhas e rosto */}
-      <circle cx="7.6" cy="7.9" r="1.9" fill="#FCD34D" stroke="#B45309" strokeWidth="0.8" />
-      <circle cx="16.4" cy="7.9" r="1.9" fill="#FCD34D" stroke="#B45309" strokeWidth="0.8" />
-      <circle cx="12" cy="12.8" r="5.4" fill="#FDE68A" stroke="#B45309" strokeWidth="0.8" />
-      {/* Olhos, focinho e sorriso */}
-      <circle cx="10" cy="11.8" r="0.85" fill="#422006" />
-      <circle cx="14" cy="11.8" r="0.85" fill="#422006" />
-      <path d="M11 13.6h2l-1 1.1z" fill="#7C2D12" />
-      <path
-        d="M10.4 15.3c.5.6 1 .8 1.6.8s1.1-.2 1.6-.8"
-        fill="none"
-        stroke="#7C2D12"
-        strokeWidth="0.8"
-        strokeLinecap="round"
-      />
-    </svg>
-  );
-}
-
 /** Em espera: relógio com pausa, a conversa volta sozinha na hora marcada. */
 export function SnoozedIcon(props: IconProps) {
   return (
@@ -118,7 +87,9 @@ export function AllIcon(props: IconProps) {
   );
 }
 
-export const TAB_ICONS: Record<ConversationQueueState, (props: IconProps) => JSX.Element> = {
+export { LionIcon };
+
+export const TAB_ICONS: Record<ConversationQueueState, React.ComponentType<IconProps>> = {
   MINE: MineIcon,
   PENDING: WaitingIcon,
   AI: LionIcon,

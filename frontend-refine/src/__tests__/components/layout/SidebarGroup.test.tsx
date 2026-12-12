@@ -199,3 +199,42 @@ describe("SidebarGroup e módulos da empresa", () => {
     expect(screen.getByText("Contatos")).toBeTruthy();
   });
 });
+
+describe("Submenu de um item", () => {
+  const people: NavGroup = {
+    items: [
+      {
+        label: "Pessoas",
+        href: "/people",
+        icon: Users,
+        children: [
+          { label: "Todas as pessoas", href: "/people" },
+          { label: "Fornecedores", href: "/people/suppliers" },
+        ],
+      },
+      {
+        label: "Financeiro",
+        href: "/finance",
+        icon: CalendarDays,
+        children: [{ label: "Controle financeiro", href: "/finance/control" }],
+      },
+    ],
+  };
+  const menu = () => <SidebarGroup group={people} collapsed={false} />;
+
+  it("abre ao entrar na seção, fecha no clique e fecha ao sair dela", () => {
+    pathname = "/people/suppliers";
+    const { rerender } = render(menu());
+    expect(screen.getByText("Fornecedores")).toBeTruthy();
+
+    fireEvent.click(screen.getByRole("link", { name: "Pessoas", expanded: true }));
+    expect(screen.queryByText("Fornecedores")).toBeNull();
+    fireEvent.click(screen.getByRole("link", { name: "Pessoas", expanded: false }));
+    expect(screen.getByText("Fornecedores")).toBeTruthy();
+
+    pathname = "/finance/control";
+    rerender(menu());
+    expect(screen.queryByText("Fornecedores")).toBeNull();
+    expect(screen.getByText("Controle financeiro")).toBeTruthy();
+  });
+});

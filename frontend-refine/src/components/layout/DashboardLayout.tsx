@@ -30,11 +30,11 @@ export function DashboardLayout({ children }: DashboardLayoutProps) {
           <Header />
         </div>
         <PastDueBanner />
-        {/* Margem direita maior: o botão flutuante do Léo não cobre as ações das tabelas. */}
+        {/* Folga para o botão flutuante do Léo: embaixo no celular/tablet (largura toda), à direita no computador. */}
         <main
           className={cn(
             "min-h-0 flex-1",
-            fullScreen ? "overflow-hidden p-2" : "overflow-y-auto p-4 pr-20 lg:p-6 lg:pr-24",
+            fullScreen ? "overflow-hidden p-2" : "overflow-y-auto p-4 pb-24 lg:p-6 lg:pr-24",
           )}
         >
           <ModuleGate>{children}</ModuleGate>

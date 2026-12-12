@@ -3,6 +3,7 @@
 import { useCallback, useEffect, useRef, useState, type FormEvent } from "react";
 import { useQueryClient } from "@tanstack/react-query";
 import { BrainCircuit, Loader2, Plus, Send, Sparkles } from "lucide-react";
+import { LionIcon } from "@/components/brand/LionIcon";
 import { cn } from "@/lib/utils";
 import { Button } from "@/components/ui/button";
 import { Textarea } from "@/components/ui/textarea";
@@ -196,7 +197,7 @@ export function AiChatAssistant({ embedded = false }: { embedded?: boolean } = {
     return (
       <Card className="mx-auto mt-10 max-w-lg">
         <CardContent className="flex flex-col items-center gap-3 py-12 text-center">
-          <Sparkles className="h-10 w-10 text-muted-foreground" />
+          <LionIcon className="h-10 w-10 text-muted-foreground" />
           <p className="font-semibold">Léo indisponível</p>
           <p className="text-sm text-muted-foreground">
             Você não tem permissão para usar o assistente Léo ({`ai:chat`}). Contate um
@@ -266,7 +267,7 @@ export function AiChatAssistant({ embedded = false }: { embedded?: boolean } = {
       <Card className="flex min-h-0 flex-1 flex-col overflow-hidden">
         <div className="flex items-center justify-between gap-3 border-b px-4 py-3">
           <div className="flex items-center gap-2">
-            <Sparkles className="h-5 w-5 text-primary" />
+            <LionIcon className="h-5 w-5 text-primary" />
             <div>
               <p className="font-semibold leading-tight">Léo</p>
               <p className="text-xs text-muted-foreground">
@@ -383,7 +384,7 @@ export function AiChatAssistant({ embedded = false }: { embedded?: boolean } = {
           </div>
           {processing && (
             <p className="mt-2 flex items-center gap-2 text-xs text-muted-foreground">
-              <Sparkles className="h-3.5 w-3.5 animate-pulse" />
+              <LionIcon className="h-3.5 w-3.5 animate-pulse" />
               IA está analisando... Consultando dados do CRM quando necessário.
             </p>
           )}

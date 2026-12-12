@@ -2,7 +2,8 @@
 
 import { Fragment, type ReactNode } from "react";
 import Link from "next/link";
-import { Sparkles, UserRound } from "lucide-react";
+import { UserRound } from "lucide-react";
+import { LionIcon } from "@/components/brand/LionIcon";
 import { ROUTES } from "@/lib/constants";
 import { cn } from "@/lib/utils";
 import { Avatar, AvatarFallback } from "@/components/ui/avatar";
@@ -54,9 +55,9 @@ export function AiMessageBubble({ role, content, error = false, pending = false 
         <Avatar className="h-7 w-7">
           <AvatarFallback className="bg-primary/10 text-primary">
             {pending ? (
-              <Sparkles className="h-3.5 w-3.5 animate-pulse" />
+              <LionIcon className="h-3.5 w-3.5 animate-pulse" />
             ) : (
-              <Sparkles className="h-3.5 w-3.5" />
+              <LionIcon className="h-3.5 w-3.5" />
             )}
           </AvatarFallback>
         </Avatar>
@@ -73,7 +74,7 @@ export function AiMessageBubble({ role, content, error = false, pending = false 
       >
         {pending ? (
           <span className="flex items-center gap-2 text-muted-foreground">
-            <Sparkles className="h-4 w-4 animate-pulse" />
+            <LionIcon className="h-4 w-4 animate-pulse" />
             IA está analisando...
           </span>
         ) : (

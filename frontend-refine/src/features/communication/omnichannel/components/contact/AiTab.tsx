@@ -1,4 +1,5 @@
-import { Loader2, Sparkles } from "lucide-react";
+import { Loader2 } from "lucide-react";
+import { LionIcon } from "@/components/brand/LionIcon";
 import { t } from "@/i18n";
 import { Button } from "@/components/ui/button";
 import { useConversationSummary } from "@/features/automation/ai/hooks/useAi";
@@ -42,7 +43,7 @@ export function AiTab({ conversationId }: { conversationId: string }) {
         {summary.isPending ? (
           <Loader2 className="h-4 w-4 animate-spin" />
         ) : (
-          <Sparkles className="h-4 w-4" />
+          <LionIcon className="h-4 w-4" />
         )}
         {result ? t("ai.summary.again") : t("ai.summary.make")}
       </Button>
