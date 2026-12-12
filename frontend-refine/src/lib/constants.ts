@@ -32,6 +32,7 @@ export const ROUTES = {
   SETTINGS_PERSON_FIELDS: "/settings/person-fields",
   PIPELINE: "/pipeline",
   PRODUCTS: "/produtos",
+  SALES_CENTER: "/central-vendas",
   CAMPAIGNS: "/campaigns",
   CAMPAIGNS_NEW: "/campaigns/new",
   REPORTS: "/reports",
