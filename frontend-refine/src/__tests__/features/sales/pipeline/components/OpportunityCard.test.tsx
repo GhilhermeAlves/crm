@@ -16,7 +16,8 @@ describe("OpportunityCard (Sprint 11)", () => {
     expect(screen.getByText("Contrato anual")).toBeTruthy();
     expect(screen.getByText("#12")).toBeTruthy();
     expect(screen.getByText("1.500,50", { exact: false })).toBeTruthy();
-    expect(screen.getByText("Ana Souza · Sem responsável")).toBeTruthy();
+    expect(screen.getByText("Ana Souza")).toBeTruthy();
+    expect(screen.getByText("Sem responsável")).toBeTruthy();
     expect(screen.getByText("Prospecção · 45%")).toBeTruthy();
   });
 

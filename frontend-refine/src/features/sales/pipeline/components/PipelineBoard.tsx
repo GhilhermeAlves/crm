@@ -1,6 +1,7 @@
 "use client";
 
 import { useState, type DragEvent, type ReactNode } from "react";
+import { Plus } from "lucide-react";
 import { t } from "@/i18n";
 import { cn } from "@/lib/utils";
 import type { Board, BoardCard, BoardColumn } from "../types/pipeline.types";
@@ -23,6 +24,8 @@ type Props = {
   onDelete: (card: BoardCard) => void;
   onOpen: (card: BoardCard) => void;
   onReopen: (card: BoardCard) => void;
+  /** "+ Novo negócio" no fim de cada etapa. */
+  onCreate?: (stageId: string) => void;
 };
 
 const compactCurrency = new Intl.NumberFormat("pt-BR", {
@@ -46,6 +49,7 @@ export function PipelineBoard({
   onDelete,
   onOpen,
   onReopen,
+  onCreate,
 }: Props) {
   const [dragging, setDragging] = useState<BoardCard | null>(null);
   const stages: StageOption[] = board.columns
@@ -77,7 +81,7 @@ export function PipelineBoard({
   };
 
   return (
-    <div className="flex gap-4 overflow-x-auto pb-4">
+    <div className="flex min-h-0 flex-1 gap-3 overflow-x-auto pb-2">
       {leading}
       {board.columns.map((column) => (
         <Column
@@ -86,6 +90,7 @@ export function PipelineBoard({
           accepts={accepts(column)}
           draggingId={dragging?.id}
           onDropCard={(afterId) => drop(column, afterId)}
+          onCreate={onCreate && isStageColumn(column.key) ? () => onCreate(column.key) : undefined}
         >
           {column.cards.map((card) => (
             <li
@@ -149,12 +154,14 @@ function Column({
   accepts,
   draggingId,
   onDropCard,
+  onCreate,
   children,
 }: {
   column: BoardColumn;
   accepts: boolean;
   draggingId?: string;
   onDropCard: (afterId?: string) => void;
+  onCreate?: () => void;
   children: ReactNode;
 }) {
   const [over, setOver] = useState(false);
@@ -168,7 +175,7 @@ function Column({
     <section
       aria-label={name}
       className={cn(
-        "flex max-h-[70vh] w-72 shrink-0 flex-col rounded-lg border bg-muted/40",
+        "flex max-h-full w-72 shrink-0 flex-col rounded-xl border bg-muted/40",
         over && accepts && "ring-2 ring-primary",
       )}
       onDragOver={(e) => {
@@ -184,24 +191,26 @@ function Column({
       }}
     >
       <header
-        className="flex items-center justify-between rounded-t-lg border-b border-t-4 px-3 py-2"
-        style={{ borderTopColor: column.color ?? "transparent" }}
+        className="space-y-0.5 rounded-t-xl border-t-[3px] px-3 pb-2 pt-2.5"
+        style={{ borderTopColor: column.color ?? "hsl(var(--border))" }}
       >
-        <div className="min-w-0 space-y-0.5">
+        <div className="flex items-center justify-between gap-2">
           <p className="truncate text-sm font-semibold">{name}</p>
-          <p className="text-xs text-muted-foreground">
-            {stage ? `${column.probability ?? 0}%` : t("funnel.column.last30")}
-            {column.stale > 0 && (
-              <span className="text-amber-700 dark:text-amber-400">
-                {` · ${t("funnel.column.stale", { n: column.stale })}`}
-              </span>
-            )}
-          </p>
+          <span className="shrink-0 rounded-full bg-background px-2 text-xs tabular-nums text-muted-foreground">
+            {column.total}
+          </span>
         </div>
-        <div className="text-right text-xs text-muted-foreground">
-          <p className="tabular-nums">{column.total}</p>
-          <p className="whitespace-nowrap">{compactCurrency.format(column.value)}</p>
-        </div>
+        <p className="text-xs text-muted-foreground">
+          <span className="font-medium tabular-nums text-foreground/80">
+            {compactCurrency.format(column.value)}
+          </span>
+          {` · ${stage ? `${column.probability ?? 0}%` : t("funnel.column.last30")}`}
+          {column.stale > 0 && (
+            <span className="text-amber-700 dark:text-amber-400">
+              {` · ${t("funnel.column.stale", { n: column.stale })}`}
+            </span>
+          )}
+        </p>
       </header>
       <ul className="flex flex-1 flex-col gap-2 overflow-y-auto p-2">
         {column.cards.length === 0 && (
@@ -211,6 +220,16 @@ function Column({
         )}
         {children}
       </ul>
+      {onCreate && (
+        <button
+          type="button"
+          onClick={onCreate}
+          className="flex items-center justify-center gap-1 rounded-b-xl border-t px-3 py-2 text-xs text-muted-foreground transition-colors hover:bg-muted hover:text-foreground"
+        >
+          <Plus className="h-3.5 w-3.5" />
+          {t("funnel.column.new")}
+        </button>
+      )}
     </section>
   );
 }

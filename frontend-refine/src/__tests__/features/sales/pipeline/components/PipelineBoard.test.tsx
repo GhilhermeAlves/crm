@@ -80,3 +80,19 @@ describe("PipelineBoard", () => {
     expect(document.querySelector('[data-card="a"]')!.getAttribute("draggable")).toBe("false");
   });
 });
+
+describe("PipelineBoard › Novo negócio por coluna", () => {
+  it("só as etapas têm o botão e ele leva a etapa da coluna", () => {
+    const onCreate = vi.fn();
+    setup({ onCreate });
+    const buttons = screen.getAllByRole("button", { name: "Novo negócio" });
+    expect(buttons).toHaveLength(2);
+    fireEvent.click(buttons[1]);
+    expect(onCreate).toHaveBeenCalledWith("s2");
+  });
+
+  it("sem permissão de criar não mostra o botão", () => {
+    setup();
+    expect(screen.queryByRole("button", { name: "Novo negócio" })).toBeNull();
+  });
+});

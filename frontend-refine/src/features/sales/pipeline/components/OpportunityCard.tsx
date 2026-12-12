@@ -11,6 +11,7 @@ import {
   RotateCcw,
   Trash2,
   Trophy,
+  UserRound,
   XCircle,
 } from "lucide-react";
 import { t } from "@/i18n";
@@ -19,6 +20,7 @@ import type { BoardCard } from "../types/pipeline.types";
 import { formatCurrency } from "../schemas/pipeline.schema";
 import { stageAge } from "../utils/board";
 import { Button } from "@/components/ui/button";
+import { PersonAvatar } from "./PersonAvatar";
 import { Card, CardContent, CardFooter, CardHeader, CardTitle } from "@/components/ui/card";
 import {
   DropdownMenu,
@@ -74,48 +76,66 @@ export function OpportunityCard({
   );
   const accent = card.status === "LOST" ? "hsl(0 70% 45%)" : `hsl(${open ? hue : 142} 70% 45%)`;
   const conclude = isLast && (canWin || canLose);
-  const people = [card.contactName, card.assigneeName ?? t("funnel.card.noAssignee")];
 
   return (
     <Card
-      className={cn("border-l-4 shadow-sm", card.stale && "ring-1 ring-amber-500")}
+      className={cn(
+        "group border-l-4 shadow-sm transition-shadow hover:shadow-md",
+        card.stale && "ring-1 ring-amber-500",
+      )}
       style={{ borderLeftColor: accent }}
     >
-      <CardHeader className="p-3 pb-1">
-        <CardTitle className="text-sm font-medium leading-snug">
-          {card.number != null && (
-            <span className="mr-1 font-normal text-muted-foreground">#{card.number}</span>
+      <CardHeader className="flex flex-row items-start gap-2 space-y-0 p-3 pb-1">
+        <PersonAvatar name={card.contactName ?? card.title} />
+        <div className="min-w-0 flex-1">
+          <CardTitle className="text-sm font-semibold leading-snug">
+            {onOpen ? (
+              <button
+                type="button"
+                className="line-clamp-2 text-left hover:underline"
+                onClick={onOpen}
+              >
+                {card.title}
+              </button>
+            ) : (
+              <span className="line-clamp-2">{card.title}</span>
+            )}
+          </CardTitle>
+          {card.contactName && card.contactName !== card.title && (
+            <p className="truncate text-xs text-muted-foreground">{card.contactName}</p>
           )}
-          {onOpen ? (
-            <button type="button" className="text-left hover:underline" onClick={onOpen}>
-              {card.title}
-            </button>
-          ) : (
-            <span>{card.title}</span>
-          )}
-        </CardTitle>
+        </div>
+        {card.number != null && (
+          <span className="shrink-0 text-xs text-muted-foreground">#{card.number}</span>
+        )}
       </CardHeader>
-      <CardContent className="space-y-1 p-3 pt-0">
-        <p className="text-lg font-semibold">{formatCurrency(card.value)}</p>
-        <p className="truncate text-xs text-muted-foreground">
-          {people.filter(Boolean).join(" · ")}
-        </p>
+      <CardContent className="space-y-1 p-3 pt-1">
+        <div className="flex flex-wrap items-center gap-x-3 gap-y-0.5 text-xs">
+          <span
+            className={cn(
+              "flex items-center gap-1",
+              card.assigneeName ? "text-muted-foreground" : "text-amber-600 dark:text-amber-400",
+            )}
+          >
+            <UserRound className="h-3 w-3" />
+            {card.assigneeName ?? t("funnel.card.noAssignee")}
+          </span>
+          <span className="font-semibold tabular-nums">{formatCurrency(card.value)}</span>
+        </div>
         {open && stage && (
-          <>
-            <p className="text-xs text-muted-foreground">
-              {`${stage.name} · ${stage.probability}%`}
-            </p>
-            <p
-              className={cn(
-                "flex items-center gap-1 text-xs text-muted-foreground",
-                card.stale && "font-medium text-amber-700 dark:text-amber-400",
-              )}
-            >
-              <Clock className="h-3 w-3" />
-              {card.stale && `${t("funnel.card.stale")} · `}
-              {stageAge(card.stageEnteredAt)}
-            </p>
-          </>
+          <p className="text-xs text-muted-foreground">{`${stage.name} · ${stage.probability}%`}</p>
+        )}
+        {open && (
+          <p
+            className={cn(
+              "flex items-center gap-1 text-xs text-muted-foreground",
+              card.stale && "font-medium text-amber-700 dark:text-amber-400",
+            )}
+          >
+            <Clock className="h-3 w-3" />
+            {card.stale && `${t("funnel.card.stale")} · `}
+            {stageAge(card.stageEnteredAt)}
+          </p>
         )}
         {!open && card.reason && (
           <p className="line-clamp-2 text-xs text-muted-foreground">{card.reason}</p>
@@ -129,7 +149,7 @@ export function OpportunityCard({
         )}
       </CardContent>
       {open && (
-        <CardFooter className="items-center justify-between gap-1 p-1.5 pt-0">
+        <CardFooter className="items-center justify-between gap-1 p-1.5 pt-0 transition-opacity lg:opacity-0 lg:focus-within:opacity-100 lg:group-hover:opacity-100">
           <Button
             variant="ghost"
             size="icon"

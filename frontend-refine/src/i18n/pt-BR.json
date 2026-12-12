@@ -838,5 +838,13 @@
   "event.flowStarted": "{name} iniciou o fluxo {detail}",
   "event.flowFinished": "Fluxo {detail} concluído",
   "event.flowStoppedBy": "{name} parou o fluxo {detail}",
-  "event.flowStopped": "Fluxo parado: {detail}"
+  "event.flowStopped": "Fluxo parado: {detail}",
+  "funnel.column.new": "Novo negócio",
+  "funnel.leads.waiting": "Esperando há {age}",
+  "funnel.leads.attendedBy": "Em atendimento por {name}",
+  "funnel.pipelines": "Pipelines",
+  "funnel.pipelines.search": "Buscar pipeline",
+  "funnel.pipelines.add": "Adicionar pipeline",
+  "funnel.pipelines.name": "Nome do pipeline",
+  "funnel.pipelines.created": "Pipeline criado."
 }
