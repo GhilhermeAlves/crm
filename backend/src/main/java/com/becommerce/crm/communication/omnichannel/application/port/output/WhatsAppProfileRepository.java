@@ -3,7 +3,7 @@ package com.becommerce.crm.communication.omnichannel.application.port.output;
 import java.util.UUID;
 
 /** Nome e foto do contato vindos do canal (WhatsApp). */
-public interface ContactProfileRepository {
+public interface WhatsAppProfileRepository {
 
     /** {@code true} quando esta é a única mensagem recebida da conversa até agora. */
     boolean isFirstInbound(UUID companyId, UUID conversationId);

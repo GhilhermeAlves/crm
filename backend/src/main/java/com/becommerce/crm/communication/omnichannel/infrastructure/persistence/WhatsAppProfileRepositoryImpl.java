@@ -1,6 +1,6 @@
 package com.becommerce.crm.communication.omnichannel.infrastructure.persistence;
 
-import com.becommerce.crm.communication.omnichannel.application.port.output.ContactProfileRepository;
+import com.becommerce.crm.communication.omnichannel.application.port.output.WhatsAppProfileRepository;
 import org.springframework.jdbc.core.namedparam.MapSqlParameterSource;
 import org.springframework.jdbc.core.namedparam.NamedParameterJdbcTemplate;
 import org.springframework.stereotype.Repository;
@@ -8,11 +8,11 @@ import org.springframework.stereotype.Repository;
 import java.util.UUID;
 
 @Repository
-public class ContactProfileRepositoryImpl implements ContactProfileRepository {
+public class WhatsAppProfileRepositoryImpl implements WhatsAppProfileRepository {
 
     private final NamedParameterJdbcTemplate jdbc;
 
-    public ContactProfileRepositoryImpl(NamedParameterJdbcTemplate jdbc) {
+    public WhatsAppProfileRepositoryImpl(NamedParameterJdbcTemplate jdbc) {
         this.jdbc = jdbc;
     }
 

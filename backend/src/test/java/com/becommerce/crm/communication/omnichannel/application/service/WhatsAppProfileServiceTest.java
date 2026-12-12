@@ -1,6 +1,6 @@
 package com.becommerce.crm.communication.omnichannel.application.service;
 
-import com.becommerce.crm.communication.omnichannel.application.port.output.ContactProfileRepository;
+import com.becommerce.crm.communication.omnichannel.application.port.output.WhatsAppProfileRepository;
 import com.becommerce.crm.communication.omnichannel.application.port.output.WhatsAppProvider;
 import com.becommerce.crm.communication.omnichannel.domain.Channel;
 import com.becommerce.crm.communication.omnichannel.domain.ChannelProvider;
@@ -23,7 +23,7 @@ class WhatsAppProfileServiceTest {
 
     private final UUID company = UUID.randomUUID();
     private final UUID contact = UUID.randomUUID();
-    private final ContactProfileRepository profiles = mock(ContactProfileRepository.class);
+    private final WhatsAppProfileRepository profiles = mock(WhatsAppProfileRepository.class);
     private final WhatsAppProvider provider = mock(WhatsAppProvider.class);
     private final WhatsAppProfileService service = new WhatsAppProfileService(profiles, provider);
     private final Channel channel = Channel.create(company, ChannelType.WHATSAPP, ChannelProvider.EVOLUTION, "Canal",

@@ -1,6 +1,6 @@
 package com.becommerce.crm.communication.omnichannel.application.service;
 
-import com.becommerce.crm.communication.omnichannel.application.port.output.ContactProfileRepository;
+import com.becommerce.crm.communication.omnichannel.application.port.output.WhatsAppProfileRepository;
 import com.becommerce.crm.communication.omnichannel.application.port.output.WhatsAppProvider;
 import com.becommerce.crm.communication.omnichannel.domain.Channel;
 import com.becommerce.crm.communication.omnichannel.domain.ChannelType;
@@ -21,10 +21,10 @@ public class WhatsAppProfileService {
     private static final Logger log = LoggerFactory.getLogger(WhatsAppProfileService.class);
     private static final int MAX_NAME = 100;
 
-    private final ContactProfileRepository profiles;
+    private final WhatsAppProfileRepository profiles;
     private final WhatsAppProvider provider;
 
-    public WhatsAppProfileService(ContactProfileRepository profiles, WhatsAppProvider provider) {
+    public WhatsAppProfileService(WhatsAppProfileRepository profiles, WhatsAppProvider provider) {
         this.profiles = profiles;
         this.provider = provider;
     }
