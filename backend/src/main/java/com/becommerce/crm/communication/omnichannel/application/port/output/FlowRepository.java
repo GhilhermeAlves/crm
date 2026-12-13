@@ -42,4 +42,13 @@ public interface FlowRepository {
 
     /** Encerra (só se ainda estiver rodando); falso se já tinha terminado. */
     boolean finish(UUID companyId, UUID id, RunStatus status, String error, LocalDateTime now);
+
+    /** Variáveis da execução ({@code {{variavel.*}}}); vazio se não houver. */
+    default java.util.Map<String, Object> variables(UUID companyId, UUID runId) {
+        return java.util.Map.of();
+    }
+
+    /** Junta variáveis às da execução (a chave nova substitui a antiga). */
+    default void mergeVariables(UUID companyId, UUID runId, java.util.Map<String, Object> variables) {
+    }
 }

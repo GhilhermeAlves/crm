@@ -53,6 +53,10 @@ public class ConversationFlowService {
     private final MessageWindowPolicy windowPolicy;
     private final InboxRealtimePublisher realtime;
     private final OmnichannelInboxUseCase inbox;
+    /** Passo HTTP_REQUEST (módulo de Integrações); ausente, o passo falha com aviso. */
+    private com.becommerce.crm.communication.omnichannel.application.port.output.FlowHttpStepRunner httpRunner;
+    private com.becommerce.crm.integration.application.TemplateVariableResolver templates =
+            new com.becommerce.crm.integration.application.TemplateVariableResolver();
 
     public ConversationFlowService(FlowRepository flows, OmnichannelConversationRepository conversations,
                                    OmnichannelChannelRepository channels, OmnichannelMessageRepository messages,
@@ -66,6 +70,28 @@ public class ConversationFlowService {
         this.windowPolicy = windowPolicy;
         this.realtime = realtime;
         this.inbox = inbox;
+    }
+
+    @org.springframework.beans.factory.annotation.Autowired(required = false)
+    void setHttpRunner(com.becommerce.crm.communication.omnichannel.application.port.output.FlowHttpStepRunner httpRunner) {
+        this.httpRunner = httpRunner;
+    }
+
+    /**
+     * Inicia o fluxo com variáveis já conhecidas (ex.: dados recebidos pelo link de
+     * Receber dados). Devolve o id da execução.
+     */
+    @Transactional
+    public UUID startWithVariables(UUID companyId, UUID conversationId, UUID flowId, Actor actor,
+                                   java.util.Map<String, Object> variables) {
+        FlowRunResponse run = start(companyId, conversationId, flowId, actor);
+        TenantContext.setCompanyId(companyId);
+        try {
+            flows.mergeVariables(companyId, run.id(), variables);
+        } finally {
+            TenantContext.clear();
+        }
+        return run.id();
     }
 
     // ---- Cadastro dos fluxos ----
@@ -201,8 +227,11 @@ public class ConversationFlowService {
                     // Um identificador por passo: o banco recusa a mesma mensagem duas vezes.
                     UUID clientMessageId = UUID.nameUUIDFromBytes(("flow:" + runId + ":" + i)
                             .getBytes(StandardCharsets.UTF_8));
+                    String text = step.text() != null && step.text().contains("{{")
+                            ? templates.resolve(step.text(), variableContext(companyId, runId, conversation))
+                            : step.text();
                     Message message = Message.createOutbound(companyId, conversation.getId(), channel.getId(),
-                            channel.getExternalId(), conversation.getExternalPhone(), step.text(),
+                            channel.getExternalId(), conversation.getExternalPhone(), text,
                             clientMessageId);
                     message.markOrigin(MessageOrigin.FLOW, "Fluxo " + run.flowName());
                     sent.add(messages.save(message));
@@ -211,6 +240,20 @@ public class ConversationFlowService {
                 case ASSIGN -> inbox.assign(companyId, conversation.getId(), step.userId(), actor);
                 case RETURN_TO_AI -> inbox.release(companyId, conversation.getId(), actor);
                 case RESOLVE -> inbox.resolve(companyId, conversation.getId(), ResolveRequest.empty(), actor);
+                case HTTP_REQUEST -> {
+                    if (httpRunner == null) {
+                        stopped(companyId, run, RunStatus.FAILED, "Integrações indisponíveis.", now);
+                        return sent;
+                    }
+                    var vars = flows.variables(companyId, runId);
+                    var ctx = new com.becommerce.crm.communication.omnichannel.application.port.output
+                            .FlowHttpStepRunner.Context(conversation.getId(), conversation.getContactId(),
+                            conversation.getExternalPhone(), lastInboundText(conversation.getId()), vars);
+                    java.util.Map<String, Object> response = httpRunner.run(companyId, step.connectionId(), ctx);
+                    TenantContext.setCompanyId(companyId);
+                    flows.mergeVariables(companyId, runId, java.util.Map.of(
+                            step.saveAs() == null ? "resposta" : step.saveAs(), response));
+                }
             }
             // As ações da conversa limpam o contexto da empresa ao terminar.
             TenantContext.setCompanyId(companyId);
@@ -232,6 +275,28 @@ public class ConversationFlowService {
                     error == null || error.isBlank() ? "Um passo falhou." : error, LocalDateTime.now()));
             return null;
         });
+    }
+
+    private com.becommerce.crm.integration.application.TemplateVariableResolver.Context variableContext(
+            UUID companyId, UUID runId, Conversation conversation) {
+        java.util.Map<String, Object> contact = new java.util.HashMap<>();
+        contact.put("telefone", conversation.getExternalPhone());
+        contact.put("id", conversation.getContactId());
+        if (httpRunner != null) {
+            contact.putAll(httpRunner.contact(companyId, conversation.getContactId(), conversation.getExternalPhone()));
+        }
+        java.util.Map<String, Object> message = new java.util.HashMap<>();
+        message.put("texto", lastInboundText(conversation.getId()));
+        return new com.becommerce.crm.integration.application.TemplateVariableResolver.Context(
+                contact, message, flows.variables(companyId, runId));
+    }
+
+    private String lastInboundText(UUID conversationId) {
+        try {
+            return messages.findLastBodyByConversation(conversationId).orElse("");
+        } catch (RuntimeException e) {
+            return "";
+        }
     }
 
     private void stopped(UUID companyId, Run run, RunStatus status, String reason, LocalDateTime now) {

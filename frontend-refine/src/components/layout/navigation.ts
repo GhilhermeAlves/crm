@@ -258,6 +258,16 @@ export const NAVIGATION: NavGroup[] = [
         icon: Plug,
         children: [
           {
+            label: "Receber dados",
+            href: ROUTES.INTEGRATIONS_INBOUND,
+            permission: "omnichannel:update",
+          },
+          {
+            label: "Conexões HTTP",
+            href: ROUTES.INTEGRATIONS_HTTP,
+            permission: "omnichannel:update",
+          },
+          {
             label: "WhatsApp por QR code",
             href: ROUTES.SETTINGS_WHATSAPP,
             permission: "omnichannel:update",

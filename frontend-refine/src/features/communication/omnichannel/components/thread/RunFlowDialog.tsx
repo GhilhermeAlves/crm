@@ -37,7 +37,7 @@ export function RunFlowDialog({
           <p className="text-sm text-muted-foreground">Carregando…</p>
         ) : flows.length === 0 ? (
           <p className="text-sm text-muted-foreground">
-            Nenhum fluxo cadastrado. Crie em Canais › Fluxos.
+            Nenhum fluxo cadastrado. Crie em Configurações › Atendimento.
           </p>
         ) : (
           <div className="space-y-2" role="radiogroup" aria-label="Fluxos">
