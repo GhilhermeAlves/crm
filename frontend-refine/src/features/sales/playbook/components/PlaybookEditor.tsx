@@ -14,6 +14,10 @@ import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
 import { useSavePlaybook } from "../hooks/usePlaybook";
 import { PlaybookService } from "../services/playbook.service";
+import {
+  AiPipelineLimitNotice,
+  usePipelineAiBlocked,
+} from "@/features/automation/ai/components/AiPipelineLimitNotice";
 import type { Playbook, PlaybookItemKind } from "../types/playbook.types";
 import {
   emptyItem,
@@ -326,6 +330,7 @@ function StageAi({
   current: string[];
   onDraft: (draft: { questions: string[]; steps: string[] }, replace: boolean) => void;
 }) {
+  const aiBlocked = usePipelineAiBlocked();
   const [asking, setAsking] = useState(false);
   const [instruction, setInstruction] = useState("");
   const run = useMutation({
@@ -345,12 +350,13 @@ function StageAi({
   });
   return (
     <div className="space-y-2">
+      <AiPipelineLimitNotice />
       <div className="flex flex-wrap gap-2">
         <Button
           type="button"
           variant="outline"
           size="sm"
-          disabled={run.isPending}
+          disabled={run.isPending || aiBlocked}
           onClick={() => setAsking((v) => !v)}
         >
           <Sparkles className="mr-2 h-3.5 w-3.5" />
@@ -360,7 +366,7 @@ function StageAi({
           type="button"
           variant="ghost"
           size="sm"
-          disabled={run.isPending}
+          disabled={run.isPending || aiBlocked}
           onClick={() => run.mutate({ replace: true })}
         >
           {t("playbook.ai.redo")}
@@ -378,7 +384,7 @@ function StageAi({
           <Button
             type="button"
             size="sm"
-            disabled={run.isPending}
+            disabled={run.isPending || aiBlocked}
             onClick={() => run.mutate({ replace: false })}
           >
             {t("playbook.ai.generate")}

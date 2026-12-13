@@ -5,6 +5,7 @@ import com.becommerce.crm.automation.ai.application.port.output.AiProvider;
 import com.becommerce.crm.automation.ai.application.port.output.AiProvider.ChatMessage;
 import com.becommerce.crm.automation.ai.application.port.output.AiProvider.ChatRequest;
 import com.becommerce.crm.automation.ai.application.port.output.AiProvider.GenerationParams;
+import com.becommerce.crm.automation.ai.domain.AiUsageSource;
 import com.becommerce.crm.clinical.document.application.port.out.PatientDocumentRepository;
 import com.becommerce.crm.clinical.document.domain.PatientDocument;
 import com.becommerce.crm.clinical.documenttemplate.domain.DocumentType;
@@ -476,7 +477,8 @@ public class ReportService {
                     new ChatMessage("system", system),
                     new ChatMessage("user", mapper.writeValueAsString(input))))
                     .withParams(new GenerationParams(access.textModel(), 0.2, 1800,
-                            Duration.ofSeconds(access.timeoutSeconds()))));
+                            Duration.ofSeconds(access.timeoutSeconds())))
+                    .withUsage(AiUsageSource.COPILOT, "copilot.trichology_report", a.state().id().toString()));
             JsonNode root = mapper.readTree(json);
             for (String key : List.of("complaint", "trichoscopy", "analysis", "conduct", "evolution")) {
                 JsonNode node = root.get(key);

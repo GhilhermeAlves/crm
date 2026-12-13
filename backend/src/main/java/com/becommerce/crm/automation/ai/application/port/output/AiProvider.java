@@ -1,5 +1,7 @@
 package com.becommerce.crm.automation.ai.application.port.output;
 
+import com.becommerce.crm.automation.ai.domain.AiUsageSource;
+
 import java.time.Duration;
 import java.util.List;
 import java.util.Map;
@@ -74,23 +76,40 @@ public interface AiProvider {
         public static final GenerationParams DEFAULT = new GenerationParams();
     }
 
+    /**
+     * Requisição ao provider. {@code source}/{@code feature}/{@code refId} são
+     * metadados opcionais de observabilidade: identificam de onde partiu a
+     * chamada (assistente, copiloto, agente, mídia) para o ledger de custos.
+     */
     record ChatRequest(UUID companyId, UUID userId, List<ChatMessage> messages,
-                       List<ToolDefinition> tools, GenerationParams params) {
+                       List<ToolDefinition> tools, GenerationParams params,
+                       AiUsageSource source, String feature, String refId) {
 
         /** Construtor de compatibilidade (AI-01/02): sem Tools e parâmetros default. */
         public ChatRequest(UUID companyId, UUID userId, List<ChatMessage> messages) {
-            this(companyId, userId, messages, List.of(), GenerationParams.DEFAULT);
+            this(companyId, userId, messages, List.of(), GenerationParams.DEFAULT, null, null, null);
         }
 
         /** Construtor com Tools e parâmetros de geração default (AI-03). */
         public ChatRequest(UUID companyId, UUID userId, List<ChatMessage> messages,
                            List<ToolDefinition> tools) {
-            this(companyId, userId, messages, tools, GenerationParams.DEFAULT);
+            this(companyId, userId, messages, tools, GenerationParams.DEFAULT, null, null, null);
+        }
+
+        /** Construtor sem metadados de uso (compatibilidade com chamadas existentes). */
+        public ChatRequest(UUID companyId, UUID userId, List<ChatMessage> messages,
+                           List<ToolDefinition> tools, GenerationParams params) {
+            this(companyId, userId, messages, tools, params, null, null, null);
         }
 
         /** Cópia do request com parâmetros de geração (modelo/temperatura/tokens). */
         public ChatRequest withParams(GenerationParams params) {
-            return new ChatRequest(companyId, userId, messages, tools, params);
+            return new ChatRequest(companyId, userId, messages, tools, params, source, feature, refId);
+        }
+
+        /** Cópia do request com a origem/feature/referência usada no ledger de custos. */
+        public ChatRequest withUsage(AiUsageSource source, String feature, String refId) {
+            return new ChatRequest(companyId, userId, messages, tools, params, source, feature, refId);
         }
     }
 

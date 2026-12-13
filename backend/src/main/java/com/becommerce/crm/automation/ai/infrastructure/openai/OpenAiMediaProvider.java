@@ -1,7 +1,13 @@
 package com.becommerce.crm.automation.ai.infrastructure.openai;
 
 import com.becommerce.crm.automation.ai.application.port.output.AiMediaProvider;
+import com.becommerce.crm.automation.ai.application.service.AiBudgetGuardService;
+import com.becommerce.crm.automation.ai.application.service.AiUsageRecorder;
 import com.becommerce.crm.automation.ai.domain.AiProviderException;
+import com.becommerce.crm.automation.ai.domain.AiUsageSource;
+import com.becommerce.crm.shared.tenant.context.TenantContext;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.core.io.ByteArrayResource;
@@ -17,6 +23,7 @@ import java.time.Duration;
 import java.util.Base64;
 import java.util.List;
 import java.util.Map;
+import java.util.UUID;
 
 /**
  * Mídia via OpenAI (mesma chave do chat): transcrição ({@code /v1/audio/transcriptions}),
@@ -26,12 +33,16 @@ import java.util.Map;
 @Component
 public class OpenAiMediaProvider implements AiMediaProvider {
 
+    private static final Logger log = LoggerFactory.getLogger(OpenAiMediaProvider.class);
+
     private final RestClient restClient;
     private final String apiKey;
     private final String transcribeModel;
     private final String visionModel;
     private final String speechModel;
     private final String speechVoice;
+    private final AiUsageRecorder usageRecorder;
+    private final AiBudgetGuardService budgetGuard;
 
     @Autowired
     public OpenAiMediaProvider(
@@ -41,7 +52,9 @@ public class OpenAiMediaProvider implements AiMediaProvider {
             @Value("${app.ai.media.transcribe-model:gpt-4o-mini-transcribe}") String transcribeModel,
             @Value("${app.ai.media.vision-model:gpt-4o-mini}") String visionModel,
             @Value("${app.ai.media.speech-model:gpt-4o-mini-tts}") String speechModel,
-            @Value("${app.ai.media.speech-voice:shimmer}") String speechVoice) {
+            @Value("${app.ai.media.speech-voice:shimmer}") String speechVoice,
+            AiUsageRecorder usageRecorder,
+            AiBudgetGuardService budgetGuard) {
         SimpleClientHttpRequestFactory factory = new SimpleClientHttpRequestFactory();
         factory.setConnectTimeout(Duration.ofSeconds(10));
         factory.setReadTimeout(Duration.ofSeconds(90));
@@ -51,11 +64,14 @@ public class OpenAiMediaProvider implements AiMediaProvider {
         this.visionModel = visionModel;
         this.speechModel = speechModel;
         this.speechVoice = speechVoice;
+        this.usageRecorder = usageRecorder;
+        this.budgetGuard = budgetGuard;
     }
 
     @Override
     public String transcribe(byte[] audio, String mimeType) {
         requireKey();
+        guard("media.transcribe");
         MultiValueMap<String, Object> form = new LinkedMultiValueMap<>();
         form.add("file", new ByteArrayResource(audio) {
             @Override
@@ -75,6 +91,7 @@ public class OpenAiMediaProvider implements AiMediaProvider {
                     throw new AiProviderException("Transcrição HTTP " + res.getStatusCode().value(), false);
                 })
                 .body(Map.class));
+        recordUsage(transcribeModel, "media.transcribe", response, null);
         Object text = response != null ? response.get("text") : null;
         return text == null ? "" : String.valueOf(text).trim();
     }
@@ -82,6 +99,7 @@ public class OpenAiMediaProvider implements AiMediaProvider {
     @Override
     public String describe(byte[] content, String mimeType, String fileName, String instruction) {
         requireKey();
+        guard("media.describe");
         String dataUrl = "data:" + mimeType + ";base64," + Base64.getEncoder().encodeToString(content);
         Map<String, Object> mediaPart = mimeType != null && mimeType.startsWith("image/")
                 ? Map.of("type", "image_url", "image_url", Map.of("url", dataUrl))
@@ -102,6 +120,7 @@ public class OpenAiMediaProvider implements AiMediaProvider {
                     throw new AiProviderException("Leitura de mídia HTTP " + res.getStatusCode().value(), false);
                 })
                 .body(Map.class));
+        recordUsage(visionModel, "media.describe", response, fileName);
         return firstChoiceContent(response);
     }
 
@@ -109,6 +128,7 @@ public class OpenAiMediaProvider implements AiMediaProvider {
     public VisionJsonResult analyzeImageJson(byte[] image, String mimeType, String systemPrompt, String userPrompt,
                                              String model, int maxTokens) {
         requireKey();
+        guard("media.analyze_image");
         String usedModel = model != null && !model.isBlank() ? model : visionModel;
         String dataUrl = "data:" + mimeType + ";base64," + Base64.getEncoder().encodeToString(image);
         Map<String, Object> body = Map.of(
@@ -133,18 +153,17 @@ public class OpenAiMediaProvider implements AiMediaProvider {
                     throw new AiProviderException("Análise de imagem HTTP " + res.getStatusCode().value(), false);
                 })
                 .body(Map.class));
-        Integer in = null;
-        Integer out = null;
-        if (response != null && response.get("usage") instanceof Map<?, ?> usage) {
-            in = usage.get("prompt_tokens") instanceof Number n ? n.intValue() : null;
-            out = usage.get("completion_tokens") instanceof Number n ? n.intValue() : null;
-        }
-        return new VisionJsonResult(firstChoiceContent(response), usedModel, in, out);
+        recordUsage(usedModel, "media.analyze_image", response, null);
+        OpenAiUsage.TokenUsage usage = OpenAiUsage.from(response);
+        return new VisionJsonResult(firstChoiceContent(response), usedModel,
+                usage != null ? usage.inputTokens() : null,
+                usage != null ? usage.outputTokens() : null);
     }
 
     @Override
     public byte[] speech(String text) {
         requireKey();
+        guard("media.speech");
         Map<String, Object> body = Map.of(
                 "model", speechModel,
                 "voice", speechVoice,
@@ -164,13 +183,40 @@ public class OpenAiMediaProvider implements AiMediaProvider {
         if (audio == null || audio.length == 0) {
             throw new AiProviderException("Voz: resposta vazia", false);
         }
+        recordUsage(speechModel, "media.speech", null, null);
         return audio;
+    }
+
+    /**
+     * Registra o consumo no ledger central. Quando a API não devolve usage
+     * (ex.: TTS), a entrada é gravada sem tokens e sem custo, mas conta volume.
+     */
+    private void recordUsage(String model, String feature, Map<?, ?> response, String refId) {
+        try {
+            UUID companyId = TenantContext.getCompanyId();
+            if (companyId == null) {
+                log.debug("Uso de mídia sem tenant no contexto; não registrado (feature={}).", feature);
+                return;
+            }
+            OpenAiUsage.TokenUsage usage = OpenAiUsage.from(response);
+            usageRecorder.record(companyId, null, AiUsageSource.MEDIA, feature, model,
+                    usage != null ? usage.inputTokens() : null,
+                    usage != null ? usage.outputTokens() : null,
+                    refId);
+        } catch (RuntimeException e) {
+            log.warn("Falha ao registrar uso de mídia (feature={}, model={}): {}",
+                    feature, model, e.getClass().getSimpleName());
+        }
     }
 
     private void requireKey() {
         if (apiKey == null || apiKey.isBlank()) {
             throw new AiProviderException("Chave de API do OpenAI não configurada (app.ai.api-key).", false);
         }
+    }
+
+    private void guard(String feature) {
+        budgetGuard.assertCanSpend(TenantContext.getCompanyId(), AiUsageSource.MEDIA, feature);
     }
 
     private static <T> T call(java.util.function.Supplier<T> request) {

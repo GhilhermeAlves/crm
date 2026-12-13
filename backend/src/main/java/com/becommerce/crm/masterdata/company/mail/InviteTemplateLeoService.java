@@ -2,6 +2,7 @@ package com.becommerce.crm.masterdata.company.mail;
 
 import com.becommerce.crm.automation.ai.application.port.output.AiProvider;
 import com.becommerce.crm.automation.ai.domain.AiProviderException;
+import com.becommerce.crm.automation.ai.domain.AiUsageSource;
 import com.becommerce.crm.masterdata.company.mail.CompanyMailDtos.InviteSuggestion;
 import com.becommerce.crm.masterdata.company.mail.CompanyMailDtos.InviteSuggestionRequest;
 import com.fasterxml.jackson.databind.JsonNode;
@@ -57,7 +58,8 @@ public class InviteTemplateLeoService {
                 new AiProvider.ChatMessage("user", userPrompt(companyName, tone, request.notes())));
         try {
             String raw = provider.chatStructured(new AiProvider.ChatRequest(companyId, userId, messages, List.of(),
-                    new AiProvider.GenerationParams(null, 0.7, 500, Duration.ofSeconds(30))));
+                    new AiProvider.GenerationParams(null, 0.7, 500, Duration.ofSeconds(30)))
+                    .withUsage(AiUsageSource.ASSISTANT, "assistant.invite_template", null));
             return parse(raw);
         } catch (AiProviderException e) {
             log.warn("Leo não conseguiu sugerir o convite (empresa={}): {}", companyId, e.getMessage());

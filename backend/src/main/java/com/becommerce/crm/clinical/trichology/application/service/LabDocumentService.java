@@ -5,6 +5,7 @@ import com.becommerce.crm.automation.ai.application.port.output.AiProvider;
 import com.becommerce.crm.automation.ai.application.port.output.AiProvider.ChatMessage;
 import com.becommerce.crm.automation.ai.application.port.output.AiProvider.ChatRequest;
 import com.becommerce.crm.automation.ai.application.port.output.AiProvider.GenerationParams;
+import com.becommerce.crm.automation.ai.domain.AiUsageSource;
 import com.becommerce.crm.clinical.trichology.application.dto.TrichologyDtos.AssessmentDetail;
 import com.becommerce.crm.clinical.trichology.application.port.out.TrichologyRepositories.CatalogRepository;
 import com.becommerce.crm.clinical.trichology.domain.AssessmentData.LabResult;
@@ -189,7 +190,8 @@ public class LabDocumentService {
                             new ChatMessage("system", systemPrompt(markers)),
                             new ChatMessage("user", userPrompt() + " Texto extraído do PDF:\n" + pdfText)))
                             .withParams(new GenerationParams(access.textModel(), 0.0, 2500,
-                                    Duration.ofSeconds(access.timeoutSeconds()))));
+                                    Duration.ofSeconds(access.timeoutSeconds())))
+                            .withUsage(AiUsageSource.COPILOT, "copilot.lab_document", documentId.toString()));
                     return verify(parse(documentId, fromText, markers, sex), pdfText);
                 } catch (RuntimeException e) {
                     log.warn("Leitura do exame pelo texto do PDF falhou: {} {}", e.getClass().getSimpleName(),
@@ -461,7 +463,8 @@ public class LabDocumentService {
                     new ChatMessage("system", system),
                     new ChatMessage("user", mapper.writeValueAsString(input))))
                     .withParams(new GenerationParams(access.textModel(), 0.2, 900,
-                            Duration.ofSeconds(access.timeoutSeconds()))));
+                            Duration.ofSeconds(access.timeoutSeconds())))
+                    .withUsage(AiUsageSource.COPILOT, "copilot.lab_opinion", assessmentId.toString()));
             JsonNode node = mapper.readTree(json).get("opinion");
             opinion = node == null ? null : node.asText().trim();
         } catch (Exception e) {

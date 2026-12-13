@@ -7,6 +7,10 @@ import { t } from "@/i18n";
 import { LionIcon } from "@/components/brand/LionIcon";
 import { Button } from "@/components/ui/button";
 import { useNextStep } from "../../hooks/useLeo";
+import {
+  AiPipelineLimitNotice,
+  usePipelineAiBlocked,
+} from "@/features/automation/ai/components/AiPipelineLimitNotice";
 
 type Props = { companyId: string | null; opportunityId: string; pipelineId: string };
 
@@ -14,11 +18,13 @@ type Props = { companyId: string | null; opportunityId: string; pipelineId: stri
 export function LeoNextStep({ companyId, opportunityId }: Props) {
   const next = useNextStep(companyId, opportunityId);
   const result = next.data;
+  const aiBlocked = usePipelineAiBlocked();
 
   return (
     <div className="space-y-3">
       <p className="text-sm text-muted-foreground">{t("leo.nextStepHint")}</p>
-      <Button size="sm" onClick={() => next.mutate()} disabled={next.isPending}>
+      <AiPipelineLimitNotice />
+      <Button size="sm" onClick={() => next.mutate()} disabled={next.isPending || aiBlocked}>
         {result ? <RotateCcw className="mr-2 h-4 w-4" /> : <LionIcon className="mr-2 h-4 w-4" />}
         {result ? t("leo.nextStepAgain") : t("leo.nextStep")}
       </Button>

@@ -22,12 +22,16 @@ public class AiSuggestionController {
 
     private final AiSuggestionUseCase aiSuggestionUseCase;
     private final com.becommerce.crm.automation.ai.application.service.ConversationSummaryService summaryService;
+    private final com.becommerce.crm.automation.ai.application.service.AiGovernanceService governanceService;
 
     public AiSuggestionController(AiSuggestionUseCase aiSuggestionUseCase,
                                   com.becommerce.crm.automation.ai.application.service.ConversationSummaryService
-                                          summaryService) {
+                                          summaryService,
+                                  com.becommerce.crm.automation.ai.application.service.AiGovernanceService
+                                          governanceService) {
         this.aiSuggestionUseCase = aiSuggestionUseCase;
         this.summaryService = summaryService;
+        this.governanceService = governanceService;
     }
 
     /** Resumo da conversa do atendimento, para quem vai continuar o atendimento. */
@@ -50,7 +54,8 @@ public class AiSuggestionController {
         if (principal.companyId() == null) {
             throw new CrmAccessDeniedException("Você precisa de uma empresa ativa para usar a IA.");
         }
-        AiSuggestionResponse response = aiSuggestionUseCase.suggest(principal.companyId(), conversationId);
+        AiSuggestionResponse response = aiSuggestionUseCase.suggest(principal.companyId(), conversationId,
+                governanceService.copilotExtraInstructions(principal.companyId()));
         return ResponseEntity.ok(response);
     }
 }

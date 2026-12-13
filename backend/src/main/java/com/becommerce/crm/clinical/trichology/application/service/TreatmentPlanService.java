@@ -4,6 +4,7 @@ import com.becommerce.crm.automation.ai.application.port.output.AiProvider;
 import com.becommerce.crm.automation.ai.application.port.output.AiProvider.ChatMessage;
 import com.becommerce.crm.automation.ai.application.port.output.AiProvider.ChatRequest;
 import com.becommerce.crm.automation.ai.application.port.output.AiProvider.GenerationParams;
+import com.becommerce.crm.automation.ai.domain.AiUsageSource;
 import com.becommerce.crm.clinical.budget.application.dto.BudgetRequest;
 import com.becommerce.crm.clinical.budget.application.dto.BudgetResponse;
 import com.becommerce.crm.clinical.budget.application.port.in.BudgetUseCase;
@@ -119,7 +120,8 @@ public class TreatmentPlanService {
                     new ChatMessage("system", system),
                     new ChatMessage("user", mapper.writeValueAsString(input))))
                     .withParams(new GenerationParams(access.textModel(), 0.2, 1200,
-                            Duration.ofSeconds(access.timeoutSeconds()))));
+                            Duration.ofSeconds(access.timeoutSeconds())))
+                    .withUsage(AiUsageSource.COPILOT, "copilot.treatment_plan", assessmentId.toString()));
             return parse(json, catalog);
         } catch (Exception e) {
             return new PlanSuggestion(List.of(), 6, "Não foi possível gerar a sugestão agora. Monte o plano manualmente.",

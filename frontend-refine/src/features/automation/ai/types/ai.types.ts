@@ -179,6 +179,92 @@ export type AgentConfigRequest = {
   humanTransferEnabled?: boolean;
 };
 
+/** Carteira única de IA da empresa (GET /api/v1/ai/wallet). */
+export type AiWallet = {
+  companyId: string;
+  availableBalanceBrl: number | null;
+  monthlyAllowanceBrl: number | null;
+  monthlySpentBrl: number;
+  monthlyRemainingBrl: number | null;
+  pipelineLimitBrl: number | null;
+  pipelineSpentBrl: number;
+  pipelineBlocked: boolean;
+  hardBlockEnabled: boolean;
+  todayCompanySpentBrl: number;
+  todayUserSpentBrl: number;
+};
+
+/** Payload de PUT /api/v1/ai/wallet (campos nulos mantêm o valor atual). */
+export type AiWalletUpdateRequest = {
+  availableBalanceBrl?: number | null;
+  monthlyAllowanceBrl?: number | null;
+  pipelineLimitBrl?: number | null;
+  hardBlockEnabled?: boolean;
+};
+
+export type AiInsightStatus = "OPEN" | "SNOOZED" | "MUTED" | "RESOLVED";
+export type AiInsightSeverity = "INFO" | "WARNING" | "CRITICAL";
+
+/** Insight proativo de operação (GET /api/v1/ai/insights). */
+export type AiInsight = {
+  id: string;
+  type: string;
+  severity: AiInsightSeverity;
+  title: string;
+  description: string | null;
+  actionLabel: string | null;
+  actionRoute: string | null;
+  metadata: Record<string, unknown>;
+  status: AiInsightStatus;
+  snoozedUntil: string | null;
+  muted: boolean;
+  actionable: boolean;
+  createdAt: string;
+  updatedAt: string;
+};
+
+/** Relatório do dia gerado pelo Léo (POST /api/v1/ai/daily-report). */
+export type AiDailyReport = {
+  conversationId: string;
+  report: string;
+  provider: string;
+  generatedAt: string;
+};
+
+/** Governança do copiloto (GET/PUT /api/v1/ai/governance). */
+export type AiGovernance = {
+  companyId: string;
+  ratingEnabled: boolean;
+  copilotExtraInstructions: string | null;
+  updatedAt: string | null;
+};
+
+export type AiGovernanceRequest = {
+  ratingEnabled: boolean;
+  copilotExtraInstructions: string | null;
+};
+
+/** Avaliação do copiloto no fechamento (4 critérios, 1 a 5). */
+export type AiConversationRatingRequest = {
+  clarity: number;
+  assertiveness: number;
+  objectivity: number;
+  helpfulness: number;
+  comment?: string | null;
+};
+
+export type AiConversationRating = {
+  id: string;
+  conversationId: string;
+  clarity: number;
+  assertiveness: number;
+  objectivity: number;
+  helpfulness: number;
+  average: number;
+  comment: string | null;
+  createdAt: string;
+};
+
 /**
  * Proposta de escrita do assistente (AI-05). Espelha AiActionResponse do
  * backend. Usada no cartao de confirmacao e na reconstrucao de historico.

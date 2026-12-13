@@ -39,6 +39,7 @@ vi.mock("@/features/automation/ai/hooks/useAi", () => ({
   useAiConversationActions: (id: string | null, enabled: boolean) => actionsQuery(id, enabled),
   useAiConfirmAction: () => ({ mutate: vi.fn(), isPending: false }),
   useAiCancelAction: () => ({ mutate: vi.fn(), isPending: false }),
+  useGenerateDailyReport: () => ({ mutate: vi.fn(), isPending: false }),
 }));
 
 vi.mock("@tanstack/react-query", () => ({

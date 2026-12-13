@@ -23,6 +23,8 @@ import { Label } from "@/components/ui/label";
 import { Switch } from "@/components/ui/switch";
 import { Textarea } from "@/components/ui/textarea";
 import { Skeleton } from "@/components/ui/skeleton";
+import { AiGovernanceCard } from "@/features/automation/ai/components/AiGovernanceCard";
+import { AiWalletCard } from "@/features/automation/ai/components/AiWalletCard";
 
 /**
  * Configuração do Agente de IA, organizada pela arquitetura do agente:
@@ -514,6 +516,19 @@ export default function AgentConfigPage() {
             </>
           )}
         </Button>
+      </div>
+
+      <div className="space-y-4 border-t pt-6">
+        <div>
+          <h2 className="text-lg font-semibold">Governança do copiloto</h2>
+          <p className="text-sm text-muted-foreground">
+            Saldo compartilhado de IA, teto do pipeline, orientações extras e nota ao encerrar.
+          </p>
+        </div>
+        <div className="grid gap-4 lg:grid-cols-2">
+          <AiWalletCard canManage />
+          <AiGovernanceCard />
+        </div>
       </div>
     </div>
   );

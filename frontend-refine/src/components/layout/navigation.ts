@@ -425,7 +425,11 @@ export const SETTINGS_SECTIONS: SettingsSection[] = [
     tone: { accent: "purple", iconGradient: "bg-crm-gradient-info" },
     permission: "ai:agent-config",
     module: "AI_AGENT",
-    tabs: [{ label: "Agente de IA", href: ROUTES.SETTINGS_AGENT_CONFIG }],
+    tabs: [
+      { label: "Agentes de IA", href: ROUTES.SETTINGS_AGENTS },
+      { label: "Configuração geral", href: ROUTES.SETTINGS_AGENT_CONFIG },
+      { label: "Central de Apps", href: ROUTES.APPS },
+    ],
   },
   {
     label: "Documentos",

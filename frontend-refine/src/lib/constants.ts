@@ -44,6 +44,8 @@ export const ROUTES = {
   SETTINGS_ROLES: "/settings/roles",
   SETTINGS_AGENDA: "/settings/agenda",
   SETTINGS_AGENT_CONFIG: "/settings/agent-config",
+  SETTINGS_AGENTS: "/settings/agents",
+  APPS: "/apps",
   SETTINGS_WHATSAPP: "/settings/whatsapp",
   SETTINGS_EMAIL: "/settings/email",
   SETTINGS_IMPORT: "/settings/import",

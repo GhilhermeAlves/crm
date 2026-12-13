@@ -14,7 +14,16 @@ public interface AiSuggestionProvider {
     record MessageLine(String role, String content) {
     }
 
-    record SuggestRequest(UUID companyId, UUID conversationId, List<MessageLine> history) {
+    /**
+     * Requisição de sugestão. {@code extraInstructions} são as instruções extras
+     * de governança da empresa (copiloto), aplicadas ao prompt quando presentes.
+     */
+    record SuggestRequest(UUID companyId, UUID conversationId, List<MessageLine> history,
+                          String extraInstructions) {
+
+        public SuggestRequest(UUID companyId, UUID conversationId, List<MessageLine> history) {
+            this(companyId, conversationId, history, null);
+        }
     }
 
     /**

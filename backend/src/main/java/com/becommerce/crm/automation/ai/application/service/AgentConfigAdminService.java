@@ -9,6 +9,8 @@ import com.becommerce.crm.automation.ai.application.dto.AgentBehaviorDto;
 import com.becommerce.crm.automation.ai.application.dto.AgentIdentityDto;
 import com.becommerce.crm.automation.ai.domain.AgentBehavior;
 import com.becommerce.crm.automation.ai.domain.AgentConfig;
+import com.becommerce.crm.automation.ai.domain.AgentProfile;
+import com.becommerce.crm.automation.ai.application.port.output.AgentProfileRepository;
 import com.becommerce.crm.automation.ai.domain.AgentIdentity;
 import com.becommerce.crm.automation.ai.domain.VoiceReplyMode;
 import com.becommerce.crm.analytics.audit.domain.AuditAction;
@@ -43,6 +45,13 @@ public class AgentConfigAdminService implements AgentConfigUseCase {
 
     private final AgentConfigRepository agentConfigRepository;
     private final TenantAuditRecorder auditor;
+    /** Fase 3: mantém o agente padrão (agent_profiles) igual ao que esta tela salva. */
+    private AgentProfileRepository agentProfiles;
+
+    @org.springframework.beans.factory.annotation.Autowired(required = false)
+    void setAgentProfiles(AgentProfileRepository agentProfiles) {
+        this.agentProfiles = agentProfiles;
+    }
 
     public AgentConfigAdminService(AgentConfigRepository agentConfigRepository,
                                    TenantAuditRecorder auditor) {
@@ -88,10 +97,43 @@ public class AgentConfigAdminService implements AgentConfigUseCase {
                     request.memoryEnabled(), request.humanTransferEnabled());
 
             AgentConfig saved = agentConfigRepository.save(updated);
+            syncDefaultProfile(saved);
             audit(companyId, created);
             return toResponse(saved);
         } finally {
             TenantContext.clear();
+        }
+    }
+
+    /**
+     * Espelha identidade e comportamento no agente padrão (V202), que é quem o
+     * runtime usa nos números sem vínculo. Falha aqui não impede salvar a config.
+     */
+    private void syncDefaultProfile(AgentConfig c) {
+        if (agentProfiles == null) {
+            return;
+        }
+        try {
+            UUID companyId = c.getCompanyId();
+            java.util.Optional<AgentProfile> current = agentProfiles.findDefault(companyId);
+            String instructions = c.getBehavior().instructions().isEmpty()
+                    ? c.getLegacyPrompt() : String.join("\n", c.getBehavior().instructions());
+            String name = c.getIdentity().name() != null ? c.getIdentity().name()
+                    : current.map(AgentProfile::name).orElse("Léo");
+            AgentProfile base = current.orElse(null);
+            agentProfiles.save(new AgentProfile(
+                    base != null ? base.id() : UUID.randomUUID(), companyId, name,
+                    c.getIdentity().description(), c.getIdentity().persona(), c.getBehavior().objective(),
+                    c.getBehavior().tone(), instructions,
+                    base != null ? base.avatarCategory() : "ROBOS", base != null ? base.avatarId() : null,
+                    base != null ? base.category() : "ATENDIMENTO", c.getBehavior().rules(),
+                    base != null ? base.rulesSystem() : java.util.List.of(),
+                    base != null ? base.rulesVoice() : java.util.List.of(),
+                    c.getVoiceReplyMode() != VoiceReplyMode.NEVER,
+                    base != null ? base.nextAgentProfileId() : null, base != null ? base.templateCode() : null,
+                    true, true, null, null));
+        } catch (RuntimeException e) {
+            log.warn("Falha ao sincronizar o agente padrão (company={}): {}", c.getCompanyId(), e.getMessage());
         }
     }
 

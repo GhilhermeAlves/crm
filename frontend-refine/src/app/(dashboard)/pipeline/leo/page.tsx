@@ -15,6 +15,7 @@ import { useAuthorization } from "@/features/identity/auth/hooks/useAuthorizatio
 import { usePipelines } from "@/features/sales/pipeline/hooks/usePipelines";
 import { usePipelineAiGuide, useSavePipelineAiGuide } from "@/features/sales/pipeline/hooks/useLeo";
 import { guideTemplate } from "@/features/sales/pipeline/utils/leoGuide";
+import { AiPipelineLimitNotice } from "@/features/automation/ai/components/AiPipelineLimitNotice";
 
 const MAX = 20000;
 
@@ -64,6 +65,7 @@ export default function PipelineLeoPage() {
           )}
         </div>
       </div>
+      <AiPipelineLimitNotice />
       {failed ? (
         <ErrorCard message={failed.error?.message ?? ""} onRetry={() => failed.refetch()} />
       ) : !guide.data ? (

@@ -3,6 +3,7 @@ package com.becommerce.crm.sales.pipeline.application.service;
 import com.becommerce.crm.automation.ai.application.port.output.AiProvider;
 import com.becommerce.crm.automation.ai.application.service.AiChatFailover;
 import com.becommerce.crm.automation.ai.domain.AiProviderException;
+import com.becommerce.crm.automation.ai.domain.AiUsageSource;
 import com.becommerce.crm.sales.pipeline.application.port.out.PipelineRepository;
 import com.becommerce.crm.sales.pipeline.application.port.out.StageRepository;
 import com.becommerce.crm.sales.pipeline.domain.Pipeline;
@@ -75,7 +76,9 @@ public class PlaybookAiService {
         AiProvider.ChatResult result = ai.chat(new AiProvider.ChatRequest(companyId, userId, List.of(
                 new AiProvider.ChatMessage("system", SYSTEM_PROMPT),
                 new AiProvider.ChatMessage("user", prompt.toString())),
-                List.of(), new AiProvider.GenerationParams(null, 0.4, 500, null)));
+                List.of(), new AiProvider.GenerationParams(null, 0.4, 500, null))
+                .withUsage(AiUsageSource.COPILOT, "copilot.pipeline_playbook_draft",
+                        request.stageId() != null ? request.stageId().toString() : null));
         Draft draft = parse(result.content());
         if (draft.questions().isEmpty() && draft.steps().isEmpty()) {
             throw new AiProviderException("A IA não devolveu sugestões. Tente de novo.");

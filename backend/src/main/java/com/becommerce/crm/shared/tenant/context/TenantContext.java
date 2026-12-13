@@ -23,6 +23,11 @@ public final class TenantContext {
         return CURRENT_COMPANY.get() != null;
     }
 
+    /** Limpa apenas a empresa (sem afetar os demais contextos de bootstrap). */
+    public static void clearCompanyId() {
+        CURRENT_COMPANY.remove();
+    }
+
     /**
      * Sub do usuário autenticado no Keycloak, usado no bootstrap de identidade:
      * permite ler a própria linha em {@code users} via

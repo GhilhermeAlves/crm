@@ -90,7 +90,7 @@ public class AgentContextBuilder {
 
     private KnowledgeContext knowledge(AgentConfig agent, AgentRuntimeInput input) {
         try {
-            return knowledgeRetriever.retrieve(input.companyId(), agent.getId(), input.currentMessage());
+            return knowledgeRetriever.retrieve(input.companyId(), agent.getProfileId(), input.currentMessage());
         } catch (RuntimeException e) {
             log.warn("Conhecimento indisponível (company={}): {}", input.companyId(), e.getMessage());
             return KnowledgeContext.EMPTY;

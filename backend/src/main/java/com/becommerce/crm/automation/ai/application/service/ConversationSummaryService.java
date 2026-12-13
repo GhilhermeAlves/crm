@@ -3,6 +3,7 @@ package com.becommerce.crm.automation.ai.application.service;
 import com.becommerce.crm.automation.ai.application.dto.ConversationSummaryResponse;
 import com.becommerce.crm.automation.ai.application.port.output.AiProvider;
 import com.becommerce.crm.automation.ai.domain.AiProviderException;
+import com.becommerce.crm.automation.ai.domain.AiUsageSource;
 import com.becommerce.crm.communication.omnichannel.application.port.output.OmnichannelConversationRepository;
 import com.becommerce.crm.communication.omnichannel.application.port.output.OmnichannelMessageRepository;
 import com.becommerce.crm.communication.omnichannel.domain.Conversation;
@@ -66,7 +67,8 @@ public class ConversationSummaryService {
         AiProvider.ChatResult result = ai.chat(new AiProvider.ChatRequest(companyId, userId, List.of(
                 new AiProvider.ChatMessage("system", SYSTEM_PROMPT),
                 new AiProvider.ChatMessage("user", String.join("\n", lines))),
-                List.of(), new AiProvider.GenerationParams(null, 0.2, 400, null)));
+                List.of(), new AiProvider.GenerationParams(null, 0.2, 400, null))
+                .withUsage(AiUsageSource.COPILOT, "copilot.conversation_summary", conversationId.toString()));
         String summary = result.content() == null ? "" : result.content().trim();
         if (summary.isEmpty()) {
             throw new AiProviderException("A IA não devolveu o resumo. Tente de novo.");

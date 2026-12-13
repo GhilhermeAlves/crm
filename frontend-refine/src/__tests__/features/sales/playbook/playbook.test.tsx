@@ -25,6 +25,10 @@ const item = (over: Partial<PlaybookItem>): PlaybookItem => ({
 vi.mock("@/features/identity/auth/hooks/useAuthorization", () => ({
   useAuthorization: () => ({ can: (permission: string) => allowed.includes(permission) }),
 }));
+vi.mock("@/features/automation/ai/components/AiPipelineLimitNotice", () => ({
+  AiPipelineLimitNotice: () => null,
+  usePipelineAiBlocked: () => false,
+}));
 vi.mock("@/features/sales/playbook/hooks/usePlaybook", () => ({
   useSavePlaybook: () => ({ mutate: save, isPending: false }),
   useCheckStep: () => ({ mutate: check, isPending: false }),

@@ -159,6 +159,10 @@ app:
     api-key: ${OPENAI_API_KEY:}
     model: ${OPENAI_MODEL:gpt-4o-mini}
     timeout: ${AI_TIMEOUT:30s}
+    retry:
+      max-attempts: ${AI_RETRY_MAX_ATTEMPTS:3}
+      initial-backoff: ${AI_RETRY_INITIAL_BACKOFF:250ms}
+      max-backoff: ${AI_RETRY_MAX_BACKOFF:2s}
     openai:
       base-url: ${OPENAI_BASE_URL:https://api.openai.com}
 omnichannel:

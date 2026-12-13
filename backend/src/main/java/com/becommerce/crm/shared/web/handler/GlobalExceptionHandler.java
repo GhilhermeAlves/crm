@@ -79,6 +79,12 @@ import com.becommerce.crm.communication.notification.domain.exception.Notificati
 import com.becommerce.crm.communication.omnichannel.domain.OmnichannelChannelConflictException;
 import com.becommerce.crm.communication.omnichannel.domain.OmnichannelNotFoundException;
 import com.becommerce.crm.automation.ai.domain.AiProviderException;
+import com.becommerce.crm.automation.ai.domain.AiBudgetExceededException;
+import com.becommerce.crm.automation.ai.domain.AiFeatureDisabledException;
+import com.becommerce.crm.automation.ai.domain.AiInsightNotFoundException;
+import com.becommerce.crm.automation.ai.domain.AiAgentNotFoundException;
+import com.becommerce.crm.automation.ai.domain.AiAgentValidationException;
+import com.becommerce.crm.automation.ai.domain.AiAgentNotReadyException;
 import com.becommerce.crm.automation.ai.domain.AiConversationNotFoundException;
 import com.becommerce.crm.automation.ai.domain.AiActionNotFoundException;
 import com.becommerce.crm.automation.ai.domain.AiActionInvalidStateException;
@@ -833,6 +839,77 @@ public class GlobalExceptionHandler {
             .body(Map.of(
                 "status", 502,
                 "error", "Bad Gateway",
+                "message", ex.getMessage(),
+                "timestamp", LocalDateTime.now().toString()
+            ));
+    }
+
+    @ExceptionHandler(AiBudgetExceededException.class)
+    public ResponseEntity<Map<String, Object>> handleAiBudgetExceededException(AiBudgetExceededException ex) {
+        boolean pipeline = ex.getReason() == AiBudgetExceededException.Reason.PIPELINE_LIMIT;
+        HttpStatus status = pipeline ? HttpStatus.TOO_MANY_REQUESTS : HttpStatus.PAYMENT_REQUIRED;
+        return ResponseEntity.status(status)
+            .body(Map.of(
+                "status", status.value(),
+                "code", pipeline ? "AI_PIPELINE_LIMIT" : "AI_BUDGET_EXHAUSTED",
+                "error", pipeline ? "Too Many Requests" : "Payment Required",
+                "message", ex.getMessage(),
+                "timestamp", LocalDateTime.now().toString()
+            ));
+    }
+
+    @ExceptionHandler(AiFeatureDisabledException.class)
+    public ResponseEntity<Map<String, Object>> handleAiFeatureDisabledException(AiFeatureDisabledException ex) {
+        return ResponseEntity.status(HttpStatus.BAD_REQUEST)
+            .body(Map.of(
+                "status", 400,
+                "code", "AI_FEATURE_DISABLED",
+                "error", "Bad Request",
+                "message", ex.getMessage(),
+                "timestamp", LocalDateTime.now().toString()
+            ));
+    }
+
+    @ExceptionHandler(AiAgentNotFoundException.class)
+    public ResponseEntity<Map<String, Object>> handleAiAgentNotFoundException(AiAgentNotFoundException ex) {
+        return ResponseEntity.status(HttpStatus.NOT_FOUND)
+            .body(Map.of(
+                "status", 404,
+                "error", "Not Found",
+                "message", ex.getMessage(),
+                "timestamp", LocalDateTime.now().toString()
+            ));
+    }
+
+    @ExceptionHandler(AiAgentValidationException.class)
+    public ResponseEntity<Map<String, Object>> handleAiAgentValidationException(AiAgentValidationException ex) {
+        return ResponseEntity.status(HttpStatus.BAD_REQUEST)
+            .body(Map.of(
+                "status", 400,
+                "error", "Bad Request",
+                "message", ex.getMessage(),
+                "timestamp", LocalDateTime.now().toString()
+            ));
+    }
+
+    @ExceptionHandler(AiAgentNotReadyException.class)
+    public ResponseEntity<Map<String, Object>> handleAiAgentNotReadyException(AiAgentNotReadyException ex) {
+        return ResponseEntity.status(HttpStatus.UNPROCESSABLE_ENTITY)
+            .body(Map.of(
+                "status", 422,
+                "error", "Unprocessable Entity",
+                "message", ex.getMessage(),
+                "blockers", ex.getBlockers(),
+                "timestamp", LocalDateTime.now().toString()
+            ));
+    }
+
+    @ExceptionHandler(AiInsightNotFoundException.class)
+    public ResponseEntity<Map<String, Object>> handleAiInsightNotFoundException(AiInsightNotFoundException ex) {
+        return ResponseEntity.status(HttpStatus.NOT_FOUND)
+            .body(Map.of(
+                "status", 404,
+                "error", "Not Found",
                 "message", ex.getMessage(),
                 "timestamp", LocalDateTime.now().toString()
             ));

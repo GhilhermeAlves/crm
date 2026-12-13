@@ -5,9 +5,10 @@ import com.becommerce.crm.automation.ai.application.agent.context.KnowledgeConte
 import java.util.UUID;
 
 /**
- * Conhecimento consultável do agente (documentos, PDFs, FAQs, base). Ponto de
- * extensão para RAG: hoje não há fontes cadastradas, então a implementação
- * padrão ({@link NoKnowledgeRetriever}) devolve vazio. Sempre escopado por empresa.
+ * Conhecimento consultável do agente (textos e FAQs da base). A implementação
+ * é {@link PostgresKnowledgeRetriever} (full-text em português, V202). Sempre
+ * escopado por empresa; {@code agentConfigId} é o id do perfil de agente
+ * (nulo = só documentos globais).
  */
 public interface KnowledgeRetriever {
 
