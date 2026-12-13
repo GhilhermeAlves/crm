@@ -9,6 +9,10 @@ const { state, mutateMock } = vi.hoisted(() => ({
   mutateMock: vi.fn(),
 }));
 
+vi.mock("@/features/automation/ai/components/AiWalletCard", () => ({ AiWalletCard: () => null }));
+vi.mock("@/features/automation/ai/components/AiGovernanceCard", () => ({
+  AiGovernanceCard: () => null,
+}));
 vi.mock("@/features/automation/ai/hooks/useAi", () => ({
   useAiPermissions: () => ({ canManageAgentConfig: true }),
   useAgentConfig: () => ({ data: state.config, isLoading: false }),

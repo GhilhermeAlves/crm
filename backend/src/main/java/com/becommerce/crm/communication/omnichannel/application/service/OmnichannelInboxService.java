@@ -50,6 +50,9 @@ import com.becommerce.crm.communication.omnichannel.domain.OmnichannelNotFoundEx
 import com.becommerce.crm.shared.tenant.context.TenantContext;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
+import com.becommerce.crm.communication.omnichannel.domain.ConversationResolvedEvent;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -85,6 +88,13 @@ public class OmnichannelInboxService implements OmnichannelInboxUseCase {
     private final CompanyQuotaService quota;
     private final ChannelTemplateRepository templateRepository;
     private final ConversationPinRepository pinRepository;
+    private ApplicationEventPublisher domainEvents;
+
+    /** Opcional (setter) para não mudar o construtor usado em testes. */
+    @Autowired(required = false)
+    void setDomainEvents(ApplicationEventPublisher domainEvents) {
+        this.domainEvents = domainEvents;
+    }
 
     public OmnichannelInboxService(OmnichannelConversationRepository conversationRepository,
                                    OmnichannelMessageRepository messageRepository,
@@ -339,10 +349,14 @@ public class OmnichannelInboxService implements OmnichannelInboxUseCase {
                 : inTenant(companyId, () -> closeReasonRepository.findActive(companyId, r.closeReasonId()))
                         .orElseThrow(() -> new OmnichannelNotFoundException(r.closeReasonId(), "Motivo"));
         String note = r.note() == null || r.note().isBlank() ? null : r.note().trim();
-        return change(companyId, conversationId, c -> {
+        ConversationResponse resolved = change(companyId, conversationId, c -> {
             c.resolve();
             ticketService.close(c, reason, note, actor);
         }, actor, ConversationEventType.RESOLVED, reason == null ? null : reason.name(), "Conversa resolvida");
+        if (domainEvents != null) {
+            domainEvents.publishEvent(new ConversationResolvedEvent(companyId, conversationId, actor == null ? null : actor.userId()));
+        }
+        return resolved;
     }
 
     @Override

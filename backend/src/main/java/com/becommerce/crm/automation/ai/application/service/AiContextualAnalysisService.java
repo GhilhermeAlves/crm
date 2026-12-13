@@ -14,6 +14,7 @@ import com.becommerce.crm.analytics.customer360.application.dto.Customer360Respo
 import com.becommerce.crm.analytics.customer360.application.service.Customer360Service;
 import com.becommerce.crm.automation.ai.domain.AiProviderException;
 import com.becommerce.crm.automation.ai.domain.AiRecordType;
+import com.becommerce.crm.automation.ai.domain.AiUsageSource;
 import com.becommerce.crm.analytics.audit.domain.AuditAction;
 import com.becommerce.crm.analytics.audit.domain.AuditModule;
 import com.becommerce.crm.shared.tenant.context.TenantContext;
@@ -71,7 +72,9 @@ public class AiContextualAnalysisService implements AiContextualAnalysisUseCase 
 
             List<AiProvider.ChatMessage> messages = buildPrompt(request, facts);
             String raw = aiProvider.chatStructured(new AiProvider.ChatRequest(
-                    companyId, userId, messages, List.of()));
+                    companyId, userId, messages, List.of())
+                    .withUsage(AiUsageSource.COPILOT, "copilot.contextual_analysis",
+                            request.recordId() != null ? request.recordId().toString() : null));
 
             ModelBody body = parse(raw);
             AiAnalysisResponse response = new AiAnalysisResponse(body.summary(), facts,

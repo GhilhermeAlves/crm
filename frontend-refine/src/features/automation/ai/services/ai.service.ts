@@ -9,7 +9,15 @@ import type {
   AiChatRequest,
   AiChatResponse,
   AiConversation,
+  AiConversationRating,
+  AiConversationRatingRequest,
+  AiDailyReport,
+  AiGovernance,
+  AiGovernanceRequest,
+  AiInsight,
   AiMessage,
+  AiWallet,
+  AiWalletUpdateRequest,
 } from "../types/ai.types";
 
 /** Resumo da conversa do atendimento; `summary` nulo = conversa sem mensagens. */
@@ -56,11 +64,24 @@ function aiErrorByStatus(
  * stack traces nem detalhes internos do provedor.
  */
 export function aiErrorMessage(error: unknown): string {
+  if (error instanceof AxiosError) {
+    const code = (error.response?.data as { code?: string } | undefined)?.code;
+    if (code === "AI_BUDGET_EXHAUSTED") {
+      return "O saldo de IA da empresa está esgotado. Fale com o administrador para recarregar.";
+    }
+    if (code === "AI_PIPELINE_LIMIT") {
+      return "A automação do Léo no pipeline está sem verba configurada. Ajuste o limite para voltar a usar.";
+    }
+    if (code === "AI_FEATURE_DISABLED") {
+      return "Esta função do copiloto está desativada nas configurações da empresa.";
+    }
+  }
   return aiErrorByStatus(
     error,
     {
       400: "Não foi possível processar sua mensagem. Verifique e tente novamente.",
       401: "Sua sessão expirou. Faça login novamente.",
+      402: "O saldo de IA da empresa está esgotado. Fale com o administrador.",
       403: "Você não tem permissão para usar o assistente Léo.",
       404: "Conversa não encontrada ou sem acesso.",
       429: "Muitas solicitações em sequência. Aguarde um instante e tente novamente.",
@@ -161,6 +182,63 @@ export const AiService = {
   /** Salva a configuração do agente de IA (PUT /ai/agent-config) - Sprint 3-A. */
   async updateAgentConfig(request: AgentConfigRequest): Promise<AgentConfig> {
     const response = await api.put<AgentConfig>("/ai/agent-config", request);
+    return response.data;
+  },
+
+  /** Carteira de IA: saldo, teto mensal e consumo (GET /ai/wallet). */
+  async getWallet(): Promise<AiWallet> {
+    const response = await api.get<AiWallet>("/ai/wallet");
+    return response.data;
+  },
+
+  /** Atualiza a carteira de IA (PUT /ai/wallet). */
+  async updateWallet(request: AiWalletUpdateRequest): Promise<AiWallet> {
+    const response = await api.put<AiWallet>("/ai/wallet", request);
+    return response.data;
+  },
+
+  /** Insights proativos de fila/SLA (GET /ai/insights). */
+  async listInsights(): Promise<AiInsight[]> {
+    const response = await api.get<AiInsight[]>("/ai/insights");
+    return response.data;
+  },
+
+  async snoozeInsight(id: string, hours = 4): Promise<AiInsight> {
+    const response = await api.post<AiInsight>(`/ai/insights/${id}/snooze`, { hours });
+    return response.data;
+  },
+
+  async muteInsight(id: string): Promise<AiInsight> {
+    const response = await api.post<AiInsight>(`/ai/insights/${id}/mute`);
+    return response.data;
+  },
+
+  /** Gera o relatório do dia do Léo (POST /ai/daily-report). */
+  async generateDailyReport(): Promise<AiDailyReport> {
+    const response = await api.post<AiDailyReport>("/ai/daily-report");
+    return response.data;
+  },
+
+  /** Governança do copiloto (GET /ai/governance). */
+  async getGovernance(): Promise<AiGovernance> {
+    const response = await api.get<AiGovernance>("/ai/governance");
+    return response.data;
+  },
+
+  async updateGovernance(request: AiGovernanceRequest): Promise<AiGovernance> {
+    const response = await api.put<AiGovernance>("/ai/governance", request);
+    return response.data;
+  },
+
+  /** Avalia o copiloto no fechamento (POST /ai/conversations/{id}/rating). */
+  async rateConversation(
+    conversationId: string,
+    request: AiConversationRatingRequest,
+  ): Promise<AiConversationRating> {
+    const response = await api.post<AiConversationRating>(
+      `/ai/conversations/${conversationId}/rating`,
+      request,
+    );
     return response.data;
   },
 };

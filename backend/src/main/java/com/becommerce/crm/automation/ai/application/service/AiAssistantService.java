@@ -20,6 +20,7 @@ import com.becommerce.crm.analytics.audit.application.service.TenantAuditRecorde
 import com.becommerce.crm.automation.ai.domain.AiConversation;
 import com.becommerce.crm.automation.ai.domain.AiConversationNotFoundException;
 import com.becommerce.crm.automation.ai.domain.AiMessage;
+import com.becommerce.crm.automation.ai.domain.AiUsageSource;
 import com.becommerce.crm.analytics.audit.domain.AuditAction;
 import com.becommerce.crm.analytics.audit.domain.AuditModule;
 import com.becommerce.crm.shared.tenant.context.TenantContext;
@@ -190,8 +191,10 @@ List<AiProvider.ChatMessage> messages = buildPrompt(conversation, crmContext, re
         List<AiProvider.ChatMessage> working = new ArrayList<>(messages);
         List<AiActionResponse> actions = new ArrayList<>();
 
+        String usageRef = conversationId != null ? conversationId.toString() : null;
         AiProvider.ChatResult result = aiProvider.chatWithTools(new AiProvider.ChatRequest(
-                companyId, userId, working, toolRegistry.toolDefinitions()));
+                companyId, userId, working, toolRegistry.toolDefinitions())
+                .withUsage(AiUsageSource.ASSISTANT, "assistant.tool_loop", usageRef));
 
         // Propostas já criadas neste turno, por ferramenta + parâmetros normalizados:
         // uma repetição devolve a proposta existente em vez de criar outra AiAction.
@@ -219,7 +222,8 @@ List<AiProvider.ChatMessage> messages = buildPrompt(conversation, crmContext, re
                 working.add(new AiProvider.ChatMessage(ROLE_TOOL, serialize(toolResult), null, call.id()));
             }
             result = aiProvider.chatWithTools(new AiProvider.ChatRequest(
-                    companyId, userId, working, toolRegistry.toolDefinitions()));
+                    companyId, userId, working, toolRegistry.toolDefinitions())
+                    .withUsage(AiUsageSource.ASSISTANT, "assistant.tool_loop", usageRef));
         }
 
         if (result.hasToolCalls()) {
@@ -227,7 +231,8 @@ List<AiProvider.ChatMessage> messages = buildPrompt(conversation, crmContext, re
             // pedindo o resumo do que foi feito e do que falta.
             working.add(new AiProvider.ChatMessage("system", FINAL_SUMMARY_INSTRUCTION));
             result = aiProvider.chatWithTools(new AiProvider.ChatRequest(
-                    companyId, userId, working, List.of()));
+                    companyId, userId, working, List.of())
+                    .withUsage(AiUsageSource.ASSISTANT, "assistant.tool_loop", usageRef));
         }
 
         String content = result.content();

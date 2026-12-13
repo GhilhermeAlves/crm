@@ -1,7 +1,12 @@
 package com.becommerce.crm.automation.ai.infrastructure.openai;
 
 import com.becommerce.crm.automation.ai.application.port.output.AiProvider;
+import com.becommerce.crm.automation.ai.application.service.AiBudgetGuardService;
+import com.becommerce.crm.automation.ai.application.service.AiUsageRecorder;
 import com.becommerce.crm.automation.ai.domain.AiProviderException;
+import com.becommerce.crm.automation.ai.domain.AiUsageSource;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
 import org.springframework.http.MediaType;
@@ -34,25 +39,43 @@ import java.util.concurrent.TimeoutException;
 @ConditionalOnProperty(name = "app.ai.provider", havingValue = "openai")
 public class OpenAiChatProvider implements AiProvider {
 
+    private static final Logger log = LoggerFactory.getLogger(OpenAiChatProvider.class);
+
     private final WebClient webClient;
     private final String apiKey;
     private final String model;
     private final Duration timeout;
+    private final int maxAttempts;
+    private final Duration retryInitialBackoff;
+    private final Duration retryMaxBackoff;
+    private final AiUsageRecorder usageRecorder;
+    private final AiBudgetGuardService budgetGuard;
 
     public OpenAiChatProvider(
             WebClient.Builder webClientBuilder,
             @Value("${app.ai.openai.base-url:https://api.openai.com}") String baseUrl,
             @Value("${app.ai.api-key:}") String apiKey,
             @Value("${app.ai.model:gpt-4o-mini}") String model,
-            @Value("${app.ai.timeout:30s}") Duration timeout) {
+            @Value("${app.ai.timeout:30s}") Duration timeout,
+            @Value("${app.ai.retry.max-attempts:3}") int maxAttempts,
+            @Value("${app.ai.retry.initial-backoff:250ms}") Duration retryInitialBackoff,
+            @Value("${app.ai.retry.max-backoff:2s}") Duration retryMaxBackoff,
+            AiUsageRecorder usageRecorder,
+            AiBudgetGuardService budgetGuard) {
         this.webClient = webClientBuilder.baseUrl(baseUrl).build();
         this.apiKey = apiKey;
         this.model = model;
         this.timeout = timeout;
+        this.maxAttempts = maxAttempts;
+        this.retryInitialBackoff = retryInitialBackoff;
+        this.retryMaxBackoff = retryMaxBackoff;
+        this.usageRecorder = usageRecorder;
+        this.budgetGuard = budgetGuard;
     }
 
     @Override
     public ChatResult chatWithTools(ChatRequest request) {
+        budgetGuard.assertCanSpend(request.companyId(), request.source(), request.feature());
         if (apiKey == null || apiKey.isBlank()) {
             throw new AiProviderException("Chave de API do OpenAI não configurada (app.ai.api-key).");
         }
@@ -65,8 +88,9 @@ public class OpenAiChatProvider implements AiProvider {
         GenerationParams params = request.params() != null ? request.params() : GenerationParams.DEFAULT;
 
         try {
+            String usedModel = params.model() != null ? params.model() : model;
             Map<String, Object> bodyMap = new java.util.HashMap<>();
-            bodyMap.put("model", params.model() != null ? params.model() : model);
+            bodyMap.put("model", usedModel);
             bodyMap.put("messages", messages);
             bodyMap.put("max_tokens", params.maxTokens() != null ? params.maxTokens() : 600);
             bodyMap.put("temperature", params.temperature() != null ? params.temperature() : 0.5);
@@ -78,16 +102,19 @@ public class OpenAiChatProvider implements AiProvider {
                         .toList());
             }
 
-            Map<?, ?> body = webClient.post()
-                    .uri("/v1/chat/completions")
-                    .header("Authorization", "Bearer " + apiKey)
-                    .contentType(MediaType.APPLICATION_JSON)
-                    .bodyValue(bodyMap)
-                    .retrieve()
-                    .bodyToMono(Map.class)
-                    .timeout(resolveTimeout(request))
-                    .block();
+            Map<?, ?> body = OpenAiRetry.execute(maxAttempts, retryInitialBackoff, retryMaxBackoff,
+                    () -> webClient.post()
+                            .uri("/v1/chat/completions")
+                            .header("Authorization", "Bearer " + apiKey)
+                            .contentType(MediaType.APPLICATION_JSON)
+                            .bodyValue(bodyMap)
+                            .retrieve()
+                            .bodyToMono(Map.class)
+                            .timeout(resolveTimeout(request))
+                            .block(),
+                    OpenAiRetry::isRetryable);
 
+            recordUsage(request, usedModel, body);
             return extractChatResult(body);
         } catch (AiProviderException e) {
             throw e;
@@ -149,6 +176,7 @@ public class OpenAiChatProvider implements AiProvider {
      */
     @Override
     public String chatStructured(ChatRequest request) {
+        budgetGuard.assertCanSpend(request.companyId(), request.source(), request.feature());
         if (apiKey == null || apiKey.isBlank()) {
             throw new AiProviderException("Chave de API do OpenAI não configurada (app.ai.api-key).");
         }
@@ -161,23 +189,27 @@ public class OpenAiChatProvider implements AiProvider {
         }
 
         try {
+            String usedModel = params.model() != null ? params.model() : model;
             Map<String, Object> bodyMap = new java.util.HashMap<>();
-            bodyMap.put("model", params.model() != null ? params.model() : model);
+            bodyMap.put("model", usedModel);
             bodyMap.put("messages", messages);
             bodyMap.put("max_tokens", params.maxTokens() != null ? params.maxTokens() : 600);
             bodyMap.put("temperature", params.temperature() != null ? params.temperature() : 0.2);
             bodyMap.put("response_format", Map.of("type", "json_object"));
 
-            Map<?, ?> body = webClient.post()
-                    .uri("/v1/chat/completions")
-                    .header("Authorization", "Bearer " + apiKey)
-                    .contentType(MediaType.APPLICATION_JSON)
-                    .bodyValue(bodyMap)
-                    .retrieve()
-                    .bodyToMono(Map.class)
-                    .timeout(resolveTimeout(request))
-                    .block();
+            Map<?, ?> body = OpenAiRetry.execute(maxAttempts, retryInitialBackoff, retryMaxBackoff,
+                    () -> webClient.post()
+                            .uri("/v1/chat/completions")
+                            .header("Authorization", "Bearer " + apiKey)
+                            .contentType(MediaType.APPLICATION_JSON)
+                            .bodyValue(bodyMap)
+                            .retrieve()
+                            .bodyToMono(Map.class)
+                            .timeout(resolveTimeout(request))
+                            .block(),
+                    OpenAiRetry::isRetryable);
 
+            recordUsage(request, usedModel, body);
             String content = extractContent(body);
             if (content == null || content.isBlank()) {
                 throw new AiProviderException("Resposta estruturada do OpenAI vazia.");
@@ -227,6 +259,25 @@ public class OpenAiChatProvider implements AiProvider {
                 : e.getMessage();
         return new AiProviderException("Falha ao consultar o OpenAI: " + detail,
                 e, isRecoverable(e));
+    }
+
+    /**
+     * Registra o consumo no ledger central. Best-effort: contabilidade nunca
+     * derruba a resposta já obtida do modelo.
+     */
+    private void recordUsage(ChatRequest request, String usedModel, Map<?, ?> body) {
+        try {
+            OpenAiUsage.TokenUsage usage = OpenAiUsage.from(body);
+            AiUsageSource source = request.source() != null ? request.source() : AiUsageSource.ASSISTANT;
+            usageRecorder.record(request.companyId(), request.userId(), source, request.feature(),
+                    usedModel,
+                    usage != null ? usage.inputTokens() : null,
+                    usage != null ? usage.outputTokens() : null,
+                    request.refId());
+        } catch (RuntimeException e) {
+            log.warn("Falha ao registrar uso do OpenAI (company={}, model={}): {}",
+                    request.companyId(), usedModel, e.getClass().getSimpleName());
+        }
     }
 
     private String extractContent(Map<?, ?> body) {

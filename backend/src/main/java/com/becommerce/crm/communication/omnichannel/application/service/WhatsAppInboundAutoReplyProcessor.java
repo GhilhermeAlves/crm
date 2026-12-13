@@ -19,7 +19,12 @@ import com.becommerce.crm.communication.omnichannel.application.port.output.Omni
 import com.becommerce.crm.communication.omnichannel.application.port.output.OmnichannelMessageRepository;
 import com.becommerce.crm.communication.omnichannel.application.port.output.WhatsAppEventPublisher;
 import com.becommerce.crm.automation.ai.domain.AgentConfig;
+import com.becommerce.crm.automation.ai.application.agent.AgentMarkers;
+import com.becommerce.crm.automation.ai.application.port.output.AgentLabRepository;
+import com.becommerce.crm.automation.ai.application.service.AgentRoutingService;
+import com.becommerce.crm.automation.ai.application.service.KnowledgeService;
 import com.becommerce.crm.automation.ai.domain.AiProviderException;
+import com.becommerce.crm.automation.ai.domain.AiUsageSource;
 import com.becommerce.crm.automation.ai.domain.VoiceReplyMode;
 import com.becommerce.crm.communication.omnichannel.domain.Channel;
 import com.becommerce.crm.communication.omnichannel.domain.Conversation;
@@ -104,6 +109,14 @@ public class WhatsAppInboundAutoReplyProcessor {
     private static final int HISTORY_TOKEN_MULTIPLIER = 2;
 
     private final AgentConfigRepository agentConfigRepository;
+    /** Fase 3 (opcionais, por setter, para não mudar os construtores usados em testes). */
+    private AgentRoutingService agentRouting;
+    private KnowledgeService knowledgeService;
+    private AgentLabRepository agentLab;
+
+    static final String OUT_OF_HOURS_NOTICE = "Olá! Nosso horário de atendimento terminou. "
+            + "Recebemos a sua mensagem e respondemos assim que voltarmos.";
+    static final java.time.ZoneId BUSINESS_ZONE = java.time.ZoneId.of("America/Sao_Paulo");
     private final AgentAutoReplyRepository autoReplyRepository;
     private final OmnichannelConversationRepository conversationRepository;
     private final OmnichannelChannelRepository channelRepository;
@@ -206,6 +219,21 @@ public class WhatsAppInboundAutoReplyProcessor {
         this.eventPublisher = eventPublisher;
     }
 
+    @Autowired(required = false)
+    void setAgentRouting(AgentRoutingService agentRouting) {
+        this.agentRouting = agentRouting;
+    }
+
+    @Autowired(required = false)
+    void setAgentLab(AgentLabRepository agentLab) {
+        this.agentLab = agentLab;
+    }
+
+    @Autowired(required = false)
+    void setKnowledgeService(KnowledgeService knowledgeService) {
+        this.knowledgeService = knowledgeService;
+    }
+
     /**
      * Processa uma mensagem entrante e, se o agente estiver habilitado, produz a
      * resposta autônoma (persistida como PENDING e enfileirada para envio).
@@ -248,6 +276,21 @@ public class WhatsAppInboundAutoReplyProcessor {
                 return;
             }
 
+            // Fase 3: o agente vem do número (ou do handoff da conversa); sem perfil, vale o legado.
+            if (agentRouting != null) {
+                agentConfig = agentRouting.resolve(agentConfig, companyId, channel.getId(), conversationId);
+            }
+
+            // Fase 3.1: fora do horário comercial da conta, o agente avisa, deixa com a equipe ou ignora.
+            Optional<String> outOfHours = agentRouting == null ? Optional.empty()
+                    : agentRouting.outOfHoursAction(companyId, agentConfig, java.time.ZonedDateTime.now(BUSINESS_ZONE));
+            TenantContext.setCompanyId(companyId);
+            if (outOfHours.isPresent() && !"AVISAR".equals(outOfHours.get())) {
+                log.info("Fora do horário: {} (company={}, conversation={})", outOfHours.get(), companyId,
+                        conversationId);
+                return;
+            }
+
             if (isWithinCooldown(agentConfig, companyId, conversationId)) {
                 log.debug("Auto-resposta em cooldown (company={}, conversation={})", companyId, conversationId);
                 return;
@@ -259,8 +302,9 @@ public class WhatsAppInboundAutoReplyProcessor {
                     : messageRepository.findById(inboundMessageId).orElse(null);
             boolean inboundIsAudio = inboundMessage != null && inboundMessage.getType() == MessageType.AUDIO;
             String currentText = body;
+            boolean skipAudio = inboundIsAudio && !agentConfig.isUnderstandAudio();
             if (mediaInterpreter != null && inboundMessage != null && inboundMessage.getType() != null
-                    && inboundMessage.getType() != MessageType.TEXT) {
+                    && inboundMessage.getType() != MessageType.TEXT && !skipAudio) {
                 currentText = mediaInterpreter.interpret(channel, inboundMessage);
                 TenantContext.setCompanyId(companyId);
             }
@@ -296,6 +340,15 @@ public class WhatsAppInboundAutoReplyProcessor {
                 }
             }
 
+            if (outOfHours.isPresent()) {
+                List<Message> recent = messageRepository.findRecentByConversation(conversationId, BOT_CHECK_WINDOW);
+                boolean noticed = recent.stream().anyMatch(m -> OUT_OF_HOURS_NOTICE.equals(m.getBody()));
+                if (!noticed) {
+                    enqueue(companyId, conversationId, channel, conversation, OUT_OF_HOURS_NOTICE, false);
+                }
+                return;
+            }
+
             AgentRuntimeInput input = new AgentRuntimeInput(companyId, conversationId, conversation.getContactId(),
                     conversation.getExternalPhone(), senderName, inboundMessageId, currentText,
                     loadHistory(agentConfig, companyId, conversationId, inboundMessageId));
@@ -309,14 +362,50 @@ public class WhatsAppInboundAutoReplyProcessor {
                         companyId, conversationId);
                 return;
             }
-            String capped = capLength(reply, agentConfig.getMaxChars());
+            AgentMarkers.Parsed parsed = AgentMarkers.parse(reply);
+            if (parsed.unanswered() && knowledgeService != null) {
+                knowledgeService.recordUnanswered(companyId, agentConfig.getProfileId(), conversationId, currentText);
+                TenantContext.setCompanyId(companyId);
+            }
+            if (parsed.handoff() && agentRouting != null) {
+                agentRouting.handoff(companyId, conversationId, agentConfig);
+            }
+            if (parsed.text() == null || parsed.text().isBlank()) {
+                return;
+            }
+            // Modo sombra: a resposta é só registrada para comparar com a da equipe; nada é enviado.
+            if (agentConfig.isShadowMode() && agentLab != null && agentConfig.getProfileId() != null) {
+                agentLab.addShadowLog(companyId, agentConfig.getProfileId(), conversationId, inboundMessageId,
+                        parsed.text());
+                log.info("Modo sombra: resposta registrada sem envio (company={}, conversation={})",
+                        companyId, conversationId);
+                return;
+            }
+            String text = parsed.text();
+            // Saudação configurada: abre a primeira resposta da conversa.
+            if (agentConfig.getGreetingMessage() != null) {
+                boolean answeredBefore = messageRepository.findRecentByConversation(conversationId, BOT_CHECK_WINDOW)
+                        .stream().anyMatch(m -> m.getDirection() == MessageDirection.OUTBOUND);
+                if (!answeredBefore) {
+                    text = agentConfig.getGreetingMessage() + "\n\n" + text;
+                }
+            }
+            String capped = capLength(text, agentConfig.getMaxChars());
+            enqueue(companyId, conversationId, channel, conversation, capped,
+                    shouldReplyWithVoice(agentConfig.getVoiceReplyMode(), inboundIsAudio));
+        } finally {
+            TenantContext.clear();
+        }
+    }
 
+    private void enqueue(UUID companyId, UUID conversationId, Channel channel, Conversation conversation,
+                         String capped, boolean voice) {
+        {
             Message outbound = Message.createOutbound(companyId, conversationId, channel.getId(),
                     channel.getExternalId(), conversation.getExternalPhone(), capped, UUID.randomUUID());
             outbound.markSentBy(MessageAuthor.AI);
             Message persisted = messagePersister.persistPending(outbound);
 
-            boolean voice = shouldReplyWithVoice(agentConfig.getVoiceReplyMode(), inboundIsAudio);
             try {
                 eventPublisher.publishSend(voice
                         ? WhatsAppSendEvent.voice(companyId, conversationId, persisted.getId(), channel.getId(),
@@ -328,8 +417,6 @@ public class WhatsAppInboundAutoReplyProcessor {
                 log.warn("Falha ao enfileirar envio de auto-resposta company={} conversation={}: {}",
                         companyId, conversationId, e.getMessage());
             }
-        } finally {
-            TenantContext.clear();
         }
     }
 
@@ -373,7 +460,8 @@ public class WhatsAppInboundAutoReplyProcessor {
                 // Na última rodada, sem ferramentas: o modelo é obrigado a responder em texto.
                 List<AiProvider.ToolDefinition> roundTools = round < MAX_TOOL_ROUNDS ? tools : List.of();
                 result = aiChatFailover.chat(new AiProvider.ChatRequest(
-                        agentConfig.getCompanyId(), null, messages, roundTools).withParams(params));
+                        agentConfig.getCompanyId(), null, messages, roundTools).withParams(params)
+                        .withUsage(AiUsageSource.AGENT, "agent.whatsapp_auto_reply", conversationId.toString()));
                 if (result == null || !result.hasToolCalls()) {
                     break;
                 }
@@ -427,8 +515,10 @@ public class WhatsAppInboundAutoReplyProcessor {
         // A equipe atendeu nesta janela: o agente retoma com contexto ampliado
         // (mais mensagens e o dobro do orçamento) para não perder o assunto.
         boolean humanHandled = content.stream().anyMatch(m -> m.getSentBy() == MessageAuthor.HUMAN);
-        if (!humanHandled && content.size() > HISTORY_LIMIT) {
-            content = content.subList(content.size() - HISTORY_LIMIT, content.size());
+        // Fase 3.1: a janela de memória do agente (10/20/40) substitui o padrão.
+        int window = agentConfig.getMemoryWindow() > 0 ? agentConfig.getMemoryWindow() : HISTORY_LIMIT;
+        if (!humanHandled && content.size() > window) {
+            content = content.subList(content.size() - window, content.size());
         }
         int historyCharBudget = outputBudget * HISTORY_TOKEN_MULTIPLIER * CHARS_PER_TOKEN * (humanHandled ? 2 : 1);
 

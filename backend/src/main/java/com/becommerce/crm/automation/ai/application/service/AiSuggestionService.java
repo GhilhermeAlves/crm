@@ -40,7 +40,7 @@ public class AiSuggestionService implements AiSuggestionUseCase {
 
     @Override
     @Transactional(readOnly = true)
-    public AiSuggestionResponse suggest(UUID companyId, UUID conversationId) {
+    public AiSuggestionResponse suggest(UUID companyId, UUID conversationId, String extraInstructions) {
         try {
             TenantContext.setCompanyId(companyId);
             requireOwned(companyId, conversationId);
@@ -48,7 +48,8 @@ public class AiSuggestionService implements AiSuggestionUseCase {
             List<AiSuggestionProvider.MessageLine> history = buildHistory(conversationId);
 
             String suggestion = aiSuggestionProvider.suggest(
-                    new AiSuggestionProvider.SuggestRequest(companyId, conversationId, history));
+                    new AiSuggestionProvider.SuggestRequest(companyId, conversationId, history,
+                            extraInstructions == null || extraInstructions.isBlank() ? null : extraInstructions));
 
             return new AiSuggestionResponse(conversationId, suggestion, aiSuggestionProvider.providerName());
         } finally {

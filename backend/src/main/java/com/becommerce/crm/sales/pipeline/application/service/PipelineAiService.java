@@ -3,6 +3,7 @@ package com.becommerce.crm.sales.pipeline.application.service;
 import com.becommerce.crm.automation.ai.application.port.output.AiProvider;
 import com.becommerce.crm.automation.ai.application.service.AiChatFailover;
 import com.becommerce.crm.automation.ai.domain.AiProviderException;
+import com.becommerce.crm.automation.ai.domain.AiUsageSource;
 import com.becommerce.crm.communication.omnichannel.application.port.output.OmnichannelMessageRepository;
 import com.becommerce.crm.communication.omnichannel.domain.Message;
 import com.becommerce.crm.communication.omnichannel.domain.MessageDirection;
@@ -100,7 +101,8 @@ public class PipelineAiService {
         AiProvider.ChatResult result = ai.chat(new AiProvider.ChatRequest(companyId, userId, List.of(
                 new AiProvider.ChatMessage("system", SYSTEM_PROMPT),
                 new AiProvider.ChatMessage("user", prompt(deal, guide, manual, lines))),
-                List.of(), new AiProvider.GenerationParams(null, 0.3, 400, null)));
+                List.of(), new AiProvider.GenerationParams(null, 0.3, 400, null))
+                .withUsage(AiUsageSource.COPILOT, "copilot.pipeline_next_step", opportunityId.toString()));
         String text = result.content() == null ? "" : result.content().trim();
         if (text.isEmpty()) {
             throw new AiProviderException("O Léo não devolveu a sugestão. Tente de novo.");

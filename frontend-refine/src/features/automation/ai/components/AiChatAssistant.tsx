@@ -1,13 +1,35 @@
 "use client";
 
-import { Fragment, useCallback, useEffect, useRef, useState, type FormEvent } from "react";
+import {
+  Fragment,
+  useCallback,
+  useEffect,
+  useMemo,
+  useRef,
+  useState,
+  type FormEvent,
+  type ReactNode,
+} from "react";
 import { useQueryClient } from "@tanstack/react-query";
-import { BrainCircuit, Loader2, Paperclip, Plus, Send, X } from "lucide-react";
+import {
+  BrainCircuit,
+  FileText,
+  Loader2,
+  Paperclip,
+  Plus,
+  RotateCcw,
+  Search,
+  Send,
+  ShieldCheck,
+  X,
+} from "lucide-react";
 import { toast } from "sonner";
 import { LionIcon } from "@/components/brand/LionIcon";
 import { cn } from "@/lib/utils";
 import { Button } from "@/components/ui/button";
+import { Badge } from "@/components/ui/badge";
 import { Textarea } from "@/components/ui/textarea";
+import { Input } from "@/components/ui/input";
 import { ScrollArea } from "@/components/ui/scroll-area";
 import { Card, CardContent } from "@/components/ui/card";
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from "@/components/ui/tooltip";
@@ -19,6 +41,7 @@ import {
   useAiConversationMessages,
   useAiConversations,
   useAiPermissions,
+  useGenerateDailyReport,
 } from "../hooks/useAi";
 import { useAiContext, useAiScreenContext } from "../hooks/useAiContext";
 import { aiAnalysisErrorMessage, aiErrorMessage } from "../services/ai.service";
@@ -27,7 +50,7 @@ import { AiAnalysisCard } from "./AiAnalysisCard";
 import { AiMessageBubble } from "./AiMessageBubble";
 import { AiFileSaveActions } from "./AiFileSaveActions";
 import { AiConversationList } from "./AiConversationList";
-import type { AiAnalysisResponse, AiChatRole, AiChatState } from "../types/ai.types";
+import type { AiAnalysisResponse, AiChatRequest, AiChatRole, AiChatState } from "../types/ai.types";
 
 type UiMessage = {
   key: string;
@@ -50,7 +73,22 @@ type UiMessage = {
  * 100% da altura/área disponível e os controles de navegação (histórico,
  * cabeçalho com a nova conversa) são ocultados para caber no painel.</p>
  */
-export function AiChatAssistant({ embedded = false }: { embedded?: boolean } = {}) {
+type AiChatAssistantProps = {
+  embedded?: boolean;
+  /** Texto pré-preenchido no campo (ex.: "Perguntar ao assistente" de um insight). */
+  draft?: { text: string; nonce: number } | null;
+  /** Conteúdo fixo no rodapé da sidebar (ex.: carteira de IA). */
+  sidebarFooter?: ReactNode;
+  /** Mostra o atalho "Relatório do dia" na sidebar. */
+  showDailyReportShortcut?: boolean;
+};
+
+export function AiChatAssistant({
+  embedded = false,
+  draft = null,
+  sidebarFooter,
+  showDailyReportShortcut = false,
+}: AiChatAssistantProps = {}) {
   const { user } = useAuth();
   const { canChat } = useAiPermissions();
   const context = useAiContext();
@@ -65,6 +103,8 @@ export function AiChatAssistant({ embedded = false }: { embedded?: boolean } = {
   const fileRef = useRef<HTMLInputElement>(null);
   const [attachment, setAttachment] = useState<File | null>(null);
   const lastSeededRef = useRef<string | null>(null);
+  const [search, setSearch] = useState("");
+  const dailyReport = useGenerateDailyReport();
 
   const enabled = !!user?.companyId && canChat;
   const chatMutation = useAiChat();
@@ -75,6 +115,12 @@ export function AiChatAssistant({ embedded = false }: { embedded?: boolean } = {
 
   const [analysis, setAnalysis] = useState<AiAnalysisResponse | null>(null);
   const [analysisError, setAnalysisError] = useState<string | null>(null);
+  /** Última requisição que falhou, para o botão "Tentar de novo". */
+  const [retry, setRetry] = useState<{
+    request: AiChatRequest;
+    file: File | null;
+    errorKey: string;
+  } | null>(null);
 
   const { data: conversations = [], isLoading: conversationsLoading } = useAiConversations(enabled);
   const { data: historyMessages, isLoading: historyLoading } = useAiConversationMessages(
@@ -99,6 +145,16 @@ export function AiChatAssistant({ embedded = false }: { embedded?: boolean } = {
       setUiMessages(historyMessages.map((m) => ({ key: m.id, role: m.role, content: m.content })));
     }
   }, [selectedConversationId, historyLoading, historyMessages]);
+
+  useEffect(() => {
+    if (draft?.text) setInput(draft.text);
+  }, [draft]);
+
+  const filteredConversations = useMemo(() => {
+    const term = search.trim().toLowerCase();
+    if (!term) return conversations;
+    return conversations.filter((c) => (c.title ?? "").toLowerCase().includes(term));
+  }, [conversations, search]);
 
   useEffect(() => {
     bottomRef.current?.scrollIntoView?.({ behavior: "smooth" });
@@ -140,52 +196,55 @@ export function AiChatAssistant({ embedded = false }: { embedded?: boolean } = {
       setInput("");
       setAttachment(null);
       setChatState("processing");
+      setRetry(null);
 
-      chatMutation.mutate(
-        {
-          message: trimmed,
-          conversationId,
-          context: context ?? screenContext,
-          ...(file ? { file } : {}),
+      const request: AiChatRequest = {
+        message: trimmed,
+        conversationId,
+        context: context ?? screenContext,
+        ...(file ? { file } : {}),
+      };
+
+      chatMutation.mutate(request, {
+        onSuccess: (res) => {
+          setConversationId(res.conversationId);
+          setSelectedConversationId(res.conversationId);
+          setChatState("success");
+          setRetry(null);
+          queryClient.invalidateQueries({
+            queryKey: ["ai", "conversations", res.conversationId, "actions"],
+          });
+          setUiMessages((prev) =>
+            prev.map((m) =>
+              m.key === pendingKey
+                ? {
+                    key: `answer-${res.conversationId}-${Date.now()}`,
+                    role: "assistant",
+                    content: res.message,
+                    file: file ?? undefined,
+                  }
+                : m,
+            ),
+          );
         },
-        {
-          onSuccess: (res) => {
-            setConversationId(res.conversationId);
-            setSelectedConversationId(res.conversationId);
-            setChatState("success");
-            queryClient.invalidateQueries({
-              queryKey: ["ai", "conversations", res.conversationId, "actions"],
-            });
-            setUiMessages((prev) =>
-              prev.map((m) =>
-                m.key === pendingKey
-                  ? {
-                      key: `answer-${res.conversationId}-${Date.now()}`,
-                      role: "assistant",
-                      content: res.message,
-                      file: file ?? undefined,
-                    }
-                  : m,
-              ),
-            );
-          },
-          onError: (error: Error) => {
-            setChatState("error");
-            setUiMessages((prev) =>
-              prev.map((m) =>
-                m.key === pendingKey
-                  ? {
-                      key: `error-${Date.now()}`,
-                      role: "assistant",
-                      content: aiErrorMessage(error),
-                      error: true,
-                    }
-                  : m,
-              ),
-            );
-          },
+        onError: (error: Error) => {
+          setChatState("error");
+          const errorKey = `error-${Date.now()}`;
+          setUiMessages((prev) =>
+            prev.map((m) =>
+              m.key === pendingKey
+                ? {
+                    key: errorKey,
+                    role: "assistant",
+                    content: aiErrorMessage(error),
+                    error: true,
+                  }
+                : m,
+            ),
+          );
+          setRetry({ request, file, errorKey });
         },
-      );
+      });
     },
     [
       chatMutation,
@@ -198,6 +257,62 @@ export function AiChatAssistant({ embedded = false }: { embedded?: boolean } = {
       queryClient,
     ],
   );
+
+  const retrySend = useCallback(() => {
+    if (!retry || processing) return;
+    const { request, file, errorKey } = retry;
+    setChatState("processing");
+    setUiMessages((prev) =>
+      prev.map((m) =>
+        m.key === errorKey ? { key: errorKey, role: "assistant", content: "", pending: true } : m,
+      ),
+    );
+    chatMutation.mutate(request, {
+      onSuccess: (res) => {
+        setConversationId(res.conversationId);
+        setSelectedConversationId(res.conversationId);
+        setChatState("success");
+        setRetry(null);
+        queryClient.invalidateQueries({
+          queryKey: ["ai", "conversations", res.conversationId, "actions"],
+        });
+        setUiMessages((prev) =>
+          prev.map((m) =>
+            m.key === errorKey
+              ? {
+                  key: `answer-${res.conversationId}-${Date.now()}`,
+                  role: "assistant",
+                  content: res.message,
+                  file: file ?? undefined,
+                }
+              : m,
+          ),
+        );
+      },
+      onError: (error: Error) => {
+        setChatState("error");
+        setUiMessages((prev) =>
+          prev.map((m) =>
+            m.key === errorKey
+              ? { key: errorKey, role: "assistant", content: aiErrorMessage(error), error: true }
+              : m,
+          ),
+        );
+      },
+    });
+  }, [retry, processing, chatMutation, queryClient]);
+
+  const openDailyReport = useCallback(() => {
+    if (dailyReport.isPending) return;
+    dailyReport.mutate(undefined, {
+      onSuccess: (res) => {
+        lastSeededRef.current = null;
+        setSelectedConversationId(res.conversationId);
+        setConversationId(res.conversationId);
+        setChatState("success");
+      },
+    });
+  }, [dailyReport]);
 
   const runAnalysis = useCallback(() => {
     if (analyzing || !context) {
@@ -245,13 +360,44 @@ export function AiChatAssistant({ embedded = false }: { embedded?: boolean } = {
       {/* Histórico - desktop */}
       {!embedded && (
         <aside className="hidden w-72 shrink-0 flex-col overflow-hidden rounded-lg border bg-card lg:flex">
-          <AiConversationList
-            conversations={conversations}
-            selectedId={selectedConversationId}
-            loading={conversationsLoading}
-            onSelect={selectConversation}
-            onNewConversation={startNewConversation}
-          />
+          {showDailyReportShortcut && (
+            <div className="border-b p-3">
+              <Button
+                variant="secondary"
+                size="sm"
+                className="w-full justify-start"
+                onClick={openDailyReport}
+                disabled={dailyReport.isPending}
+              >
+                {dailyReport.isPending ? (
+                  <Loader2 className="mr-2 h-4 w-4 animate-spin" />
+                ) : (
+                  <FileText className="mr-2 h-4 w-4" />
+                )}
+                Relatório do dia
+              </Button>
+            </div>
+          )}
+          <div className="relative border-b p-3">
+            <Search className="pointer-events-none absolute left-5 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
+            <Input
+              value={search}
+              onChange={(e) => setSearch(e.target.value)}
+              placeholder="Buscar conversas"
+              aria-label="Buscar conversas"
+              className="h-8 pl-8"
+            />
+          </div>
+          <div className="min-h-0 flex-1">
+            <AiConversationList
+              conversations={filteredConversations}
+              selectedId={selectedConversationId}
+              loading={conversationsLoading}
+              onSelect={selectConversation}
+              onNewConversation={startNewConversation}
+            />
+          </div>
+          {sidebarFooter && <div className="border-t p-3">{sidebarFooter}</div>}
         </aside>
       )}
 
@@ -296,7 +442,13 @@ export function AiChatAssistant({ embedded = false }: { embedded?: boolean } = {
           <div className="flex min-w-0 items-center gap-2">
             <LionIcon className="h-5 w-5 text-primary" />
             <div>
-              <p className="font-semibold leading-tight">Léo</p>
+              <p className="flex items-center gap-2 font-semibold leading-tight">
+                Léo
+                <Badge variant="outline" className="gap-1 text-[10px] font-normal">
+                  <ShieldCheck className="h-3 w-3" />
+                  Age com as suas permissões
+                </Badge>
+              </p>
               {context && (
                 <p className="truncate text-xs text-muted-foreground">
                   {`${context.screen} • ${context.route}`}
@@ -370,10 +522,27 @@ export function AiChatAssistant({ embedded = false }: { embedded?: boolean } = {
                   pending={message.pending}
                 />
                 {message.file && <AiFileSaveActions file={message.file} />}
+                {message.error && retry?.errorKey === message.key && (
+                  <div className="flex justify-start">
+                    <Button
+                      type="button"
+                      variant="outline"
+                      size="sm"
+                      onClick={retrySend}
+                      disabled={processing}
+                    >
+                      <RotateCcw className="mr-1 h-3.5 w-3.5" />
+                      Tentar de novo
+                    </Button>
+                  </div>
+                )}
               </Fragment>
             ))}
             {conversationActions.length > 0 && (
               <div className="space-y-2 pt-1" aria-label="Acoes do assistente">
+                <p className="rounded-md border border-amber-300 bg-amber-50 px-3 py-2 text-xs text-amber-900 dark:border-amber-700 dark:bg-amber-950/40 dark:text-amber-200">
+                  Confira os dados antes de confirmar: o Léo executa a ação com as suas permissões.
+                </p>
                 {conversationActions.map((action) => (
                   <AiActionProposalCard key={action.id} action={action} />
                 ))}

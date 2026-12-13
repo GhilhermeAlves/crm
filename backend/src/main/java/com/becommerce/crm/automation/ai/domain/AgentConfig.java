@@ -47,6 +47,17 @@ public class AgentConfig {
     private AgentBehavior behavior = AgentBehavior.EMPTY;
     private boolean memoryEnabled;
     private boolean humanTransferEnabled;
+    /** V202 — perfil de agente aplicado em memória (nulo = só o agent_config legado). */
+    private UUID profileId;
+    /** V202 — nome do próximo agente no encadeamento (handoff), se houver. */
+    private String handoffTargetName;
+    /** V203 — opções de runtime do perfil (só em memória). */
+    private boolean shadowMode;
+    private String greetingMessage;
+    private int memoryWindow;
+    private boolean understandAudio = true;
+    /** Fora do horário comercial da conta: AVISAR, TRANSFERIR ou IGNORAR; nulo = atende a qualquer hora. */
+    private String outOfHoursAction;
 
     private AgentConfig(UUID id, UUID companyId, boolean aiEnabled, boolean allowAutoReply,
                         String systemPrompt, String model, Double temperature, Integer maxTokens,
@@ -144,6 +155,37 @@ public class AgentConfig {
         return systemPrompt;
     }
 
+    /** Marca o perfil aplicado e o próximo agente do encadeamento. Retorna a própria instância. */
+    public AgentConfig withRouting(UUID profileId, String handoffTargetName) {
+        this.profileId = profileId;
+        this.handoffTargetName = handoffTargetName;
+        return this;
+    }
+
+    /** Modo sombra, saudação, janela de memória e áudio do perfil (V203). Retorna a própria instância. */
+    public AgentConfig withRuntimeOptions(boolean shadowMode, String greetingMessage, int memoryWindow,
+                                          boolean understandAudio) {
+        this.shadowMode = shadowMode;
+        this.greetingMessage = greetingMessage == null || greetingMessage.isBlank() ? null : greetingMessage.strip();
+        this.memoryWindow = memoryWindow;
+        this.understandAudio = understandAudio;
+        return this;
+    }
+
+    public boolean isShadowMode() { return shadowMode; }
+    public String getGreetingMessage() { return greetingMessage; }
+    /** 0 = janela padrão do runtime. */
+    public int getMemoryWindow() { return memoryWindow; }
+    public boolean isUnderstandAudio() { return understandAudio; }
+
+    public AgentConfig withOutOfHoursAction(String action) {
+        this.outOfHoursAction = action;
+        return this;
+    }
+
+    public String getOutOfHoursAction() { return outOfHoursAction; }
+    public UUID getProfileId() { return profileId; }
+    public String getHandoffTargetName() { return handoffTargetName; }
     public AgentIdentity getIdentity() { return identity; }
     public AgentBehavior getBehavior() { return behavior; }
     public boolean isMemoryEnabled() { return memoryEnabled; }

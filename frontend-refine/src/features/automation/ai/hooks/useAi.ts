@@ -10,6 +10,9 @@ import type {
   AiAnalysisResponse,
   AiChatRequest,
   AiChatResponse,
+  AiConversationRatingRequest,
+  AiGovernanceRequest,
+  AiWalletUpdateRequest,
 } from "../types/ai.types";
 
 /** Resumo da conversa feito pela IA; cada pedido gera um novo. */
@@ -166,3 +169,120 @@ export function useUpdateAgentConfig() {
 }
 
 export type { AiChatRequest, AiChatResponse, AiAnalysisRequest, AiAnalysisResponse };
+
+/** Carteira de IA da empresa (GET /api/v1/ai/wallet). */
+export function useAiWallet(enabled: boolean) {
+  return useQuery({
+    queryKey: ["ai", "wallet"],
+    queryFn: () => AiService.getWallet(),
+    enabled,
+    staleTime: 60_000,
+  });
+}
+
+/** Atualiza a carteira de IA (PUT /api/v1/ai/wallet). */
+export function useUpdateAiWallet() {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: (request: AiWalletUpdateRequest) => AiService.updateWallet(request),
+    onError: (error: Error) => {
+      toast.error(aiErrorMessage(error));
+    },
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ["ai", "wallet"] });
+      toast.success("Carteira de IA atualizada.");
+    },
+  });
+}
+
+/** Insights proativos de fila/SLA (GET /api/v1/ai/insights). */
+export function useAiInsights(enabled: boolean) {
+  return useQuery({
+    queryKey: ["ai", "insights"],
+    queryFn: () => AiService.listInsights(),
+    enabled,
+    refetchInterval: 60_000,
+    staleTime: 30_000,
+  });
+}
+
+export function useSnoozeInsight() {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: ({ id, hours }: { id: string; hours?: number }) =>
+      AiService.snoozeInsight(id, hours),
+    onError: (error: Error) => {
+      toast.error(aiErrorMessage(error));
+    },
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ["ai", "insights"] });
+      toast.success("Insight adiado por algumas horas.");
+    },
+  });
+}
+
+export function useMuteInsight() {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: (id: string) => AiService.muteInsight(id),
+    onError: (error: Error) => {
+      toast.error(aiErrorMessage(error));
+    },
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ["ai", "insights"] });
+      toast.success("Insight silenciado.");
+    },
+  });
+}
+
+/** Gera o relatório do dia do Léo (POST /api/v1/ai/daily-report). */
+export function useGenerateDailyReport() {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: () => AiService.generateDailyReport(),
+    onError: (error: Error) => {
+      toast.error(aiErrorMessage(error));
+    },
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ["ai", "conversations"] });
+      toast.success("Relatório do dia gerado.");
+    },
+  });
+}
+
+/** Governança do copiloto (GET /api/v1/ai/governance). */
+export function useAiGovernance(enabled: boolean) {
+  return useQuery({
+    queryKey: ["ai", "governance"],
+    queryFn: () => AiService.getGovernance(),
+    enabled,
+  });
+}
+
+export function useUpdateAiGovernance() {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: (request: AiGovernanceRequest) => AiService.updateGovernance(request),
+    onError: (error: Error) => {
+      toast.error(aiErrorMessage(error));
+    },
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ["ai", "governance"] });
+      toast.success("Governança do copiloto salva.");
+    },
+  });
+}
+
+/** Avalia o copiloto no fechamento de um atendimento. */
+export function useRateAiConversation(conversationId: string | null) {
+  return useMutation({
+    mutationFn: (request: AiConversationRatingRequest) =>
+      AiService.rateConversation(conversationId as string, request),
+    onError: (error: Error) => {
+      toast.error(aiErrorMessage(error));
+    },
+    onSuccess: () => {
+      toast.success("Obrigado por avaliar o copiloto.");
+    },
+  });
+}

@@ -163,6 +163,18 @@ public final class AgentContextRenderer {
             }
         }
 
+        if (ctx.agent().getProfileId() != null) {
+            sb.append("\nQUANDO NÃO SOUBER\n- Se a resposta não estiver no conhecimento nem no CRM, não invente: ")
+                    .append("diga que vai confirmar com a equipe e termine a mensagem com ")
+                    .append(AgentMarkers.UNANSWERED).append(" (o cliente não vê essa marca).\n");
+            if (ctx.agent().getHandoffTargetName() != null) {
+                sb.append("\nENCADEAMENTO\n- Quando o seu objetivo estiver concluído, a conversa segue com o agente \"")
+                        .append(ctx.agent().getHandoffTargetName())
+                        .append("\". Nesse momento, termine a mensagem com ").append(AgentMarkers.HANDOFF)
+                        .append(" (o cliente não vê essa marca).\n");
+            }
+        }
+
         sb.append("\nCANAL\n- Escreva como uma pessoa no WhatsApp: frases curtas e naturais, sem formatação de lista longa, ")
                 .append("e não repita a saudação ou o menu se a conversa já começou.");
         return sb.toString();
