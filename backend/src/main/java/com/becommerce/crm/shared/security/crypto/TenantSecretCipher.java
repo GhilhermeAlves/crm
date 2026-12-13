@@ -24,7 +24,7 @@ import java.util.List;
  * Cifra segredos das empresas (tokens de canais, chaves de API de terceiros) com
  * AES-256-GCM. O texto cifrado sai como {@code v1:<base64(iv || dados)>}.
  *
- * <p>A chave vem de {@code app.security.tenant-secret-key} ({@code TENANT_SECRET_KEY},
+ * <p>A chave vem de {@code app.security.secret-key} ({@code TENANT_SECRET_KEY},
  * com fallback para {@code AI_CREDENTIALS_KEY}). Em produção, sem chave o sistema
  * não sobe. Fora de produção usa uma chave fixa de desenvolvimento.
  *
@@ -46,7 +46,7 @@ public class TenantSecretCipher {
     private final SecureRandom random = new SecureRandom();
 
     @Autowired
-    public TenantSecretCipher(@Value("${app.security.tenant-secret-key:}") String configuredKey,
+    public TenantSecretCipher(@Value("${app.security.secret-key:${app.ai.credentials-key:}}") String configuredKey,
                               @Value("${app.ai.credentials-key:}") String legacyAiKey,
                               @Value("${spring.datasource.password:}") String datasourcePassword,
                               Environment environment) {

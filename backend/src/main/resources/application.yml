@@ -104,7 +104,7 @@ app:
   security:
     # Chave mestra dos segredos das empresas (tokens de canais, credenciais).
     # Obrigatória no perfil prod; reaproveita AI_CREDENTIALS_KEY se existir.
-    tenant-secret-key: ${TENANT_SECRET_KEY:${AI_CREDENTIALS_KEY:}}
+    secret-key: ${TENANT_SECRET_KEY:${AI_CREDENTIALS_KEY:}}
   people:
     # Chave AES-256 (Base64, 32 bytes) dos dados bancários do cadastro de pessoas.
     data-key: ${PEOPLE_DATA_KEY:}
