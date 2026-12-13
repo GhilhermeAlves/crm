@@ -1,5 +1,6 @@
 package com.becommerce.crm.automation.ai.infrastructure.openai;
 
+import com.becommerce.crm.automation.ai.application.service.OpenAiKeyResolver;
 import com.becommerce.crm.automation.ai.application.port.output.AiSuggestionProvider;
 import com.becommerce.crm.automation.ai.application.service.AiBudgetGuardService;
 import com.becommerce.crm.automation.ai.application.service.AiUsageRecorder;
@@ -32,7 +33,7 @@ public class OpenAiSuggestionProvider implements AiSuggestionProvider {
             + "sem prefixos e sem quebras de linha.";
 
     private final WebClient webClient;
-    private final String apiKey;
+    private final OpenAiKeyResolver keys;
     private final String model;
     private final int maxAttempts;
     private final Duration retryInitialBackoff;
@@ -43,7 +44,7 @@ public class OpenAiSuggestionProvider implements AiSuggestionProvider {
     public OpenAiSuggestionProvider(
             WebClient.Builder webClientBuilder,
             @Value("${app.ai.openai.base-url:https://api.openai.com}") String baseUrl,
-            @Value("${app.ai.api-key:}") String apiKey,
+            OpenAiKeyResolver keys,
             @Value("${app.ai.model:gpt-4o-mini}") String model,
             @Value("${app.ai.retry.max-attempts:3}") int maxAttempts,
             @Value("${app.ai.retry.initial-backoff:250ms}") Duration retryInitialBackoff,
@@ -51,7 +52,7 @@ public class OpenAiSuggestionProvider implements AiSuggestionProvider {
             AiUsageRecorder usageRecorder,
             AiBudgetGuardService budgetGuard) {
         this.webClient = webClientBuilder.baseUrl(baseUrl).build();
-        this.apiKey = apiKey;
+        this.keys = keys;
         this.model = model;
         this.maxAttempts = maxAttempts;
         this.retryInitialBackoff = retryInitialBackoff;
@@ -63,9 +64,7 @@ public class OpenAiSuggestionProvider implements AiSuggestionProvider {
     @Override
     public String suggest(SuggestRequest request) {
         budgetGuard.assertCanSpend(request.companyId(), AiUsageSource.ASSISTANT, "assistant.reply_suggestion");
-        if (apiKey == null || apiKey.isBlank()) {
-            throw new AiProviderException("Chave de API do OpenAI não configurada (app.ai.api-key).");
-        }
+        String apiKey = keys.resolve(request.companyId());
 
         String systemPrompt = SYSTEM_PROMPT;
         if (request.extraInstructions() != null && !request.extraInstructions().isBlank()) {

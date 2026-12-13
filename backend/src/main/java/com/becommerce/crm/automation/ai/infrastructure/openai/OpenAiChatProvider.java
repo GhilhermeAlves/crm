@@ -1,5 +1,6 @@
 package com.becommerce.crm.automation.ai.infrastructure.openai;
 
+import com.becommerce.crm.automation.ai.application.service.OpenAiKeyResolver;
 import com.becommerce.crm.automation.ai.application.port.output.AiProvider;
 import com.becommerce.crm.automation.ai.application.service.AiBudgetGuardService;
 import com.becommerce.crm.automation.ai.application.service.AiUsageRecorder;
@@ -42,7 +43,7 @@ public class OpenAiChatProvider implements AiProvider {
     private static final Logger log = LoggerFactory.getLogger(OpenAiChatProvider.class);
 
     private final WebClient webClient;
-    private final String apiKey;
+    private final OpenAiKeyResolver keys;
     private final String model;
     private final Duration timeout;
     private final int maxAttempts;
@@ -54,7 +55,7 @@ public class OpenAiChatProvider implements AiProvider {
     public OpenAiChatProvider(
             WebClient.Builder webClientBuilder,
             @Value("${app.ai.openai.base-url:https://api.openai.com}") String baseUrl,
-            @Value("${app.ai.api-key:}") String apiKey,
+            OpenAiKeyResolver keys,
             @Value("${app.ai.model:gpt-4o-mini}") String model,
             @Value("${app.ai.timeout:30s}") Duration timeout,
             @Value("${app.ai.retry.max-attempts:3}") int maxAttempts,
@@ -63,7 +64,7 @@ public class OpenAiChatProvider implements AiProvider {
             AiUsageRecorder usageRecorder,
             AiBudgetGuardService budgetGuard) {
         this.webClient = webClientBuilder.baseUrl(baseUrl).build();
-        this.apiKey = apiKey;
+        this.keys = keys;
         this.model = model;
         this.timeout = timeout;
         this.maxAttempts = maxAttempts;
@@ -76,9 +77,7 @@ public class OpenAiChatProvider implements AiProvider {
     @Override
     public ChatResult chatWithTools(ChatRequest request) {
         budgetGuard.assertCanSpend(request.companyId(), request.source(), request.feature());
-        if (apiKey == null || apiKey.isBlank()) {
-            throw new AiProviderException("Chave de API do OpenAI não configurada (app.ai.api-key).");
-        }
+        String apiKey = keys.resolve(request.companyId());
 
         List<Map<String, Object>> messages = new ArrayList<>();
         for (ChatMessage line : request.messages()) {
@@ -177,9 +176,7 @@ public class OpenAiChatProvider implements AiProvider {
     @Override
     public String chatStructured(ChatRequest request) {
         budgetGuard.assertCanSpend(request.companyId(), request.source(), request.feature());
-        if (apiKey == null || apiKey.isBlank()) {
-            throw new AiProviderException("Chave de API do OpenAI não configurada (app.ai.api-key).");
-        }
+        String apiKey = keys.resolve(request.companyId());
 
         GenerationParams params = request.params() != null ? request.params() : GenerationParams.DEFAULT;
 

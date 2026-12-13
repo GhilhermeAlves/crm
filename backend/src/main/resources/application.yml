@@ -157,6 +157,8 @@ app:
   ai:
     provider: ${AI_PROVIDER:openai}
     api-key: ${OPENAI_API_KEY:}
+    # Cifra a chave da OpenAI de cada empresa (sem ela, deriva da senha do banco).
+    credentials-key: ${AI_CREDENTIALS_KEY:}
     model: ${OPENAI_MODEL:gpt-4o-mini}
     timeout: ${AI_TIMEOUT:30s}
     retry:

@@ -10,6 +10,9 @@ const { state, mutateMock } = vi.hoisted(() => ({
 }));
 
 vi.mock("@/features/automation/ai/components/AiWalletCard", () => ({ AiWalletCard: () => null }));
+vi.mock("@/features/automation/ai/components/AiCredentialsCard", () => ({
+  AiCredentialsCard: () => null,
+}));
 vi.mock("@/features/automation/ai/components/AiGovernanceCard", () => ({
   AiGovernanceCard: () => null,
 }));
