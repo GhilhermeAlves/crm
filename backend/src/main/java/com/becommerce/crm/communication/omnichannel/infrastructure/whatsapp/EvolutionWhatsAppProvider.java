@@ -1,5 +1,6 @@
 package com.becommerce.crm.communication.omnichannel.infrastructure.whatsapp;
 
+import com.becommerce.crm.communication.omnichannel.infrastructure.ChannelCredentialResolver;
 import com.becommerce.crm.communication.omnichannel.infrastructure.ProviderHttp;
 import com.becommerce.crm.communication.omnichannel.application.port.output.WhatsAppProvider;
 import com.becommerce.crm.communication.omnichannel.domain.OmnichannelProviderException;
@@ -41,20 +42,25 @@ public class EvolutionWhatsAppProvider implements WhatsAppProvider {
 
     private final RestClient restClient;
     private final String baseUrl;
-    private final Function<String, String> env;
+    private final ChannelCredentialResolver credentials;
 
     @Autowired
     public EvolutionWhatsAppProvider(
             @Value("${omnichannel.whatsapp.evolution.base-url:}") String baseUrl,
-            RestClient.Builder restClientBuilder) {
-        this(baseUrl, ProviderHttp.withTimeouts(restClientBuilder), System::getenv);
+            RestClient.Builder restClientBuilder, ChannelCredentialResolver credentials) {
+        this(credentials, baseUrl, ProviderHttp.withTimeouts(restClientBuilder));
     }
 
+    /** Testes: chave só por variáveis de ambiente simuladas. */
     EvolutionWhatsAppProvider(String baseUrl, RestClient.Builder restClientBuilder,
                               Function<String, String> env) {
+        this(new ChannelCredentialResolver(null, env), baseUrl, restClientBuilder);
+    }
+
+    private EvolutionWhatsAppProvider(ChannelCredentialResolver credentials, String baseUrl, RestClient.Builder restClientBuilder) {
         this.baseUrl = baseUrl == null ? "" : baseUrl.replaceAll("/+$", "");
         this.restClient = restClientBuilder.build();
-        this.env = env;
+        this.credentials = credentials;
     }
 
     @Override
@@ -224,18 +230,7 @@ public class EvolutionWhatsAppProvider implements WhatsAppProvider {
     }
 
     private String resolveApiKey(String secretsRef) {
-        if (secretsRef != null && !secretsRef.isBlank()) {
-            String channelKey = env.apply(secretsRef);
-            if (channelKey != null && !channelKey.isBlank()) {
-                return channelKey;
-            }
-        }
-        String key = env.apply(DEFAULT_KEY_ENV);
-        if (key == null || key.isBlank()) {
-            throw new OmnichannelProviderException(
-                    "Credencial Evolution não configurada (" + DEFAULT_KEY_ENV + ")");
-        }
-        return key;
+        return credentials.resolve(secretsRef, DEFAULT_KEY_ENV, "Evolution");
     }
 
     private static String extractMessageId(Map<?, ?> response) {

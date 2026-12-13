@@ -74,7 +74,7 @@ describe("Menu Atendimento", () => {
   });
 
   it("as páginas que saíram do grupo continuam no menu", () => {
-    expect(links("Canais e campanhas")).toEqual(["Canais /channels"]);
+    expect(links("Conexões")).toEqual(["Canais /connections/channels"]);
     for (const path of ["/follow-up-sequences", "/campaigns", "/workflows"]) {
       expect(navItemForPath(path)?.href).toBe(path);
     }
@@ -94,5 +94,35 @@ describe("Menu Atendimento", () => {
     nav.pathname = "/tasks";
     rerender(<>{menu()}</>);
     expect(useSidebarStore.getState().openGroup).toBe("Atendimento");
+  });
+});
+
+describe("Menu Conexões", () => {
+  beforeEach(() => {
+    state.off = [];
+    nav.pathname = "/crm";
+  });
+
+  it("mostra Canais, Central de Apps e Integrações para quem administra", () => {
+    state.permissions = [
+      "omnichannel:page:view",
+      "omnichannel:update",
+      "company:update",
+      "ai:agent-config",
+    ];
+    const hrefs = links("Conexões");
+    expect(hrefs).toContain("Canais /connections/channels");
+    expect(hrefs).toContain("Central de Apps /connections/apps");
+    expect(hrefs.some((h) => h.startsWith("Integrações"))).toBe(true);
+  });
+
+  it("Integrações some quando nenhuma integração é permitida", () => {
+    state.permissions = ["omnichannel:page:view"];
+    expect(links("Conexões").some((h) => h.startsWith("Integrações"))).toBe(false);
+  });
+
+  it("as rotas antigas apontam para Conexões", () => {
+    expect(navItemForPath("/connections/channels")?.href).toBe("/connections/channels");
+    expect(navItemForPath("/connections/integrations/email")?.label).toBe("Integrações");
   });
 });

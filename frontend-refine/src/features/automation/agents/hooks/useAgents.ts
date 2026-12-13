@@ -19,8 +19,8 @@ const KEYS = {
 
 export const AGENT_KEYS = KEYS;
 
-export function useAgentsOverview() {
-  return useQuery({ queryKey: KEYS.overview, queryFn: () => AgentsService.overview() });
+export function useAgentsOverview(enabled = true) {
+  return useQuery({ queryKey: KEYS.overview, queryFn: () => AgentsService.overview(), enabled });
 }
 
 export function useAgentTemplates() {

@@ -36,6 +36,9 @@ import {
   LineChart,
   Settings,
   ServerCog,
+  Cable,
+  LayoutGrid,
+  Plug,
   CreditCard,
 } from "lucide-react";
 import { ROUTES } from "@/lib/constants";
@@ -232,8 +235,8 @@ export const NAVIGATION: NavGroup[] = [
     ],
   },
   {
-    title: "Canais e campanhas",
-    icon: Megaphone,
+    title: "Conexões",
+    icon: Cable,
     items: [
       {
         label: "Canais",
@@ -242,6 +245,44 @@ export const NAVIGATION: NavGroup[] = [
         permission: "omnichannel:page:view",
         module: "INBOX",
       },
+      {
+        label: "Central de Apps",
+        href: ROUTES.APPS,
+        icon: LayoutGrid,
+        permission: "ai:agent-config",
+        module: "AI_AGENT",
+      },
+      {
+        label: "Integrações",
+        href: ROUTES.CONNECTIONS_INTEGRATIONS,
+        icon: Plug,
+        children: [
+          {
+            label: "WhatsApp por QR code",
+            href: ROUTES.SETTINGS_WHATSAPP,
+            permission: "omnichannel:update",
+            module: "WHATSAPP",
+          },
+          {
+            label: "E-mail da empresa",
+            href: ROUTES.SETTINGS_EMAIL,
+            permission: "company:update",
+            module: "EMAIL_SETTINGS",
+          },
+          {
+            label: "Telegram (Leo)",
+            href: ROUTES.SETTINGS_TELEGRAM,
+            permission: "company:update",
+            module: "TELEGRAM",
+          },
+        ],
+      },
+    ],
+  },
+  {
+    title: "Campanhas",
+    icon: Megaphone,
+    items: [
       {
         label: "Follow-ups",
         href: ROUTES.FOLLOW_UP_SEQUENCES,
@@ -393,30 +434,13 @@ export const SETTINGS_SECTIONS: SettingsSection[] = [
     ],
   },
   {
-    label: "Canais",
-    description: "WhatsApp, e-mail e Telegram",
-    icon: Smartphone,
+    label: "Atendimento",
+    description: "Filas, modelos, SLA, respostas rápidas, fluxos e motivos",
+    icon: Headphones,
     tone: { accent: "warning", iconGradient: "bg-crm-gradient-cyan" },
-    tabs: [
-      {
-        label: "WhatsApp",
-        href: ROUTES.SETTINGS_WHATSAPP,
-        permission: "omnichannel:update",
-        module: "WHATSAPP",
-      },
-      {
-        label: "E-mail",
-        href: ROUTES.SETTINGS_EMAIL,
-        permission: "company:update",
-        module: "EMAIL_SETTINGS",
-      },
-      {
-        label: "Telegram (Leo)",
-        href: ROUTES.SETTINGS_TELEGRAM,
-        permission: "company:update",
-        module: "TELEGRAM",
-      },
-    ],
+    permission: "omnichannel:update",
+    module: "INBOX",
+    tabs: [{ label: "Atendimento", href: ROUTES.SETTINGS_ATTENDANCE }],
   },
   {
     label: "Agente de IA",
@@ -428,7 +452,6 @@ export const SETTINGS_SECTIONS: SettingsSection[] = [
     tabs: [
       { label: "Agentes de IA", href: ROUTES.SETTINGS_AGENTS },
       { label: "Configuração geral", href: ROUTES.SETTINGS_AGENT_CONFIG },
-      { label: "Central de Apps", href: ROUTES.APPS },
     ],
   },
   {

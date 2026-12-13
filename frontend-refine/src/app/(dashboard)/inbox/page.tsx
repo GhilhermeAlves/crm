@@ -51,7 +51,11 @@ import {
 } from "@/features/communication/omnichannel/types/omnichannel.types";
 import { INBOX_TABS, normalizeCounts } from "@/features/communication/omnichannel/utils/inbox";
 
-const CHANNEL_LABEL: Record<ChannelType, string> = { WHATSAPP: "WhatsApp", INSTAGRAM: "Instagram" };
+const CHANNEL_LABEL: Record<ChannelType, string> = {
+  WHATSAPP: "WhatsApp",
+  INSTAGRAM: "Instagram",
+  EMAIL: "E-mail",
+};
 const CHANNEL_TYPES: ChannelType[] = ["WHATSAPP", "INSTAGRAM"];
 
 /** Painel da tela: cantos arredondados e rolagem própria. */

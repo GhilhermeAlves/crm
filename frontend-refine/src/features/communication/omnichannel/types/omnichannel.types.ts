@@ -4,9 +4,10 @@ import type { PageResponse } from "@/types/page";
 // Domínio omnichannel (Sprint 16) — tipos espelhando as respostas da API.
 // ---------------------------------------------------------------------------
 
-export type ChannelType = "WHATSAPP" | "INSTAGRAM";
+export type ChannelType = "WHATSAPP" | "INSTAGRAM" | "EMAIL";
 
-export type ChannelProvider = "EVOLUTION" | "META_CLOUD" | "META_INSTAGRAM" | "FAKE";
+export type ChannelProvider =
+  "EVOLUTION" | "META_CLOUD" | "META_INSTAGRAM" | "EMAIL_GMAIL" | "EMAIL_IMAP" | "FAKE";
 
 export type ChannelStatus = "ACTIVE" | "INACTIVE" | "ERROR";
 
@@ -41,6 +42,12 @@ export type Channel = {
   secretsRef: string | null;
   /** Descarta mensagens de grupo (padrão). */
   ignoreGroups?: boolean;
+  /** Tem token próprio (cifrado) ou referência legada. O valor nunca vem da API. */
+  hasCredentials?: boolean;
+  /** O token está cifrado no banco (formato novo). */
+  encryptedCredentials?: boolean;
+  /** Fluxo de atendimento do canal. */
+  botFlowId?: string | null;
   createdAt: string;
   updatedAt: string;
 };
@@ -218,6 +225,22 @@ export type ChannelRequest = {
   secretsRef?: string;
   status?: ChannelStatus;
   ignoreGroups?: boolean;
+  /** Token em texto puro: o backend cifra e nunca devolve. Vazio mantém o atual. */
+  credentials?: string;
+  botFlowId?: string | null;
+  email?: EmailChannelSettings;
+};
+
+/** Conta de e-mail do canal. No Gmail, servidores e portas são fixos. */
+export type EmailChannelSettings = {
+  address: string;
+  username?: string;
+  password?: string;
+  imapHost?: string;
+  imapPort?: number;
+  smtpHost?: string;
+  smtpPort?: number;
+  smtpSsl?: boolean;
 };
 
 /** Abas do Inbox (layout ClickMassa). */
@@ -402,6 +425,8 @@ export const CHANNEL_PROVIDER_LABELS: Record<ChannelProvider, string> = {
   EVOLUTION: "Evolution API",
   META_CLOUD: "WhatsApp Oficial (Meta Cloud API)",
   META_INSTAGRAM: "Instagram Direct (Meta)",
+  EMAIL_GMAIL: "Gmail (senha de app)",
+  EMAIL_IMAP: "E-mail IMAP/SMTP",
   FAKE: "Fake (desenvolvimento)",
 };
 

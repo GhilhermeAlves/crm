@@ -81,6 +81,9 @@ services:
       - SMTP_STARTTLS=${SMTP_STARTTLS:-true}
       - AI_PROVIDER=${AI_PROVIDER:-openai}
       - OPENAI_API_KEY=${OPENAI_API_KEY:-}
+      # Chave mestra dos segredos das empresas (obrigatória em prod).
+      - TENANT_SECRET_KEY=${TENANT_SECRET_KEY:-}
+      - AI_CREDENTIALS_KEY=${AI_CREDENTIALS_KEY:-}
       - OPENAI_MODEL=${OPENAI_MODEL:-gpt-4o-mini}
       # Tricologia — módulo desligado até a conferência manual
       - TRICHOLOGY_ENABLED=${TRICHOLOGY_ENABLED:-false}

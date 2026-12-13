@@ -128,6 +128,8 @@ services:
       AUTH_DEFAULT_COMPANY_ID: "00000000-0000-0000-0000-000000000001"
       AUTH_DEFAULT_ROLE: AGENT
       SERVER_SERVLET_CONTEXT_PATH: ""
+      # Chave mestra dos segredos das empresas (obrigatória no perfil prod).
+      TENANT_SECRET_KEY: crm-e2e-tenant-secret-key
     healthcheck:
       test: ["CMD-SHELL", "bash -lc 'exec 3<>/dev/tcp/127.0.0.1/8080; printf \"GET /actuator/health HTTP/1.0\\r\\n\\r\\n\" >&3; cat <&3 | grep -q UP'"]
       interval: 15s

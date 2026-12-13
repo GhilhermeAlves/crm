@@ -8,6 +8,10 @@ public enum ChannelProvider {
     META_CLOUD,
     /** Instagram Direct via Instagram API com login do Instagram (graph.instagram.com). */
     META_INSTAGRAM,
+    /** Gmail com senha de app (IMAP/SMTP do Google). */
+    EMAIL_GMAIL,
+    /** Servidor de e-mail próprio (IMAP/SMTP informados). */
+    EMAIL_IMAP,
     /** Provedor fake para desenvolvimento/testes (nenhum tráfego real). */
     FAKE
 }

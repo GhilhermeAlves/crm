@@ -1,16 +1,7 @@
-"use client";
+import { redirect } from "next/navigation";
+import { ROUTES } from "@/lib/constants";
 
-import { PageTitle } from "@/components/common/PageTitle";
-import { WhatsAppConnectionCard } from "@/features/communication/omnichannel/whatsapp/WhatsAppConnectionCard";
-
-export default function WhatsAppSettingsPage() {
-  return (
-    <div className="mx-auto max-w-3xl space-y-6">
-      <div className="space-y-1">
-        <PageTitle>WhatsApp</PageTitle>
-        <p className="text-sm text-muted-foreground">Conexão do número da clínica por QR code.</p>
-      </div>
-      <WhatsAppConnectionCard />
-    </div>
-  );
+/** Endereço antigo: a conexão do WhatsApp agora fica em Conexões › Integrações. */
+export default function LegacyWhatsAppSettingsPage() {
+  redirect(ROUTES.SETTINGS_WHATSAPP);
 }
