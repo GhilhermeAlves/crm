@@ -19,6 +19,7 @@ interface Props {
   contacts: Contact[];
   value: string | undefined;
   onChange: (contactId: string | undefined) => void;
+  onCreateNew?: () => void;
   placeholder?: string;
 }
 
@@ -30,6 +31,7 @@ export function ContactCombobox({
   contacts,
   value,
   onChange,
+  onCreateNew,
   placeholder = "Selecione um contato",
 }: Props) {
   const [open, setOpen] = useState(false);
@@ -98,6 +100,22 @@ export function ContactCombobox({
                   );
                 })}
               </CommandGroup>
+              {onCreateNew && (
+                <div className="border-t p-1">
+                  <Button
+                    type="button"
+                    variant="ghost"
+                    size="sm"
+                    className="w-full justify-start text-xs font-medium text-primary"
+                    onClick={() => {
+                      setOpen(false);
+                      onCreateNew();
+                    }}
+                  >
+                    + Criar novo paciente
+                  </Button>
+                </div>
+              )}
             </CommandList>
           </Command>
         </PopoverContent>

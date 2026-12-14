@@ -86,17 +86,19 @@ function RuleEditor({
     <div className="space-y-5">
       <div className="flex items-start justify-between gap-4 rounded-md border p-3">
         <div>
-          <p className="text-sm font-medium">Mover negócios automaticamente</p>
+          <p className="text-sm font-medium">
+            Movimentação automática por módulos (Agenda, Orçamento e Financeiro)
+          </p>
           <p className="text-xs text-muted-foreground">
-            Desligado, o funil é 100% manual. Ligado, a agenda, o orçamento e o financeiro movem o
-            negócio aberto do paciente. Agenda e orçamento só avançam o negócio, nunca voltam; cada
-            acontecimento age uma vez só.
+            {form.enabled
+              ? "Ligado: a agenda, o orçamento e o financeiro movem o negócio aberto do paciente. Agenda e orçamento só avançam o negócio, nunca voltam; cada acontecimento age uma vez só."
+              : "Modo manual ativo: você move os cards livremente sem dependência de agenda, orçamento ou financeiro."}
           </p>
         </div>
         <Switch
           checked={form.enabled}
           onCheckedChange={(enabled) => set({ enabled })}
-          aria-label="Mover negócios automaticamente"
+          aria-label="Movimentação automática por módulos (Agenda, Orçamento e Financeiro)"
         />
       </div>
 

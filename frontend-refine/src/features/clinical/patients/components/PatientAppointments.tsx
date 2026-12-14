@@ -283,8 +283,9 @@ export function PatientAppointments({ contact }: { contact: Contact }) {
     const now = new Date();
     const upcomingList: Appointment[] = [];
     const historyList: Appointment[] = [];
+    const closedStatuses = new Set<AppointmentStatus>(["CANCELED", "COMPLETED", "NO_SHOW"]);
     appointments.forEach((a) => {
-      if (a.status !== "CANCELED" && !isBefore(parseISO(a.startAt), now)) {
+      if (!closedStatuses.has(a.status) && !isBefore(parseISO(a.startAt), now)) {
         upcomingList.push(a);
       } else {
         historyList.push(a);

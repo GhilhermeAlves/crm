@@ -95,26 +95,25 @@ export function WorkflowTable({
           id: "disparo",
           header: "Disparo",
           className: "text-sm",
-          cell: (workflow) => <>{WORKFLOW_TRIGGER_LABELS[workflow.trigger]}</>,
+          cell: (workflow) => <>{WORKFLOW_TRIGGER_LABELS[workflow.trigger] ?? workflow.trigger}</>,
         },
         {
           id: "ativo",
           header: "Ativo",
           cell: (workflow) => (
-            <>
-              {canUpdate ? (
+            <div className="flex items-center gap-2">
+              {canUpdate && (
                 <Switch
                   checked={workflow.active}
                   disabled={busyId === workflow.id}
                   onCheckedChange={() => onToggle?.(workflow)}
                   aria-label={workflow.active ? "Desativar" : "Ativar"}
                 />
-              ) : (
-                <Badge variant={workflow.active ? "default" : "outline"}>
-                  {workflow.active ? "Ativo" : "Inativo"}
-                </Badge>
               )}
-            </>
+              <Badge variant={workflow.active ? "default" : "secondary"}>
+                {workflow.active ? "Ativo" : "Rascunho / Inativo"}
+              </Badge>
+            </div>
           ),
         },
         {

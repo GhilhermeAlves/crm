@@ -83,7 +83,7 @@ export function ProcedureDrawer({
   const uid = useId();
   const { can } = useAuthorization();
   const canCreateService = can("catalog:manage");
-  const { data: lookup } = useCatalogLookup(companyId, { type: "SERVICE", active: true });
+  const { data: lookup } = useCatalogLookup(companyId, { active: true });
   const { data: fullCatalog } = useAllCatalog(
     companyId,
     { type: "SERVICE", active: true },

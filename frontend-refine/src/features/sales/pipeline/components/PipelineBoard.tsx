@@ -78,7 +78,7 @@ export function PipelineBoard({
 
   const accepts = (column: BoardColumn): boolean => {
     if (!dragging) return false;
-    if (column.key === "WON") return canWin && dragging.stageId === lastStageId;
+    if (column.key === "WON") return canWin;
     if (column.key === "LOST") return canLose;
     return canMove && (manualOrder || dragging.stageId !== column.key);
   };
@@ -138,6 +138,8 @@ export function PipelineBoard({
                   canMove={canMove}
                   canDelete={canDelete}
                   onMoveTo={(stageId) => onMove(card, stageId)}
+                  onWin={canWin ? () => onWin(card) : undefined}
+                  onLost={canLose ? () => onLost(card) : undefined}
                   onDelete={() => onDelete(card)}
                   onOpen={(tab) => onOpen(card, tab)}
                   onActivity={onActivity ? () => onActivity(card) : undefined}
