@@ -315,14 +315,27 @@ export function PatientAppointments({ contact }: { contact: Contact }) {
   const handleEdit = async (values: EditAppointmentValues) => {
     if (!editing) return;
     try {
-      if (values.startAt !== editing.startAt || values.endAt !== editing.endAt) {
+      const sameTime = (a: string, b: string) => new Date(a).getTime() === new Date(b).getTime();
+      if (!sameTime(values.startAt, editing.startAt) || !sameTime(values.endAt, editing.endAt)) {
         await reschedule.mutateAsync({
           id: editing.id,
           data: { startAt: values.startAt, endAt: values.endAt },
         });
       }
       if (values.notes !== (editing.notes ?? "")) {
-        await updateAppointment.mutateAsync({ id: editing.id, data: { notes: values.notes } });
+        // O PUT substitui os campos: reenvia os atuais para não perder paciente, local e cadeira.
+        await updateAppointment.mutateAsync({
+          id: editing.id,
+          data: {
+            title: editing.title,
+            contactId: editing.contactId ?? undefined,
+            opportunityId: editing.opportunityId ?? undefined,
+            locationKind: editing.locationKind ?? undefined,
+            locationDetail: editing.locationDetail ?? undefined,
+            chairId: editing.chairId ?? null,
+            notes: values.notes,
+          },
+        });
       }
       setEditing(null);
     } catch {

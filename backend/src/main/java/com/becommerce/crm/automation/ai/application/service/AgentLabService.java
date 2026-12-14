@@ -3,6 +3,7 @@ package com.becommerce.crm.automation.ai.application.service;
 import com.becommerce.crm.automation.ai.application.agent.AgentContextBuilder;
 import com.becommerce.crm.automation.ai.application.agent.AgentContextRenderer;
 import com.becommerce.crm.automation.ai.application.agent.AgentMarkers;
+import com.becommerce.crm.automation.ai.application.agent.tool.AgentToolSession;
 import com.becommerce.crm.automation.ai.application.agent.context.AgentContext;
 import com.becommerce.crm.automation.ai.application.agent.context.AgentRuntimeInput;
 import com.becommerce.crm.automation.ai.application.agent.context.ConversationHistory;
@@ -271,18 +272,55 @@ public class AgentLabService {
         return AgentGuardrails.apply(routed, s);
     }
 
+    /** Rodadas de ferramenta no teste (só consultas, como os horários livres). */
+    static final int LAB_TOOL_ROUNDS = 3;
+
+    static final String LAB_TOOLS_NOTE = "MODO TESTE: só as consultas estão ativas (ex.: horários livres). "
+            + "Não marque, cancele nem remarque nada; se o paciente escolher um horário, diga que no atendimento "
+            + "real a consulta seria marcada. Nunca escreva marcações entre colchetes duplos.";
+
     private String generate(AgentConfig config, UUID companyId, UUID conversationId, String customerText,
                             List<ConversationHistory.Entry> history, String feature) {
         AgentRuntimeInput input = new AgentRuntimeInput(companyId, conversationId, null, null, null, null,
                 customerText, new ConversationHistory(history));
         AgentContext context = AgentProfileService.inTenant(companyId, () -> contextBuilder.build(config, input));
-        AiProvider.ChatResult result = ai.chat(new AiProvider.ChatRequest(companyId, null,
-                AgentContextRenderer.render(context), List.of())
-                .withParams(new AiProvider.GenerationParams(config.getModel(), config.getTemperature(),
-                        config.getMaxTokens(), null))
-                .withUsage(AiUsageSource.AGENT, feature, config.getProfileId().toString()));
+        // Ferramentas que só consultam (ex.: horários livres) rodam de verdade no teste. Sem elas o
+        // modelo segue a orientação da agenda e escreve a chamada como texto ([[CONSULTAR_HORARIOS_LIVRES]]).
+        List<AiProvider.ToolDefinition> tools = context.tools().definitions().stream()
+                .filter(d -> context.tools().readOnly(d.name())).toList();
+        List<AiProvider.ChatMessage> messages = new java.util.ArrayList<>(AgentContextRenderer.render(context));
+        if (!tools.isEmpty()) {
+            messages.add(Math.min(1, messages.size()), new AiProvider.ChatMessage("system", LAB_TOOLS_NOTE, null, null));
+        }
+        AgentToolSession session = tools.isEmpty() ? null
+                : AgentProfileService.inTenant(companyId, () -> contextBuilder.toolSession(config, input, context.patient()));
+        AiProvider.GenerationParams params = new AiProvider.GenerationParams(config.getModel(),
+                config.getTemperature(), config.getMaxTokens(), null);
+        AiProvider.ChatResult result = null;
+        for (int round = 0; round <= LAB_TOOL_ROUNDS; round++) {
+            List<AiProvider.ToolDefinition> roundTools = round < LAB_TOOL_ROUNDS ? tools : List.of();
+            result = ai.chat(new AiProvider.ChatRequest(companyId, null, messages, roundTools)
+                    .withParams(params)
+                    .withUsage(AiUsageSource.AGENT, feature, config.getProfileId().toString()));
+            if (result == null || !result.hasToolCalls()) {
+                break;
+            }
+            messages.add(new AiProvider.ChatMessage("assistant", result.content(), result.toolCalls(), null));
+            for (AiProvider.ToolCall call : result.toolCalls()) {
+                String output = context.tools().readOnly(call.name())
+                        ? AgentProfileService.inTenant(companyId, () -> context.tools().execute(session, call))
+                        : "Ferramenta indisponível no teste: " + call.name();
+                messages.add(new AiProvider.ChatMessage("tool", output, null, call.id()));
+            }
+        }
         String reply = result == null ? null : result.content();
-        return reply == null ? "" : AgentMarkers.parse(reply).text();
+        String text = reply == null ? "" : AgentMarkers.parse(reply).text();
+        // Saudação configurada abre a primeira resposta, como no WhatsApp.
+        boolean firstTurn = history.stream().noneMatch(e -> "assistant".equals(e.role()));
+        if (firstTurn && config.getGreetingMessage() != null && !text.isBlank()) {
+            text = config.getGreetingMessage() + "\n\n" + text;
+        }
+        return text;
     }
 
     private AgentProfile require(UUID companyId, UUID id) {

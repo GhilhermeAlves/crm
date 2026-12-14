@@ -25,4 +25,11 @@ class AgentMarkersTest {
         assertThat(p.unanswered()).isFalse();
         assertThat(p.handoff()).isFalse();
     }
+
+    @org.junit.jupiter.api.Test
+    void removesInventedMarkers() {
+        AgentMarkers.Parsed p = AgentMarkers.parse("Vou ver os horários. [[CONSULTAR_HORARIOS_LIVRES]]");
+        assertThat(p.text()).isEqualTo("Vou ver os horários.");
+        assertThat(p.unanswered()).isFalse();
+    }
 }

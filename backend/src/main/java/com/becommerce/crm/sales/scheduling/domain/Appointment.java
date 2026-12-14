@@ -140,9 +140,13 @@ public class Appointment {
             throw new SchedulingValidationException("Agendamento cancelado não pode ser remarcado.");
         }
         validateRange(newStart, newEnd);
+        boolean moved = !newStart.equals(this.startAt) || !newEnd.equals(this.endAt);
         this.startAt = newStart;
         this.endAt = newEnd;
-        this.status = AppointmentStatus.SCHEDULED;
+        // Só um horário novo pede nova confirmação; salvar o mesmo horário não derruba o "Confirmado".
+        if (moved) {
+            this.status = AppointmentStatus.SCHEDULED;
+        }
         touch();
     }
 

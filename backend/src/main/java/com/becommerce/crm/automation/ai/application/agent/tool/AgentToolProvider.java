@@ -34,6 +34,11 @@ public interface AgentToolProvider {
         return Optional.empty();
     }
 
+    /** Só consulta (não altera nada): pode rodar no teste do agente, fora de uma conversa real. */
+    default boolean readOnly(String toolName) {
+        return false;
+    }
+
     default boolean handles(String toolName) {
         return definitions().stream().anyMatch(d -> d.name().equals(toolName));
     }
