@@ -41,9 +41,9 @@ export const APP_CATALOG: AppItem[] = [
     code: "claude",
     name: "Claude (MCP)",
     group: "Inteligência artificial",
-    description: "Use o CRM dentro do Claude por um conector MCP.",
+    description: "Ligue o servidor MCP e use o CRM dentro do Claude.",
     status: "DISPONIVEL",
-    href: "https://claude.ai/settings/connectors",
+    href: ROUTES.INTEGRATIONS_MCP,
   },
   {
     code: "chatgpt",
@@ -51,7 +51,7 @@ export const APP_CATALOG: AppItem[] = [
     group: "Inteligência artificial",
     description: "Conecte o CRM ao ChatGPT como conector MCP.",
     status: "DISPONIVEL",
-    href: "https://chatgpt.com/#settings/Connectors",
+    href: ROUTES.INTEGRATIONS_MCP,
   },
   {
     code: "gemini",
@@ -59,7 +59,7 @@ export const APP_CATALOG: AppItem[] = [
     group: "Inteligência artificial",
     description: "Use o CRM no Gemini por meio de um servidor MCP.",
     status: "DISPONIVEL",
-    href: "https://gemini.google.com/",
+    href: ROUTES.INTEGRATIONS_MCP,
   },
   {
     code: "conexa",
@@ -151,7 +151,14 @@ export const APP_CATALOG: AppItem[] = [
   },
   soon("google-sheets", "Google Planilhas", "Produtividade", "Exporte e importe dados."),
   soon("omnibees", "Omnibees", "Turismo", "Reservas e disponibilidade de hotéis."),
-  soon("webhooks", "Webhooks e API", "Desenvolvedores", "Integre qualquer sistema pela API."),
+  {
+    code: "webhooks",
+    name: "Webhooks e API",
+    group: "Desenvolvedores",
+    description: "Avisos assinados para o seu sistema e chaves de API dx_live_.",
+    status: "DISPONIVEL",
+    href: ROUTES.INTEGRATIONS_WEBHOOKS,
+  },
 ];
 
 export const SYSTEM_MODULES = [
