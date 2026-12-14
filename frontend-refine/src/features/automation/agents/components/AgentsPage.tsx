@@ -15,6 +15,8 @@ import {
 import { Input } from "@/components/ui/input";
 import { Skeleton } from "@/components/ui/skeleton";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
+import { ROUTES } from "@/lib/constants";
+import { AiKeyMissingBanner } from "@/features/automation/ai/components/AiCredentialsCard";
 import { useAgentsOverview, useImportAgent } from "../hooks/useAgents";
 import { STATUS_LABELS, type AgentStatus, type SenderAgentFile } from "../types/agents.types";
 import { AgentFormDialog } from "./AgentFormDialog";
@@ -141,6 +143,8 @@ export function AgentsPage({
           </Button>
         </div>
       </div>
+
+      <AiKeyMissingBanner href={ROUTES.SETTINGS_AGENT_CONFIG} />
 
       <Tabs value={tab} onValueChange={(v) => setTab(v as Tab)}>
         <TabsList>

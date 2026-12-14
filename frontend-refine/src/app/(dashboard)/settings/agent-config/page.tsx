@@ -25,6 +25,7 @@ import { Textarea } from "@/components/ui/textarea";
 import { Skeleton } from "@/components/ui/skeleton";
 import { AiGovernanceCard } from "@/features/automation/ai/components/AiGovernanceCard";
 import { AiWalletCard } from "@/features/automation/ai/components/AiWalletCard";
+import { AiCredentialsCard } from "@/features/automation/ai/components/AiCredentialsCard";
 
 /**
  * Configuração do Agente de IA, organizada pela arquitetura do agente:
@@ -517,6 +518,8 @@ export default function AgentConfigPage() {
           )}
         </Button>
       </div>
+
+      <AiCredentialsCard />
 
       <div className="space-y-4 border-t pt-6">
         <div>

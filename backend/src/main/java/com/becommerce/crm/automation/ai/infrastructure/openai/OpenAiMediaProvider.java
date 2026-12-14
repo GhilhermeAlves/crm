@@ -1,5 +1,6 @@
 package com.becommerce.crm.automation.ai.infrastructure.openai;
 
+import com.becommerce.crm.automation.ai.application.service.OpenAiKeyResolver;
 import com.becommerce.crm.automation.ai.application.port.output.AiMediaProvider;
 import com.becommerce.crm.automation.ai.application.service.AiBudgetGuardService;
 import com.becommerce.crm.automation.ai.application.service.AiUsageRecorder;
@@ -36,7 +37,7 @@ public class OpenAiMediaProvider implements AiMediaProvider {
     private static final Logger log = LoggerFactory.getLogger(OpenAiMediaProvider.class);
 
     private final RestClient restClient;
-    private final String apiKey;
+    private final OpenAiKeyResolver keys;
     private final String transcribeModel;
     private final String visionModel;
     private final String speechModel;
@@ -48,7 +49,7 @@ public class OpenAiMediaProvider implements AiMediaProvider {
     public OpenAiMediaProvider(
             RestClient.Builder restClientBuilder,
             @Value("${app.ai.openai.base-url:https://api.openai.com}") String baseUrl,
-            @Value("${app.ai.api-key:}") String apiKey,
+            OpenAiKeyResolver keys,
             @Value("${app.ai.media.transcribe-model:gpt-4o-mini-transcribe}") String transcribeModel,
             @Value("${app.ai.media.vision-model:gpt-4o-mini}") String visionModel,
             @Value("${app.ai.media.speech-model:gpt-4o-mini-tts}") String speechModel,
@@ -59,7 +60,7 @@ public class OpenAiMediaProvider implements AiMediaProvider {
         factory.setConnectTimeout(Duration.ofSeconds(10));
         factory.setReadTimeout(Duration.ofSeconds(90));
         this.restClient = restClientBuilder.baseUrl(baseUrl).requestFactory(factory).build();
-        this.apiKey = apiKey;
+        this.keys = keys;
         this.transcribeModel = transcribeModel;
         this.visionModel = visionModel;
         this.speechModel = speechModel;
@@ -70,7 +71,7 @@ public class OpenAiMediaProvider implements AiMediaProvider {
 
     @Override
     public String transcribe(byte[] audio, String mimeType) {
-        requireKey();
+        String apiKey = keys.resolve(TenantContext.getCompanyId());
         guard("media.transcribe");
         MultiValueMap<String, Object> form = new LinkedMultiValueMap<>();
         form.add("file", new ByteArrayResource(audio) {
@@ -98,7 +99,7 @@ public class OpenAiMediaProvider implements AiMediaProvider {
 
     @Override
     public String describe(byte[] content, String mimeType, String fileName, String instruction) {
-        requireKey();
+        String apiKey = keys.resolve(TenantContext.getCompanyId());
         guard("media.describe");
         String dataUrl = "data:" + mimeType + ";base64," + Base64.getEncoder().encodeToString(content);
         Map<String, Object> mediaPart = mimeType != null && mimeType.startsWith("image/")
@@ -127,7 +128,7 @@ public class OpenAiMediaProvider implements AiMediaProvider {
     @Override
     public VisionJsonResult analyzeImageJson(byte[] image, String mimeType, String systemPrompt, String userPrompt,
                                              String model, int maxTokens) {
-        requireKey();
+        String apiKey = keys.resolve(TenantContext.getCompanyId());
         guard("media.analyze_image");
         String usedModel = model != null && !model.isBlank() ? model : visionModel;
         String dataUrl = "data:" + mimeType + ";base64," + Base64.getEncoder().encodeToString(image);
@@ -162,7 +163,7 @@ public class OpenAiMediaProvider implements AiMediaProvider {
 
     @Override
     public byte[] speech(String text) {
-        requireKey();
+        String apiKey = keys.resolve(TenantContext.getCompanyId());
         guard("media.speech");
         Map<String, Object> body = Map.of(
                 "model", speechModel,
@@ -206,12 +207,6 @@ public class OpenAiMediaProvider implements AiMediaProvider {
         } catch (RuntimeException e) {
             log.warn("Falha ao registrar uso de mídia (feature={}, model={}): {}",
                     feature, model, e.getClass().getSimpleName());
-        }
-    }
-
-    private void requireKey() {
-        if (apiKey == null || apiKey.isBlank()) {
-            throw new AiProviderException("Chave de API do OpenAI não configurada (app.ai.api-key).", false);
         }
     }
 

@@ -79,6 +79,7 @@ import com.becommerce.crm.communication.notification.domain.exception.Notificati
 import com.becommerce.crm.communication.omnichannel.domain.OmnichannelChannelConflictException;
 import com.becommerce.crm.communication.omnichannel.domain.OmnichannelNotFoundException;
 import com.becommerce.crm.automation.ai.domain.AiProviderException;
+import com.becommerce.crm.automation.ai.domain.AiKeyMissingException;
 import com.becommerce.crm.automation.ai.domain.AiBudgetExceededException;
 import com.becommerce.crm.automation.ai.domain.AiFeatureDisabledException;
 import com.becommerce.crm.automation.ai.domain.AiInsightNotFoundException;
@@ -828,6 +829,19 @@ public class GlobalExceptionHandler {
             .body(Map.of(
                 "status", 400,
                 "error", "Bad Request",
+                "message", ex.getMessage(),
+                "timestamp", LocalDateTime.now().toString()
+            ));
+    }
+
+    /** Empresa sem chave da OpenAI (nem liberação da chave da plataforma). */
+    @ExceptionHandler(AiKeyMissingException.class)
+    public ResponseEntity<Map<String, Object>> handleAiKeyMissingException(AiKeyMissingException ex) {
+        return ResponseEntity.status(HttpStatus.CONFLICT)
+            .body(Map.of(
+                "status", 409,
+                "code", "AI_KEY_MISSING",
+                "error", "Conflict",
                 "message", ex.getMessage(),
                 "timestamp", LocalDateTime.now().toString()
             ));
