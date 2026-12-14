@@ -134,7 +134,9 @@ public class OpportunityService implements OpportunityUseCase {
                     opportunity.getContactId(), first.getName(), opportunity.getValue()));
 
             OpportunityResponse integrationResult = toResponse(opportunity, first);
-            IntegrationEvents.emit(companyId, "deal.created", IntegrationEvents.data("deal", integrationResult), IntegrationEvent.Scope.deal(integrationResult.pipelineId(), integrationResult.stageId(), integrationResult.assignedTo()));
+            IntegrationEvents.emit(companyId, "deal.created", IntegrationEvents.data("deal", integrationResult),
+                    IntegrationEvent.Scope.deal(integrationResult.pipelineId(), integrationResult.stageId(),
+                            integrationResult.assignedTo()));
             return integrationResult;
         } finally {
             TenantContext.clear();
@@ -230,7 +232,9 @@ public class OpportunityService implements OpportunityUseCase {
                     opportunity.getContactId(), target.getName(), opportunity.getValue()));
 
             OpportunityResponse integrationResult = toResponse(opportunity, target);
-            IntegrationEvents.emit(companyId, "deal.stage_changed", IntegrationEvents.data("deal", integrationResult), IntegrationEvent.Scope.deal(integrationResult.pipelineId(), integrationResult.stageId(), integrationResult.assignedTo()));
+            IntegrationEvents.emit(companyId, "deal.stage_changed", IntegrationEvents.data("deal", integrationResult),
+                    IntegrationEvent.Scope.deal(integrationResult.pipelineId(), integrationResult.stageId(),
+                            integrationResult.assignedTo()));
             return integrationResult;
         } finally {
             TenantContext.clear();
@@ -263,7 +267,9 @@ public class OpportunityService implements OpportunityUseCase {
                     opportunity.getContactId(), current.getName(), opportunity.getValue()));
 
             OpportunityResponse integrationResult = toResponse(opportunity, current);
-            IntegrationEvents.emit(companyId, "deal.won", IntegrationEvents.data("deal", integrationResult), IntegrationEvent.Scope.deal(integrationResult.pipelineId(), integrationResult.stageId(), integrationResult.assignedTo()));
+            IntegrationEvents.emit(companyId, "deal.won", IntegrationEvents.data("deal", integrationResult),
+                    IntegrationEvent.Scope.deal(integrationResult.pipelineId(), integrationResult.stageId(),
+                            integrationResult.assignedTo()));
             return integrationResult;
         } finally {
             TenantContext.clear();
@@ -299,7 +305,9 @@ public class OpportunityService implements OpportunityUseCase {
                     opportunity.getContactId(), current.getName(), opportunity.getValue()));
 
             OpportunityResponse integrationResult = toResponse(opportunity, current);
-            IntegrationEvents.emit(companyId, "deal.lost", IntegrationEvents.data("deal", integrationResult), IntegrationEvent.Scope.deal(integrationResult.pipelineId(), integrationResult.stageId(), integrationResult.assignedTo()));
+            IntegrationEvents.emit(companyId, "deal.lost", IntegrationEvents.data("deal", integrationResult),
+                    IntegrationEvent.Scope.deal(integrationResult.pipelineId(), integrationResult.stageId(),
+                            integrationResult.assignedTo()));
             return integrationResult;
         } finally {
             TenantContext.clear();
