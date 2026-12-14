@@ -30,6 +30,12 @@ public class WorkflowJpaEntity {
     @Column(name = "active")
     private Boolean active;
 
+    @Column(name = "stalled_after_hours")
+    private Integer stalledAfterHours;
+
+    public Integer getStalledAfterHours() { return stalledAfterHours; }
+    public void setStalledAfterHours(Integer stalledAfterHours) { this.stalledAfterHours = stalledAfterHours; }
+
     @Column(name = "created_at")
     private LocalDateTime createdAt;
 

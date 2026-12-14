@@ -1,7 +1,9 @@
 "use client";
 
 import { useState, type ReactNode } from "react";
-import { ArrowLeft, KeyRound, Loader2 } from "lucide-react";
+import Link from "next/link";
+import { ArrowLeft, ExternalLink, KeyRound, Loader2 } from "lucide-react";
+import { ROUTES } from "@/lib/constants";
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -435,19 +437,29 @@ function ChannelForm({ provider, channel, agentProfileId, onBack, onDone }: Form
       <div className="space-y-4 border-t pt-4">
         <p className="text-sm font-medium">Atendimento do canal</p>
         <Field label="Fluxo do bot">
-          <Select value={botFlowId} onValueChange={setBotFlowId}>
-            <SelectTrigger>
-              <SelectValue placeholder="Nenhum" />
-            </SelectTrigger>
-            <SelectContent>
-              <SelectItem value={NONE}>Nenhum</SelectItem>
-              {(flows ?? []).map((flow) => (
-                <SelectItem key={flow.id} value={flow.id}>
-                  {flow.name}
-                </SelectItem>
-              ))}
-            </SelectContent>
-          </Select>
+          <div className="flex items-center gap-2">
+            <Select value={botFlowId} onValueChange={setBotFlowId}>
+              <SelectTrigger className="flex-1">
+                <SelectValue placeholder="Nenhum" />
+              </SelectTrigger>
+              <SelectContent>
+                <SelectItem value={NONE}>Nenhum</SelectItem>
+                {(flows ?? []).map((flow) => (
+                  <SelectItem key={flow.id} value={flow.id}>
+                    {flow.name}
+                  </SelectItem>
+                ))}
+              </SelectContent>
+            </Select>
+            <Link
+              href={ROUTES.SETTINGS_ATTENDANCE}
+              className="inline-flex shrink-0 items-center gap-1 text-xs text-primary hover:underline"
+              title="Gerenciar fluxos de atendimento"
+            >
+              Gerenciar fluxos
+              <ExternalLink className="h-3 w-3" />
+            </Link>
+          </div>
         </Field>
         {canAgents && (
           <Field label="Agente de IA">

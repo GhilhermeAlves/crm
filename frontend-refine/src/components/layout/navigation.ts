@@ -232,6 +232,13 @@ export const NAVIGATION: NavGroup[] = [
         permission: "omnichannel:monitor",
         module: "INBOX",
       },
+      {
+        label: "Fluxos de atendimento",
+        href: ROUTES.SETTINGS_ATTENDANCE,
+        icon: GitBranch,
+        permission: "omnichannel:update",
+        module: "INBOX",
+      },
     ],
   },
   {

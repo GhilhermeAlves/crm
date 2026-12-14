@@ -1,0 +1,72 @@
+<!DOCTYPE html><html lang="pt-BR"><head><meta charset="utf-8"><title>Roteiro de testes: planos A e B</title>
+<meta name="viewport" content="width=device-width"><style>
+:root{color-scheme:light dark}body{font:16px/1.55 system-ui;max-width:820px;margin:0 auto;padding:0 20px 60px}
+h2{margin-top:2em;border-bottom:1px solid #8886;padding-bottom:6px}h3{margin:1.6em 0 .4em}
+li{margin:6px 0}.t{list-style:none;margin-left:-40px}.t label{display:flex;gap:12px;padding:8px 10px;border:1px solid #8884;border-radius:8px;cursor:pointer}
+input{width:18px;height:18px;flex:none;margin-top:3px}input:checked+span{opacity:.5;text-decoration:line-through}
+#p{position:sticky;top:0;background:Canvas;padding:12px 0;border-bottom:1px solid #8886;font-weight:600}
+</style></head><body><div id="p" role="status"></div><h1>Roteiro de testes: planos A e B</h1>
+<p>Branch: <code>feature/b5-manual-vendas</code> (contém os dois planos). Nada disto está em produção.</p>
+<h2>Plano A: Atendimento</h2>
+<ul>
+<li class="t"><label><input type="checkbox" id="t1"><span><b>Conversas:</b> aceite, encaminhe, coloque em espera e finalize com motivo. Teste os filtros e a busca nas mensagens.</span></label></li>
+<li class="t"><label><input type="checkbox" id="t2"><span><b>Mensagens:</b> envie e receba foto, áudio e PDF. Use um atalho com <code>/</code>, escreva uma anotação e programe um envio.</span></label></li>
+<li class="t"><label><input type="checkbox" id="t3"><span><b>Iniciar conversa:</b> teste com um cliente e com um número digitado.</span></label></li>
+<li class="t"><label><input type="checkbox" id="t4"><span><b>Modelos aprovados (canal oficial):</b> em Canais, preencha o ID da conta do WhatsApp (WABA) e clique em &quot;Atualizar lista&quot;. Use um modelo numa conversa com a janela de 24h fechada.</span></label></li>
+<li class="t"><label><input type="checkbox" id="t5"><span><b>Prazos:</b> ligue em Canais e abra um atendimento novo.</span></label></li>
+<li class="t"><label><input type="checkbox" id="t6"><span><b>Cliente:</b> confira a ficha, as etiquetas, a autorização de mensagens e o responsável padrão.</span></label></li>
+<li class="t"><label><input type="checkbox" id="t7"><span><b>Atividades e Agenda:</b> crie uma atividade e veja o assistente inicial numa empresa sem agenda configurada.</span></label></li>
+<li class="t"><label><input type="checkbox" id="t8"><span><b>Painel ao vivo:</b> entre como gestor e arraste uma conversa para alguém. Um atendente não deve ver essa página.</span></label></li>
+<li class="t"><label><input type="checkbox" id="t9"><span><b>Chat interno:</b> com dois usuários, teste conversa direta, grupo e não lidas.</span></label></li>
+<li class="t"><label><input type="checkbox" id="t10"><span><b>Menu:</b> confira os grupos &quot;Atendimento&quot; e &quot;Canais e campanhas&quot;.</span></label></li>
+</ul>
+<h2>Plano B: Comercial (tela Negociações)</h2>
+<h3>1. Quadro</h3>
+<ul>
+<li class="t"><label><input type="checkbox" id="t11"><span>Arraste um cartão para outra etapa e recarregue a página: ele continua lá, na mesma posição.</span></label></li>
+<li class="t"><label><input type="checkbox" id="t12"><span>Use &quot;Avançar&quot; e &quot;Mover para&quot; no cartão.</span></label></li>
+<li class="t"><label><input type="checkbox" id="t13"><span>Busque por título, cliente, telefone e número. Filtre por responsável e por data.</span></label></li>
+<li class="t"><label><input type="checkbox" id="t14"><span>Em &quot;Configurar funil&quot; &gt; &quot;Etapas&quot;, mude nome, cor, chance e ordem. Preencha os dias para a oportunidade ficar parada.</span></label></li>
+</ul>
+<h3>2. Ganhar, perder e reabrir</h3>
+<ul>
+<li class="t"><label><input type="checkbox" id="t15"><span>Em &quot;Configurar funil&quot; &gt; &quot;Motivos&quot;, cadastre motivos de ganho e de perda.</span></label></li>
+<li class="t"><label><input type="checkbox" id="t16"><span>Marque uma oportunidade como perdida (motivo obrigatório) e outra como ganha (só na última etapa).</span></label></li>
+<li class="t"><label><input type="checkbox" id="t17"><span>Reabra uma delas: volta para a etapa em que estava.</span></label></li>
+</ul>
+<h3>3. Entrada automática de leads</h3>
+<ul>
+<li class="t"><label><input type="checkbox" id="t18"><span>A coluna &quot;Novos leads&quot; mostra os leads sem oportunidade. Use &quot;Virar oportunidade&quot; em um e &quot;Descartar&quot; em outro.</span></label></li>
+<li class="t"><label><input type="checkbox" id="t19"><span>Em &quot;Configurar funil&quot; &gt; &quot;Entrada automática&quot;, ligue a entrada e escreva de um número novo para o canal: entra um lead só, mesmo com várias mensagens.</span></label></li>
+<li class="t"><label><input type="checkbox" id="t20"><span>Desligue e escreva de outro número: nada entra por essa regra.</span></label></li>
+</ul>
+<h3>4. Ficha da oportunidade</h3>
+<ul>
+<li class="t"><label><input type="checkbox" id="t21"><span>Clique no título do cartão, use &quot;Copiar link&quot; e abra o link em outra aba: a ficha abre direto.</span></label></li>
+<li class="t"><label><input type="checkbox" id="t22"><span>Na aba &quot;Produtos&quot;, inclua dois itens: o valor vira a soma deles.</span></label></li>
+<li class="t"><label><input type="checkbox" id="t23"><span>Mude o preço de um desses itens no catálogo: o preço na oportunidade não muda.</span></label></li>
+<li class="t"><label><input type="checkbox" id="t24"><span>Confira o histórico, as atividades e a conversa. Quem não tem acesso ao Atendimento não deve ver a conversa.</span></label></li>
+</ul>
+<h3>5. Manual de vendas</h3>
+<ul>
+<li class="t"><label><input type="checkbox" id="t25"><span>Em Negociações, clique em &quot;Manual de vendas&quot;. Escreva uma pergunta, um passo obrigatório, uma objeção e uma oferta. Salve e recarregue.</span></label></li>
+<li class="t"><label><input type="checkbox" id="t26"><span>Tente avançar uma oportunidade com o passo pendente: o sistema impede e mostra o que falta. Voltar de etapa continua livre.</span></label></li>
+<li class="t"><label><input type="checkbox" id="t27"><span>Abra a ficha, aba &quot;Manual&quot;, marque o passo e avance.</span></label></li>
+<li class="t"><label><input type="checkbox" id="t28"><span>Coloque uma data de fim passada na oferta: ela some da ficha e continua no manual como &quot;Vencida&quot;.</span></label></li>
+<li class="t"><label><input type="checkbox" id="t29"><span>No Atendimento, abra a conversa de um cliente com oportunidade aberta: o manual aparece na aba &quot;Negócio&quot; do painel lateral.</span></label></li>
+<li class="t"><label><input type="checkbox" id="t30"><span>Entre com alguém sem permissão de editar o funil: essa pessoa lê o manual, mas não altera.</span></label></li>
+</ul>
+<h2>Bom saber</h2>
+<ul>
+<li>Contato e valor continuam obrigatórios na oportunidade.</li>
+<li>Ganhas e perdidas ficam 30 dias no quadro; depois, só em &quot;Concluídas&quot;.</li>
+<li>O selo &quot;Parada&quot; só aparece depois de configurar os dias, e a entrada automática vem desligada.</li>
+<li>Se a entrada automática criar a oportunidade direto no funil, é preciso informar um valor inicial.</li>
+<li>Não há exclusão de etapa, nem identificação de lead vindo de anúncio da Meta.</li>
+</ul>
+<h2>Se achar um problema</h2>
+<p>Anote o item, o que fez, o que esperava e o que apareceu (um print ajuda).</p><script>
+const b=[...document.querySelectorAll("input")],K="roteiro-ab";let s={};try{s=JSON.parse(localStorage.getItem(K))||{}}catch{}
+const u=()=>p.textContent=b.filter(x=>x.checked).length+" de "+b.length+" testes feitos";
+b.forEach(x=>{x.checked=!!s[x.id];x.onchange=()=>{s[x.id]=x.checked;try{localStorage.setItem(K,JSON.stringify(s))}catch{}u()}});u()
+</script></body></html>

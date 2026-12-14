@@ -22,5 +22,9 @@ public enum TriggerEvent {
     /** Status de lead alterado (Sprint 18). */
     LEAD_STATUS_CHANGED,
     /** Execução de campanha concluída (Sprint 18). */
-    CAMPAIGN_COMPLETED
+    CAMPAIGN_COMPLETED,
+    /** Paciente faltou à consulta (status "Faltou"). */
+    APPOINTMENT_NO_SHOW,
+    /** Negócio aberto parado na mesma etapa há X horas (workflows.stalled_after_hours). */
+    OPPORTUNITY_STALLED
 }

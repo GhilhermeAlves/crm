@@ -19,6 +19,12 @@ public record CreateWorkflowRequest(
         TriggerEvent trigger,
         @Valid List<WorkflowConditionRequest> conditions,
         @NotEmpty(message = "Pelo menos uma ação é obrigatória")
-        @Valid List<WorkflowActionRequest> actions
+        @Valid List<WorkflowActionRequest> actions,
+        /** Só no gatilho OPPORTUNITY_STALLED: horas parado na mesma etapa. */
+        Integer stalledAfterHours
 ) {
+    public CreateWorkflowRequest(String name, String description, TriggerEvent trigger,
+            List<WorkflowConditionRequest> conditions, List<WorkflowActionRequest> actions) {
+        this(name, description, trigger, conditions, actions, null);
+    }
 }

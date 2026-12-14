@@ -11,6 +11,7 @@ import { EmptyState } from "@/components/common/EmptyState";
 import { ErrorCard } from "@/components/common/ErrorCard";
 import { SkeletonTable } from "@/components/feedback/SkeletonTable";
 import { FollowUpSequenceDialog } from "@/features/communication/omnichannel/components/FollowUpSequenceDialog";
+import { FollowUpStepsDialog } from "@/features/communication/omnichannel/components/FollowUpStepsDialog";
 import {
   useActivateFollowUpSequence,
   useCreateFollowUpSequence,
@@ -35,6 +36,7 @@ export default function FollowUpSequencesPage() {
   const [dialogOpen, setDialogOpen] = useState(false);
   const [editing, setEditing] = useState<FollowUpSequence | null>(null);
   const [toDelete, setToDelete] = useState<FollowUpSequence | null>(null);
+  const [stepsOf, setStepsOf] = useState<FollowUpSequence | null>(null);
 
   const openCreate = () => {
     setEditing(null);
@@ -124,6 +126,9 @@ export default function FollowUpSequencesPage() {
                         >
                           {seq.status === "ACTIVE" ? "Desativar" : "Ativar"}
                         </Button>
+                        <Button variant="outline" size="sm" onClick={() => setStepsOf(seq)}>
+                          Passos
+                        </Button>
                         <Button variant="outline" size="sm" onClick={() => openEdit(seq)}>
                           Editar
                         </Button>
@@ -152,6 +157,11 @@ export default function FollowUpSequencesPage() {
         </Card>
       )}
 
+      <FollowUpStepsDialog
+        sequenceId={stepsOf?.id ?? null}
+        sequenceName={stepsOf?.name}
+        onClose={() => setStepsOf(null)}
+      />
       <FollowUpSequenceDialog
         open={dialogOpen}
         onOpenChange={setDialogOpen}

@@ -87,14 +87,16 @@ public class PipelineService implements PipelineUseCase {
             Pipeline pipeline = Pipeline.create(companyId, request.name(), request.description());
             pipelineRepository.save(pipeline);
 
-            if (request.display() != null) {
-                displayRepository.save(companyId, pipeline.getId(), request.display().clean());
-            }
-
             int order = 1;
             for (CreatePipelineRequest.StageTemplate stage : stages) {
                 stageRepository.save(Stage.create(pipeline.getId(), companyId,
                         stage.name().trim(), stage.color(), order++, stage.probability()));
+            }
+
+            // pipeline_display é gravado por JDBC com FK para pipelines: o pipeline já precisa estar
+            // no banco (o save faz flush), senão o INSERT viola a FK e o POST devolve 500.
+            if (request.display() != null) {
+                displayRepository.save(companyId, pipeline.getId(), request.display().clean());
             }
 
             auditor.record(companyId, AuditAction.CREATE, AuditModule.PIPELINE, "Pipeline",

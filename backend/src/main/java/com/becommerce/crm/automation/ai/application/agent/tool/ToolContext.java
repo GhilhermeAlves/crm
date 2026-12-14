@@ -23,6 +23,11 @@ public record ToolContext(List<AgentToolProvider> providers, List<AiProvider.Too
         return definitions.isEmpty();
     }
 
+    /** A ferramenta só consulta dados (ver {@link AgentToolProvider#readOnly}). */
+    public boolean readOnly(String toolName) {
+        return providers.stream().anyMatch(p -> p.handles(toolName) && p.readOnly(toolName));
+    }
+
     /** Despacha a chamada para o provider dono da ferramenta. Nunca lança. */
     public String execute(AgentToolSession session, AiProvider.ToolCall call) {
         for (AgentToolProvider provider : providers) {

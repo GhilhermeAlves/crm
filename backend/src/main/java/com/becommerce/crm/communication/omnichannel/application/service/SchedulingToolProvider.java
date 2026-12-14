@@ -58,6 +58,11 @@ public class SchedulingToolProvider implements AgentToolProvider {
     }
 
     @Override
+    public boolean readOnly(String toolName) {
+        return WhatsAppSchedulingTools.CHECK_SLOTS.equals(toolName);
+    }
+
+    @Override
     public String execute(AgentToolSession session, AiProvider.ToolCall call) {
         return schedulingTools.execute(new WhatsAppSchedulingTools.Context(session.companyId(),
                 session.conversationId(), session.phone(), session.senderName()), call);

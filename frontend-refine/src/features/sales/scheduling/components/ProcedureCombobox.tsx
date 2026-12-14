@@ -17,6 +17,7 @@ import { cn } from "@/lib/utils";
 export interface ProcedureOption {
   id: string;
   name: string;
+  type?: string;
 }
 
 interface Props {
@@ -93,7 +94,12 @@ export function ProcedureCombobox({ procedures, value, onChange }: Props) {
                       <Check
                         className={cn("mr-2 h-4 w-4", isSelected ? "opacity-100" : "opacity-0")}
                       />
-                      <span className="text-sm">{p.name}</span>
+                      <span className="flex-1 truncate text-sm">{p.name}</span>
+                      {p.type && (
+                        <span className="ml-2 shrink-0 rounded bg-muted px-1.5 py-0.5 text-[10px] text-muted-foreground">
+                          {p.type === "PRODUCT" ? "Produto" : "Serviço"}
+                        </span>
+                      )}
                     </CommandItem>
                   );
                 })}

@@ -139,8 +139,9 @@ public class VisitService {
     private void realize(UUID companyId, AppointmentResponse a, UUID userId, boolean canCreateFinance,
                          List<String> completed, List<String> created) {
         LocalDate today = a.startAt() == null ? LocalDate.now(ZONE) : a.startAt().atZone(ZONE).toLocalDate();
-        List<PatientProcedureResponse> planned = new ArrayList<>(
-                procedures.list(companyId, a.contactId(), ProcedureState.PLANNED, null, null));
+        List<PatientProcedureResponse> all = procedures.list(companyId, a.contactId(), null, null, null);
+        List<PatientProcedureResponse> planned = new ArrayList<>(all.stream()
+                .filter(p -> p.state() == ProcedureState.PLANNED).toList());
         planned.sort(Comparator.comparing(PatientProcedureResponse::createdAt,
                 Comparator.nullsLast(Comparator.naturalOrder())));
         for (ProcedureRef ref : a.procedures() == null ? List.<ProcedureRef>of() : a.procedures()) {
@@ -149,18 +150,37 @@ public class VisitService {
             if (match.isPresent()) {
                 PatientProcedureResponse p = match.get();
                 planned.remove(p);
+                // Procedimento de orçamento aprovado já é cobrado pelo orçamento: não gera outro lançamento.
+                boolean generate = p.generateTransactionOnDone() && !approvedBudget(p);
                 procedures.complete(companyId, a.contactId(), p.id(),
-                        new CompleteProcedureRequest(today, a.hostId(), p.generateTransactionOnDone(), today),
+                        new CompleteProcedureRequest(today, a.hostId(), generate, today),
                         userId, canCreateFinance);
                 completed.add(ref.name());
-            } else {
-                long price = inTenant(companyId, () -> priceCents(companyId, ref.id()));
-                procedures.create(companyId, a.contactId(), new PatientProcedureRequest(ref.id(), ProcedureState.DONE,
-                        Dentition.PERMANENT, price, a.hostId(), "Sessão registrada pela agenda.", today, List.of(),
-                        price > 0 && canCreateFinance, null), userId, canCreateFinance);
-                created.add(ref.name());
+                continue;
             }
+            // Já registrado neste dia (sessão repetida, ou exame + sessão na mesma consulta): não duplica.
+            boolean alreadyDone = all.stream().anyMatch(p -> ref.id().equals(p.catalogItemId())
+                    && p.state() == ProcedureState.DONE && today.equals(p.performedAt()));
+            if (alreadyDone) {
+                completed.add(ref.name());
+                continue;
+            }
+            // Item já vendido em orçamento aprovado (o lançamento veio do orçamento): registra a sessão
+            // sem lançar o preço de catálogo de novo.
+            boolean coveredByBudget = all.stream().anyMatch(p -> ref.id().equals(p.catalogItemId())
+                    && approvedBudget(p));
+            long price = inTenant(companyId, () -> priceCents(companyId, ref.id()));
+            boolean charge = price > 0 && canCreateFinance && !coveredByBudget;
+            procedures.create(companyId, a.contactId(), new PatientProcedureRequest(ref.id(), ProcedureState.DONE,
+                    Dentition.PERMANENT, coveredByBudget ? 0L : price, a.hostId(), "Sessão registrada pela agenda.",
+                    today, List.of(), charge, null), userId, canCreateFinance);
+            created.add(ref.name());
         }
+    }
+
+    private static boolean approvedBudget(PatientProcedureResponse p) {
+        return p.budget() != null && p.budget().status()
+                == com.becommerce.crm.clinical.budget.domain.BudgetStatus.APPROVED;
     }
 
     // ------------------------------------------------------------ catálogo

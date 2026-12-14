@@ -92,6 +92,20 @@ public class AppointmentService implements AppointmentUseCase {
     }
 
     /** Opcional: marca o contato como paciente ao agendar (módulo PATIENTS, V104). */
+    private org.springframework.context.ApplicationEventPublisher events;
+
+    /** Fatos para o funil automático e o gatilho de workflow "Faltou". */
+    @Autowired(required = false)
+    public void setEvents(org.springframework.context.ApplicationEventPublisher events) {
+        this.events = events;
+    }
+
+    private void publish(Object event) {
+        if (events != null) {
+            events.publishEvent(event);
+        }
+    }
+
     @Autowired(required = false)
     public void setPatientAutoMarker(PatientAutoMarker patientAutoMarker) {
         this.patientAutoMarker = patientAutoMarker;
@@ -170,6 +184,12 @@ public class AppointmentService implements AppointmentUseCase {
                                     + appointment.getTitle()
                             : "Agendamento criado: " + appointment.getTitle(),
                     createdBy, null);
+            if (appointment.getContactId() != null || appointment.getOpportunityId() != null) {
+                publish(com.becommerce.crm.shared.event.FunnelSignal.of(companyId,
+                        com.becommerce.crm.shared.event.FunnelSignal.Kind.APPOINTMENT_CREATED,
+                        appointment.getContactId(), appointment.getOpportunityId(),
+                        "appointment:" + appointment.getId() + ":CREATED"));
+            }
             AppointmentResponse integrationResult = toResponse(appointment);
                 IntegrationEvents.emit(companyId, "appointment.created", IntegrationEvents.data("appointment", integrationResult), IntegrationEvent.Scope.assignee(integrationResult.hostId()));
                 return integrationResult;
@@ -259,6 +279,7 @@ public class AppointmentService implements AppointmentUseCase {
         try {
             TenantContext.setCompanyId(companyId);
             Appointment appointment = requireOwned(companyId, appointmentId);
+            AppointmentStatus previous = appointment.getStatus();
             switch (status) {
                 case CONFIRMED -> appointment.confirm();
                 case CANCELED -> appointment.cancel(null);
@@ -279,6 +300,10 @@ public class AppointmentService implements AppointmentUseCase {
                     appointment.getId().toString(),
                     "Agendamento " + status.name().toLowerCase() + ": " + appointment.getTitle(),
                     null, null);
+            // Só a mudança de fato conta: salvar o mesmo status de novo não move o funil nem dispara workflow.
+            if (previous != status) {
+                publishStatusFacts(companyId, appointment, status);
+            }
             AppointmentResponse integrationResult = toResponse(appointment);
             IntegrationEvents.emit(companyId, "appointment.status_changed", IntegrationEvents.data("appointment", integrationResult), IntegrationEvent.Scope.assignee(integrationResult.hostId()));
             return integrationResult;
@@ -363,6 +388,26 @@ public class AppointmentService implements AppointmentUseCase {
             checkHardConflicts(request.hostId(), start, end, companyId, null);
         }
         checkChairConflicts(companyId, request.chairId(), start, end, null);
+    }
+
+    private void publishStatusFacts(UUID companyId, Appointment appointment, AppointmentStatus status) {
+        com.becommerce.crm.shared.event.FunnelSignal.Kind kind = switch (status) {
+            case COMPLETED -> com.becommerce.crm.shared.event.FunnelSignal.Kind.ATTENDED;
+            case NO_SHOW -> com.becommerce.crm.shared.event.FunnelSignal.Kind.NO_SHOW;
+            default -> null;
+        };
+        if (kind == null) {
+            return;
+        }
+        if (appointment.getContactId() != null || appointment.getOpportunityId() != null) {
+            publish(com.becommerce.crm.shared.event.FunnelSignal.of(companyId, kind, appointment.getContactId(),
+                    appointment.getOpportunityId(), "appointment:" + appointment.getId() + ":" + status.name()));
+        }
+        if (status == AppointmentStatus.NO_SHOW) {
+            publish(com.becommerce.crm.automation.workflow.domain.event.WorkflowTriggerEvent.appointmentNoShow(
+                    companyId, appointment.getId(), appointment.getContactId(), appointment.getOpportunityId(),
+                    appointment.getTitle(), appointment.getStartAt()));
+        }
     }
 
     private static void applyInitialStatus(Appointment appointment, AppointmentStatus status) {

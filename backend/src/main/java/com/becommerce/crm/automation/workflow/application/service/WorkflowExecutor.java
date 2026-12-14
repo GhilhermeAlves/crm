@@ -70,7 +70,12 @@ public class WorkflowExecutor {
             List<Workflow> active = workflowRepository
                     .findByCompanyIdAndTriggerAndActive(companyId, event.trigger(), true);
 
+            Object only = event.context() == null ? null : event.context().get("workflow.only");
             for (Workflow workflow : active) {
+                // Evento endereçado a um workflow (ex.: negócio parado, com o prazo de cada um).
+                if (only != null && !only.equals(workflow.getId().toString())) {
+                    continue;
+                }
                 List<ConditionEvaluation> conditions = conditionEvaluator.evaluate(workflow, event);
                 boolean matched = conditions.stream().allMatch(ConditionEvaluation::matched);
 

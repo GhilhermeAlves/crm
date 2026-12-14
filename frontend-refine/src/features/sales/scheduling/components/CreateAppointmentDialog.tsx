@@ -36,6 +36,7 @@ import {
   type RecurrenceValue,
 } from "../schemas/scheduling.schema";
 import { RegistrationLinkActions } from "@/features/masterdata/contacts/registration/components/RegistrationLinkActions";
+import { useCreateContact } from "@/features/masterdata/contacts/hooks/useContacts";
 import { ContactCombobox } from "./ContactCombobox";
 import { ProcedureCombobox } from "./ProcedureCombobox";
 import { RecurrenceDialog, describeRecurrence } from "./RecurrenceDialog";
@@ -281,8 +282,13 @@ export function CreateAppointmentDialog({
 
   const { user } = useAuth();
   const companyId = user?.companyId ?? null;
-  const { data: procedures = [] } = useCatalogLookup(companyId, { type: "SERVICE", active: true });
+  const { data: procedures = [] } = useCatalogLookup(companyId, { active: true });
   const createTag = useCreateTag(companyId);
+  const createContact = useCreateContact(companyId);
+
+  const [creatingPatient, setCreatingPatient] = useState(false);
+  const [newPatientName, setNewPatientName] = useState("");
+  const [newPatientPhone, setNewPatientPhone] = useState("");
 
   const [phone, setPhone] = useState("");
   const [initialPhone, setInitialPhone] = useState("");
@@ -468,8 +474,63 @@ export function CreateAppointmentDialog({
                 contacts={contacts}
                 value={form.watch("contactId")}
                 onChange={handleContactChange}
+                onCreateNew={() => setCreatingPatient(true)}
                 placeholder="Selecione ou crie um novo paciente"
               />
+              {creatingPatient && (
+                <div className="space-y-2 rounded-md border bg-muted/30 p-3">
+                  <p className="text-xs font-medium">Novo paciente rápido</p>
+                  <div className="grid gap-2 sm:grid-cols-2">
+                    <Input
+                      placeholder="Nome completo *"
+                      value={newPatientName}
+                      onChange={(e) => setNewPatientName(e.target.value)}
+                    />
+                    <Input
+                      inputMode="tel"
+                      placeholder="Telefone (ex: 11 99999-9999)"
+                      value={newPatientPhone}
+                      onChange={(e) => setNewPatientPhone(e.target.value)}
+                    />
+                  </div>
+                  <div className="flex justify-end gap-2">
+                    <Button
+                      type="button"
+                      variant="ghost"
+                      size="sm"
+                      onClick={() => {
+                        setCreatingPatient(false);
+                        setNewPatientName("");
+                        setNewPatientPhone("");
+                      }}
+                    >
+                      Cancelar
+                    </Button>
+                    <Button
+                      type="button"
+                      size="sm"
+                      disabled={!newPatientName.trim() || createContact.isPending}
+                      onClick={async () => {
+                        const parts = newPatientName.trim().split(/\s+/);
+                        const firstName = parts[0] ?? "";
+                        const lastName = parts.slice(1).join(" ") || undefined;
+                        const created = await createContact.mutateAsync({
+                          firstName,
+                          lastName,
+                          phone: newPatientPhone.trim() || undefined,
+                        });
+                        form.setValue("contactId", created.id);
+                        if (newPatientPhone.trim()) setPhone(newPatientPhone.trim());
+                        setCreatingPatient(false);
+                        setNewPatientName("");
+                        setNewPatientPhone("");
+                      }}
+                    >
+                      {createContact.isPending ? "Salvando..." : "Salvar e selecionar"}
+                    </Button>
+                  </div>
+                </div>
+              )}
             </div>
 
             {/* Celular do(a) paciente: se mudar, o pai atualiza o contato antes de criar */}

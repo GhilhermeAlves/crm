@@ -12,7 +12,12 @@ public final class AgentMarkers {
     public static final String UNANSWERED = "[[SEM_RESPOSTA]]";
     public static final String HANDOFF = "[[PROXIMO_AGENTE]]";
 
-    private static final Pattern ANY = Pattern.compile("\\s*\\[\\[(SEM_RESPOSTA|PROXIMO_AGENTE)]]\\s*");
+    /**
+     * Qualquer marca [[ASSIM]] sai do texto: além das duas conhecidas, o modelo às vezes inventa
+     * outras (ex.: [[CONSULTAR_HORARIOS_LIVRES]] quando a ferramenta não está disponível) e elas
+     * nunca podem chegar ao paciente.
+     */
+    private static final Pattern ANY = Pattern.compile("[ \\t]*\\[\\[[A-Z0-9_]{2,60}]][ \\t]*");
 
     private AgentMarkers() {
     }

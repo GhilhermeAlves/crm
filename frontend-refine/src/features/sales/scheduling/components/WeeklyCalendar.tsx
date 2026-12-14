@@ -200,7 +200,9 @@ function DayColumn({
   const colRef = useRef<HTMLDivElement>(null);
   const [dragOver, setDragOver] = useState(false);
 
-  const dayAppointments = appointments.filter((a) => isSameDay(parseISO(a.startAt), date));
+  const dayAppointments = appointments
+    .filter((a) => isSameDay(parseISO(a.startAt), date))
+    .sort((a, b) => a.startAt.localeCompare(b.startAt));
   const dayBlocks = blocks.filter((b) => isSameDay(parseISO(b.startAt), date));
 
   const handleClick = (e: React.MouseEvent<HTMLDivElement>) => {

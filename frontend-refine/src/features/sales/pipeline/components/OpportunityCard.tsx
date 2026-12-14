@@ -45,6 +45,8 @@ type Props = {
   canMove?: boolean;
   canDelete?: boolean;
   onMoveTo?: (stageId: string) => void;
+  onWin?: () => void;
+  onLost?: () => void;
   onDelete?: () => void;
   onOpen?: (tab?: CardTab) => void;
   /** "+": nova atividade do negócio. */
@@ -67,6 +69,8 @@ export function OpportunityCard({
   canMove = false,
   canDelete = false,
   onMoveTo,
+  onWin,
+  onLost,
   onDelete,
   onOpen,
   onActivity,
@@ -112,7 +116,7 @@ export function OpportunityCard({
           <span className="min-w-0 flex-1 truncate text-xs font-semibold">{card.title}</span>
         )}
         {open && (
-          <div className="hidden shrink-0 items-center gap-0.5 group-focus-within:flex group-hover:flex">
+          <div className="flex shrink-0 items-center gap-0.5 opacity-0 transition-opacity group-focus-within:opacity-100 group-hover:opacity-100">
             {onActivity && (
               <button
                 type="button"
@@ -135,7 +139,7 @@ export function OpportunityCard({
                 <ArrowUpRight className="h-3 w-3" />
               </button>
             )}
-            {((canMove && others.length > 0) || canDelete) && (
+            {((canMove && others.length > 0) || onWin || onLost || canDelete) && (
               <DropdownMenu>
                 <DropdownMenuTrigger asChild>
                   <button
@@ -147,7 +151,7 @@ export function OpportunityCard({
                     <ArrowLeftRight className="h-3 w-3" />
                   </button>
                 </DropdownMenuTrigger>
-                <DropdownMenuContent align="start">
+                <DropdownMenuContent align="end">
                   {canMove && others.length > 0 && (
                     <>
                       <DropdownMenuLabel className="text-xs font-normal text-muted-foreground">
@@ -164,9 +168,32 @@ export function OpportunityCard({
                       ))}
                     </>
                   )}
-                  {canDelete && (
+                  {(onWin || onLost) && (
                     <>
                       {canMove && others.length > 0 && <DropdownMenuSeparator />}
+                      {onWin && (
+                        <DropdownMenuItem
+                          className="text-emerald-600 focus:text-emerald-700"
+                          onSelect={onWin}
+                        >
+                          Marcar como Ganho
+                        </DropdownMenuItem>
+                      )}
+                      {onLost && (
+                        <DropdownMenuItem
+                          className="text-amber-600 focus:text-amber-700"
+                          onSelect={onLost}
+                        >
+                          Marcar como Perdido
+                        </DropdownMenuItem>
+                      )}
+                    </>
+                  )}
+                  {canDelete && (
+                    <>
+                      {((canMove && others.length > 0) || onWin || onLost) && (
+                        <DropdownMenuSeparator />
+                      )}
                       <DropdownMenuItem className="text-destructive" onSelect={onDelete}>
                         <Trash2 className="mr-2 h-3.5 w-3.5" />
                         {t("funnel.card.delete")}

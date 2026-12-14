@@ -19,7 +19,8 @@ public class PipelineRepositoryImpl implements PipelineRepository {
 
     @Override
     public Pipeline save(Pipeline pipeline) {
-        return toDomain(jpaRepository.save(toEntity(pipeline)));
+        // saveAndFlush: tabelas gravadas por JDBC (pipeline_display, regras) referenciam o pipeline.
+        return toDomain(jpaRepository.saveAndFlush(toEntity(pipeline)));
     }
 
     @Override

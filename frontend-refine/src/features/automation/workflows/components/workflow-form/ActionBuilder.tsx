@@ -14,6 +14,8 @@ import {
   SelectTrigger,
   SelectValue,
 } from "@/components/ui/select";
+import { useAuth } from "@/features/identity/auth/hooks/useAuth";
+import { useMembers } from "@/features/identity/members/hooks/useMembers";
 import { WORKFLOW_ACTION_LABELS } from "../../types/workflow.types";
 import {
   ACTIVITY_TYPES,
@@ -96,104 +98,233 @@ function ActionItem({
         </Button>
       </div>
 
-      <div className="grid grid-cols-1 gap-3 md:grid-cols-2">
+      {actionType === "SEND_WHATSAPP_MESSAGE" ? (
         <FormField
           control={control}
-          name={`actions.${index}.title`}
+          name={`actions.${index}.message`}
           render={({ field }) => (
             <FormItem>
-              <FormLabel>
-                {actionType === "CREATE_TASK" ? "Título da tarefa" : "Assunto da atividade"}
-              </FormLabel>
+              <FormLabel>Mensagem</FormLabel>
               <FormControl>
-                <Input placeholder="Ex.: Entrar em contato" {...field} />
+                <Textarea
+                  rows={4}
+                  placeholder="Olá {{contato.primeiroNome}}, sentimos sua falta hoje. Quer remarcar?"
+                  {...field}
+                />
+              </FormControl>
+              <p className="text-xs text-muted-foreground">
+                Variáveis: {"{{contato.nome}}"}, {"{{contato.primeiroNome}}"},{" "}
+                {"{{contato.telefone}}"}. Vai pelo canal de WhatsApp ativo; contato sem telefone é
+                ignorado.
+              </p>
+              <FormMessage />
+            </FormItem>
+          )}
+        />
+      ) : actionType === "SEND_NOTIFICATION" ? (
+        <>
+          <div className="grid grid-cols-1 gap-3 md:grid-cols-2">
+            <MemberField control={control} index={index} label="Destinatário" />
+            <FormField
+              control={control}
+              name={`actions.${index}.title`}
+              render={({ field }) => (
+                <FormItem>
+                  <FormLabel>Título</FormLabel>
+                  <FormControl>
+                    <Input placeholder="Ex.: Paciente faltou" {...field} />
+                  </FormControl>
+                  <FormMessage />
+                </FormItem>
+              )}
+            />
+          </div>
+          <FormField
+            control={control}
+            name={`actions.${index}.message`}
+            render={({ field }) => (
+              <FormItem>
+                <FormLabel>Mensagem</FormLabel>
+                <FormControl>
+                  <Textarea rows={2} placeholder="Texto da notificação" {...field} />
+                </FormControl>
+                <FormMessage />
+              </FormItem>
+            )}
+          />
+        </>
+      ) : actionType === "EXECUTE_CAMPAIGN" ? (
+        <FormField
+          control={control}
+          name={`actions.${index}.campaignId`}
+          render={({ field }) => (
+            <FormItem>
+              <FormLabel>ID da campanha</FormLabel>
+              <FormControl>
+                <Input placeholder="Cole o ID da campanha" {...field} />
               </FormControl>
               <FormMessage />
             </FormItem>
           )}
         />
-        {actionType === "CREATE_TASK" ? (
-          <FormField
-            control={control}
-            name={`actions.${index}.priority`}
-            render={({ field }) => (
-              <FormItem>
-                <FormLabel>Prioridade</FormLabel>
-                <Select value={field.value} onValueChange={field.onChange}>
+      ) : (
+        <>
+          <div className="grid grid-cols-1 gap-3 md:grid-cols-2">
+            <FormField
+              control={control}
+              name={`actions.${index}.title`}
+              render={({ field }) => (
+                <FormItem>
+                  <FormLabel>
+                    {actionType === "CREATE_TASK" ? "Título da tarefa" : "Assunto da atividade"}
+                  </FormLabel>
                   <FormControl>
-                    <SelectTrigger>
-                      <SelectValue placeholder="Prioridade" />
-                    </SelectTrigger>
+                    <Input placeholder="Ex.: Entrar em contato" {...field} />
                   </FormControl>
-                  <SelectContent>
-                    {TASK_PRIORITIES.map((p) => (
-                      <SelectItem key={p} value={p}>
-                        {TASK_PRIORITY_LABELS[p]}
-                      </SelectItem>
-                    ))}
-                  </SelectContent>
-                </Select>
-                <FormMessage />
-              </FormItem>
+                  <FormMessage />
+                </FormItem>
+              )}
+            />
+            {actionType === "CREATE_TASK" ? (
+              <FormField
+                control={control}
+                name={`actions.${index}.priority`}
+                render={({ field }) => (
+                  <FormItem>
+                    <FormLabel>Prioridade</FormLabel>
+                    <Select value={field.value} onValueChange={field.onChange}>
+                      <FormControl>
+                        <SelectTrigger>
+                          <SelectValue placeholder="Prioridade" />
+                        </SelectTrigger>
+                      </FormControl>
+                      <SelectContent>
+                        {TASK_PRIORITIES.map((p) => (
+                          <SelectItem key={p} value={p}>
+                            {TASK_PRIORITY_LABELS[p]}
+                          </SelectItem>
+                        ))}
+                      </SelectContent>
+                    </Select>
+                    <FormMessage />
+                  </FormItem>
+                )}
+              />
+            ) : (
+              <FormField
+                control={control}
+                name={`actions.${index}.activityType`}
+                render={({ field }) => (
+                  <FormItem>
+                    <FormLabel>Tipo</FormLabel>
+                    <Select value={field.value} onValueChange={field.onChange}>
+                      <FormControl>
+                        <SelectTrigger>
+                          <SelectValue placeholder="Tipo" />
+                        </SelectTrigger>
+                      </FormControl>
+                      <SelectContent>
+                        {ACTIVITY_TYPES.map((t) => (
+                          <SelectItem key={t} value={t}>
+                            {ACTIVITY_TYPE_LABELS[t]}
+                          </SelectItem>
+                        ))}
+                      </SelectContent>
+                    </Select>
+                    <FormMessage />
+                  </FormItem>
+                )}
+              />
             )}
-          />
-        ) : (
-          <FormField
-            control={control}
-            name={`actions.${index}.activityType`}
-            render={({ field }) => (
-              <FormItem>
-                <FormLabel>Tipo</FormLabel>
-                <Select value={field.value} onValueChange={field.onChange}>
-                  <FormControl>
-                    <SelectTrigger>
-                      <SelectValue placeholder="Tipo" />
-                    </SelectTrigger>
-                  </FormControl>
-                  <SelectContent>
-                    {ACTIVITY_TYPES.map((t) => (
-                      <SelectItem key={t} value={t}>
-                        {ACTIVITY_TYPE_LABELS[t]}
-                      </SelectItem>
-                    ))}
-                  </SelectContent>
-                </Select>
-                <FormMessage />
-              </FormItem>
-            )}
-          />
-        )}
-      </div>
+          </div>
 
-      {actionType === "CREATE_TASK" && (
-        <FormField
-          control={control}
-          name={`actions.${index}.dueInDays`}
-          render={({ field }) => (
-            <FormItem>
-              <FormLabel>Vencimento (dias)</FormLabel>
-              <FormControl>
-                <Input type="number" min={0} placeholder="0 = sem vencimento" {...field} />
-              </FormControl>
-              <FormMessage />
-            </FormItem>
+          {actionType === "CREATE_TASK" && (
+            <div className="grid grid-cols-1 gap-3 md:grid-cols-2">
+              <FormField
+                control={control}
+                name={`actions.${index}.dueInDays`}
+                render={({ field }) => (
+                  <FormItem>
+                    <FormLabel>Vencimento (dias)</FormLabel>
+                    <FormControl>
+                      <Input type="number" min={0} placeholder="0 = sem vencimento" {...field} />
+                    </FormControl>
+                    <FormMessage />
+                  </FormItem>
+                )}
+              />
+              <MemberField
+                control={control}
+                index={index}
+                label="Responsável"
+                emptyLabel="Responsável do negócio"
+              />
+            </div>
           )}
-        />
+
+          <FormField
+            control={control}
+            name={`actions.${index}.description`}
+            render={({ field }) => (
+              <FormItem>
+                <FormLabel>Descrição</FormLabel>
+                <FormControl>
+                  <Textarea rows={2} placeholder="Detalhes" {...field} />
+                </FormControl>
+                <FormMessage />
+              </FormItem>
+            )}
+          />
+        </>
       )}
-
-      <FormField
-        control={control}
-        name={`actions.${index}.description`}
-        render={({ field }) => (
-          <FormItem>
-            <FormLabel>Descrição</FormLabel>
-            <FormControl>
-              <Textarea rows={2} placeholder="Detalhes" {...field} />
-            </FormControl>
-            <FormMessage />
-          </FormItem>
-        )}
-      />
     </div>
+  );
+}
+
+const INHERIT = "__inherit__";
+
+/** Membro da equipe; com emptyLabel, a opção vazia herda (ex.: responsável do negócio). */
+function MemberField({
+  control,
+  index,
+  label,
+  emptyLabel,
+}: {
+  control: Control<WorkflowFormValues>;
+  index: number;
+  label: string;
+  emptyLabel?: string;
+}) {
+  const { user } = useAuth();
+  const { data: members = [] } = useMembers(user?.companyId ?? null);
+  return (
+    <FormField
+      control={control}
+      name={`actions.${index}.userId`}
+      render={({ field }) => (
+        <FormItem>
+          <FormLabel>{label}</FormLabel>
+          <Select
+            value={field.value || (emptyLabel ? INHERIT : undefined)}
+            onValueChange={(v) => field.onChange(v === INHERIT ? undefined : v)}
+          >
+            <FormControl>
+              <SelectTrigger aria-label={label}>
+                <SelectValue placeholder="Escolha" />
+              </SelectTrigger>
+            </FormControl>
+            <SelectContent>
+              {emptyLabel && <SelectItem value={INHERIT}>{emptyLabel}</SelectItem>}
+              {members.map((m) => (
+                <SelectItem key={m.userId} value={m.userId}>
+                  {m.name}
+                </SelectItem>
+              ))}
+            </SelectContent>
+          </Select>
+          <FormMessage />
+        </FormItem>
+      )}
+    />
   );
 }
