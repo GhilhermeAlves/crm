@@ -13,11 +13,12 @@ import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { usePipelineSettings, useSavePipelineSettings } from "../hooks/useBoard";
 import { useChangeOpportunityReason, useOpportunityReasons } from "../hooks/useOpportunities";
 import { EntryRuleForm } from "./EntryRuleForm";
+import { AutomationRuleForm } from "./AutomationRuleForm";
 import type { PipelineSettings, ReasonKind, StageSettings } from "../types/pipeline.types";
 
 const MAX_STAGES = 15;
 
-type SettingsTab = "stages" | "reasons" | "entry";
+type SettingsTab = "stages" | "reasons" | "entry" | "automation";
 
 type Props = {
   companyId: string;
@@ -44,6 +45,7 @@ export function PipelineSettingsDialog({ companyId, pipelineId, onClose, tab = "
             <TabsTrigger value="stages">{t("funnel.settings.tabStages")}</TabsTrigger>
             <TabsTrigger value="reasons">{t("funnel.settings.tabReasons")}</TabsTrigger>
             <TabsTrigger value="entry">{t("funnel.settings.tabEntry")}</TabsTrigger>
+            <TabsTrigger value="automation">Automático</TabsTrigger>
           </TabsList>
           <TabsContent value="stages" className="pt-2">
             {settings.data ? (
@@ -68,6 +70,9 @@ export function PipelineSettingsDialog({ companyId, pipelineId, onClose, tab = "
           </TabsContent>
           <TabsContent value="entry" className="pt-2">
             <EntryRuleForm companyId={companyId} pipelineId={pipelineId} />
+          </TabsContent>
+          <TabsContent value="automation" className="pt-2">
+            <AutomationRuleForm companyId={companyId} pipelineId={pipelineId} />
           </TabsContent>
         </Tabs>
       </DialogContent>

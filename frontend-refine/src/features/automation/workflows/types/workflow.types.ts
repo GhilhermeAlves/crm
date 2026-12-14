@@ -9,7 +9,9 @@ export type WorkflowTrigger =
   | "WHATSAPP_MESSAGE_RECEIVED"
   | "CONTACT_CREATED"
   | "LEAD_STATUS_CHANGED"
-  | "CAMPAIGN_COMPLETED";
+  | "CAMPAIGN_COMPLETED"
+  | "APPOINTMENT_NO_SHOW"
+  | "OPPORTUNITY_STALLED";
 
 export type ConditionOperator =
   | "EQUALS"
@@ -23,7 +25,11 @@ export type ConditionOperator =
   | "IS_NOT_NULL";
 
 export type WorkflowActionType =
-  "CREATE_TASK" | "CREATE_ACTIVITY" | "SEND_NOTIFICATION" | "EXECUTE_CAMPAIGN";
+  | "CREATE_TASK"
+  | "CREATE_ACTIVITY"
+  | "SEND_NOTIFICATION"
+  | "EXECUTE_CAMPAIGN"
+  | "SEND_WHATSAPP_MESSAGE";
 
 export type WorkflowExecutionStatus = "PROCESSING" | "SUCCESS" | "FAILED" | "SKIPPED";
 
@@ -53,6 +59,7 @@ export type Workflow = {
   actions: WorkflowAction[];
   createdAt: string;
   updatedAt: string;
+  stalledAfterHours?: number | null;
 };
 
 export type WorkflowExecution = {
@@ -88,6 +95,8 @@ export type CreateWorkflowRequest = {
   trigger: WorkflowTrigger;
   conditions: WorkflowConditionInput[];
   actions: WorkflowActionInput[];
+  /** Só no gatilho "Negócio parado": horas na mesma etapa. */
+  stalledAfterHours?: number;
 };
 
 export type UpdateWorkflowRequest = CreateWorkflowRequest;
@@ -104,6 +113,8 @@ export const WORKFLOW_TRIGGER_LABELS: Record<WorkflowTrigger, string> = {
   CONTACT_CREATED: "Contato criado",
   LEAD_STATUS_CHANGED: "Status do lead alterado",
   CAMPAIGN_COMPLETED: "Campanha concluída",
+  APPOINTMENT_NO_SHOW: "Paciente faltou à consulta",
+  OPPORTUNITY_STALLED: "Negócio parado na etapa",
 };
 
 export const CONDITION_OPERATOR_LABELS: Record<ConditionOperator, string> = {
@@ -123,6 +134,7 @@ export const WORKFLOW_ACTION_LABELS: Record<WorkflowActionType, string> = {
   CREATE_ACTIVITY: "Criar atividade",
   SEND_NOTIFICATION: "Enviar notificação",
   EXECUTE_CAMPAIGN: "Executar campanha",
+  SEND_WHATSAPP_MESSAGE: "Enviar WhatsApp ao contato",
 };
 
 export const WORKFLOW_EXECUTION_STATUS_LABELS: Record<WorkflowExecutionStatus, string> = {
@@ -167,4 +179,9 @@ export const CONDITION_FIELDS: Record<WorkflowTrigger, ConditionFieldOption[]> =
     { value: "lead.previousStatus", label: "Status anterior do lead" },
   ],
   CAMPAIGN_COMPLETED: [{ value: "campaign.failedCount", label: "Falhas na campanha" }],
+  APPOINTMENT_NO_SHOW: [{ value: "appointment.title", label: "Título da consulta" }],
+  OPPORTUNITY_STALLED: [
+    { value: "opportunity.stage", label: "Etapa da oportunidade" },
+    { value: "opportunity.value", label: "Valor da oportunidade" },
+  ],
 };

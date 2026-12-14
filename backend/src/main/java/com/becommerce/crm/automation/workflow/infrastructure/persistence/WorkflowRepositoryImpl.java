@@ -82,6 +82,9 @@ public class WorkflowRepositoryImpl implements WorkflowRepository {
         Workflow workflow = Workflow.reconstitute(e.getId(), e.getCompanyId(), e.getName(), e.getDescription(),
                 TriggerEvent.valueOf(e.getTrigger()), Boolean.TRUE.equals(e.getActive()),
                 e.getCreatedAt(), e.getUpdatedAt());
+        if (workflow.getTrigger() == TriggerEvent.OPPORTUNITY_STALLED && e.getStalledAfterHours() != null) {
+            workflow.setStalledAfterHours(e.getStalledAfterHours());
+        }
         conditionJpaRepository.findByWorkflowId(e.getId()).stream()
                 .sorted(Comparator.comparingInt(WorkflowConditionJpaEntity::getSortOrder))
                 .forEach(c -> workflow.addCondition(WorkflowCondition.reconstitute(c.getId(), c.getCompanyId(),
@@ -102,6 +105,7 @@ public class WorkflowRepositoryImpl implements WorkflowRepository {
         e.setDescription(w.getDescription());
         e.setTrigger(w.getTrigger().name());
         e.setActive(w.isActive());
+        e.setStalledAfterHours(w.getStalledAfterHours());
         e.setCreatedAt(w.getCreatedAt());
         e.setUpdatedAt(w.getUpdatedAt());
         return e;

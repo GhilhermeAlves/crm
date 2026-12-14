@@ -179,6 +179,40 @@ public record WorkflowTriggerEvent(
                 LocalDateTime.now(), ctx);
     }
 
+    /**
+     * Paciente faltou. {@code eventId} determinístico por consulta: marcar "Faltou" de novo não repete
+     * as ações (idempotência por evento + ação).
+     */
+    public static WorkflowTriggerEvent appointmentNoShow(UUID companyId, UUID appointmentId, UUID contactId,
+                                                         UUID opportunityId, String title,
+                                                         java.time.Instant startAt) {
+        Map<String, Object> ctx = ctx();
+        ctx.put("appointment.id", appointmentId.toString());
+        ctx.put("appointment.title", title);
+        ctx.put("appointment.startAt", startAt == null ? null : startAt.toString());
+        return new WorkflowTriggerEvent(UUID.nameUUIDFromBytes(("no-show:" + appointmentId)
+                .getBytes(java.nio.charset.StandardCharsets.UTF_8)), companyId, TriggerEvent.APPOINTMENT_NO_SHOW,
+                opportunityId, contactId, null, null, null, null, null, null, LocalDateTime.now(), ctx);
+    }
+
+    /**
+     * Negócio parado na mesma etapa. {@code eventId} determinístico por (negócio, etapa, workflow):
+     * a varredura repetida não dispara de novo enquanto o negócio não muda de etapa.
+     */
+    public static WorkflowTriggerEvent opportunityStalled(UUID companyId, UUID workflowId, UUID opportunityId,
+                                                          UUID contactId, UUID stageId, String stageName,
+                                                          BigDecimal value, long hoursStalled) {
+        Map<String, Object> ctx = ctx();
+        ctx.put("opportunity.stage", stageName);
+        ctx.put("opportunity.value", value);
+        ctx.put("opportunity.hoursStalled", hoursStalled);
+        ctx.put("workflow.only", workflowId.toString());
+        return new WorkflowTriggerEvent(UUID.nameUUIDFromBytes(("stalled:" + workflowId + ":" + opportunityId + ":"
+                + stageId).getBytes(java.nio.charset.StandardCharsets.UTF_8)), companyId,
+                TriggerEvent.OPPORTUNITY_STALLED, opportunityId, contactId, null, null, stageName, value, null, null,
+                LocalDateTime.now(), ctx);
+    }
+
     private static Map<String, Object> ctx() {
         return new LinkedHashMap<>();
     }

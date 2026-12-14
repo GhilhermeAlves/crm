@@ -21,6 +21,8 @@ export const WORKFLOW_TRIGGERS = [
   "CONTACT_CREATED",
   "LEAD_STATUS_CHANGED",
   "CAMPAIGN_COMPLETED",
+  "APPOINTMENT_NO_SHOW",
+  "OPPORTUNITY_STALLED",
 ] as const;
 
 export const CONDITION_OPERATORS = [
@@ -40,6 +42,7 @@ export const WORKFLOW_ACTION_TYPES = [
   "CREATE_ACTIVITY",
   "SEND_NOTIFICATION",
   "EXECUTE_CAMPAIGN",
+  "SEND_WHATSAPP_MESSAGE",
 ] as const;
 
 export const TASK_PRIORITIES = ["LOW", "MEDIUM", "HIGH"] as const;
@@ -97,15 +100,53 @@ const actionSchema = z.object({
   priority: z.enum(TASK_PRIORITIES).optional(),
   dueInDays: z.string().optional(),
   activityType: z.enum(ACTIVITY_TYPES).optional(),
+  /** Tarefa: responsável; notificação: destinatário. Vazio na tarefa = herda do negócio. */
+  userId: z.string().optional(),
+  /** Notificação: texto; WhatsApp: mensagem com {{contato.nome}}. */
+  message: z.string().optional(),
+  campaignId: z.string().optional(),
 });
 
-export const workflowFormSchema = z.object({
-  name: z.string().min(1, "Nome é obrigatório").max(120, "Nome deve ter no máximo 120 caracteres"),
-  description: z.string().max(2000, "Descrição muito longa").optional(),
-  trigger: z.enum(WORKFLOW_TRIGGERS),
-  conditions: z.array(conditionSchema),
-  actions: z.array(actionSchema).min(1, "Adicione pelo menos uma ação"),
-});
+export const workflowFormSchema = z
+  .object({
+    name: z
+      .string()
+      .min(1, "Nome é obrigatório")
+      .max(120, "Nome deve ter no máximo 120 caracteres"),
+    description: z.string().max(2000, "Descrição muito longa").optional(),
+    trigger: z.enum(WORKFLOW_TRIGGERS),
+    conditions: z.array(conditionSchema),
+    actions: z.array(actionSchema).min(1, "Adicione pelo menos uma ação"),
+    stalledAfterHours: z.string().optional(),
+  })
+  .superRefine((v, ctx) => {
+    if (v.trigger === "OPPORTUNITY_STALLED") {
+      const h = Number(v.stalledAfterHours);
+      if (!v.stalledAfterHours || Number.isNaN(h) || h < 1 || h > 8760) {
+        ctx.addIssue({
+          code: "custom",
+          path: ["stalledAfterHours"],
+          message: "Informe de 1 a 8760 horas",
+        });
+      }
+    }
+    v.actions.forEach((a, i) => {
+      if (a.actionType === "SEND_NOTIFICATION" && !a.userId) {
+        ctx.addIssue({
+          code: "custom",
+          path: ["actions", i, "userId"],
+          message: "Escolha o destinatário",
+        });
+      }
+      if (a.actionType === "SEND_WHATSAPP_MESSAGE" && !a.message?.trim()) {
+        ctx.addIssue({
+          code: "custom",
+          path: ["actions", i, "message"],
+          message: "Escreva a mensagem",
+        });
+      }
+    });
+  });
 
 export type WorkflowFormValues = z.infer<typeof workflowFormSchema>;
 
@@ -128,8 +169,17 @@ export function workflowFormToPayload(
       if (a.title) config.title = a.title;
       if (a.description) config.description = a.description;
       if (a.priority) config.priority = a.priority;
+      if (a.userId) config.assigneeId = a.userId;
       const due = Number(a.dueInDays);
       if (a.dueInDays && !Number.isNaN(due) && due > 0) config.dueInDays = due;
+    } else if (a.actionType === "SEND_NOTIFICATION") {
+      if (a.userId) config.userId = a.userId;
+      if (a.title) config.title = a.title;
+      if (a.message) config.body = a.message;
+    } else if (a.actionType === "SEND_WHATSAPP_MESSAGE") {
+      config.message = a.message ?? "";
+    } else if (a.actionType === "EXECUTE_CAMPAIGN") {
+      if (a.campaignId) config.campaignId = a.campaignId;
     } else {
       if (a.title) config.subject = a.title;
       if (a.description) config.description = a.description;
@@ -150,6 +200,9 @@ export function workflowFormToPayload(
     actions,
   };
   if (values.description) payload.description = values.description;
+  if (values.trigger === "OPPORTUNITY_STALLED" && values.stalledAfterHours) {
+    payload.stalledAfterHours = Number(values.stalledAfterHours);
+  }
   return payload;
 }
 
@@ -167,6 +220,7 @@ export function workflowToFormValues(workflow: Workflow): WorkflowFormValues {
     name: workflow.name,
     description: workflow.description ?? "",
     trigger: workflow.trigger,
+    stalledAfterHours: workflow.stalledAfterHours ? String(workflow.stalledAfterHours) : "",
     conditions: workflow.conditions.map((c) => ({
       field: c.field,
       operator: c.operator,
@@ -181,6 +235,9 @@ export function workflowToFormValues(workflow: Workflow): WorkflowFormValues {
         priority: (cfg.priority as (typeof TASK_PRIORITIES)[number] | undefined) ?? undefined,
         dueInDays: cfg.dueInDays != null ? String(cfg.dueInDays) : "",
         activityType: (cfg.type as (typeof ACTIVITY_TYPES)[number] | undefined) ?? "OTHER",
+        userId: ((cfg.userId ?? cfg.assigneeId ?? "") as string) || undefined,
+        message: (cfg.body ?? cfg.message ?? "") as string,
+        campaignId: (cfg.campaignId ?? "") as string,
       };
     }),
   };

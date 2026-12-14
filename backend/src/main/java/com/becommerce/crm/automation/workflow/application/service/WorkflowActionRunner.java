@@ -62,6 +62,64 @@ public class WorkflowActionRunner {
         this.objectMapper = objectMapper;
     }
 
+    private com.becommerce.crm.communication.omnichannel.application.service.WorkflowWhatsAppSender whatsAppSender;
+    private org.springframework.jdbc.core.JdbcTemplate jdbc;
+
+    @org.springframework.beans.factory.annotation.Autowired(required = false)
+    public void setWhatsAppSender(
+            com.becommerce.crm.communication.omnichannel.application.service.WorkflowWhatsAppSender sender) {
+        this.whatsAppSender = sender;
+    }
+
+    @org.springframework.beans.factory.annotation.Autowired(required = false)
+    public void setJdbc(org.springframework.jdbc.core.JdbcTemplate jdbc) {
+        this.jdbc = jdbc;
+    }
+
+    private String executeSendWhatsApp(Workflow workflow, String configJson, WorkflowTriggerEvent event) {
+        if (whatsAppSender == null) {
+            return "Não enviado: WhatsApp indisponível.";
+        }
+        String message = text(parseConfig(configJson), "message");
+        try {
+            return whatsAppSender.send(event.companyId(), event.contactId(), message, workflow.getName());
+        } finally {
+            com.becommerce.crm.shared.tenant.context.TenantContext.setCompanyId(event.companyId());
+        }
+    }
+
+    /**
+     * Responsável da tarefa sem responsável no config: o do negócio, o do negócio aberto mais recente
+     * do contato ou, por fim, o membro ativo mais antigo da empresa (dono/admin primeiro). Assim a
+     * tarefa aparece em Atividades e em Minhas tarefas.
+     */
+    UUID resolveAssignee(JsonNode cfg, WorkflowTriggerEvent event) {
+        String explicit = text(cfg, "assigneeId");
+        if (explicit != null) {
+            try {
+                return UUID.fromString(explicit);
+            } catch (IllegalArgumentException ignored) {
+                // cai para a herança
+            }
+        }
+        if (jdbc == null) {
+            return null;
+        }
+        java.util.List<UUID> found = jdbc.queryForList("""
+                SELECT assigned_to FROM opportunities
+                 WHERE company_id = ? AND assigned_to IS NOT NULL
+                   AND (id = ? OR (CAST(? AS uuid) IS NULL AND contact_id = ? AND status = 'OPEN'))
+                 ORDER BY updated_at DESC LIMIT 1""", UUID.class,
+                event.companyId(), event.opportunityId(), event.opportunityId(), event.contactId());
+        if (found.isEmpty()) {
+            found = jdbc.queryForList("""
+                    SELECT user_id FROM memberships WHERE company_id = ? AND status = 'ACTIVE'
+                     ORDER BY CASE WHEN role IN ('OWNER', 'ADMIN') THEN 0 ELSE 1 END, joined_at
+                     LIMIT 1""", UUID.class, event.companyId());
+        }
+        return found.isEmpty() ? null : found.get(0);
+    }
+
     @Transactional(propagation = Propagation.REQUIRES_NEW)
     public void run(Workflow workflow, WorkflowAction action, WorkflowTriggerEvent event) {
         UUID executionId = UUID.randomUUID();
@@ -99,6 +157,7 @@ public class WorkflowActionRunner {
             case CREATE_ACTIVITY -> executeCreateActivity(workflow, action.getConfig(), event);
             case SEND_NOTIFICATION -> executeSendNotification(action.getConfig(), event);
             case EXECUTE_CAMPAIGN -> executeCampaign(action.getConfig(), event);
+            case SEND_WHATSAPP_MESSAGE -> executeSendWhatsApp(workflow, action.getConfig(), event);
         };
     }
 
@@ -173,7 +232,7 @@ public class WorkflowActionRunner {
 
         var response = taskUseCase.create(event.companyId(),
                 new CreateTaskRequest(event.contactId(), event.opportunityId(), title,
-                        withAttribution, null, dueAt, priority),
+                        withAttribution, resolveAssignee(cfg, event), dueAt, priority),
                 SYSTEM_ACTOR);
         return "Task criada: " + response.id();
     }

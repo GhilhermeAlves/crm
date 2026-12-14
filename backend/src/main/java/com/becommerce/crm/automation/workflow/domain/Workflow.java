@@ -94,6 +94,22 @@ public class Workflow {
         this.actions.addAll(newActions);
     }
 
+    /** Gatilho OPPORTUNITY_STALLED: horas parado na mesma etapa (nulo nos demais gatilhos). */
+    private Integer stalledAfterHours;
+
+    public Integer getStalledAfterHours() { return stalledAfterHours; }
+
+    public void setStalledAfterHours(Integer hours) {
+        if (trigger == TriggerEvent.OPPORTUNITY_STALLED) {
+            if (hours == null || hours < 1 || hours > 8760) {
+                throw new WorkflowValidationException("Informe de 1 a 8760 horas para o negócio parado.");
+            }
+            this.stalledAfterHours = hours;
+        } else {
+            this.stalledAfterHours = null;
+        }
+    }
+
     private void touch() {
         this.updatedAt = LocalDateTime.now();
     }

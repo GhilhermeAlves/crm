@@ -42,6 +42,7 @@ export function WorkflowForm({ initial, isLoading, submitLabel = "Salvar", onSub
           name: "",
           description: "",
           trigger: "OPPORTUNITY_STAGE_CHANGED",
+          stalledAfterHours: "",
           conditions: [],
           actions: [
             {
@@ -144,6 +145,24 @@ export function WorkflowForm({ initial, isLoading, submitLabel = "Salvar", onSub
               </FormItem>
             )}
           />
+          {trigger === "OPPORTUNITY_STALLED" && (
+            <FormField
+              control={form.control}
+              name="stalledAfterHours"
+              render={({ field }) => (
+                <FormItem>
+                  <FormLabel>Parado há quantas horas na mesma etapa</FormLabel>
+                  <FormControl>
+                    <Input type="number" min={1} max={8760} placeholder="Ex.: 48" {...field} />
+                  </FormControl>
+                  <p className="text-xs text-muted-foreground">
+                    Verificado de hora em hora. Dispara uma vez por negócio em cada etapa.
+                  </p>
+                  <FormMessage />
+                </FormItem>
+              )}
+            />
+          )}
         </WorkflowFormSection>
 
         <WorkflowFormSection>

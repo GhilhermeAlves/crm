@@ -212,6 +212,13 @@ public class BudgetService implements BudgetUseCase {
                 }
             }
             repository.save(budget);
+            if (events != null) {
+                // Funil automático: move o negócio do paciente e sincroniza o valor aprovado.
+                events.publishEvent(new com.becommerce.crm.shared.event.FunnelSignal(companyId,
+                        com.becommerce.crm.shared.event.FunnelSignal.Kind.BUDGET_APPROVED, contactId, null,
+                        "budget:" + budget.getId() + ":APPROVED",
+                        java.math.BigDecimal.valueOf(budget.totalCents(), 2)));
+            }
 
             note(companyId, contactId, "Orçamento aprovado: " + budget.getTitle(), actorId);
 

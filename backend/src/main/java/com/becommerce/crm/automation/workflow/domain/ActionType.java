@@ -11,5 +11,7 @@ public enum ActionType {
     /** Notificação in-app para um usuário (config: userId, title, body) — Sprint 18. */
     SEND_NOTIFICATION,
     /** Executa uma campanha existente (config: campaignId) via CampaignUseCase — Sprint 18. */
-    EXECUTE_CAMPAIGN
+    EXECUTE_CAMPAIGN,
+    /** Envia WhatsApp ao contato pelo canal ativo (config: message, com {{contato.nome}} etc.). */
+    SEND_WHATSAPP_MESSAGE
 }

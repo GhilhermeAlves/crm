@@ -17,8 +17,15 @@ public record WorkflowResponse(
         List<ConditionResponse> conditions,
         List<ActionResponse> actions,
         LocalDateTime createdAt,
-        LocalDateTime updatedAt
+        LocalDateTime updatedAt,
+        Integer stalledAfterHours
 ) {
+    public WorkflowResponse(UUID id, UUID companyId, String name, String description, String trigger,
+                            boolean active, List<ConditionResponse> conditions, List<ActionResponse> actions,
+                            LocalDateTime createdAt, LocalDateTime updatedAt) {
+        this(id, companyId, name, description, trigger, active, conditions, actions, createdAt, updatedAt, null);
+    }
+
     public record ConditionResponse(
             UUID id,
             String field,

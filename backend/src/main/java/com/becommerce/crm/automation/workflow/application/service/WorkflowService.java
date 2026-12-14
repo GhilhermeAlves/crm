@@ -78,6 +78,7 @@ public class WorkflowService implements WorkflowUseCase {
             TenantContext.setCompanyId(companyId);
             validateAtLeastOneAction(request.actions());
             Workflow workflow = Workflow.create(companyId, request.name(), request.description(), request.trigger());
+            workflow.setStalledAfterHours(request.stalledAfterHours());
             buildChildren(workflow, request.conditions(), request.actions());
             workflowRepository.save(workflow);
             return toResponse(workflow);
@@ -105,6 +106,7 @@ public class WorkflowService implements WorkflowUseCase {
             validateAtLeastOneAction(request.actions());
             Workflow workflow = requireOwned(companyId, workflowId);
             workflow.update(request.name(), request.description(), request.trigger());
+            workflow.setStalledAfterHours(request.stalledAfterHours());
             buildChildren(workflow, request.conditions(), request.actions());
             workflowRepository.save(workflow);
             return toResponse(workflow);
@@ -351,7 +353,7 @@ public class WorkflowService implements WorkflowUseCase {
                 .toList();
         return new WorkflowResponse(w.getId(), w.getCompanyId(), w.getName(), w.getDescription(),
                 w.getTrigger().name(), w.isActive(), conditions, actions,
-                w.getCreatedAt(), w.getUpdatedAt());
+                w.getCreatedAt(), w.getUpdatedAt(), w.getStalledAfterHours());
     }
 
     private static WorkflowExecutionResponse toExecutionResponse(WorkflowExecution e) {
