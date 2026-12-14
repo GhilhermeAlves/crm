@@ -19,6 +19,7 @@ import org.springframework.web.bind.annotation.RestController;
  * Desligado na empresa: 503.
  */
 @RestController
+@org.springframework.security.access.prepost.PreAuthorize("isAuthenticated()")
 public class McpController {
 
     private final McpService mcp;
