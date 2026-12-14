@@ -1,5 +1,7 @@
 package com.becommerce.crm.sales.scheduling.application.service;
 
+import com.becommerce.crm.shared.integration.IntegrationEvents;
+import com.becommerce.crm.shared.integration.IntegrationEvent;
 import com.becommerce.crm.analytics.audit.application.service.TenantAuditRecorder;
 import com.becommerce.crm.analytics.audit.domain.AuditAction;
 import com.becommerce.crm.analytics.audit.domain.AuditModule;
@@ -169,7 +171,7 @@ public class AppointmentService implements AppointmentUseCase {
                             : "Agendamento criado: " + appointment.getTitle(),
                     createdBy, null);
             AppointmentResponse integrationResult = toResponse(appointment);
-                com.becommerce.crm.shared.integration.IntegrationEvents.emit(companyId, "appointment.created", com.becommerce.crm.shared.integration.IntegrationEvents.data("appointment", integrationResult), com.becommerce.crm.shared.integration.IntegrationEvent.Scope.assignee(integrationResult.hostId()));
+                IntegrationEvents.emit(companyId, "appointment.created", IntegrationEvents.data("appointment", integrationResult), IntegrationEvent.Scope.assignee(integrationResult.hostId()));
                 return integrationResult;
         } finally {
             TenantContext.clear();
@@ -244,7 +246,7 @@ public class AppointmentService implements AppointmentUseCase {
                     appointment.getId().toString(), "Agendamento remarcado: " + appointment.getTitle(),
                     null, null);
             AppointmentResponse integrationResult = toResponse(appointment);
-            com.becommerce.crm.shared.integration.IntegrationEvents.emit(companyId, "appointment.rescheduled", com.becommerce.crm.shared.integration.IntegrationEvents.data("appointment", integrationResult), com.becommerce.crm.shared.integration.IntegrationEvent.Scope.assignee(integrationResult.hostId()));
+            IntegrationEvents.emit(companyId, "appointment.rescheduled", IntegrationEvents.data("appointment", integrationResult), IntegrationEvent.Scope.assignee(integrationResult.hostId()));
             return integrationResult;
         } finally {
             TenantContext.clear();
@@ -278,7 +280,7 @@ public class AppointmentService implements AppointmentUseCase {
                     "Agendamento " + status.name().toLowerCase() + ": " + appointment.getTitle(),
                     null, null);
             AppointmentResponse integrationResult = toResponse(appointment);
-            com.becommerce.crm.shared.integration.IntegrationEvents.emit(companyId, "appointment.status_changed", com.becommerce.crm.shared.integration.IntegrationEvents.data("appointment", integrationResult), com.becommerce.crm.shared.integration.IntegrationEvent.Scope.assignee(integrationResult.hostId()));
+            IntegrationEvents.emit(companyId, "appointment.status_changed", IntegrationEvents.data("appointment", integrationResult), IntegrationEvent.Scope.assignee(integrationResult.hostId()));
             return integrationResult;
         } finally {
             TenantContext.clear();
@@ -305,7 +307,7 @@ public class AppointmentService implements AppointmentUseCase {
                     appointment.getId().toString(), "Agendamento cancelado: " + appointment.getTitle(),
                     null, null);
             AppointmentResponse integrationResult = toResponse(appointment);
-            com.becommerce.crm.shared.integration.IntegrationEvents.emit(companyId, "appointment.canceled", com.becommerce.crm.shared.integration.IntegrationEvents.data("appointment", integrationResult), com.becommerce.crm.shared.integration.IntegrationEvent.Scope.assignee(integrationResult.hostId()));
+            IntegrationEvents.emit(companyId, "appointment.canceled", IntegrationEvents.data("appointment", integrationResult), IntegrationEvent.Scope.assignee(integrationResult.hostId()));
             return integrationResult;
         } finally {
             TenantContext.clear();

@@ -1,5 +1,7 @@
 package com.becommerce.crm.integration.application;
 
+import com.becommerce.crm.shared.integration.IntegrationEvents;
+import com.becommerce.crm.shared.integration.IntegrationEvent;
 import com.becommerce.crm.communication.omnichannel.application.dto.Actor;
 import com.becommerce.crm.communication.omnichannel.application.port.output.FlowRepository;
 import com.becommerce.crm.communication.omnichannel.application.service.ConversationFlowService;
@@ -154,9 +156,9 @@ public class InboundWebhookService {
         String result = dispatchFlow(companyId, row, payload);
         logs.record(companyId, ExecutionLogService.INBOUND_PARTNER, row.id(), row.name(), "link " + row.tokenPrefix(),
                 200, result == null, null, result, payload);
-        com.becommerce.crm.shared.integration.IntegrationEvents.emit(companyId, "integration.data_received",
-                com.becommerce.crm.shared.integration.IntegrationEvents.data("linkId", row.id(), "linkName",
-                        row.name()), com.becommerce.crm.shared.integration.IntegrationEvent.Scope.NONE);
+        IntegrationEvents.emit(companyId, "integration.data_received",
+                IntegrationEvents.data("linkId", row.id(), "linkName",
+                        row.name()), IntegrationEvent.Scope.NONE);
         return Outcome.ACCEPTED;
     }
 

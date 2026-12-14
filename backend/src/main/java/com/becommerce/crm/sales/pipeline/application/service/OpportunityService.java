@@ -1,5 +1,7 @@
 package com.becommerce.crm.sales.pipeline.application.service;
 
+import com.becommerce.crm.shared.integration.IntegrationEvents;
+import com.becommerce.crm.shared.integration.IntegrationEvent;
 import com.becommerce.crm.analytics.audit.application.service.TenantAuditRecorder;
 import com.becommerce.crm.masterdata.contact.application.port.out.ContactRepository;
 import com.becommerce.crm.identity.application.port.output.EventPublisher;
@@ -132,7 +134,7 @@ public class OpportunityService implements OpportunityUseCase {
                     opportunity.getContactId(), first.getName(), opportunity.getValue()));
 
             OpportunityResponse integrationResult = toResponse(opportunity, first);
-            com.becommerce.crm.shared.integration.IntegrationEvents.emit(companyId, "deal.created", com.becommerce.crm.shared.integration.IntegrationEvents.data("deal", integrationResult), com.becommerce.crm.shared.integration.IntegrationEvent.Scope.deal(integrationResult.pipelineId(), integrationResult.stageId(), integrationResult.assignedTo()));
+            IntegrationEvents.emit(companyId, "deal.created", IntegrationEvents.data("deal", integrationResult), IntegrationEvent.Scope.deal(integrationResult.pipelineId(), integrationResult.stageId(), integrationResult.assignedTo()));
             return integrationResult;
         } finally {
             TenantContext.clear();
@@ -228,7 +230,7 @@ public class OpportunityService implements OpportunityUseCase {
                     opportunity.getContactId(), target.getName(), opportunity.getValue()));
 
             OpportunityResponse integrationResult = toResponse(opportunity, target);
-            com.becommerce.crm.shared.integration.IntegrationEvents.emit(companyId, "deal.stage_changed", com.becommerce.crm.shared.integration.IntegrationEvents.data("deal", integrationResult), com.becommerce.crm.shared.integration.IntegrationEvent.Scope.deal(integrationResult.pipelineId(), integrationResult.stageId(), integrationResult.assignedTo()));
+            IntegrationEvents.emit(companyId, "deal.stage_changed", IntegrationEvents.data("deal", integrationResult), IntegrationEvent.Scope.deal(integrationResult.pipelineId(), integrationResult.stageId(), integrationResult.assignedTo()));
             return integrationResult;
         } finally {
             TenantContext.clear();
@@ -261,7 +263,7 @@ public class OpportunityService implements OpportunityUseCase {
                     opportunity.getContactId(), current.getName(), opportunity.getValue()));
 
             OpportunityResponse integrationResult = toResponse(opportunity, current);
-            com.becommerce.crm.shared.integration.IntegrationEvents.emit(companyId, "deal.won", com.becommerce.crm.shared.integration.IntegrationEvents.data("deal", integrationResult), com.becommerce.crm.shared.integration.IntegrationEvent.Scope.deal(integrationResult.pipelineId(), integrationResult.stageId(), integrationResult.assignedTo()));
+            IntegrationEvents.emit(companyId, "deal.won", IntegrationEvents.data("deal", integrationResult), IntegrationEvent.Scope.deal(integrationResult.pipelineId(), integrationResult.stageId(), integrationResult.assignedTo()));
             return integrationResult;
         } finally {
             TenantContext.clear();
@@ -297,7 +299,7 @@ public class OpportunityService implements OpportunityUseCase {
                     opportunity.getContactId(), current.getName(), opportunity.getValue()));
 
             OpportunityResponse integrationResult = toResponse(opportunity, current);
-            com.becommerce.crm.shared.integration.IntegrationEvents.emit(companyId, "deal.lost", com.becommerce.crm.shared.integration.IntegrationEvents.data("deal", integrationResult), com.becommerce.crm.shared.integration.IntegrationEvent.Scope.deal(integrationResult.pipelineId(), integrationResult.stageId(), integrationResult.assignedTo()));
+            IntegrationEvents.emit(companyId, "deal.lost", IntegrationEvents.data("deal", integrationResult), IntegrationEvent.Scope.deal(integrationResult.pipelineId(), integrationResult.stageId(), integrationResult.assignedTo()));
             return integrationResult;
         } finally {
             TenantContext.clear();

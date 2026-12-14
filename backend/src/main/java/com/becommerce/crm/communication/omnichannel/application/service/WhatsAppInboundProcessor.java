@@ -1,5 +1,7 @@
 package com.becommerce.crm.communication.omnichannel.application.service;
 
+import com.becommerce.crm.shared.integration.IntegrationEvents;
+import com.becommerce.crm.shared.integration.IntegrationEvent;
 import com.becommerce.crm.communication.omnichannel.application.port.output.OmnichannelChannelRepository;
 import com.becommerce.crm.communication.omnichannel.application.port.output.OmnichannelMessageRepository;
 import com.becommerce.crm.communication.omnichannel.application.event.WhatsAppAutoAiEvent;
@@ -87,9 +89,9 @@ public class WhatsAppInboundProcessor {
                     channelRepository.findById(conversation.getChannelId())
                             .ifPresent(channel -> mediaService.keepReceived(channel, message)));
             enterFunnel(event, conversation);
-            com.becommerce.crm.shared.integration.IntegrationEvents.emit(companyId, "message.received", com.becommerce.crm.shared.integration.IntegrationEvents.data("conversationId", conversation.getId(),
+            IntegrationEvents.emit(companyId, "message.received", IntegrationEvents.data("conversationId", conversation.getId(),
                     "messageId", event.messageId(), "from", event.from(), "senderName", event.senderName(),
-                    "text", event.body()), com.becommerce.crm.shared.integration.IntegrationEvent.Scope.channel(conversation.getChannelId(), null));
+                    "text", event.body()), IntegrationEvent.Scope.channel(conversation.getChannelId(), null));
             // A entrada no funil liga o contato à conversa: relê para pegar o contato.
             conversationRepository.findById(event.conversationId()).ifPresent(current ->
                     channelRepository.findById(current.getChannelId()).ifPresent(channel ->

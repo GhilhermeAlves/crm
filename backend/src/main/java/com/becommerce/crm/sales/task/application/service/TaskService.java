@@ -1,5 +1,7 @@
 package com.becommerce.crm.sales.task.application.service;
 
+import com.becommerce.crm.shared.integration.IntegrationEvents;
+import com.becommerce.crm.shared.integration.IntegrationEvent;
 import com.becommerce.crm.analytics.audit.application.service.TenantAuditRecorder;
 import com.becommerce.crm.masterdata.contact.application.port.out.ContactRepository;
 import com.becommerce.crm.identity.application.port.output.EventPublisher;
@@ -69,7 +71,7 @@ public class TaskService implements TaskUseCase {
                     task.getContactId(), task.getOpportunityId(),
                     task.getPriority() != null ? task.getPriority().name() : null));
             TaskResponse integrationResult = toResponse(task);
-            com.becommerce.crm.shared.integration.IntegrationEvents.emit(companyId, "task.created", com.becommerce.crm.shared.integration.IntegrationEvents.data("task", integrationResult), com.becommerce.crm.shared.integration.IntegrationEvent.Scope.assignee(integrationResult.assigneeId()));
+            IntegrationEvents.emit(companyId, "task.created", IntegrationEvents.data("task", integrationResult), IntegrationEvent.Scope.assignee(integrationResult.assigneeId()));
             return integrationResult;
         } finally {
             TenantContext.clear();
@@ -131,7 +133,7 @@ public class TaskService implements TaskUseCase {
             }
             TaskResponse integrationResult = toResponse(task);
             if ("DONE".equals(String.valueOf(integrationResult.status())) || "COMPLETED".equals(String.valueOf(integrationResult.status()))) {
-                com.becommerce.crm.shared.integration.IntegrationEvents.emit(companyId, "task.completed", com.becommerce.crm.shared.integration.IntegrationEvents.data("task", integrationResult), com.becommerce.crm.shared.integration.IntegrationEvent.Scope.assignee(integrationResult.assigneeId()));
+                IntegrationEvents.emit(companyId, "task.completed", IntegrationEvents.data("task", integrationResult), IntegrationEvent.Scope.assignee(integrationResult.assigneeId()));
             }
             return integrationResult;
         } finally {

@@ -379,7 +379,9 @@ describe("ChatThread (layout ClickMassa - cabeçalho)", () => {
     );
 
     expect(screen.getByRole("status").textContent).toContain("canal desta conversa foi removido");
-    expect(screen.getByRole("link", { name: "Ver canais" }).getAttribute("href")).toBe("/connections/channels");
+    expect(screen.getByRole("link", { name: "Ver canais" }).getAttribute("href")).toBe(
+      "/connections/channels",
+    );
   });
 
   it("mantém a sugestão de resposta com IA no campo", () => {

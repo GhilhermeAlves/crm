@@ -1,5 +1,7 @@
 package com.becommerce.crm.communication.omnichannel.application.service;
 
+import com.becommerce.crm.shared.integration.IntegrationEvents;
+import com.becommerce.crm.shared.integration.IntegrationEvent;
 import com.becommerce.crm.communication.omnichannel.application.dto.Actor;
 import com.becommerce.crm.communication.omnichannel.application.dto.FlowRequest;
 import com.becommerce.crm.communication.omnichannel.application.dto.FlowResponse;
@@ -309,8 +311,8 @@ public class ConversationFlowService {
     private void record(UUID companyId, UUID conversationId, ConversationEventType type, Actor actor, String detail) {
         events.append(companyId, conversationId, type, actor, detail);
         if (type == ConversationEventType.FLOW_STARTED || type == ConversationEventType.FLOW_FINISHED) {
-            com.becommerce.crm.shared.integration.IntegrationEvents.emit(companyId, type == ConversationEventType.FLOW_STARTED ? "flow.started" : "flow.finished",
-                    com.becommerce.crm.shared.integration.IntegrationEvents.data("conversationId", conversationId, "flowName", detail), com.becommerce.crm.shared.integration.IntegrationEvent.Scope.NONE);
+            IntegrationEvents.emit(companyId, type == ConversationEventType.FLOW_STARTED ? "flow.started" : "flow.finished",
+                    IntegrationEvents.data("conversationId", conversationId, "flowName", detail), IntegrationEvent.Scope.NONE);
         }
         realtime.publish(companyId, conversationId, InboxRealtimePublisher.Change.CONVERSATION_UPDATED);
     }
