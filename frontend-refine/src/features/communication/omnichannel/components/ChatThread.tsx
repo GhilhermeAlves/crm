@@ -14,6 +14,7 @@ import {
   Undo2,
   UserX,
   Workflow,
+  Globe,
 } from "lucide-react";
 import { LionIcon } from "@/components/brand/LionIcon";
 import { cn } from "@/lib/utils";
@@ -72,6 +73,7 @@ import { WindowNotice } from "./thread/WindowNotice";
 import { ChannelNotice } from "./thread/ChannelNotice";
 import { FlowRunBar } from "./thread/FlowRunBar";
 import { RunFlowDialog } from "./thread/RunFlowDialog";
+import { QuerySystemDialog } from "./thread/QuerySystemDialog";
 import { conversationTitle, firstResponseMinutes, isAutomaticOrigin } from "../utils/inbox";
 import { isMediaLabel } from "../utils/media";
 import { formatSnooze, isSnoozed } from "../utils/snooze";
@@ -131,6 +133,7 @@ export function ChatThread({
   const [snoozeOpen, setSnoozeOpen] = useState(false);
   const [restartOpen, setRestartOpen] = useState(false);
   const [flowOpen, setFlowOpen] = useState(false);
+  const [queryOpen, setQueryOpen] = useState(false);
   const [resolveOpen, setResolveOpen] = useState(false);
   const [searchOpen, setSearchOpen] = useState(false);
   const [searchTerm, setSearchTerm] = useState("");
@@ -280,6 +283,12 @@ export function ChatThread({
         label: "Executar fluxo",
         icon: Workflow,
         onSelect: () => setFlowOpen(true),
+      },
+    canSend &&
+      !detail.isGroup && {
+        label: "Consultar sistema",
+        icon: Globe,
+        onSelect: () => setQueryOpen(true),
       },
     !!onIgnore && { label: t("conv.ignore"), icon: UserX, onSelect: onIgnore },
   ];
@@ -525,6 +534,13 @@ export function ChatThread({
         />
       )}
       <RunFlowDialog conversationId={detail.id} open={flowOpen} onOpenChange={setFlowOpen} />
+      {queryOpen && (
+        <QuerySystemDialog
+          conversationId={detail.id}
+          open={queryOpen}
+          onOpenChange={setQueryOpen}
+        />
+      )}
       <ConfirmDialog
         open={restartOpen}
         onOpenChange={setRestartOpen}

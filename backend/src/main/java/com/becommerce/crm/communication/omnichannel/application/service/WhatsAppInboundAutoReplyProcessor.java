@@ -439,6 +439,34 @@ public class WhatsAppInboundAutoReplyProcessor {
                 .orElse(false);
     }
 
+    private com.becommerce.crm.communication.omnichannel.application.port.output.FlowRepository flowRepository;
+
+    /** Opcional: com ele, a IA recebe o que o fluxo do canal coletou antes dela. */
+    @Autowired(required = false)
+    public void setFlowRepository(
+            com.becommerce.crm.communication.omnichannel.application.port.output.FlowRepository flowRepository) {
+        this.flowRepository = flowRepository;
+    }
+
+    /** Variáveis da última execução de fluxo do protocolo atual, como contexto de sistema. */
+    private java.util.Optional<AiProvider.ChatMessage> flowVariablesMessage(AgentRuntimeInput input) {
+        if (flowRepository == null || input.conversationId() == null) {
+            return java.util.Optional.empty();
+        }
+        try {
+            return flowRepository.lastRunInCurrentTicket(input.companyId(), input.conversationId())
+                    .map(run -> flowRepository.variables(input.companyId(), run.id()))
+                    .filter(vars -> vars != null && !vars.isEmpty())
+                    .map(vars -> new AiProvider.ChatMessage("system",
+                            "Dados já coletados pelo fluxo de atendimento desta conversa (use-os, não pergunte de novo): "
+                                    + new com.fasterxml.jackson.databind.ObjectMapper().valueToTree(vars)));
+        } catch (RuntimeException e) {
+            log.warn("[AI][FLUXO] conversationId={} variáveis do fluxo indisponíveis: {}", input.conversationId(),
+                    e.getMessage());
+            return java.util.Optional.empty();
+        }
+    }
+
     static boolean shouldReplyWithVoice(VoiceReplyMode mode, boolean inboundIsAudio) {
         return mode == VoiceReplyMode.ALWAYS || (mode == VoiceReplyMode.MIRROR && inboundIsAudio);
     }
@@ -450,6 +478,7 @@ public class WhatsAppInboundAutoReplyProcessor {
             // Contexto montado em UM lugar (AgentContextBuilder) e renderizado em UM lugar.
             AgentContext context = contextBuilder.build(agentConfig, input);
             List<AiProvider.ChatMessage> messages = new ArrayList<>(AgentContextRenderer.render(context));
+            flowVariablesMessage(input).ifPresent(m -> messages.add(Math.min(1, messages.size()), m));
             List<AiProvider.ToolDefinition> tools = context.tools().definitions();
             AgentToolSession toolSession = contextBuilder.toolSession(agentConfig, input, context.patient());
 

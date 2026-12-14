@@ -191,4 +191,51 @@ public class FlowRepositoryImpl implements FlowRepository {
             throw new IllegalStateException("Passos do fluxo ilegíveis", e);
         }
     }
+
+    @Override
+    public java.util.Map<String, Object> variables(UUID companyId, UUID runId) {
+        String raw = jdbc.query("SELECT variables::text FROM omnichannel_flow_runs WHERE company_id = :companyId AND id = :id",
+                new MapSqlParameterSource("companyId", companyId).addValue("id", runId),
+                (rs, i) -> rs.getString(1)).stream().findFirst().orElse(null);
+        if (raw == null || raw.isBlank()) {
+            return java.util.Map.of();
+        }
+        try {
+            return json.readValue(raw, new TypeReference<java.util.Map<String, Object>>() { });
+        } catch (Exception e) {
+            return java.util.Map.of();
+        }
+    }
+
+    @Override
+    public void mergeVariables(UUID companyId, UUID runId, java.util.Map<String, Object> variables) {
+        if (variables == null || variables.isEmpty()) {
+            return;
+        }
+        String value;
+        try {
+            value = json.writeValueAsString(variables);
+        } catch (Exception e) {
+            throw new IllegalStateException(e);
+        }
+        jdbc.update("""
+                UPDATE omnichannel_flow_runs SET variables = variables || CAST(:vars AS jsonb)
+                 WHERE company_id = :companyId AND id = :id
+                """, new MapSqlParameterSource("companyId", companyId).addValue("id", runId).addValue("vars", value));
+    }
+
+    @Override
+    public Optional<Run> lastRunInCurrentTicket(UUID companyId, UUID conversationId) {
+        return jdbc.query("SELECT " + RUN_COLUMNS + """
+                 FROM omnichannel_flow_runs r
+                 WHERE r.company_id = :companyId AND r.conversation_id = :conversationId
+                   AND r.created_at >= COALESCE((SELECT max(t.opened_at) FROM omnichannel_tickets t
+                                                  WHERE t.company_id = :companyId
+                                                    AND t.conversation_id = :conversationId
+                                                    AND t.closed_at IS NULL), '-infinity'::timestamp)
+                 ORDER BY r.created_at DESC
+                 LIMIT 1
+                """, new MapSqlParameterSource("companyId", companyId).addValue("conversationId", conversationId),
+                this::run).stream().findFirst();
+    }
 }

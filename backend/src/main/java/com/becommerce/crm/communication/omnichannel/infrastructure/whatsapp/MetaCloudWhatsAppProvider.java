@@ -1,5 +1,6 @@
 package com.becommerce.crm.communication.omnichannel.infrastructure.whatsapp;
 
+import com.becommerce.crm.communication.omnichannel.infrastructure.ChannelCredentialResolver;
 import com.becommerce.crm.communication.omnichannel.application.port.output.TemplateCatalog;
 import com.becommerce.crm.communication.omnichannel.infrastructure.ProviderHttp;
 import com.becommerce.crm.communication.omnichannel.application.port.output.WhatsAppProvider;
@@ -59,22 +60,27 @@ public class MetaCloudWhatsAppProvider implements WhatsAppProvider, TemplateCata
     private final RestClient restClient;
     private final String baseUrl;
     private final String apiVersion;
-    private final Function<String, String> env;
+    private final ChannelCredentialResolver credentials;
 
     @Autowired
     public MetaCloudWhatsAppProvider(
             @Value("${omnichannel.whatsapp.meta.base-url:https://graph.facebook.com}") String baseUrl,
             @Value("${omnichannel.whatsapp.meta.api-version:v25.0}") String apiVersion,
-            RestClient.Builder restClientBuilder) {
-        this(baseUrl, apiVersion, ProviderHttp.withTimeouts(restClientBuilder), System::getenv);
+            RestClient.Builder restClientBuilder, ChannelCredentialResolver credentials) {
+        this(credentials, baseUrl, apiVersion, ProviderHttp.withTimeouts(restClientBuilder));
     }
 
+    /** Testes: token só por variáveis de ambiente simuladas. */
     MetaCloudWhatsAppProvider(String baseUrl, String apiVersion, RestClient.Builder restClientBuilder,
                               Function<String, String> env) {
+        this(new ChannelCredentialResolver(null, env), baseUrl, apiVersion, restClientBuilder);
+    }
+
+    private MetaCloudWhatsAppProvider(ChannelCredentialResolver credentials, String baseUrl, String apiVersion, RestClient.Builder restClientBuilder) {
         this.baseUrl = baseUrl == null ? "" : baseUrl.replaceAll("/+$", "");
         this.apiVersion = apiVersion;
         this.restClient = restClientBuilder.build();
-        this.env = env;
+        this.credentials = credentials;
     }
 
     @Override
@@ -240,18 +246,7 @@ public class MetaCloudWhatsAppProvider implements WhatsAppProvider, TemplateCata
     }
 
     private String resolveToken(String secretsRef) {
-        if (secretsRef != null && !secretsRef.isBlank()) {
-            String channelToken = env.apply(secretsRef);
-            if (channelToken != null && !channelToken.isBlank()) {
-                return channelToken;
-            }
-        }
-        String token = env.apply(DEFAULT_TOKEN_ENV);
-        if (token == null || token.isBlank()) {
-            throw new OmnichannelProviderException(
-                    "Credencial Meta não configurada (" + DEFAULT_TOKEN_ENV + ")");
-        }
-        return token;
+        return credentials.resolve(secretsRef, DEFAULT_TOKEN_ENV, "Meta");
     }
 
     private static String extractMessageId(Map<?, ?> response) {

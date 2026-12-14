@@ -1,5 +1,7 @@
 package com.becommerce.crm.sales.task.application.service;
 
+import com.becommerce.crm.shared.integration.IntegrationEvents;
+import com.becommerce.crm.shared.integration.IntegrationEvent;
 import com.becommerce.crm.analytics.audit.application.service.TenantAuditRecorder;
 import com.becommerce.crm.masterdata.contact.application.port.out.ContactRepository;
 import com.becommerce.crm.identity.application.port.output.EventPublisher;
@@ -68,7 +70,9 @@ public class TaskService implements TaskUseCase {
             eventPublisher.publish(WorkflowTriggerEvent.taskCreated(companyId, task.getId(),
                     task.getContactId(), task.getOpportunityId(),
                     task.getPriority() != null ? task.getPriority().name() : null));
-            return toResponse(task);
+            TaskResponse integrationResult = toResponse(task);
+            IntegrationEvents.emit(companyId, "task.created", IntegrationEvents.data("task", integrationResult), IntegrationEvent.Scope.assignee(integrationResult.assigneeId()));
+            return integrationResult;
         } finally {
             TenantContext.clear();
         }
@@ -127,7 +131,11 @@ public class TaskService implements TaskUseCase {
                         task.getContactId(), task.getOpportunityId(),
                         task.getPriority() != null ? task.getPriority().name() : null));
             }
-            return toResponse(task);
+            TaskResponse integrationResult = toResponse(task);
+            if ("DONE".equals(String.valueOf(integrationResult.status())) || "COMPLETED".equals(String.valueOf(integrationResult.status()))) {
+                IntegrationEvents.emit(companyId, "task.completed", IntegrationEvents.data("task", integrationResult), IntegrationEvent.Scope.assignee(integrationResult.assigneeId()));
+            }
+            return integrationResult;
         } finally {
             TenantContext.clear();
         }

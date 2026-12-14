@@ -1,5 +1,7 @@
 package com.becommerce.crm.communication.omnichannel.application.service;
 
+import com.becommerce.crm.shared.integration.IntegrationEvents;
+import com.becommerce.crm.shared.integration.IntegrationEvent;
 import com.becommerce.crm.communication.omnichannel.application.port.output.OmnichannelChannelRepository;
 import com.becommerce.crm.communication.omnichannel.application.port.output.OmnichannelMessageRepository;
 import com.becommerce.crm.communication.omnichannel.application.event.WhatsAppAutoAiEvent;
@@ -59,6 +61,14 @@ public class WhatsAppInboundProcessor {
         this.eventPublisher = eventPublisher;
     }
 
+    private ChannelFlowOrchestrator flowOrchestrator;
+
+    /** Opcional (testes antigos não o informam): sem ele, a IA responde como antes. */
+    @org.springframework.beans.factory.annotation.Autowired(required = false)
+    public void setFlowOrchestrator(ChannelFlowOrchestrator flowOrchestrator) {
+        this.flowOrchestrator = flowOrchestrator;
+    }
+
     public void execute(WhatsAppInboundEvent event) {
         if (event == null || event.companyId() == null || event.conversationId() == null
                 || event.messageId() == null) {
@@ -79,6 +89,9 @@ public class WhatsAppInboundProcessor {
                     channelRepository.findById(conversation.getChannelId())
                             .ifPresent(channel -> mediaService.keepReceived(channel, message)));
             enterFunnel(event, conversation);
+            IntegrationEvents.emit(companyId, "message.received", IntegrationEvents.data("conversationId", conversation.getId(),
+                    "messageId", event.messageId(), "from", event.from(), "senderName", event.senderName(),
+                    "text", event.body()), IntegrationEvent.Scope.channel(conversation.getChannelId(), null));
             // A entrada no funil liga o contato à conversa: relê para pegar o contato.
             conversationRepository.findById(event.conversationId()).ifPresent(current ->
                     channelRepository.findById(current.getChannelId()).ifPresent(channel ->
@@ -87,6 +100,17 @@ public class WhatsAppInboundProcessor {
                 log.info("[WHATSAPP][INBOUND] eventId={} companyId={} conversationId={} HUMAN; IA não acionada",
                         event.eventId(), companyId, event.conversationId());
                 return;
+            }
+            if (flowOrchestrator != null) {
+                Conversation current = conversationRepository.findById(event.conversationId()).orElse(conversation);
+                var channel = channelRepository.findById(current.getChannelId()).orElse(null);
+                var decision = flowOrchestrator.beforeAi(companyId, current, channel);
+                TenantContext.setCompanyId(companyId);
+                if (decision != ChannelFlowOrchestrator.Decision.AI) {
+                    log.info("[WHATSAPP][INBOUND] eventId={} companyId={} conversationId={} {}; IA não acionada",
+                            event.eventId(), companyId, event.conversationId(), decision);
+                    return;
+                }
             }
             eventPublisher.publishAutoAi(WhatsAppAutoAiEvent.of(companyId, event.conversationId(),
                     event.messageId(), event.from(), event.body(), event.senderName()));

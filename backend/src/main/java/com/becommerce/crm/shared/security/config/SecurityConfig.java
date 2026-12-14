@@ -25,13 +25,22 @@ public class SecurityConfig {
     private final ObjectMapper objectMapper;
     private final KeycloakJwtAuthenticationConverter keycloakJwtAuthenticationConverter;
     private final TenantFilter tenantFilter;
+    private final org.springframework.beans.factory.ObjectProvider<
+            com.becommerce.crm.integration.application.ApiKeyService> apiKeyService;
+
+    private static final org.springframework.security.oauth2.server.resource.web.DefaultBearerTokenResolver
+            DEFAULT_BEARER_RESOLVER =
+            new org.springframework.security.oauth2.server.resource.web.DefaultBearerTokenResolver();
 
     public SecurityConfig(ObjectMapper objectMapper,
                           KeycloakJwtAuthenticationConverter keycloakJwtAuthenticationConverter,
-                          TenantFilter tenantFilter) {
+                          TenantFilter tenantFilter,
+                          org.springframework.beans.factory.ObjectProvider<
+                                  com.becommerce.crm.integration.application.ApiKeyService> apiKeyService) {
         this.objectMapper = objectMapper;
         this.keycloakJwtAuthenticationConverter = keycloakJwtAuthenticationConverter;
         this.tenantFilter = tenantFilter;
+        this.apiKeyService = apiKeyService;
     }
 
     /**
@@ -82,6 +91,7 @@ public class SecurityConfig {
                 .requestMatchers("/api/v1/omnichannel/instagram/webhook").permitAll()
                 .requestMatchers(HttpMethod.POST, "/api/v1/telegram/webhook/**").permitAll()
                 .requestMatchers(HttpMethod.POST, "/api/v1/public/billing/asaas/webhook").permitAll()
+                .requestMatchers(HttpMethod.POST, "/api/v1/public/flow-webhooks/*").permitAll()
                 // Handshake do WebSocket: a autenticação é no CONNECT (StompAuthChannelInterceptor).
                 .requestMatchers(HttpMethod.GET, "/api/v1/ws").permitAll()
                 .requestMatchers("/actuator/**", "/docs/**").permitAll()
@@ -92,6 +102,12 @@ public class SecurityConfig {
                 .anyRequest().authenticated()
             )
             .oauth2ResourceServer(oauth2 -> oauth2
+                // Chaves dx_live_ já foram autenticadas pelo ApiKeyAuthenticationFilter: não são JWT.
+                .bearerTokenResolver(request -> {
+                    String header = request.getHeader("Authorization");
+                    return com.becommerce.crm.integration.web.ApiKeyAuthenticationFilter.isApiKey(header)
+                            ? null : DEFAULT_BEARER_RESOLVER.resolve(request);
+                })
                 .jwt(jwt -> jwt
                     .jwtAuthenticationConverter(keycloakJwtAuthenticationConverter)
                 )
@@ -101,6 +117,12 @@ public class SecurityConfig {
                 .accessDeniedHandler(jwtAccessDeniedHandler(objectMapper))
             )
             .addFilterAfter(tenantFilter, BearerTokenAuthenticationFilter.class);
+        // Chaves dx_live_ (Conexões › Chaves de API). Fora do contexto completo (testes de fatia), não há.
+        com.becommerce.crm.integration.application.ApiKeyService keys = apiKeyService.getIfAvailable();
+        if (keys != null) {
+            http.addFilterBefore(new com.becommerce.crm.integration.web.ApiKeyAuthenticationFilter(keys),
+                    BearerTokenAuthenticationFilter.class);
+        }
 
         return http.build();
     }

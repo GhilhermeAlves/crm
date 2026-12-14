@@ -49,7 +49,7 @@ public class WhatsAppProfileService {
         try {
             if ((senderName == null || senderName.isBlank()) && conversation.getExternalPhone() != null) {
                 senderName = provider.profileName(channel.getExternalId(), conversation.getExternalPhone(),
-                        channel.getSecretsRef()).orElse(null);
+                        channel.getCredentialRef()).orElse(null);
             }
             if (senderName != null && !senderName.isBlank()) {
                 String[] parts = senderName.trim().split("\\s+", 2);
@@ -58,7 +58,7 @@ public class WhatsAppProfileService {
             }
             if (conversation.getExternalPhone() != null) {
                 provider.profilePictureUrl(channel.getExternalId(), conversation.getExternalPhone(),
-                        channel.getSecretsRef()).ifPresent(url -> profiles.setAvatarIfMissing(companyId, contactId, url));
+                        channel.getCredentialRef()).ifPresent(url -> profiles.setAvatarIfMissing(companyId, contactId, url));
             }
         } catch (RuntimeException e) {
             log.warn("[PERFIL] company={} conversation={} falhou: {}", companyId, conversation.getId(), e.getMessage());

@@ -12,6 +12,7 @@ import { Textarea } from "@/components/ui/textarea";
 import { useChangeFlow, useFlows } from "../hooks/useFlows";
 import { useInboxAgents, useQueues } from "../hooks/useOmnichannel";
 import type { Flow, FlowStep, FlowStepType } from "../types/flow.types";
+import { useConnections } from "@/features/connections/hooks/useIntegrations";
 
 export const STEP_LABELS: Record<FlowStepType, string> = {
   MESSAGE: "Enviar mensagem",
@@ -20,6 +21,7 @@ export const STEP_LABELS: Record<FlowStepType, string> = {
   ASSIGN: "Atribuir a alguém",
   RETURN_TO_AI: "Devolver ao Léo",
   RESOLVE: "Finalizar conversa",
+  HTTP_REQUEST: "Consultar sistema",
 };
 
 const UNITS = { minutes: 1, hours: 60, days: 1440 } as const;
@@ -40,6 +42,48 @@ function unitOf(minutes: number): Unit {
 
 const SELECT =
   "h-9 w-full rounded-md border border-input bg-background px-2 text-sm disabled:opacity-70";
+
+/** Passo "Consultar sistema": a conexão e o nome da variável da resposta. */
+function HttpStepEditor({
+  step,
+  index,
+  onChange,
+}: {
+  step: FlowStep;
+  index: number;
+  onChange: (step: FlowStep) => void;
+}) {
+  const { data: connections = [] } = useConnections();
+  return (
+    <div className="space-y-2">
+      <select
+        aria-label={`Conexão do passo ${index + 1}`}
+        className={SELECT}
+        value={step.connectionId ?? ""}
+        onChange={(e) => onChange({ ...step, connectionId: e.target.value || null })}
+      >
+        <option value="">Escolha a conexão…</option>
+        {connections.map((c) => (
+          <option key={c.id} value={c.id}>
+            {c.name}
+          </option>
+        ))}
+      </select>
+      <Input
+        aria-label={`Variável da resposta do passo ${index + 1}`}
+        placeholder="resposta"
+        maxLength={40}
+        value={step.saveAs ?? ""}
+        onChange={(e) => onChange({ ...step, saveAs: e.target.value })}
+      />
+      <p className="text-xs text-muted-foreground">
+        Use nas próximas mensagens: {"{{variavel."}
+        {step.saveAs?.trim() || "resposta"}
+        {".campo}}"}
+      </p>
+    </div>
+  );
+}
 
 function StepEditor({
   step,
@@ -132,6 +176,8 @@ function StepEditor({
           ))}
         </select>
       );
+    case "HTTP_REQUEST":
+      return <HttpStepEditor step={step} index={index} onChange={onChange} />;
     default:
       return null;
   }
@@ -142,7 +188,10 @@ export function draftProblem(draft: Draft): string | null {
   if (!draft.name.trim()) return "Dê um nome ao fluxo.";
   if (draft.steps.length === 0) return "Adicione pelo menos um passo.";
   const i = draft.steps.findIndex(
-    (s) => (s.type === "MESSAGE" && !s.text?.trim()) || (s.type === "ASSIGN" && !s.userId),
+    (s) =>
+      (s.type === "MESSAGE" && !s.text?.trim()) ||
+      (s.type === "ASSIGN" && !s.userId) ||
+      (s.type === "HTTP_REQUEST" && !s.connectionId),
   );
   return i < 0 ? null : `Complete o passo ${i + 1}.`;
 }

@@ -1,5 +1,7 @@
 package com.becommerce.crm.masterdata.contact.application.service;
 
+import com.becommerce.crm.shared.integration.IntegrationEvents;
+import com.becommerce.crm.shared.integration.IntegrationEvent;
 import com.becommerce.crm.analytics.audit.application.service.TenantAuditRecorder;
 import com.becommerce.crm.masterdata.company.application.service.CompanyQuotaService;
 import com.becommerce.crm.masterdata.contact.application.dto.response.ContactResponse;
@@ -55,13 +57,17 @@ public class ContactService implements ContactUseCase {
     @Override
     @Transactional
     public ContactResponse create(UUID companyId, CreateContactRequest request, UUID createdBy) {
-        return create(companyId, request, createdBy, false, true);
+        ContactResponse integrationResult = create(companyId, request, createdBy, false, true);
+        IntegrationEvents.emit(companyId, "contact.created", IntegrationEvents.data("contact", integrationResult), IntegrationEvent.Scope.NONE);
+        return integrationResult;
     }
 
     @Override
     @Transactional
     public ContactResponse createPatient(UUID companyId, CreateContactRequest request, UUID createdBy) {
-        return create(companyId, request, createdBy, true, true);
+        ContactResponse integrationResult = create(companyId, request, createdBy, true, true);
+        IntegrationEvents.emit(companyId, "patient.created", IntegrationEvents.data("contact", integrationResult), IntegrationEvent.Scope.NONE);
+        return integrationResult;
     }
 
     /**
@@ -313,7 +319,16 @@ public class ContactService implements ContactUseCase {
     @Override
     @Transactional
     public ContactResponse update(UUID companyId, UUID contactId, UpdateContactRequest request) {
-        return applyUpdate(companyId, contactId, request, true);
+        ContactResponse before = null;
+        try {
+            before = getById(companyId, contactId);
+        } catch (RuntimeException ignored) {
+            // applyUpdate devolve o erro certo
+        }
+        ContactResponse integrationResult = applyUpdate(companyId, contactId, request, true);
+        IntegrationEvents.emit(companyId, "contact.updated", IntegrationEvents.data("contact", integrationResult,
+                "changedFields", IntegrationEvents.changedFields(before, integrationResult)), IntegrationEvent.Scope.NONE);
+        return integrationResult;
     }
 
     @Override
@@ -386,6 +401,7 @@ public class ContactService implements ContactUseCase {
             auditor.record(companyId, AuditAction.DELETE, AuditModule.CONTACTS, "Contact",
                     saved.getId().toString(), "Contato excluído: " + trim(firstName(saved)),
                     null, Map.of("email", String.valueOf(saved.getEmail())));
+            IntegrationEvents.emit(companyId, "contact.deleted", IntegrationEvents.data("contactId", saved.getId()), IntegrationEvent.Scope.NONE);
         } finally {
             TenantContext.clear();
         }

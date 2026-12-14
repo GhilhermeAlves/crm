@@ -62,6 +62,8 @@ public class OmnichannelChannelRepositoryImpl implements OmnichannelChannelRepos
         e.setCreatedAt(c.getCreatedAt());
         e.setUpdatedAt(c.getUpdatedAt());
         e.setIgnoreGroups(c.isIgnoreGroups());
+        e.setEncryptedCredentials(c.getEncryptedCredentials());
+        e.setBotFlowId(c.getBotFlowId());
         return e;
     }
 
@@ -71,6 +73,8 @@ public class OmnichannelChannelRepositoryImpl implements OmnichannelChannelRepos
                 e.getName(), ChannelStatus.valueOf(e.getStatus()), e.getExternalId(),
                 e.getConfig(), e.getSecretsRef(), e.getCreatedAt(), e.getUpdatedAt());
         c.setIgnoreGroups(e.isIgnoreGroups());
+        c.setEncryptedCredentials(e.getEncryptedCredentials());
+        c.setBotFlowId(e.getBotFlowId());
         return c;
     }
 }

@@ -1,8 +1,7 @@
-"use client";
+import { redirect } from "next/navigation";
+import { ROUTES } from "@/lib/constants";
 
-import { AppsCenterPage } from "@/features/apps/components/AppsCenterPage";
-
-/** Central de Apps: integrações por categoria e módulos do sistema. */
-export default function AppsPage() {
-  return <AppsCenterPage />;
+/** Endereço antigo: a Central de Apps agora fica em Conexões. */
+export default function LegacyAppsPage() {
+  redirect(ROUTES.APPS);
 }

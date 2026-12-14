@@ -115,7 +115,7 @@ public class MessageMediaService {
     private Optional<WhatsAppProvider.MediaContent> download(Channel channel, String reference) {
         for (int attempt = 1; ; attempt++) {
             try {
-                return provider.downloadMedia(channel.getExternalId(), reference, channel.getSecretsRef());
+                return provider.downloadMedia(channel.getExternalId(), reference, channel.getCredentialRef());
             } catch (OmnichannelProviderException e) {
                 if (attempt == DOWNLOAD_ATTEMPTS) {
                     throw e;

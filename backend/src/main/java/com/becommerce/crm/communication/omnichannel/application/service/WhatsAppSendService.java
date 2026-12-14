@@ -188,7 +188,7 @@ public class WhatsAppSendService {
         try {
             WhatsAppProvider.SendRequest request = new WhatsAppProvider.SendRequest(companyId, channel.getId(),
                     channel.getExternalId(), conversation.getExternalPhone(),
-                    message.getBody(), channel.getSecretsRef());
+                    message.getBody(), channel.getCredentialRef());
             WhatsAppProvider.SendResult result = template.isPresent()
                     ? whatsAppProvider.sendTemplate(request, template.get())
                     : dispatch(request, message, channel, event.voice());

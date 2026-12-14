@@ -110,7 +110,7 @@ public class ChannelTemplateService {
                 if (account == null) {
                     error = NO_ACCOUNT;
                 } else {
-                    templates.replace(companyId, channelId, catalog.list(account, channel.getSecretsRef()),
+                    templates.replace(companyId, channelId, catalog.list(account, channel.getCredentialRef()),
                             LocalDateTime.now());
                 }
             } catch (OmnichannelProviderException e) {

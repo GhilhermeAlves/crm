@@ -101,6 +101,10 @@ server:
     context-path: /api/v1
 
 app:
+  security:
+    # Chave mestra dos segredos das empresas (tokens de canais, credenciais).
+    # Obrigatória no perfil prod; reaproveita AI_CREDENTIALS_KEY se existir.
+    secret-key: ${TENANT_SECRET_KEY:${AI_CREDENTIALS_KEY:}}
   people:
     # Chave AES-256 (Base64, 32 bytes) dos dados bancários do cadastro de pessoas.
     data-key: ${PEOPLE_DATA_KEY:}
@@ -157,7 +161,7 @@ app:
   ai:
     provider: ${AI_PROVIDER:openai}
     api-key: ${OPENAI_API_KEY:}
-    # Cifra a chave da OpenAI de cada empresa (sem ela, deriva da senha do banco).
+    # Chave legada da cifra da OpenAI (lida só para decifrar valores antigos).
     credentials-key: ${AI_CREDENTIALS_KEY:}
     model: ${OPENAI_MODEL:gpt-4o-mini}
     timeout: ${AI_TIMEOUT:30s}

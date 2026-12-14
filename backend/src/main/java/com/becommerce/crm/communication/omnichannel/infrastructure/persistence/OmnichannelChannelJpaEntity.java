@@ -45,6 +45,12 @@ public class OmnichannelChannelJpaEntity {
     @Column(name = "updated_at")
     private LocalDateTime updatedAt;
 
+    @Column(name = "encrypted_credentials")
+    private String encryptedCredentials;
+
+    @Column(name = "bot_flow_id")
+    private UUID botFlowId;
+
     @Column(name = "ignore_groups")
     private boolean ignoreGroups = true;
 
@@ -68,6 +74,10 @@ public class OmnichannelChannelJpaEntity {
     public void setConfig(String config) { this.config = config; }
     public String getSecretsRef() { return secretsRef; }
     public void setSecretsRef(String secretsRef) { this.secretsRef = secretsRef; }
+    public String getEncryptedCredentials() { return encryptedCredentials; }
+    public void setEncryptedCredentials(String encryptedCredentials) { this.encryptedCredentials = encryptedCredentials; }
+    public UUID getBotFlowId() { return botFlowId; }
+    public void setBotFlowId(UUID botFlowId) { this.botFlowId = botFlowId; }
     public LocalDateTime getCreatedAt() { return createdAt; }
     public void setCreatedAt(LocalDateTime createdAt) { this.createdAt = createdAt; }
     public LocalDateTime getUpdatedAt() { return updatedAt; }

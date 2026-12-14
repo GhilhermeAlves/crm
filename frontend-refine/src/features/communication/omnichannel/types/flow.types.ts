@@ -1,5 +1,6 @@
 /** Passo do fluxo: só os campos do tipo valem (o servidor limpa o resto). */
-export type FlowStepType = "MESSAGE" | "WAIT" | "QUEUE" | "ASSIGN" | "RETURN_TO_AI" | "RESOLVE";
+export type FlowStepType =
+  "MESSAGE" | "WAIT" | "QUEUE" | "ASSIGN" | "RETURN_TO_AI" | "RESOLVE" | "HTTP_REQUEST";
 
 export type FlowStep = {
   type: FlowStepType;
@@ -7,6 +8,9 @@ export type FlowStep = {
   minutes?: number | null;
   queueId?: string | null;
   userId?: string | null;
+  /** HTTP_REQUEST: conexão de Integrações e onde guardar a resposta ({{variavel.<saveAs>.*}}). */
+  connectionId?: string | null;
+  saveAs?: string | null;
 };
 
 export type Flow = { id: string; name: string; stopOnReply: boolean; steps: FlowStep[] };

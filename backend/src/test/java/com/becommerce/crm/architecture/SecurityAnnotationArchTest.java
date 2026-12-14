@@ -110,10 +110,16 @@ class SecurityAnnotationArchTest {
             "RegistrationLinkController#submit",
             // rota pública /api/v1/public/trichology/quiz/{token}: token com hash na policy RLS e rate limit por IP
             // verificação pública do relatório: função SECURITY DEFINER sem dados clínicos, rate limit por IP
-            "PublicTrichologyController#verify"
+            "PublicTrichologyController#verify",
+            // rota pública /api/v1/public/flow-webhooks/{token}: só o SHA-256 do token no banco
+            // (função SECURITY DEFINER), corpo limitado a 256 KB e access_log desligado no nginx
+            "PublicFlowWebhookController#receive"
     );
 
     private static final Set<String> CONTROLLERS_COM_IS_AUTHENTICATED = Set.of(
+            // MCP: chave dx_live_ (pacote mcp:use) ou token da conta; empresa do principal,
+            // 503 se desligado, e cada ferramenta exige a própria permissão
+            "McpController",
             // billing: autorização de cobrança feita pelo BillingGuardInterceptor
             "BillingController",
             // billing: administração com regras próprias de plano/role no serviço

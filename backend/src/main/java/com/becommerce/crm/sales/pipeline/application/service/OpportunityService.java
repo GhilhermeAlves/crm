@@ -1,5 +1,7 @@
 package com.becommerce.crm.sales.pipeline.application.service;
 
+import com.becommerce.crm.shared.integration.IntegrationEvents;
+import com.becommerce.crm.shared.integration.IntegrationEvent;
 import com.becommerce.crm.analytics.audit.application.service.TenantAuditRecorder;
 import com.becommerce.crm.masterdata.contact.application.port.out.ContactRepository;
 import com.becommerce.crm.identity.application.port.output.EventPublisher;
@@ -131,7 +133,11 @@ public class OpportunityService implements OpportunityUseCase {
             eventPublisher.publish(WorkflowTriggerEvent.opportunityCreated(companyId, opportunity.getId(),
                     opportunity.getContactId(), first.getName(), opportunity.getValue()));
 
-            return toResponse(opportunity, first);
+            OpportunityResponse integrationResult = toResponse(opportunity, first);
+            IntegrationEvents.emit(companyId, "deal.created", IntegrationEvents.data("deal", integrationResult),
+                    IntegrationEvent.Scope.deal(integrationResult.pipelineId(), integrationResult.stageId(),
+                            integrationResult.assignedTo()));
+            return integrationResult;
         } finally {
             TenantContext.clear();
         }
@@ -225,7 +231,11 @@ public class OpportunityService implements OpportunityUseCase {
             eventPublisher.publish(WorkflowTriggerEvent.opportunityStageChanged(companyId, opportunity.getId(),
                     opportunity.getContactId(), target.getName(), opportunity.getValue()));
 
-            return toResponse(opportunity, target);
+            OpportunityResponse integrationResult = toResponse(opportunity, target);
+            IntegrationEvents.emit(companyId, "deal.stage_changed", IntegrationEvents.data("deal", integrationResult),
+                    IntegrationEvent.Scope.deal(integrationResult.pipelineId(), integrationResult.stageId(),
+                            integrationResult.assignedTo()));
+            return integrationResult;
         } finally {
             TenantContext.clear();
         }
@@ -256,7 +266,11 @@ public class OpportunityService implements OpportunityUseCase {
             eventPublisher.publish(WorkflowTriggerEvent.opportunityWon(companyId, opportunity.getId(),
                     opportunity.getContactId(), current.getName(), opportunity.getValue()));
 
-            return toResponse(opportunity, current);
+            OpportunityResponse integrationResult = toResponse(opportunity, current);
+            IntegrationEvents.emit(companyId, "deal.won", IntegrationEvents.data("deal", integrationResult),
+                    IntegrationEvent.Scope.deal(integrationResult.pipelineId(), integrationResult.stageId(),
+                            integrationResult.assignedTo()));
+            return integrationResult;
         } finally {
             TenantContext.clear();
         }
@@ -290,7 +304,11 @@ public class OpportunityService implements OpportunityUseCase {
             eventPublisher.publish(WorkflowTriggerEvent.opportunityLost(companyId, opportunity.getId(),
                     opportunity.getContactId(), current.getName(), opportunity.getValue()));
 
-            return toResponse(opportunity, current);
+            OpportunityResponse integrationResult = toResponse(opportunity, current);
+            IntegrationEvents.emit(companyId, "deal.lost", IntegrationEvents.data("deal", integrationResult),
+                    IntegrationEvent.Scope.deal(integrationResult.pipelineId(), integrationResult.stageId(),
+                            integrationResult.assignedTo()));
+            return integrationResult;
         } finally {
             TenantContext.clear();
         }
