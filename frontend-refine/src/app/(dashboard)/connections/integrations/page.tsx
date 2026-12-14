@@ -2,6 +2,9 @@
 
 import Link from "next/link";
 import {
+  Bot,
+  KeyRound,
+  Webhook,
   ChevronRight,
   Download,
   Globe,
@@ -52,6 +55,27 @@ const INTEGRATIONS: Integration[] = [
     href: ROUTES.INTEGRATIONS_ADDRESSES,
     icon: Link2,
     permission: "omnichannel:update",
+  },
+  {
+    title: "Enviar avisos (API e Webhook)",
+    description: "O CRM chama o seu sistema quando algo acontece, com assinatura HMAC.",
+    href: ROUTES.INTEGRATIONS_WEBHOOKS,
+    icon: Webhook,
+    permission: "company:update",
+  },
+  {
+    title: "Chaves de API",
+    description: "Chaves dx_live_ para outros sistemas usarem a API do CRM.",
+    href: ROUTES.INTEGRATIONS_API_KEYS,
+    icon: KeyRound,
+    permission: "company:update",
+  },
+  {
+    title: "Servidor MCP",
+    description: "Use os dados do CRM no Claude, ChatGPT ou Gemini.",
+    href: ROUTES.INTEGRATIONS_MCP,
+    icon: Bot,
+    permission: "company:update",
   },
   {
     title: "WhatsApp por QR code",

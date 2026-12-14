@@ -56,6 +56,11 @@ public class TicketService {
         tickets.openIfNone(conversation.getCompanyId(), conversation.getId(), at).ifPresent(number -> {
             events.append(conversation.getCompanyId(), conversation.getId(),
                     ConversationEventType.TICKET_OPENED, null, "#" + number, at);
+            for (String type : new String[] {"ticket.opened", "conversation.opened"}) {
+                com.becommerce.crm.shared.integration.IntegrationEvents.emit(conversation.getCompanyId(), type, com.becommerce.crm.shared.integration.IntegrationEvents.data("conversationId", conversation.getId(),
+                        "ticket", number, "phone", conversation.getExternalPhone()),
+                        com.becommerce.crm.shared.integration.IntegrationEvent.Scope.channel(conversation.getChannelId(), null));
+            }
             if (fromContact) {
                 portfolio.apply(conversation, at);
             }
@@ -66,6 +71,9 @@ public class TicketService {
 
     /** Mensagem que saiu. Só a de uma pessoa conta como resposta: a do assistente e a dos fluxos, não. */
     public void messageSent(Message message, LocalDateTime at) {
+        com.becommerce.crm.shared.integration.IntegrationEvents.emit(message.getCompanyId(), "message.sent", com.becommerce.crm.shared.integration.IntegrationEvents.data("conversationId",
+                message.getConversationId(), "messageId", message.getId(), "origin", String.valueOf(message.getOrigin()),
+                "text", message.getBody()), com.becommerce.crm.shared.integration.IntegrationEvent.Scope.channel(message.getChannelId(), null));
         if (message.getOrigin() == MessageOrigin.AGENT) {
             tickets.markFirstResponse(message.getCompanyId(), message.getConversationId(), at);
         }

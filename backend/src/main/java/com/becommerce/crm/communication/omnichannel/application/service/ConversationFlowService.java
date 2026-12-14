@@ -308,6 +308,10 @@ public class ConversationFlowService {
 
     private void record(UUID companyId, UUID conversationId, ConversationEventType type, Actor actor, String detail) {
         events.append(companyId, conversationId, type, actor, detail);
+        if (type == ConversationEventType.FLOW_STARTED || type == ConversationEventType.FLOW_FINISHED) {
+            com.becommerce.crm.shared.integration.IntegrationEvents.emit(companyId, type == ConversationEventType.FLOW_STARTED ? "flow.started" : "flow.finished",
+                    com.becommerce.crm.shared.integration.IntegrationEvents.data("conversationId", conversationId, "flowName", detail), com.becommerce.crm.shared.integration.IntegrationEvent.Scope.NONE);
+        }
         realtime.publish(companyId, conversationId, InboxRealtimePublisher.Change.CONVERSATION_UPDATED);
     }
 

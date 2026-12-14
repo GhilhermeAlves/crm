@@ -6,12 +6,12 @@ import java.util.UUID;
 import java.util.function.Supplier;
 
 /** Roda com a empresa no TenantContext e devolve o contexto anterior ao terminar. */
-final class IntegrationTenant {
+public final class IntegrationTenant {
 
     private IntegrationTenant() {
     }
 
-    static <T> T in(UUID companyId, Supplier<T> action) {
+    public static <T> T in(UUID companyId, Supplier<T> action) {
         UUID previous = TenantContext.getCompanyId();
         try {
             TenantContext.setCompanyId(companyId);

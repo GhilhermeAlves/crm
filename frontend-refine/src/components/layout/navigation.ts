@@ -268,6 +268,21 @@ export const NAVIGATION: NavGroup[] = [
             permission: "omnichannel:update",
           },
           {
+            label: "Enviar avisos",
+            href: ROUTES.INTEGRATIONS_WEBHOOKS,
+            permission: "company:update",
+          },
+          {
+            label: "Chaves de API",
+            href: ROUTES.INTEGRATIONS_API_KEYS,
+            permission: "company:update",
+          },
+          {
+            label: "Servidor MCP",
+            href: ROUTES.INTEGRATIONS_MCP,
+            permission: "company:update",
+          },
+          {
             label: "WhatsApp por QR code",
             href: ROUTES.SETTINGS_WHATSAPP,
             permission: "omnichannel:update",

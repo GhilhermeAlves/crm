@@ -154,6 +154,9 @@ public class InboundWebhookService {
         String result = dispatchFlow(companyId, row, payload);
         logs.record(companyId, ExecutionLogService.INBOUND_PARTNER, row.id(), row.name(), "link " + row.tokenPrefix(),
                 200, result == null, null, result, payload);
+        com.becommerce.crm.shared.integration.IntegrationEvents.emit(companyId, "integration.data_received",
+                com.becommerce.crm.shared.integration.IntegrationEvents.data("linkId", row.id(), "linkName",
+                        row.name()), com.becommerce.crm.shared.integration.IntegrationEvent.Scope.NONE);
         return Outcome.ACCEPTED;
     }
 

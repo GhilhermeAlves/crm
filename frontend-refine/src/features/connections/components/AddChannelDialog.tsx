@@ -466,6 +466,16 @@ function ChannelForm({ provider, channel, agentProfileId, onBack, onDone }: Form
             </Select>
           </Field>
         )}
+        {botFlowId !== NONE && (
+          <p
+            role="note"
+            className="rounded-md border bg-muted/40 p-2 text-xs text-muted-foreground"
+          >
+            O fluxo atende primeiro. Enquanto ele estiver rodando, o agente de IA não responde. A IA
+            assume quando o fluxo chega em &quot;Devolver para a IA&quot; ou termina sem passar a
+            conversa para um setor ou responsável, já com os dados que o fluxo coletou.
+          </p>
+        )}
         {provider === "EVOLUTION" && (
           <div className="flex items-center justify-between gap-4">
             <div>

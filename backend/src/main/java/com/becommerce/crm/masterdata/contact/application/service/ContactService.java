@@ -55,13 +55,17 @@ public class ContactService implements ContactUseCase {
     @Override
     @Transactional
     public ContactResponse create(UUID companyId, CreateContactRequest request, UUID createdBy) {
-        return create(companyId, request, createdBy, false, true);
+        ContactResponse integrationResult = create(companyId, request, createdBy, false, true);
+        com.becommerce.crm.shared.integration.IntegrationEvents.emit(companyId, "contact.created", com.becommerce.crm.shared.integration.IntegrationEvents.data("contact", integrationResult), com.becommerce.crm.shared.integration.IntegrationEvent.Scope.NONE);
+        return integrationResult;
     }
 
     @Override
     @Transactional
     public ContactResponse createPatient(UUID companyId, CreateContactRequest request, UUID createdBy) {
-        return create(companyId, request, createdBy, true, true);
+        ContactResponse integrationResult = create(companyId, request, createdBy, true, true);
+        com.becommerce.crm.shared.integration.IntegrationEvents.emit(companyId, "patient.created", com.becommerce.crm.shared.integration.IntegrationEvents.data("contact", integrationResult), com.becommerce.crm.shared.integration.IntegrationEvent.Scope.NONE);
+        return integrationResult;
     }
 
     /**
@@ -313,7 +317,16 @@ public class ContactService implements ContactUseCase {
     @Override
     @Transactional
     public ContactResponse update(UUID companyId, UUID contactId, UpdateContactRequest request) {
-        return applyUpdate(companyId, contactId, request, true);
+        ContactResponse before = null;
+        try {
+            before = getById(companyId, contactId);
+        } catch (RuntimeException ignored) {
+            // applyUpdate devolve o erro certo
+        }
+        ContactResponse integrationResult = applyUpdate(companyId, contactId, request, true);
+        com.becommerce.crm.shared.integration.IntegrationEvents.emit(companyId, "contact.updated", com.becommerce.crm.shared.integration.IntegrationEvents.data("contact", integrationResult,
+                "changedFields", com.becommerce.crm.shared.integration.IntegrationEvents.changedFields(before, integrationResult)), com.becommerce.crm.shared.integration.IntegrationEvent.Scope.NONE);
+        return integrationResult;
     }
 
     @Override
@@ -386,6 +399,7 @@ public class ContactService implements ContactUseCase {
             auditor.record(companyId, AuditAction.DELETE, AuditModule.CONTACTS, "Contact",
                     saved.getId().toString(), "Contato excluído: " + trim(firstName(saved)),
                     null, Map.of("email", String.valueOf(saved.getEmail())));
+            com.becommerce.crm.shared.integration.IntegrationEvents.emit(companyId, "contact.deleted", com.becommerce.crm.shared.integration.IntegrationEvents.data("contactId", saved.getId()), com.becommerce.crm.shared.integration.IntegrationEvent.Scope.NONE);
         } finally {
             TenantContext.clear();
         }

@@ -51,4 +51,12 @@ public interface FlowRepository {
     /** Junta variáveis às da execução (a chave nova substitui a antiga). */
     default void mergeVariables(UUID companyId, UUID runId, java.util.Map<String, Object> variables) {
     }
+
+    /**
+     * A execução mais recente desde que o protocolo atual foi aberto (ou de sempre, se a
+     * conversa não tem protocolo aberto). Vazio = o fluxo do canal ainda não rodou nele.
+     */
+    default Optional<Run> lastRunInCurrentTicket(UUID companyId, UUID conversationId) {
+        return Optional.empty();
+    }
 }
