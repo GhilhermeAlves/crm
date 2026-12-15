@@ -19,6 +19,7 @@ import {
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { ROUTES } from "@/lib/constants";
 import { useAgentTemplates } from "@/features/automation/agents/hooks/useAgents";
+import { AppIcon } from "./AppIcon";
 import { APP_CATALOG, APP_GROUPS, SYSTEM_MODULES, type AppItem } from "../catalog";
 
 const ALL = "ALL";
@@ -49,7 +50,10 @@ function AppCard({ app, templatesCount }: { app: AppItem; templatesCount: number
     <Card>
       <CardContent className="flex h-full flex-col gap-2 p-4">
         <div className="flex items-start justify-between gap-2">
-          <p className="font-semibold">{app.name}</p>
+          <div className="flex items-center gap-3">
+            <AppIcon code={app.code} name={app.name} />
+            <p className="font-semibold">{app.name}</p>
+          </div>
           {app.status === "EM_BREVE" ? (
             <Badge variant="outline">Em breve</Badge>
           ) : (
@@ -167,7 +171,10 @@ export function AppsCenterPage() {
             {SYSTEM_MODULES.map((m) => (
               <Card key={m.name}>
                 <CardContent className="space-y-2 p-4">
-                  <p className="font-semibold">{m.name}</p>
+                  <div className="flex items-center gap-3">
+                    <AppIcon code={m.name} name={m.name} />
+                    <p className="font-semibold">{m.name}</p>
+                  </div>
                   <p className="text-sm text-muted-foreground">{m.description}</p>
                   <Button size="sm" variant="outline" asChild>
                     <Link href={m.href}>Abrir</Link>
