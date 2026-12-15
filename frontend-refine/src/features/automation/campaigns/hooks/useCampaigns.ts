@@ -17,6 +17,14 @@ export function useCampaigns(companyId: string | null, params?: ListCampaignsPar
   });
 }
 
+export function useCampaignMetrics(companyId: string | null) {
+  return useQuery({
+    queryKey: ["campaigns", companyId, "metrics"],
+    queryFn: () => CampaignService.metrics(companyId as string),
+    enabled: !!companyId,
+  });
+}
+
 export function useCampaign(companyId: string | null, id: string) {
   return useQuery({
     queryKey: ["campaigns", companyId, id],

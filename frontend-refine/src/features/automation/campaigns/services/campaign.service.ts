@@ -4,6 +4,7 @@ import type {
   AttachChannelRequest,
   Campaign,
   CampaignExecution,
+  CampaignMetrics,
   CreateCampaignRequest,
   ListCampaignsParams,
   MessageTemplate,
@@ -20,6 +21,11 @@ export const CampaignService = {
       params,
     });
     return normalizePage(response.data);
+  },
+
+  async metrics(companyId: string): Promise<CampaignMetrics> {
+    const response = await api.get<CampaignMetrics>(`${BASE}/${companyId}/campaigns/metrics`);
+    return response.data;
   },
 
   async findById(companyId: string, id: string): Promise<Campaign> {

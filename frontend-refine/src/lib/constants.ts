@@ -36,6 +36,8 @@ export const ROUTES = {
   ORDERS: "/pedidos",
   CAMPAIGNS: "/campaigns",
   CAMPAIGNS_NEW: "/campaigns/new",
+  PUBLICATIONS: "/publications",
+  PUBLICATIONS_NEW: "/publications/new",
   REPORTS: "/reports",
   PAYMENT_PENDING: "/pagamento-pendente",
   SETTINGS: "/settings",
@@ -121,4 +123,8 @@ export function companyInvitationPath(token: string): string {
 
 export function campaignEditPath(id: string): string {
   return `${ROUTES.CAMPAIGNS}/${id}/edit`;
+}
+
+export function publicationEditPath(id: string): string {
+  return `${ROUTES.PUBLICATIONS}/${id}/edit`;
 }

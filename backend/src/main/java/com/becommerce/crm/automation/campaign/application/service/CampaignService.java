@@ -1,5 +1,6 @@
 package com.becommerce.crm.automation.campaign.application.service;
 
+import com.becommerce.crm.automation.campaign.application.dto.CampaignMetricsResponse;
 import com.becommerce.crm.analytics.audit.application.service.TenantAuditRecorder;
 import com.becommerce.crm.automation.campaign.application.dto.CreateCampaignRequest;
 import com.becommerce.crm.automation.campaign.application.dto.CampaignResponse;
@@ -17,6 +18,8 @@ import com.becommerce.crm.automation.campaign.domain.CampaignStatus;
 import com.becommerce.crm.automation.campaign.domain.exception.CampaignNotFoundException;
 import com.becommerce.crm.automation.campaign.domain.exception.CampaignValidationException;
 import com.becommerce.crm.shared.tenant.context.TenantContext;
+import org.springframework.jdbc.core.namedparam.MapSqlParameterSource;
+import org.springframework.jdbc.core.namedparam.NamedParameterJdbcTemplate;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -25,11 +28,6 @@ import java.util.List;
 import java.util.Map;
 import java.util.UUID;
 
-/**
- * Campanhas (Sprint 17). Isolamento por {@code TenantContext} + RLS FORCE
- * (V056); transições de ciclo de vida controladas no domínio; auditoria via
- * {@link TenantAuditRecorder} reutilizando a infraestrutura existente.
- */
 @Service
 public class CampaignService implements CampaignUseCase {
 
@@ -40,6 +38,7 @@ public class CampaignService implements CampaignUseCase {
     private final TenantAuditRecorder auditor;
     private final com.becommerce.crm.communication.omnichannel.application.port.output.OmnichannelChannelRepository omnichannelChannelRepository;
     private final com.becommerce.crm.communication.template.application.port.output.TemplateRepository templateRepository;
+    private final NamedParameterJdbcTemplate jdbc;
 
     public CampaignService(CampaignRepository campaignRepository,
                            CampaignEventRepository eventRepository,
@@ -47,7 +46,8 @@ public class CampaignService implements CampaignUseCase {
                            CampaignExecutionService executionService,
                            TenantAuditRecorder auditor,
                            com.becommerce.crm.communication.omnichannel.application.port.output.OmnichannelChannelRepository omnichannelChannelRepository,
-                           com.becommerce.crm.communication.template.application.port.output.TemplateRepository templateRepository) {
+                           com.becommerce.crm.communication.template.application.port.output.TemplateRepository templateRepository,
+                           NamedParameterJdbcTemplate jdbc) {
         this.campaignRepository = campaignRepository;
         this.eventRepository = eventRepository;
         this.audienceResolver = audienceResolver;
@@ -55,6 +55,7 @@ public class CampaignService implements CampaignUseCase {
         this.auditor = auditor;
         this.omnichannelChannelRepository = omnichannelChannelRepository;
         this.templateRepository = templateRepository;
+        this.jdbc = jdbc;
     }
 
     @Override
@@ -135,12 +136,10 @@ public class CampaignService implements CampaignUseCase {
 
     @Override
     @Transactional(readOnly = true)
-    public PageResponse<CampaignResponse> list(UUID companyId, String status, String audienceType,
-                                               int page, int pageSize) {
+    public PageResponse<CampaignResponse> list(UUID companyId, String status, String audienceType, String name, int page, int pageSize) {
         try {
             TenantContext.setCompanyId(companyId);
-            var result = campaignRepository.findByCompanyWithFilters(companyId,
-                    normalizeEnum(status), normalizeEnum(audienceType), page, pageSize);
+            var result = campaignRepository.findByCompanyWithFilters(companyId, normalizeEnum(status), normalizeEnum(audienceType), name, page, pageSize);
             List<CampaignResponse> content = result.content().stream()
                     .map(this::withChannel).toList();
             return PageResponse.of(content, page, pageSize, result.totalElements());
@@ -160,7 +159,6 @@ public class CampaignService implements CampaignUseCase {
             if (campaign.getStatus() != CampaignStatus.DRAFT && campaign.getStatus() != CampaignStatus.SCHEDULED) {
                 throw new CampaignValidationException("O canal só pode ser alterado em campanhas em rascunho ou agendadas.");
             }
-            // valida posse do canal omnichannel e do template
             var omniChannel = omnichannelChannelRepository.findById(request.providerChannelId())
                     .orElseThrow(() -> new CampaignValidationException("Canal não encontrado."));
             if (!omniChannel.getCompanyId().equals(companyId)) {
@@ -214,10 +212,6 @@ public class CampaignService implements CampaignUseCase {
                         "Somente campanhas DRAFT ou SCHEDULED podem ser agendadas.");
             }
             campaign.setScheduledAt(request.scheduledAt());
-            if (request.timezone() != null && !request.timezone().isBlank()) {
-                // timezone é imutável após criação nesta sprint; valor novo é ignorado
-                // e o agendamento usa o timezone da campanha.
-            }
             Campaign saved = campaignRepository.save(campaign);
 
             CampaignAudit.record(auditor, companyId, AuditAction.UPDATE, saved.getId(),
@@ -260,9 +254,7 @@ public class CampaignService implements CampaignUseCase {
             TenantContext.setCompanyId(companyId);
             executionService.pause(companyId, campaignId);
             Campaign campaign = requireOwned(companyId, campaignId);
-
-            CampaignAudit.record(auditor, companyId, AuditAction.CUSTOM, campaignId,
-                    "Campanha pausada", actorUserId, Map.of());
+            CampaignAudit.record(auditor, companyId, AuditAction.CUSTOM, campaignId, "Campanha pausada", actorUserId, Map.of());
             return withChannel(campaign);
         } finally {
             TenantContext.clear();
@@ -276,9 +268,7 @@ public class CampaignService implements CampaignUseCase {
             TenantContext.setCompanyId(companyId);
             executionService.resume(companyId, campaignId);
             Campaign campaign = requireOwned(companyId, campaignId);
-
-            CampaignAudit.record(auditor, companyId, AuditAction.CUSTOM, campaignId,
-                    "Campanha retomada", actorUserId, Map.of());
+            CampaignAudit.record(auditor, companyId, AuditAction.CUSTOM, campaignId, "Campanha retomada", actorUserId, Map.of());
             return withChannel(campaign);
         } finally {
             TenantContext.clear();
@@ -298,9 +288,7 @@ public class CampaignService implements CampaignUseCase {
             executionService.cancel(companyId, campaignId);
             campaign.transitionTo(CampaignStatus.CANCELLED);
             Campaign saved = campaignRepository.save(campaign);
-
-            CampaignAudit.record(auditor, companyId, AuditAction.CUSTOM, campaignId,
-                    "Campanha cancelada", actorUserId, Map.of("previousStatus", campaign.getStatus().name()));
+            CampaignAudit.record(auditor, companyId, AuditAction.CUSTOM, campaignId, "Campanha cancelada", actorUserId, Map.of("previousStatus", campaign.getStatus().name()));
             return withChannel(saved);
         } finally {
             TenantContext.clear();
@@ -315,6 +303,25 @@ public class CampaignService implements CampaignUseCase {
             TenantContext.setCompanyId(companyId);
             requireOwned(companyId, campaignId);
             return executionService.getExecution(companyId, campaignId);
+        } finally {
+            TenantContext.clear();
+        }
+    }
+
+    @Override
+    @Transactional(readOnly = true)
+    public CampaignMetricsResponse getMetrics(UUID companyId) {
+        try {
+            TenantContext.setCompanyId(companyId);
+            MapSqlParameterSource p = new MapSqlParameterSource("companyId", companyId);
+            Long campaigns = jdbc.queryForObject("SELECT COUNT(*) FROM campaigns WHERE company_id = :companyId", p, Long.class);
+            Long sent = jdbc.queryForObject("SELECT COUNT(*) FROM campaign_message_events WHERE company_id = :companyId AND status IN ('SENT','DELIVERED','READ','RESPONDED')", p, Long.class);
+            Long totalEvents = jdbc.queryForObject("SELECT COUNT(*) FROM campaign_message_events WHERE company_id = :companyId AND status <> 'CANCELLED'", p, Long.class);
+            Long cost = jdbc.queryForObject("SELECT COALESCE(SUM(cost_cents),0) FROM campaigns WHERE company_id = :companyId", p, Long.class);
+            long sentSafe = sent == null ? 0L : sent;
+            long totalSafe = totalEvents == null ? 0L : totalEvents;
+            Double rate = totalSafe > 0 ? (sentSafe * 100.0d / totalSafe) : null;
+            return new CampaignMetricsResponse(campaigns == null ? 0L : campaigns, sentSafe, rate, cost == null ? 0L : cost);
         } finally {
             TenantContext.clear();
         }
@@ -348,16 +355,8 @@ public class CampaignService implements CampaignUseCase {
         if (raw == null || raw.isEmpty()) {
             return null;
         }
-        try {
-            return CampaignStatus.valueOf(raw).name();
-        } catch (IllegalArgumentException ignored) {
-            // tenta como AudienceType abaixo
-        }
-        try {
-            return AudienceType.valueOf(raw).name();
-        } catch (IllegalArgumentException ignored) {
-            // devolve como veio
-        }
+        try { return CampaignStatus.valueOf(raw).name(); } catch (IllegalArgumentException ignored) {}
+        try { return AudienceType.valueOf(raw).name(); } catch (IllegalArgumentException ignored) {}
         return raw;
     }
 
@@ -369,7 +368,7 @@ public class CampaignService implements CampaignUseCase {
         return new CampaignResponse(c.getId(), c.getCompanyId(), c.getName(), c.getDescription(),
                 c.getStatus(), c.getAudienceType(), c.getAudienceCriteria(),
                 c.getEstimatedRecipients(), c.getScheduledAt(), c.getTimezone(),
-                c.getStartedAt(), c.getCompletedAt(), c.getCreatedBy(),
+                c.getStartedAt(), c.getCompletedAt(), c.getCreatedBy(), c.getCostCents(),
                 channel.getId(), channel.getChannelType(), channel.getProviderChannelId(),
                 channel.getTemplateId(), channel.getTemplateVersion(),
                 c.getCreatedAt(), c.getUpdatedAt());
@@ -379,7 +378,8 @@ public class CampaignService implements CampaignUseCase {
         return new CampaignResponse(c.getId(), c.getCompanyId(), c.getName(), c.getDescription(),
                 c.getStatus(), c.getAudienceType(), c.getAudienceCriteria(),
                 c.getEstimatedRecipients(), c.getScheduledAt(), c.getTimezone(),
-                c.getStartedAt(), c.getCompletedAt(), c.getCreatedBy(),
+                c.getStartedAt(), c.getCompletedAt(), c.getCreatedBy(), c.getCostCents(),
                 null, null, null, null, null, c.getCreatedAt(), c.getUpdatedAt());
     }
 }
+

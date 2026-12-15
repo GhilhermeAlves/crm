@@ -51,6 +51,9 @@ public class CampaignJpaEntity {
     @Column(name = "created_by")
     private UUID createdBy;
 
+    @Column(name = "cost_cents")
+    private long costCents;
+
     @Column(name = "created_at")
     private LocalDateTime createdAt;
 
@@ -83,6 +86,8 @@ public class CampaignJpaEntity {
     public void setCompletedAt(LocalDateTime completedAt) { this.completedAt = completedAt; }
     public UUID getCreatedBy() { return createdBy; }
     public void setCreatedBy(UUID createdBy) { this.createdBy = createdBy; }
+    public long getCostCents() { return costCents; }
+    public void setCostCents(long costCents) { this.costCents = costCents; }
     public LocalDateTime getCreatedAt() { return createdAt; }
     public void setCreatedAt(LocalDateTime createdAt) { this.createdAt = createdAt; }
     public LocalDateTime getUpdatedAt() { return updatedAt; }
