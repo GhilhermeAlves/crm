@@ -13,10 +13,11 @@ import java.util.UUID;
 public interface PublicationJpaRepository extends JpaRepository<PublicationJpaEntity, UUID> {
 
     @Query(value = "SELECT * FROM publications p WHERE p.company_id = :companyId " +
-            "AND (:status IS NULL OR p.status = :status) " +
+            "AND (CAST(:status AS text) IS NULL OR p.status = CAST(:status AS text)) " +
             "AND (CAST(:fromTs AS timestamp) IS NULL OR COALESCE(p.scheduled_at, p.created_at) >= CAST(:fromTs AS timestamp)) " +
             "AND (CAST(:toTs AS timestamp) IS NULL OR COALESCE(p.scheduled_at, p.created_at) <= CAST(:toTs AS timestamp)) " +
-            "AND (:q IS NULL OR lower(coalesce(p.title,'')) LIKE lower(concat('%',:q,'%')) OR lower(coalesce(p.caption,'')) LIKE lower(concat('%',:q,'%'))) " +
+            "AND (CAST(:q AS text) IS NULL OR lower(coalesce(p.title,'')) LIKE lower(concat('%',CAST(:q AS text),'%')) " +
+            "OR lower(coalesce(p.caption,'')) LIKE lower(concat('%',CAST(:q AS text),'%'))) " +
             "ORDER BY COALESCE(p.scheduled_at, p.created_at) DESC", nativeQuery = true)
     List<PublicationJpaEntity> search(@Param("companyId") UUID companyId,
                                       @Param("status") String status,

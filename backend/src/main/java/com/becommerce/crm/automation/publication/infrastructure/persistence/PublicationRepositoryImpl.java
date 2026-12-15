@@ -55,7 +55,13 @@ public class PublicationRepositoryImpl implements PublicationRepository {
 
     private static LocalDateTime parseDate(String raw, boolean start) {
         if (raw == null || raw.isBlank()) return null;
-        LocalDate d = LocalDate.parse(raw);
+        LocalDate d;
+        try {
+            d = LocalDate.parse(raw);
+        } catch (java.time.format.DateTimeParseException e) {
+            throw new com.becommerce.crm.automation.publication.domain.exception.PublicationValidationException(
+                    "Período inválido. Use o formato AAAA-MM-DD.");
+        }
         return start ? d.atStartOfDay() : d.plusDays(1).atStartOfDay().minusNanos(1);
     }
 

@@ -21,7 +21,7 @@ import org.springframework.web.bind.annotation.*;
 import java.util.UUID;
 
 /**
- * Campanhas (Sprint 17). Acesso restrito � pr�pria empresa; RLS FORCE (V056)
+ * Campanhas (Sprint 17). Acesso restrito à própria empresa; RLS FORCE (V056)
  * + checagem central de tenant (@CurrentCompanyId) + TenantContext garantem
  * isolamento multi-tenant.
  */
@@ -38,7 +38,7 @@ public class CampaignController {
     @GetMapping
     @PreAuthorize("hasAuthority('campaign:read')")
     public ResponseEntity<PageResponse<CampaignResponse>> list(
-            @CurrentCompanyId("Voc� s� pode acessar campanhas da sua pr�pria empresa.") UUID companyId,
+            @CurrentCompanyId("Você só pode acessar campanhas da sua própria empresa.") UUID companyId,
             @RequestParam(required = false) String status,
             @RequestParam(required = false) String audienceType,
             @RequestParam(required = false) String name,
@@ -50,14 +50,14 @@ public class CampaignController {
     @GetMapping("/metrics")
     @PreAuthorize("hasAuthority('campaign:read')")
     public ResponseEntity<CampaignMetricsResponse> metrics(
-            @CurrentCompanyId("Voc� s� pode acessar campanhas da sua pr�pria empresa.") UUID companyId) {
+            @CurrentCompanyId("Você só pode acessar campanhas da sua própria empresa.") UUID companyId) {
         return ResponseEntity.ok(campaignUseCase.getMetrics(companyId));
     }
 
     @PostMapping
     @PreAuthorize("hasAuthority('campaign:create')")
     public ResponseEntity<CampaignResponse> create(
-            @CurrentCompanyId("Voc� s� pode acessar campanhas da sua pr�pria empresa.") UUID companyId,
+            @CurrentCompanyId("Você só pode acessar campanhas da sua própria empresa.") UUID companyId,
             @Valid @RequestBody CreateCampaignRequest request,
             @AuthenticationPrincipal CurrentUser principal) {
         CampaignResponse response = campaignUseCase.create(companyId, request, principal.userId());
@@ -67,7 +67,7 @@ public class CampaignController {
     @GetMapping("/{campaignId}")
     @PreAuthorize("hasAuthority('campaign:read')")
     public ResponseEntity<CampaignResponse> getById(
-            @CurrentCompanyId("Voc� s� pode acessar campanhas da sua pr�pria empresa.") UUID companyId,
+            @CurrentCompanyId("Você só pode acessar campanhas da sua própria empresa.") UUID companyId,
             @PathVariable UUID campaignId) {
         return ResponseEntity.ok(campaignUseCase.getById(companyId, campaignId));
     }
@@ -75,7 +75,7 @@ public class CampaignController {
     @PutMapping("/{campaignId}")
     @PreAuthorize("hasAuthority('campaign:update')")
     public ResponseEntity<CampaignResponse> update(
-            @CurrentCompanyId("Voc� s� pode acessar campanhas da sua pr�pria empresa.") UUID companyId,
+            @CurrentCompanyId("Você só pode acessar campanhas da sua própria empresa.") UUID companyId,
             @PathVariable UUID campaignId,
             @Valid @RequestBody UpdateCampaignRequest request) {
         return ResponseEntity.ok(campaignUseCase.update(companyId, campaignId, request));
@@ -84,7 +84,7 @@ public class CampaignController {
     @DeleteMapping("/{campaignId}")
     @PreAuthorize("hasAuthority('campaign:delete')")
     public ResponseEntity<Void> delete(
-            @CurrentCompanyId("Voc� s� pode acessar campanhas da sua pr�pria empresa.") UUID companyId,
+            @CurrentCompanyId("Você só pode acessar campanhas da sua própria empresa.") UUID companyId,
             @PathVariable UUID campaignId) {
         campaignUseCase.delete(companyId, campaignId);
         return ResponseEntity.noContent().build();
@@ -93,7 +93,7 @@ public class CampaignController {
     @PostMapping("/{campaignId}/channel")
     @PreAuthorize("hasAuthority('campaign:update')")
     public ResponseEntity<CampaignResponse> attachChannel(
-            @CurrentCompanyId("Voc� s� pode acessar campanhas da sua pr�pria empresa.") UUID companyId,
+            @CurrentCompanyId("Você só pode acessar campanhas da sua própria empresa.") UUID companyId,
             @PathVariable UUID campaignId,
             @Valid @RequestBody AttachChannelRequest request,
             @AuthenticationPrincipal CurrentUser principal) {
@@ -104,7 +104,7 @@ public class CampaignController {
     @PostMapping("/{campaignId}/schedule")
     @PreAuthorize("hasAuthority('campaign:execute')")
     public ResponseEntity<CampaignResponse> schedule(
-            @CurrentCompanyId("Voc� s� pode acessar campanhas da sua pr�pria empresa.") UUID companyId,
+            @CurrentCompanyId("Você só pode acessar campanhas da sua própria empresa.") UUID companyId,
             @PathVariable UUID campaignId,
             @Valid @RequestBody ScheduleCampaignRequest request,
             @AuthenticationPrincipal CurrentUser principal) {
@@ -115,7 +115,7 @@ public class CampaignController {
     @PostMapping("/{campaignId}/execute")
     @PreAuthorize("hasAuthority('campaign:execute')")
     public ResponseEntity<ExecutionResponse> executeNow(
-            @CurrentCompanyId("Voc� s� pode acessar campanhas da sua pr�pria empresa.") UUID companyId,
+            @CurrentCompanyId("Você só pode acessar campanhas da sua própria empresa.") UUID companyId,
             @PathVariable UUID campaignId,
             @AuthenticationPrincipal CurrentUser principal) {
         return ResponseEntity.ok(campaignUseCase.executeNow(companyId, campaignId, principal.userId()));
@@ -124,7 +124,7 @@ public class CampaignController {
     @PostMapping("/{campaignId}/pause")
     @PreAuthorize("hasAuthority('campaign:execute')")
     public ResponseEntity<CampaignResponse> pause(
-            @CurrentCompanyId("Voc� s� pode acessar campanhas da sua pr�pria empresa.") UUID companyId,
+            @CurrentCompanyId("Você só pode acessar campanhas da sua própria empresa.") UUID companyId,
             @PathVariable UUID campaignId,
             @AuthenticationPrincipal CurrentUser principal) {
         return ResponseEntity.ok(campaignUseCase.pause(companyId, campaignId, principal.userId()));
@@ -133,7 +133,7 @@ public class CampaignController {
     @PostMapping("/{campaignId}/resume")
     @PreAuthorize("hasAuthority('campaign:execute')")
     public ResponseEntity<CampaignResponse> resume(
-            @CurrentCompanyId("Voc� s� pode acessar campanhas da sua pr�pria empresa.") UUID companyId,
+            @CurrentCompanyId("Você só pode acessar campanhas da sua própria empresa.") UUID companyId,
             @PathVariable UUID campaignId,
             @AuthenticationPrincipal CurrentUser principal) {
         return ResponseEntity.ok(campaignUseCase.resume(companyId, campaignId, principal.userId()));
@@ -142,7 +142,7 @@ public class CampaignController {
     @PostMapping("/{campaignId}/cancel")
     @PreAuthorize("hasAuthority('campaign:execute')")
     public ResponseEntity<CampaignResponse> cancel(
-            @CurrentCompanyId("Voc� s� pode acessar campanhas da sua pr�pria empresa.") UUID companyId,
+            @CurrentCompanyId("Você só pode acessar campanhas da sua própria empresa.") UUID companyId,
             @PathVariable UUID campaignId,
             @AuthenticationPrincipal CurrentUser principal) {
         return ResponseEntity.ok(campaignUseCase.cancel(companyId, campaignId, principal.userId()));
@@ -151,9 +151,8 @@ public class CampaignController {
     @GetMapping("/{campaignId}/execution")
     @PreAuthorize("hasAuthority('campaign:view_metrics')")
     public ResponseEntity<ExecutionResponse> getExecution(
-            @CurrentCompanyId("Voc� s� pode acessar campanhas da sua pr�pria empresa.") UUID companyId,
+            @CurrentCompanyId("Você só pode acessar campanhas da sua própria empresa.") UUID companyId,
             @PathVariable UUID campaignId) {
         return ResponseEntity.ok(campaignUseCase.getExecution(companyId, campaignId));
     }
 }
-

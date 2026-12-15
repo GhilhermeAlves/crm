@@ -108,7 +108,7 @@ BEGIN
         SELECT r.id, p.id FROM roles r CROSS JOIN permissions p
         WHERE p.name LIKE 'publication:%'
           AND (
-              (r.name = 'ADMIN')
+              (r.name IN ('SUPER_ADMIN', 'CRM_ADMIN', 'ADMIN'))
               OR (r.name = 'MANAGER' AND p.name NOT IN ('publication:delete'))
               OR (r.name = 'AGENT' AND p.name IN ('publication:read', 'publication:create', 'publication:update'))
               OR (r.name = 'VIEWER' AND p.name IN ('publication:read'))
@@ -123,21 +123,7 @@ BEGIN
     PERFORM set_config('app.current_company_id', NULL::text, false);
 END $$;
 
--- Reaplica grants CRUD para crm_app (tabelas novas pós V034/V062).
-DO $$
-DECLARE
-    t text;
-BEGIN
-    FOR t IN
-        SELECT tablename
-        FROM pg_tables
-        WHERE schemaname = 'public'
-          AND tablename NOT IN ('flyway_schema_history', 'permissions')
-        ORDER BY tablename
-    LOOP
-        EXECUTE format('GRANT SELECT, INSERT, UPDATE, DELETE ON public.%I TO crm_app', t);
-    END LOOP;
-END $$;
+GRANT SELECT, INSERT, UPDATE, DELETE ON publications, publication_targets, publication_media TO crm_app;
 
 -- Scheduler multi-tenant para publicações agendadas (SECURITY DEFINER).
 CREATE OR REPLACE FUNCTION app.publication_scheduler_candidates(p_limit INT)

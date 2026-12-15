@@ -20,14 +20,16 @@ import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
+import org.springframework.jdbc.core.namedparam.NamedParameterJdbcTemplate;
 
 import java.util.Optional;
 import java.util.UUID;
 
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.ArgumentMatchers.any;
-import static org.mockito.Mockito.verify;
+import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.never;
+import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
 @ExtendWith(MockitoExtension.class)
@@ -48,7 +50,8 @@ class CampaignServiceAttachChannelTest {
     @BeforeEach
     void setUp() {
         service = new CampaignService(campaignRepository, eventRepository, audienceResolver,
-                executionService, auditor, channelRepository, templateRepository);
+                executionService, auditor, channelRepository, templateRepository,
+                mock(NamedParameterJdbcTemplate.class));
     }
 
     private Campaign draftCampaign() {

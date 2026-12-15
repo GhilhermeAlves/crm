@@ -58,9 +58,9 @@ export type Campaign = {
 
 export type CampaignMetrics = {
   campaigns: number;
-  sent: number;
-  deliveryRate: number | null;
-  costCents: number;
+  sentMessages: number;
+  deliveryRatePercent: number | null;
+  totalCostCents: number;
 };
 
 export type MessageTemplate = {

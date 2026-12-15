@@ -4,26 +4,23 @@ import com.becommerce.crm.automation.campaign.application.port.output.CampaignRe
 import com.becommerce.crm.automation.campaign.domain.AudienceType;
 import com.becommerce.crm.automation.campaign.domain.Campaign;
 import com.becommerce.crm.automation.campaign.domain.CampaignStatus;
-import com.fasterxml.jackson.core.JsonProcessingException;
-import com.fasterxml.jackson.databind.JsonNode;
-import com.fasterxml.jackson.databind.ObjectMapper;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.PageRequest;
-import org.springframework.stereotype.Component;
+import org.springframework.data.domain.Sort;
+import org.springframework.stereotype.Repository;
+import org.springframework.transaction.annotation.Transactional;
 
 import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
 
-@Component
+@Repository
 public class CampaignRepositoryImpl implements CampaignRepository {
 
     private final CampaignJpaRepository jpaRepository;
-    private final ObjectMapper objectMapper;
 
-    public CampaignRepositoryImpl(CampaignJpaRepository jpaRepository, ObjectMapper objectMapper) {
+    public CampaignRepositoryImpl(CampaignJpaRepository jpaRepository) {
         this.jpaRepository = jpaRepository;
-        this.objectMapper = objectMapper;
     }
 
     @Override
@@ -33,17 +30,7 @@ public class CampaignRepositoryImpl implements CampaignRepository {
 
     @Override
     public Optional<Campaign> findById(UUID id) {
-        return jpaRepository.findById(id).map(this::toDomain);
-    }
-
-    @Override
-    public PageResult<Campaign> findByCompanyWithFilters(UUID companyId, String status,
-                                                         String audienceType, String name,
-                                                         int page, int pageSize) {
-        Page<CampaignJpaEntity> result = jpaRepository.findByCompanyWithFilters(
-                companyId, status, audienceType, name, PageRequest.of(page, pageSize));
-        List<Campaign> content = result.getContent().stream().map(this::toDomain).toList();
-        return new PageResult<>(content, result.getTotalElements());
+        return jpaRepository.findById(id).map(CampaignRepositoryImpl::toDomain);
     }
 
     @Override
@@ -52,28 +39,43 @@ public class CampaignRepositoryImpl implements CampaignRepository {
     }
 
     @Override
+    public PageResult<Campaign> findByCompanyWithFilters(UUID companyId, String status, String audienceType, String name,
+                                               int page, int pageSize) {
+        Sort sort = Sort.by(Sort.Direction.DESC, "createdAt");
+        Page<CampaignJpaEntity> result = jpaRepository.findByCompanyWithFilters(
+                companyId, status, audienceType, name == null ? "" : name.trim(),
+                PageRequest.of(page, pageSize, sort));
+        List<Campaign> content = result.getContent().stream()
+                .map(CampaignRepositoryImpl::toDomain).toList();
+        return new PageResult<>(content, result.getTotalElements());
+    }
+
+    @Override
+    @Transactional
     public boolean claimForExecution(UUID campaignId) {
         return jpaRepository.claimForExecution(campaignId) == 1;
     }
 
     @Override
+    @Transactional
     public boolean resetToScheduled(UUID campaignId) {
         return jpaRepository.resetToScheduled(campaignId) == 1;
     }
 
     @Override
+    @Transactional
     public boolean completeIfRunning(UUID campaignId) {
         return jpaRepository.completeIfRunning(campaignId) == 1;
     }
 
-    private CampaignJpaEntity toEntity(Campaign c) {
+    private static CampaignJpaEntity toEntity(Campaign c) {
         CampaignJpaEntity e = new CampaignJpaEntity();
         e.setId(c.getId());
         e.setCompanyId(c.getCompanyId());
         e.setName(c.getName());
         e.setDescription(c.getDescription());
-        e.setStatus(c.getStatus().name());
-        e.setAudienceType(c.getAudienceType().name());
+        e.setStatus(c.getStatus() != null ? c.getStatus().name() : CampaignStatus.DRAFT.name());
+        e.setAudienceType(c.getAudienceType() != null ? c.getAudienceType().name() : null);
         e.setAudienceCriteria(c.getAudienceCriteria());
         e.setEstimatedRecipients(c.getEstimatedRecipients());
         e.setScheduledAt(c.getScheduledAt());
@@ -87,28 +89,13 @@ public class CampaignRepositoryImpl implements CampaignRepository {
         return e;
     }
 
-    private Campaign toDomain(CampaignJpaEntity e) {
-        return Campaign.reconstitute(e.getId(), e.getCompanyId(), e.getName(), e.getDescription(),
-                CampaignStatus.valueOf(e.getStatus()),
-                AudienceType.valueOf(e.getAudienceType()),
-                e.getAudienceCriteria(), e.getEstimatedRecipients(),
-                e.getScheduledAt(), e.getTimezone(), e.getStartedAt(), e.getCompletedAt(),
-                e.getCreatedBy(), e.getCostCents(), e.getCreatedAt(), e.getUpdatedAt());
-    }
-
-    private JsonNode parseJson(String json) {
-        if (json == null || json.isBlank()) {
-            return objectMapper.createObjectNode();
-        }
-        try { return objectMapper.readTree(json); }
-        catch (JsonProcessingException e) { return objectMapper.createObjectNode(); }
-    }
-
-    private String stringifyJson(JsonNode node) {
-        if (node == null) {
-            return "{}";
-        }
-        return node.toString();
+    private static Campaign toDomain(CampaignJpaEntity e) {
+        return Campaign.reconstitute(
+                e.getId(), e.getCompanyId(), e.getName(), e.getDescription(),
+                e.getStatus() != null ? CampaignStatus.valueOf(e.getStatus()) : CampaignStatus.DRAFT,
+                e.getAudienceType() != null ? AudienceType.valueOf(e.getAudienceType()) : AudienceType.CONTACTS,
+                e.getAudienceCriteria(), e.getEstimatedRecipients(), e.getScheduledAt(),
+                e.getTimezone(), e.getStartedAt(), e.getCompletedAt(), e.getCreatedBy(),
+                e.getCostCents(), e.getCreatedAt(), e.getUpdatedAt());
     }
 }
-

@@ -27,6 +27,7 @@ import {
   useDeletePublication,
 } from "@/features/automation/publications/hooks/usePublications";
 import type { Publication } from "@/features/automation/publications/types/publication.types";
+import type { Channel } from "@/features/communication/omnichannel/types/omnichannel.types";
 import { PageTitle } from "@/components/common/PageTitle";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
@@ -57,8 +58,8 @@ const STATUS_VARIANT: Record<string, "secondary" | "default" | "destructive" | "
 };
 
 function monthRange(date: Date) {
-  const from = startOfMonth(date).toISOString();
-  const to = endOfMonth(date).toISOString();
+  const from = format(startOfMonth(date), "yyyy-MM-dd");
+  const to = format(endOfMonth(date), "yyyy-MM-dd");
   return { from, to };
 }
 
@@ -79,7 +80,7 @@ export default function PublicationsPage() {
   const { data: channels = [] } = useChannels();
   const del = useDeletePublication(companyId);
 
-  const metaChannels = (channels || []).filter((c: any) => {
+  const metaChannels = (channels || []).filter((c: Channel) => {
     const t = String(c.type).toUpperCase();
     const p = String(c.provider).toUpperCase();
     return (
@@ -88,7 +89,7 @@ export default function PublicationsPage() {
     );
   });
   const connectedMeta = metaChannels.filter(
-    (c: any) => String(c.status).toUpperCase() === "ACTIVE",
+    (c: Channel) => String(c.status).toUpperCase() === "ACTIVE",
   );
 
   const filtered = publications.filter(
@@ -102,7 +103,7 @@ export default function PublicationsPage() {
     start: startOfWeek(cursor, { weekStartsOn: 0 }),
     end: endOfWeek(cursor, { weekStartsOn: 0 }),
   });
-  const hours = Array.from({ length: 23 }, (_, i) => i + 1); // 01-23
+  const hours = Array.from({ length: 24 }, (_, i) => i);
   const today = new Date();
   const tomorrow = addDays(today, 1);
   const upcoming = filtered
@@ -146,7 +147,7 @@ export default function PublicationsPage() {
               <Button variant="outline" className="min-w-[180px] justify-between">
                 {account === "all"
                   ? "Todas as contas"
-                  : connectedMeta.find((c: any) => c.id === account)?.name || "Conta"}
+                  : connectedMeta.find((c: Channel) => c.id === account)?.name || "Conta"}
               </Button>
             </PopoverTrigger>
             <PopoverContent className="w-72" align="end">
@@ -168,7 +169,7 @@ export default function PublicationsPage() {
                   >
                     Todas as contas
                   </button>
-                  {connectedMeta.map((c: any) => (
+                  {connectedMeta.map((c: Channel) => (
                     <button
                       key={c.id}
                       className={`w-full rounded px-2 py-1.5 text-left text-sm hover:bg-muted ${account === c.id ? "bg-muted" : ""}`}

@@ -17,6 +17,7 @@ import com.becommerce.crm.masterdata.storage.application.port.output.StorageRepo
 import com.becommerce.crm.masterdata.storage.domain.StorageObject;
 import com.becommerce.crm.masterdata.company.application.service.CompanyQuotaService;
 import com.becommerce.crm.shared.tenant.context.TenantContext;
+import org.springframework.beans.factory.ObjectProvider;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -39,13 +40,13 @@ public class PublicationService implements PublicationUseCase {
                               StorageRepository storageRepository,
                               CompanyQuotaService quotaService,
                               OmnichannelChannelJpaRepository channelJpaRepository,
-                              List<SocialPublisherPort> publishers) {
+                              ObjectProvider<SocialPublisherPort> publishers) {
         this.publicationRepository = publicationRepository;
         this.assetRepository = assetRepository;
         this.storageRepository = storageRepository;
         this.quotaService = quotaService;
         this.channelJpaRepository = channelJpaRepository;
-        this.publishers = publishers;
+        this.publishers = publishers.orderedStream().toList();
     }
 
     @Override
@@ -130,7 +131,7 @@ public class PublicationService implements PublicationUseCase {
                 if (bytes.length > PublicationRules.IMAGE_MAX) throw new PublicationValidationException("Imagem deve ter no máximo 8 MB.");
             } else if (mime.equals("video/mp4") || mime.equals("video/quicktime")) {
                 kind = PublicationMediaKind.VIDEO;
-                if (bytes.length > PublicationRules.VIDEO_MAX) throw new PublicationValidationException("Vídeo deve ter no máximo 300 MB.");
+                if (bytes.length > PublicationRules.VIDEO_MAX) throw new PublicationValidationException("Vídeo deve ter no máximo 16 MB.");
             } else {
                 throw new PublicationValidationException("Formato não suportado. Use JPEG/PNG ou MP4/MOV.");
             }
@@ -155,6 +156,10 @@ public class PublicationService implements PublicationUseCase {
         try {
             TenantContext.setCompanyId(companyId);
             Publication p = requireOwned(companyId, publicationId);
+            if (p.getStatus() == PublicationStatus.PUBLISHED) {
+                throw new PublicationValidationException("Esta publicação já foi publicada.");
+            }
+            requirePublisher();
             List<PublicationMedia> media = assetRepository.listMediaByPublication(publicationId);
             List<PublicationTarget> targets = assetRepository.listTargets(publicationId);
             if (targets.isEmpty()) throw new PublicationValidationException("Selecione ao menos um canal.");
@@ -211,6 +216,9 @@ public class PublicationService implements PublicationUseCase {
         List<PublicationMedia> media = assetRepository.listMediaByPublication(publication.getId());
         List<PublicationTarget> targets = assetRepository.listTargets(publication.getId());
         boolean publishNow = Boolean.TRUE.equals(request.publishNow());
+        if (publishNow || request.scheduledAt() != null) {
+            requirePublisher();
+        }
         if (publishNow) {
             PublicationRules.validate(publication, media);
             if (targets.isEmpty()) throw new PublicationValidationException("Selecione ao menos um canal.");
@@ -243,7 +251,6 @@ public class PublicationService implements PublicationUseCase {
             PublicationMedia m = byId.get(id);
             if (m != null) ordered.add(m);
         }
-        PublicationRules.validate(publication, ordered);
         assetRepository.replacePublicationMedia(companyId, publication.getId(), ordered);
 
         List<UUID> channelIds = request.channelIds() == null ? List.of() : request.channelIds();
@@ -270,6 +277,14 @@ public class PublicationService implements PublicationUseCase {
         Publication p = publicationRepository.findById(id).orElseThrow(() -> new PublicationNotFoundException(id));
         if (!p.getCompanyId().equals(companyId)) throw new PublicationNotFoundException(id);
         return p;
+    }
+
+    /** Sem integração real com a Meta, só rascunho: nunca marcar como publicado o que não foi ao ar. */
+    private void requirePublisher() {
+        if (publishers.isEmpty()) {
+            throw new PublicationValidationException("A publicação automática no Instagram e no Facebook ainda não "
+                    + "está disponível. Salve como rascunho.");
+        }
     }
 
     private static PublicationType requireType(PublicationType type) {

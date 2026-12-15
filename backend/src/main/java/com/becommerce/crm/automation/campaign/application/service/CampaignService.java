@@ -315,12 +315,16 @@ public class CampaignService implements CampaignUseCase {
             TenantContext.setCompanyId(companyId);
             MapSqlParameterSource p = new MapSqlParameterSource("companyId", companyId);
             Long campaigns = jdbc.queryForObject("SELECT COUNT(*) FROM campaigns WHERE company_id = :companyId", p, Long.class);
-            Long sent = jdbc.queryForObject("SELECT COUNT(*) FROM campaign_message_events WHERE company_id = :companyId AND status IN ('SENT','DELIVERED','READ','RESPONDED')", p, Long.class);
-            Long totalEvents = jdbc.queryForObject("SELECT COUNT(*) FROM campaign_message_events WHERE company_id = :companyId AND status <> 'CANCELLED'", p, Long.class);
+            Long sent = jdbc.queryForObject("SELECT COUNT(*) FROM campaign_message_events "
+                    + "WHERE company_id = :companyId AND status IN ('SENT','DELIVERED','READ','RESPONDED')",
+                    p, Long.class);
+            Long delivered = jdbc.queryForObject("SELECT COUNT(*) FROM campaign_message_events "
+                    + "WHERE company_id = :companyId AND status IN ('DELIVERED','READ','RESPONDED')",
+                    p, Long.class);
             Long cost = jdbc.queryForObject("SELECT COALESCE(SUM(cost_cents),0) FROM campaigns WHERE company_id = :companyId", p, Long.class);
             long sentSafe = sent == null ? 0L : sent;
-            long totalSafe = totalEvents == null ? 0L : totalEvents;
-            Double rate = totalSafe > 0 ? (sentSafe * 100.0d / totalSafe) : null;
+            // Sem confirmação de entrega do provedor não há taxa a mostrar.
+            Double rate = sentSafe > 0 && delivered != null && delivered > 0 ? delivered * 100.0d / sentSafe : null;
             return new CampaignMetricsResponse(campaigns == null ? 0L : campaigns, sentSafe, rate, cost == null ? 0L : cost);
         } finally {
             TenantContext.clear();
@@ -382,4 +386,3 @@ public class CampaignService implements CampaignUseCase {
                 null, null, null, null, null, c.getCreatedAt(), c.getUpdatedAt());
     }
 }
-

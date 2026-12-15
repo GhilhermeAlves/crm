@@ -59,7 +59,8 @@ public class PublicationController {
     }
 
     @PostMapping
-    @PreAuthorize("hasAuthority('publication:create')")
+    @PreAuthorize("hasAuthority('publication:create') and (hasAuthority('publication:publish') "
+            + "or (#request.publishNow() != true and #request.scheduledAt() == null))")
     public ResponseEntity<PublicationResponse> create(
             @CurrentCompanyId("Você só pode acessar publicações da sua própria empresa.") UUID companyId,
             @Valid @RequestBody UpsertPublicationRequest request,
@@ -68,7 +69,8 @@ public class PublicationController {
     }
 
     @PutMapping("/{publicationId}")
-    @PreAuthorize("hasAuthority('publication:update')")
+    @PreAuthorize("hasAuthority('publication:update') and (hasAuthority('publication:publish') "
+            + "or (#request.publishNow() != true and #request.scheduledAt() == null))")
     public ResponseEntity<PublicationResponse> update(
             @CurrentCompanyId("Você só pode acessar publicações da sua própria empresa.") UUID companyId,
             @PathVariable UUID publicationId,

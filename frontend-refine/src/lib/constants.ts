@@ -124,7 +124,3 @@ export function companyInvitationPath(token: string): string {
 export function campaignEditPath(id: string): string {
   return `${ROUTES.CAMPAIGNS}/${id}/edit`;
 }
-
-export function publicationEditPath(id: string): string {
-  return `${ROUTES.PUBLICATIONS}/${id}/edit`;
-}

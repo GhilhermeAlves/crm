@@ -12,7 +12,7 @@ import java.util.Set;
 
 final class PublicationRules {
     static final long IMAGE_MAX = 8L * 1024L * 1024L;
-    static final long VIDEO_MAX = 300L * 1024L * 1024L;
+    static final long VIDEO_MAX = 16L * 1024L * 1024L;
     static final int POST_CAPTION_MAX = 2200;
     static final int REELS_CAPTION_MAX = 2200;
     static final int REELS_MIN_SECONDS = 3;
@@ -52,7 +52,7 @@ final class PublicationRules {
         } else {
             PublicationMedia v = media.get(0);
             requireVideo(v);
-            if (v.getSizeBytes() > VIDEO_MAX) throw new PublicationValidationException("Vídeo do Post deve ter no máximo 300 MB.");
+            if (v.getSizeBytes() > VIDEO_MAX) throw new PublicationValidationException("Vídeo do Post deve ter no máximo 16 MB.");
         }
     }
 
@@ -61,7 +61,7 @@ final class PublicationRules {
         if (media.size() != 1) throw new PublicationValidationException("Reels aceita apenas 1 vídeo.");
         PublicationMedia v = media.get(0);
         requireVideo(v);
-        if (v.getSizeBytes() > VIDEO_MAX) throw new PublicationValidationException("Vídeo do Reels deve ter no máximo 300 MB.");
+        if (v.getSizeBytes() > VIDEO_MAX) throw new PublicationValidationException("Vídeo do Reels deve ter no máximo 16 MB.");
         Integer d = v.getDurationSeconds();
         if (d == null || d < REELS_MIN_SECONDS || d > REELS_MAX_SECONDS) {
             throw new PublicationValidationException("Reels deve ter duração entre 3 segundos e 15 minutos.");
@@ -80,7 +80,7 @@ final class PublicationRules {
             return;
         }
         if (isVideo(m.getMimeType())) {
-            if (m.getSizeBytes() > VIDEO_MAX) throw new PublicationValidationException("Vídeo do Stories deve ter no máximo 300 MB.");
+            if (m.getSizeBytes() > VIDEO_MAX) throw new PublicationValidationException("Vídeo do Stories deve ter no máximo 16 MB.");
             Integer d = m.getDurationSeconds();
             if (d == null || d <= 0 || d > STORY_MAX_SECONDS) {
                 throw new PublicationValidationException("Vídeo do Stories deve ter até 60 segundos.");

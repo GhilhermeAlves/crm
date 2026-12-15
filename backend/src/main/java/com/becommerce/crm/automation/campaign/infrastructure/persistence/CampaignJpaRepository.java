@@ -24,7 +24,7 @@ public interface CampaignJpaRepository extends JpaRepository<CampaignJpaEntity, 
             @Param("name") String name,
             Pageable pageable);
 
-    /** Claim at�mico SCHEDULED -> RUNNING (idempot�ncia do start). */
+    /** Claim atômico SCHEDULED -> RUNNING (idempotência do start). */
     @Modifying
     @Query(value = "UPDATE campaigns SET status = 'RUNNING', started_at = COALESCE(started_at, CURRENT_TIMESTAMP), " +
             "updated_at = CURRENT_TIMESTAMP WHERE id = :id AND status = 'SCHEDULED'", nativeQuery = true)

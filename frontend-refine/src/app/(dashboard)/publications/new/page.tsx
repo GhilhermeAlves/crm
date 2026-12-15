@@ -1,9 +1,10 @@
 "use client";
 
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
 import { useAuth } from "@/features/identity/auth/hooks/useAuth";
 import { useChannels } from "@/features/communication/omnichannel/hooks/useOmnichannel";
+import type { Channel } from "@/features/communication/omnichannel/types/omnichannel.types";
 import { PublicationService } from "@/features/automation/publications/services/publication.service";
 import {
   useCreatePublication,
@@ -32,7 +33,7 @@ const LIMITS = {
     caption: 2200,
     maxImages: 10,
     imageMax: 8 * 1024 * 1024,
-    videoMax: 300 * 1024 * 1024,
+    videoMax: 16 * 1024 * 1024,
     maxVideos: 1,
     maxVideoSeconds: null,
   },
@@ -40,7 +41,7 @@ const LIMITS = {
     caption: 2200,
     maxImages: 0,
     imageMax: 8 * 1024 * 1024,
-    videoMax: 300 * 1024 * 1024,
+    videoMax: 16 * 1024 * 1024,
     maxVideos: 1,
     maxVideoSeconds: 15 * 60,
     minVideoSeconds: 3,
@@ -49,7 +50,7 @@ const LIMITS = {
     caption: 0,
     maxImages: 1,
     imageMax: 8 * 1024 * 1024,
-    videoMax: 300 * 1024 * 1024,
+    videoMax: 16 * 1024 * 1024,
     maxVideos: 1,
     maxVideoSeconds: 60,
   },
@@ -116,7 +117,7 @@ export default function NewPublicationPage() {
     setDirty(false);
   }, [existing]);
 
-  const metaChannels = (channels || []).filter((c: any) => {
+  const metaChannels = (channels || []).filter((c: Channel) => {
     const t = String(c.type).toUpperCase();
     const p = String(c.provider).toUpperCase();
     return (
@@ -131,7 +132,6 @@ export default function NewPublicationPage() {
 
   const limits = LIMITS[type];
   const captionMax = limits.caption;
-  const canSave = !!companyId && selectedChannels.length >= 0; // draft allows partial
 
   function markDirty() {
     if (!dirty) setDirty(true);
@@ -186,8 +186,8 @@ export default function NewPublicationPage() {
           toast.error(`${file.name}: imagem deve ter no máximo 8 MB.`);
           continue;
         }
-        if (file.type.startsWith("video/") && file.size > 300 * 1024 * 1024) {
-          toast.error(`${file.name}: vídeo deve ter no máximo 300 MB.`);
+        if (file.type.startsWith("video/") && file.size > 16 * 1024 * 1024) {
+          toast.error(`${file.name}: vídeo deve ter no máximo 16 MB.`);
           continue;
         }
         if (type === "REELS") {
@@ -247,8 +247,12 @@ export default function NewPublicationPage() {
       }
       setMedia(next);
       markDirty();
-    } catch (e: any) {
-      toast.error(e?.response?.data?.message || "Falha ao enviar mídia.");
+    } catch (e: unknown) {
+      const msg =
+        typeof e === "object" && e !== null && "response" in e
+          ? (e as { response?: { data?: { message?: string } } }).response?.data?.message
+          : undefined;
+      toast.error(msg || "Falha ao enviar mídia.");
     } finally {
       setBusy(false);
       if (fileRef.current) fileRef.current.value = "";
@@ -262,7 +266,7 @@ export default function NewPublicationPage() {
       caption: type === "STORIES" ? null : caption,
       type,
       timezone: Intl.DateTimeFormat().resolvedOptions().timeZone,
-      scheduledAt: !publishNow && scheduledAt ? new Date(scheduledAt).toISOString() : null,
+      scheduledAt: !publishNow && scheduledAt ? `${scheduledAt.slice(0, 16)}:00` : null,
       publishNow,
       channelIds: selectedChannels,
       mediaIds: media.map((m) => m.id),
@@ -333,6 +337,11 @@ export default function NewPublicationPage() {
         </div>
       </div>
 
+      <p role="status" className="rounded-md border bg-muted/50 p-3 text-sm text-muted-foreground">
+        A publicação automática no Instagram e no Facebook ainda não está disponível. Por enquanto,
+        salve como rascunho.
+      </p>
+
       <div className="grid gap-6 xl:grid-cols-[1fr_420px]">
         <div className="space-y-6">
           <Card>
@@ -351,7 +360,7 @@ export default function NewPublicationPage() {
                   </button>
                 </div>
               ) : (
-                metaChannels.map((c: any) => (
+                metaChannels.map((c: Channel) => (
                   <label
                     key={c.id}
                     className="flex cursor-pointer items-center gap-3 rounded-md border p-3"
@@ -442,7 +451,14 @@ export default function NewPublicationPage() {
                       className="relative h-24 w-24 overflow-hidden rounded-md border bg-muted"
                     >
                       {m.kind === "IMAGE" ? (
-                        <img src={m.url} alt={m.fileName} className="h-full w-full object-cover" />
+                        <>
+                          {/* eslint-disable-next-line @next/next/no-img-element */}
+                          <img
+                            src={m.url}
+                            alt={m.fileName}
+                            className="h-full w-full object-cover"
+                          />
+                        </>
                       ) : (
                         <div className="flex h-full w-full items-center justify-center">
                           <Video className="h-6 w-6 text-muted-foreground" />
@@ -480,11 +496,10 @@ export default function NewPublicationPage() {
                 />
                 <p className="text-xs text-muted-foreground">
                   {type === "POST" &&
-                    "Post: até 10 imagens (JPEG/PNG, 8 MB) ou 1 vídeo (MP4/MOV, 300 MB)."}
-                  {type === "REELS" &&
-                    "Reels: 1 vídeo vertical 9:16 (MP4/MOV, 300 MB), 3s a 15min."}
+                    "Post: até 10 imagens (JPEG/PNG, 8 MB) ou 1 vídeo (MP4/MOV, 16 MB)."}
+                  {type === "REELS" && "Reels: 1 vídeo vertical 9:16 (MP4/MOV, 16 MB), 3s a 15min."}
                   {type === "STORIES" &&
-                    "Stories: 1 imagem (JPEG/PNG, 8 MB) ou 1 vídeo (MP4/MOV, até 60s). Sem legenda."}
+                    "Stories: 1 imagem (JPEG/PNG, 8 MB) ou 1 vídeo (MP4/MOV, 16 MB, até 60s). Sem legenda."}
                 </p>
               </div>
             </CardContent>
@@ -524,7 +539,7 @@ export default function NewPublicationPage() {
                     <div className="h-8 w-8 rounded-full bg-muted" />
                     <div>
                       <p className="text-sm font-medium">
-                        {metaChannels.find((c: any) => selectedChannels.includes(c.id))?.name ||
+                        {metaChannels.find((c: Channel) => selectedChannels.includes(c.id))?.name ||
                           "Sua conta"}
                       </p>
                       <p className="text-[11px] text-muted-foreground">
@@ -569,7 +584,7 @@ export default function NewPublicationPage() {
                   {selectedChannels.length > 0 && (
                     <div className="flex flex-wrap gap-1">
                       {selectedChannels.map((id) => {
-                        const c = metaChannels.find((x: any) => x.id === id);
+                        const c = metaChannels.find((x: Channel) => x.id === id);
                         return c ? (
                           <Badge key={id} variant="secondary">
                             {c.type}

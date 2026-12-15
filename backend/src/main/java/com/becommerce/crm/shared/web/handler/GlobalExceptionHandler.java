@@ -1375,5 +1375,3 @@ public class GlobalExceptionHandler {
             ));
     }
 }
-
-

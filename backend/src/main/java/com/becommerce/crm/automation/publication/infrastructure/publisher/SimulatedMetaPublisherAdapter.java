@@ -3,12 +3,15 @@ package com.becommerce.crm.automation.publication.infrastructure.publisher;
 import com.becommerce.crm.automation.publication.application.port.output.SocialPublisherPort;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
+import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
 import org.springframework.stereotype.Component;
 
 import java.util.Locale;
 import java.util.UUID;
 
+/** Só para desenvolvimento: finge publicar. Desligado por padrão para não mostrar "Publicado" sem ter publicado. */
 @Component
+@ConditionalOnProperty(name = "app.publications.simulated", havingValue = "true")
 public class SimulatedMetaPublisherAdapter implements SocialPublisherPort {
     private static final Logger log = LoggerFactory.getLogger(SimulatedMetaPublisherAdapter.class);
 

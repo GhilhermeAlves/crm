@@ -123,13 +123,15 @@ export default function CampaignsPage() {
       <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
         {[
           { label: "Campanhas", value: String(metrics?.campaigns ?? 0) },
-          { label: "Enviadas", value: String(metrics?.sent ?? 0) },
+          { label: "Enviadas", value: String(metrics?.sentMessages ?? 0) },
           {
             label: "Taxa de entrega",
             value:
-              metrics?.deliveryRate == null ? "Sem dados" : `${metrics.deliveryRate.toFixed(1)}%`,
+              metrics?.deliveryRatePercent == null
+                ? "Sem dados"
+                : `${metrics.deliveryRatePercent.toFixed(1)}%`,
           },
-          { label: "Custo total", value: formatCurrency(metrics?.costCents ?? 0) },
+          { label: "Custo total", value: formatCurrency(metrics?.totalCostCents ?? 0) },
         ].map((kpi) => (
           <Card key={kpi.label}>
             <CardContent className="p-4">
