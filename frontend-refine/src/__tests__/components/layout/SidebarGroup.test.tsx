@@ -238,3 +238,25 @@ describe("Submenu de um item", () => {
     expect(screen.getByText("Controle financeiro")).toBeTruthy();
   });
 });
+
+describe("seta do submenu", () => {
+  it("recolhe e abre os subitens sem trocar de página", () => {
+    pathname = "/settings/agenda/chairs";
+    useSidebarStore.setState({ openGroup: "Configurações" });
+    render(<SidebarGroup group={group} collapsed={false} />);
+
+    fireEvent.click(screen.getByRole("button", { name: "Recolher o submenu Agenda" }));
+    expect(screen.queryByRole("link", { name: "Cadeiras" })).toBeNull();
+    fireEvent.click(screen.getByRole("button", { name: "Abrir o submenu Agenda" }));
+    expect(screen.getByRole("link", { name: "Cadeiras" })).toBeTruthy();
+  });
+
+  it("também aparece no menu da barra recolhida", () => {
+    render(<SidebarGroup group={group} collapsed />);
+    fireEvent.click(screen.getByRole("button", { name: "Menu Configurações" }));
+
+    fireEvent.click(screen.getByRole("button", { name: "Recolher o submenu Agenda" }));
+    expect(screen.queryByRole("link", { name: "Cadeiras" })).toBeNull();
+    expect(screen.getByRole("link", { name: "Agenda" })).toBeTruthy();
+  });
+});
