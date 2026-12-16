@@ -1,10 +1,15 @@
 import { describe, it, expect, vi } from "vitest";
-import { fireEvent, render, screen } from "@testing-library/react";
+import { act, cleanup, fireEvent, render, screen } from "@testing-library/react";
 import { BudgetFormDialog } from "@/features/clinical/budgets/components/BudgetFormDialog";
+import type { BudgetDetail } from "@/features/clinical/budgets/types/budget.types";
+import { budgetName } from "@/features/clinical/budgets/utils/budget-name";
 import type { PatientProcedureResponse } from "@/features/clinical/procedures/types/procedure.types";
 
-const { createMutate, procedures } = vi.hoisted(() => ({
+const { createMutate, updateMutate, deleteMutate, drawer, procedures } = vi.hoisted(() => ({
   createMutate: vi.fn(),
+  updateMutate: vi.fn(),
+  deleteMutate: vi.fn(),
+  drawer: { props: {} as Record<string, unknown> },
   procedures: { value: [] as unknown[] },
 }));
 
@@ -14,26 +19,19 @@ vi.mock("@/features/identity/modules/hooks/useIsDentalClinic", () => ({
 
 vi.mock("@/features/clinical/procedures/hooks/useProcedures", () => ({
   useProcedures: () => ({ data: procedures.value }),
+  useDeleteProcedure: () => ({ mutate: deleteMutate, isPending: false }),
 }));
 
 vi.mock("@/features/clinical/procedures/components/ProcedureDrawer", () => ({
-  ProcedureDrawer: () => null,
-}));
-vi.mock("@/features/clinical/budgets/components/BudgetTitleCombobox", () => ({
-  BudgetTitleCombobox: ({
-    id,
-    value,
-    onChange,
-  }: {
-    id: string;
-    value: string;
-    onChange: (value: string) => void;
-  }) => <input id={id} value={value} onChange={(e) => onChange(e.target.value)} />,
+  ProcedureDrawer: (props: Record<string, unknown>) => {
+    drawer.props = props;
+    return null;
+  },
 }));
 
 vi.mock("@/features/clinical/budgets/hooks/useBudgets", () => ({
   useCreateBudget: () => ({ mutate: createMutate, isPending: false }),
-  useUpdateBudget: () => ({ mutate: vi.fn(), isPending: false }),
+  useUpdateBudget: () => ({ mutate: updateMutate, isPending: false }),
 }));
 
 function proc(overrides: Partial<PatientProcedureResponse>): PatientProcedureResponse {
@@ -83,11 +81,10 @@ describe("BudgetFormDialog", () => {
     fireEvent.change(screen.getByLabelText("Desconto (R$)"), { target: { value: "50" } });
     expect(text("budget-total")).toBe("R$ 200,00");
 
-    fireEvent.change(screen.getByLabelText("Título"), { target: { value: "Plano" } });
     fireEvent.click(screen.getByRole("button", { name: "Salvar" }));
     expect(createMutate).toHaveBeenCalledWith(
       {
-        title: "Plano",
+        title: "Restauração e Limpeza",
         procedureIds: ["p1", "p2"],
         discountCents: 5000,
         notes: null,
@@ -100,7 +97,6 @@ describe("BudgetFormDialog", () => {
   it("desconto maior que o subtotal desabilita salvar e mostra aviso", () => {
     procedures.value = [proc({})];
     renderForm();
-    fireEvent.change(screen.getByLabelText("Título"), { target: { value: "Plano" } });
     fireEvent.click(screen.getByRole("checkbox", { name: "Restauração — 11 (M)" }));
     const save = screen.getByRole("button", { name: "Salvar" }) as HTMLButtonElement;
     expect(save.disabled).toBe(false);
@@ -122,7 +118,7 @@ describe("BudgetFormDialog", () => {
 });
 
 describe("BudgetFormDialog - refetch", () => {
-  it("preserva o título digitado quando o budget muda de referência (mesmo id)", () => {
+  it("preserva as observações digitadas quando o budget muda de referência (mesmo id)", () => {
     procedures.value = [proc({})];
     const make = () => ({
       id: "b1",
@@ -147,8 +143,95 @@ describe("BudgetFormDialog - refetch", () => {
       <BudgetFormDialog companyId="co1" contactId="c1" open onOpenChange={vi.fn()} budget={b} />
     );
     const { rerender } = render(ui(make()));
-    fireEvent.change(screen.getByLabelText("Título"), { target: { value: "Editado" } });
+    fireEvent.change(screen.getByLabelText("Observações"), { target: { value: "Editado" } });
     rerender(ui(make()));
-    expect((screen.getByLabelText("Título") as HTMLInputElement).value).toBe("Editado");
+    expect((screen.getByLabelText("Observações") as HTMLTextAreaElement).value).toBe("Editado");
+  });
+});
+
+describe("BudgetFormDialog - procedimentos", () => {
+  const budgetOf = (title: string) => ({
+    id: "b1",
+    contactId: "c1",
+    title,
+    status: "DRAFT" as const,
+    subtotalCents: 15000,
+    discountCents: 0,
+    totalCents: 15000,
+    notes: null,
+    paymentMethod: null,
+    installments: null,
+    firstDueDate: null,
+    approvedAt: null,
+    lostAt: null,
+    items: [{ procedureId: "p1", name: "Restauração", priceCents: 15000 }],
+    installmentsList: [],
+    updatedAt: "2026-10-20T10:00:00",
+    updatedByName: null,
+  });
+  const draft = { id: "b1", title: "x", status: "DRAFT" as const };
+  const open = (title: string, onOpenChange = vi.fn()) => {
+    const budget = budgetOf(title) as unknown as BudgetDetail;
+    render(
+      <BudgetFormDialog
+        companyId="co1"
+        contactId="c1"
+        open
+        onOpenChange={onOpenChange}
+        budget={budget}
+      />,
+    );
+    return onOpenChange;
+  };
+  const savedTitle = () => {
+    fireEvent.click(screen.getByRole("button", { name: "Salvar" }));
+    return updateMutate.mock.calls.at(-1)![0].payload.title;
+  };
+
+  it("nome dado à mão continua; nome automático acompanha os procedimentos", () => {
+    procedures.value = [
+      proc({ id: "p1", budget: draft }),
+      proc({ id: "p2", name: "Limpeza", teeth: [] }),
+    ];
+    open("Opção 1");
+    fireEvent.click(screen.getByRole("checkbox", { name: "Limpeza — Boca toda" }));
+    expect(savedTitle()).toBe("Opção 1");
+    cleanup();
+    open("Restauração");
+    fireEvent.click(screen.getByRole("checkbox", { name: "Limpeza — Boca toda" }));
+    expect(savedTitle()).toBe("Restauração e Limpeza");
+  });
+
+  it("lápis abre o procedimento e o preço novo entra no orçamento", () => {
+    procedures.value = [proc({ id: "p1", budget: draft })];
+    open("Restauração");
+    fireEvent.click(screen.getByRole("button", { name: "Editar Restauração" }));
+    expect(drawer.props).toMatchObject({ open: true, procedure: { id: "p1" } });
+    act(() =>
+      (drawer.props.onUpdated as (p: unknown) => void)(proc({ id: "p1", priceCents: 20000 })),
+    );
+    expect(text("budget-subtotal")).toBe("R$ 200,00");
+  });
+
+  it("lixeira pede confirmação e fecha quando o orçamento some junto", () => {
+    procedures.value = [proc({ id: "p1", budget: draft })];
+    deleteMutate.mockImplementation((_id, options) => options.onSuccess());
+    const onOpenChange = open("Restauração");
+    fireEvent.click(screen.getByRole("button", { name: "Excluir Restauração" }));
+    expect(deleteMutate).not.toHaveBeenCalled();
+    expect(screen.getByText(/o orçamento também será excluído/)).toBeTruthy();
+    fireEvent.click(screen.getByRole("button", { name: "Excluir" }));
+    expect(deleteMutate).toHaveBeenCalledWith("p1", expect.anything());
+    expect(onOpenChange).toHaveBeenCalledWith(false);
+  });
+});
+
+describe("budgetName", () => {
+  it("resume os procedimentos sem repetir nomes", () => {
+    expect(budgetName(["Implante"])).toBe("Implante");
+    expect(budgetName(["Implante", "Implante"])).toBe("Implante");
+    expect(budgetName(["Implante", "Coroa"])).toBe("Implante e Coroa");
+    expect(budgetName(["Implante", "Coroa", "Limpeza"])).toBe("Implante e mais 2");
+    expect(budgetName(["a".repeat(200), "b", "c"])).toHaveLength(160);
   });
 });

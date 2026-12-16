@@ -117,14 +117,16 @@ function NewPersonForm() {
 
       <SectionCard title="Papéis" description="Uma pessoa pode ter vários papéis ao mesmo tempo.">
         <div className="flex flex-wrap gap-6 text-sm">
-          <label className="flex items-center gap-2">
-            <input
-              type="checkbox"
-              checked={roles.includes("CUSTOMER")}
-              onChange={() => toggle("CUSTOMER")}
-            />
-            {health ? "Cliente (paciente)" : "Cliente"}
-          </label>
+          {isEnabled(health ? "PATIENTS" : "PEOPLE") && (
+            <label className="flex items-center gap-2">
+              <input
+                type="checkbox"
+                checked={roles.includes("CUSTOMER")}
+                onChange={() => toggle("CUSTOMER")}
+              />
+              {health ? "Paciente" : "Cliente"}
+            </label>
+          )}
           {isEnabled("SUPPLIERS") && perms.canSuppliers && (
             <label className="flex items-center gap-2">
               <input
@@ -184,7 +186,7 @@ function NewPersonForm() {
       </SectionCard>
 
       {roles.includes("CUSTOMER") && health && (
-        <SectionCard title="Paciente" description="O paciente é um cliente com dados clínicos.">
+        <SectionCard title="Paciente" description="Dados clínicos do cadastro.">
           <div className="grid gap-4 sm:grid-cols-4">
             <Field label="Nº do prontuário" htmlFor="n-rec" required={req("PATIENT_RECORD_NUMBER")}>
               <Input

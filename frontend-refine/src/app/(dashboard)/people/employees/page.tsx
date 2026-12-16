@@ -112,9 +112,7 @@ export default function EmployeesPage() {
   return (
     <div className="space-y-6">
       <div className="flex flex-wrap items-center justify-between gap-3">
-        <h1 className="text-2xl font-bold tracking-tight">
-          Funcionários{data ? ` (${data.total})` : ""}
-        </h1>
+        <h1 className="text-2xl font-bold tracking-tight">Funcionários</h1>
         <div className="flex gap-2">
           {canEmployees && (
             <Button variant="outline" onClick={() => setTitlesOpen(true)}>

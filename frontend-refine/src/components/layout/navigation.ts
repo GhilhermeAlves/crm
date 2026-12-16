@@ -42,7 +42,10 @@ import {
   CreditCard,
 } from "lucide-react";
 import { ROUTES } from "@/lib/constants";
-import type { CompanyModuleName } from "@/features/identity/modules/types/modules.types";
+import {
+  segmentHasPatients,
+  type CompanyModuleName,
+} from "@/features/identity/modules/types/modules.types";
 
 export interface NavItem {
   label: string;
@@ -61,9 +64,18 @@ export interface NavItem {
     permission?: string;
     module?: CompanyModuleName;
     crmAdminOnly?: boolean;
-    /** Nome no menu quando a empresa tem pacientes (módulo PATIENTS: Odontologia/Tricologia). */
-    patientsLabel?: string;
+    /** Odontologia e Tricologia: o subitem vira Pacientes, com nome e módulo próprios. */
+    forPatients?: { label: string; module: CompanyModuleName };
   }[];
+}
+
+export type NavChild = NonNullable<NavItem["children"]>[number];
+
+/** Subitem como a especialidade da empresa o vê. */
+export function childForSegment(child: NavChild, segment: string | null | undefined): NavChild {
+  return child.forPatients && segmentHasPatients(segment)
+    ? { ...child, ...child.forPatients }
+    : child;
 }
 
 export interface NavGroup {
@@ -93,10 +105,15 @@ export const NAVIGATION: NavGroup[] = [
         href: ROUTES.PEOPLE,
         icon: UsersRound,
         permission: "person:read",
-        module: "PEOPLE",
+        // Sem módulo no item: cada cadastro liga e desliga sozinho.
         children: [
-          { label: "Pessoas", href: ROUTES.PEOPLE },
-          { label: "Clientes", href: ROUTES.PEOPLE_CUSTOMERS, patientsLabel: "Pacientes" },
+          {
+            label: "Clientes",
+            href: ROUTES.PEOPLE_CUSTOMERS,
+            module: "PEOPLE",
+            forPatients: { label: "Pacientes", module: "PATIENTS" },
+          },
+          { label: "Pessoas", href: ROUTES.PEOPLE, module: "PEOPLE" },
           { label: "Fornecedores", href: ROUTES.PEOPLE_SUPPLIERS, module: "SUPPLIERS" },
           { label: "Funcionários", href: ROUTES.PEOPLE_EMPLOYEES, module: "EMPLOYEES" },
           { label: "Localidades", href: ROUTES.PEOPLE_LOCATIONS, module: "LOCATIONS" },

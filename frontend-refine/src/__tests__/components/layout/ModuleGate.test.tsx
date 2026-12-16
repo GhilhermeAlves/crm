@@ -18,6 +18,13 @@ describe("moduleForPath", () => {
     expect(moduleForPath("/reports/export/cash-flow")).toBe("REPORTS");
   });
 
+  it("Pacientes tem módulo próprio e a ficha da pessoa é comum a todos", () => {
+    expect(moduleForPath("/people/customers", "DENTAL")).toBe("PATIENTS");
+    expect(moduleForPath("/people/customers", "GENERIC")).toBe("PEOPLE");
+    expect(moduleForPath("/people/suppliers", "DENTAL")).toBe("SUPPLIERS");
+    expect(moduleForPath("/people/new", "DENTAL")).toBeUndefined();
+  });
+
   it("não exige módulo para Início e Configurações", () => {
     expect(moduleForPath("/crm")).toBeUndefined();
     expect(moduleForPath("/settings/company")).toBeUndefined();

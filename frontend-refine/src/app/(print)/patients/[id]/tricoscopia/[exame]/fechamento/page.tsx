@@ -1,8 +1,8 @@
 "use client";
 
-import { useEffect } from "react";
 import { useParams } from "next/navigation";
 import { format, parseISO } from "date-fns";
+import { usePrintWhenReady } from "@/features/clinical/patients/components/print/print-images";
 import { useCompanyId } from "@/features/identity/auth/hooks/useCompanyId";
 import { usePatient } from "@/features/clinical/patients/hooks/usePatient";
 import { useBudget } from "@/features/clinical/budgets/hooks/useBudgets";
@@ -42,9 +42,7 @@ export default function TreatmentClosingPrintPage() {
     patient && exam && settled && (!exam.treatmentBudgetId || (!budgetLoading && budget)),
   );
 
-  useEffect(() => {
-    if (ready) window.print();
-  }, [ready]);
+  usePrintWhenReady(ready);
 
   if (!ready || !patient || !exam) return <p className="p-8 text-sm">Carregando...</p>;
 

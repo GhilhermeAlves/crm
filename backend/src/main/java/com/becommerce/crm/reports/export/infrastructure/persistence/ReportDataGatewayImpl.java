@@ -219,7 +219,6 @@ public class ReportDataGatewayImpl implements ReportDataGateway {
         // Lead não tem exclusão lógica (DELETE físico); o contato sim — JOIN só com contato ativo.
         // created_at é gravado em UTC (LocalDateTime do servidor).
         String sql = "SELECT (l.created_at)::date AS created_on, "
-                + "t.lab_collected_on AS lab_collected_on, "
                 + "TRIM(COALESCE(c.first_name, '') || ' ' || COALESCE(c.last_name, '')) AS name, "
                 + "c.email AS email, c.phone AS phone, l.source AS source, l.status AS status, "
                 + "COALESCE(u.name, '') AS assigned_name, l.score AS score "
@@ -277,6 +276,7 @@ public class ReportDataGatewayImpl implements ReportDataGateway {
         // created_at é TIMESTAMPTZ. Textos clínicos livres (queixa, notas, laudo) ficam de fora;
         // só escala/grau do exame do couro cabeludo e o RPS geral. Plano = total do orçamento ligado.
         String sql = "SELECT (t.created_at AT TIME ZONE 'America/Sao_Paulo')::date AS created_on, "
+                + "t.lab_collected_on AS lab_collected_on, "
                 + "TRIM(COALESCE(c.first_name, '') || ' ' || COALESCE(c.last_name, '')) AS patient_name, "
                 + "(t.previous_assessment_id IS NOT NULL) AS follow_up, "
                 + "COALESCE(u.name, '') AS professional_name, t.status AS status, "

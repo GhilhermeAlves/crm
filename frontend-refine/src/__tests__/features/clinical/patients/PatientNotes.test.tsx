@@ -12,6 +12,9 @@ const { notesState, segmentState, createMock, updateMock, deleteMock } = vi.hois
   deleteMock: vi.fn(),
 }));
 
+vi.mock("@/features/clinical/patients/components/print/PrintHeader", () => ({
+  useClinicHeader: () => ({ clinic: null, settled: true }),
+}));
 vi.mock("@/features/identity/auth/hooks/useAuth", () => ({
   useAuth: () => ({
     user: { id: "u1", companyId: "co1", membershipRole: "AGENT", roles: [] },

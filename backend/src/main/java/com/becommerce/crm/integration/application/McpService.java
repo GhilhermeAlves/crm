@@ -13,6 +13,7 @@ import com.becommerce.crm.integration.infrastructure.PlatformRepository;
 import com.becommerce.crm.integration.infrastructure.PlatformRepository.McpSettings;
 import com.becommerce.crm.shared.security.filter.CurrentUser;
 import com.fasterxml.jackson.databind.ObjectMapper;
+import java.util.Comparator;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
@@ -48,7 +49,13 @@ public class McpService {
     public McpSettingsResponse settings(java.util.UUID companyId) {
         McpSettings s = IntegrationTenant.in(companyId, () -> repository.mcp(companyId));
         return new McpSettingsResponse(s.enabled(), s.enabledTools(), exposable().stream()
-                .map(t -> new McpTool(t.name(), t.description(), t.requiredPermission())).toList());
+                .sorted(Comparator.comparingInt(t -> McpToolLabels.order(t.name())))
+                .map(McpService::toDto).toList());
+    }
+
+    private static McpTool toDto(AiTool tool) {
+        McpToolLabels.Label label = McpToolLabels.of(tool.name(), tool.description());
+        return new McpTool(tool.name(), label.title(), label.group(), label.summary(), tool.requiredPermission());
     }
 
     @Transactional
@@ -86,9 +93,13 @@ public class McpService {
     public List<Map<String, Object>> listTools(CurrentUser user) {
         return tools(user).stream().map(t -> {
             Map<String, Object> m = new LinkedHashMap<>();
+            String title = McpToolLabels.of(t.name(), t.description()).title();
             m.put("name", t.name());
+            m.put("title", title);
             m.put("description", t.description());
             m.put("inputSchema", t.inputSchema() == null ? Map.of("type", "object") : t.inputSchema());
+            // Clientes mais antigos só leem o título daqui.
+            m.put("annotations", Map.of("title", title, "readOnlyHint", true));
             return m;
         }).toList();
     }

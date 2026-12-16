@@ -1,7 +1,8 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import Link from "next/link";
+import { useRouter } from "next/navigation";
 import { Loader2, Plus, Search, UsersRound } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -9,6 +10,8 @@ import { EmptyState } from "@/components/common/EmptyState";
 import { ErrorCard } from "@/components/common/ErrorCard";
 import { ListPagination } from "@/components/common/ListPagination";
 import { ROUTES } from "@/lib/constants";
+import { useActiveCompanyModules } from "@/features/identity/modules/hooks/useCompanyModules";
+import type { CompanyModuleName } from "@/features/identity/modules/types/modules.types";
 import { NativeSelect, Pill } from "@/features/masterdata/people/components/FormBits";
 import {
   usePeoplePermissions,
@@ -21,8 +24,25 @@ import {
   UF_LIST,
 } from "@/features/masterdata/people/lib/people-labels";
 
+const FALLBACKS: [CompanyModuleName, string][] = [
+  ["PATIENTS", ROUTES.PEOPLE_CUSTOMERS],
+  ["SUPPLIERS", ROUTES.PEOPLE_SUPPLIERS],
+  ["EMPLOYEES", ROUTES.PEOPLE_EMPLOYEES],
+  ["LOCATIONS", ROUTES.PEOPLE_LOCATIONS],
+];
+
 /** Pessoas → lista central (doc 22.2). */
 export default function PeoplePage() {
+  const router = useRouter();
+  const { enabledModules } = useActiveCompanyModules();
+  // Pessoas desligado: abre o primeiro cadastro ligado (Pacientes, Fornecedores...).
+  const peopleOff = !!enabledModules && !enabledModules.includes("PEOPLE");
+  const fallback = peopleOff
+    ? FALLBACKS.find(([module]) => enabledModules.includes(module))?.[1]
+    : undefined;
+  useEffect(() => {
+    if (fallback) router.replace(fallback);
+  }, [fallback, router]);
   const { canCreate } = usePeoplePermissions();
   const [draft, setDraft] = useState("");
   const [q, setQ] = useState("");
@@ -46,12 +66,20 @@ export default function PeoplePage() {
   });
   const reset = () => setPage(0);
 
+  if (peopleOff) {
+    return fallback ? null : (
+      <EmptyState
+        icon={<UsersRound className="h-8 w-8" />}
+        title="Módulo não habilitado para esta empresa"
+        description="Fale com o administrador da plataforma para liberar este módulo."
+      />
+    );
+  }
+
   return (
     <div className="space-y-6">
       <div className="flex flex-wrap items-center justify-between gap-3">
-        <h1 className="text-2xl font-bold tracking-tight">
-          Pessoas{data ? ` (${data.total})` : ""}
-        </h1>
+        <h1 className="text-2xl font-bold tracking-tight">Pessoas</h1>
         {canCreate && (
           <Button asChild>
             <Link href={`${ROUTES.PEOPLE}/new`}>

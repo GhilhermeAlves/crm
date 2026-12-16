@@ -3,7 +3,7 @@
 import { useEffect, useState } from "react";
 import { useParams, useRouter } from "next/navigation";
 import Link from "next/link";
-import { AlertTriangle, ArrowLeft, Loader2 } from "lucide-react";
+import { AlertTriangle, ArrowLeft, HeartPulse, Loader2 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
@@ -147,16 +147,27 @@ export default function PersonPage() {
   const isCustomer = person.roles.includes("CUSTOMER");
   const isSupplier = person.roles.includes("SUPPLIER");
   const isEmployee = person.roles.includes("EMPLOYEE");
-  const showSupplier = isEnabled("SUPPLIERS") && (isSupplier || perms.canSuppliers);
-  const showEmployee = isEnabled("EMPLOYEES") && (isEmployee || perms.canEmployees);
+  const isPatient = person.roles.includes("PATIENT") || (person.healthSegment && isCustomer);
+  // Na ficha do paciente, as abas de fornecedor, funcionário e banco só aparecem para quem também
+  // tem um desses papéis (ex.: funcionário atendido na clínica).
+  const showSupplier = isEnabled("SUPPLIERS") && (isSupplier || (perms.canSuppliers && !isPatient));
+  const showEmployee = isEnabled("EMPLOYEES") && (isEmployee || (perms.canEmployees && !isPatient));
+  const showBank = perms.canBank && (!isPatient || isSupplier || isEmployee);
+  const canOpenRecord =
+    person.roles.includes("PATIENT") && !person.deleted && isEnabled("PATIENTS");
+
+  // Todo paciente é cliente por dentro; na tela basta Paciente.
+  const visibleRoles = person.roles.filter(
+    (r) => r !== "CUSTOMER" || !person.roles.includes("PATIENT"),
+  );
 
   return (
     <div className="space-y-6">
       <Link
-        href={ROUTES.PEOPLE}
+        href={isPatient ? ROUTES.PEOPLE_CUSTOMERS : ROUTES.PEOPLE}
         className="inline-flex items-center gap-1 text-sm text-muted-foreground hover:text-foreground"
       >
-        <ArrowLeft className="h-4 w-4" /> Pessoas
+        <ArrowLeft className="h-4 w-4" /> {isPatient ? "Pacientes" : "Pessoas"}
       </Link>
 
       <div className="flex flex-wrap items-center justify-between gap-4 rounded-lg border bg-card p-5 shadow-sm">
@@ -175,7 +186,7 @@ export default function PersonPage() {
               </span>
             </div>
             <div className="flex flex-wrap gap-1.5">
-              {person.roles.map((r) => (
+              {visibleRoles.map((r) => (
                 <Pill
                   key={r}
                   tone={
@@ -199,6 +210,13 @@ export default function PersonPage() {
           </div>
         </div>
         <div className="flex flex-wrap gap-2">
+          {canOpenRecord && (
+            <Button asChild>
+              <Link href={`${ROUTES.PATIENTS}/${person.id}`}>
+                <HeartPulse className="mr-1 h-4 w-4" /> Abrir ficha clínica
+              </Link>
+            </Button>
+          )}
           {person.deleted ? (
             perms.canDelete && (
               <Button variant="outline" onClick={() => restore.mutate()}>
@@ -248,11 +266,11 @@ export default function PersonPage() {
             {perms.canSensitive && <TabsTrigger value="documents">Documentos</TabsTrigger>}
             <TabsTrigger value="relationships">Relacionamentos</TabsTrigger>
             <TabsTrigger value="customer">
-              {person.healthSegment ? "Cliente / Paciente" : "Cliente"}
+              {person.healthSegment ? "Paciente" : "Cliente"}
             </TabsTrigger>
             {showSupplier && <TabsTrigger value="supplier">Fornecedor</TabsTrigger>}
             {showEmployee && <TabsTrigger value="employee">Funcionário</TabsTrigger>}
-            {perms.canBank && <TabsTrigger value="bank">Dados bancários</TabsTrigger>}
+            {showBank && <TabsTrigger value="bank">Dados bancários</TabsTrigger>}
             <TabsTrigger value="history">Histórico</TabsTrigger>
           </TabsList>
         </div>
@@ -277,7 +295,9 @@ export default function PersonPage() {
           {isCustomer || canEdit ? (
             <CustomerTab person={person} canEdit={canEdit} />
           ) : (
-            <p className="text-sm text-muted-foreground">Esta pessoa não é cliente.</p>
+            <p className="text-sm text-muted-foreground">
+              Esta pessoa não é {person.healthSegment ? "paciente" : "cliente"}.
+            </p>
           )}
         </TabsContent>
         {showSupplier && (
@@ -290,7 +310,7 @@ export default function PersonPage() {
             <EmployeeTab person={person} />
           </TabsContent>
         )}
-        {perms.canBank && (
+        {showBank && (
           <TabsContent value="bank">
             <BankTab person={person} />
           </TabsContent>
@@ -324,7 +344,7 @@ export default function PersonPage() {
                 remove.mutate(reason.trim(), {
                   onSuccess: () => {
                     setDeleting(false);
-                    router.push(ROUTES.PEOPLE);
+                    router.push(isPatient ? ROUTES.PEOPLE_CUSTOMERS : ROUTES.PEOPLE);
                   },
                 })
               }

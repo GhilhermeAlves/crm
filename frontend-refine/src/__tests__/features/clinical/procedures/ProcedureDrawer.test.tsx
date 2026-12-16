@@ -193,7 +193,20 @@ describe("ProcedureDrawer", () => {
 
   it("select de procedimentos usa o lookup mínimo do catálogo", () => {
     renderDrawer(null);
-    expect(lookupFilters.value).toEqual({ type: "SERVICE", active: true });
+    expect(lookupFilters.value).toEqual({ active: true });
+  });
+
+  it("busca o procedimento pelo nome, sem acento, e escolhe", () => {
+    renderDrawer(null);
+    fireEvent.click(screen.getByRole("combobox", { name: "Procedimentos" }));
+    const search = screen.getByPlaceholderText("Buscar procedimento pelo nome…");
+    fireEvent.change(search, { target: { value: "inexistente" } });
+    expect(screen.getByText("Nenhum procedimento encontrado.")).toBeTruthy();
+    fireEvent.change(search, { target: { value: "restauracao" } });
+    fireEvent.click(screen.getByRole("option", { name: /Restauração/ }));
+    expect(screen.getByRole("combobox", { name: "Procedimentos" }).textContent).toContain(
+      "Restauração",
+    );
   });
 
   it("catálogo completo só é buscado por quem gerencia o catálogo", () => {

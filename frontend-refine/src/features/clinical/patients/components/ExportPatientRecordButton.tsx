@@ -9,6 +9,8 @@ import { evolutionService } from "@/features/clinical/evolutions/services/evolut
 import type { PatientEvolutionResponse } from "@/features/clinical/evolutions/types/evolution.types";
 import type { Contact } from "@/features/masterdata/contacts/types/contact.types";
 import type { ContactNote } from "../types/patient.types";
+import { useClinicHeader } from "./print/PrintHeader";
+import { waitForImages } from "./print/print-images";
 
 interface Props {
   companyId: string | null;
@@ -36,6 +38,7 @@ function buildRecordHtml(
   contact: Contact,
   notes: ContactNote[],
   evolutions: PatientEvolutionResponse[],
+  clinic: ReturnType<typeof useClinicHeader>["clinic"],
 ): string {
   const name = `${contact.firstName} ${contact.lastName ?? ""}`.trim();
   const info = [
@@ -59,7 +62,16 @@ function buildRecordHtml(
   header { color: #333; margin-bottom: 2px; }
   p { white-space: pre-wrap; margin: 0; }
   .tag { font-size: 11px; color: #666; }
+  .clinic { display: flex; align-items: center; gap: 12px; margin-bottom: 16px; font-weight: 600; }
+  .clinic img { height: 56px; width: auto; }
 </style></head><body>
+${
+  clinic
+    ? `<div class="clinic">${
+        clinic.logoUrl ? `<img src="${escapeHtml(clinic.logoUrl)}" alt="">` : ""
+      }<span>${escapeHtml(clinic.name)}</span></div>`
+    : ""
+}
 <h1>${escapeHtml(name)}</h1>
 ${info.map((line) => `<p class="meta">${escapeHtml(line)}</p>`).join("")}
 <p class="meta">Exportado em ${escapeHtml(format(new Date(), "dd/MM/yyyy HH:mm"))}</p>
@@ -104,6 +116,7 @@ ${
 /** Imprime (ou salva em PDF) o registro do paciente: dados, evoluções e anotações. */
 export function ExportPatientRecordButton({ companyId, contact, notes }: Props) {
   const [busy, setBusy] = useState(false);
+  const { clinic } = useClinicHeader(companyId);
 
   const handleExport = async () => {
     if (!companyId) return;
@@ -119,8 +132,9 @@ export function ExportPatientRecordButton({ companyId, contact, notes }: Props) 
       const doc = iframe.contentDocument;
       if (!doc || !iframe.contentWindow) throw new Error("print");
       doc.open();
-      doc.write(buildRecordHtml(contact, notes, evolutions));
+      doc.write(buildRecordHtml(contact, notes, evolutions, clinic));
       doc.close();
+      await waitForImages(doc);
       iframe.contentWindow.focus();
       iframe.contentWindow.print();
       setTimeout(() => iframe.remove(), 1000);

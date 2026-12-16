@@ -39,7 +39,7 @@ function ToothDrawing({
   const crownFill = wholeTooth ? STATE_FILL[summary.state] : "fill-white dark:fill-slate-200";
   const rootFill = wholeTooth ? STATE_FILL[summary.state] : "fill-white dark:fill-slate-200";
   return (
-    <svg viewBox="0 0 40 80" className="h-16 w-8" aria-hidden>
+    <svg viewBox="0 0 40 80" className="h-auto w-full max-w-8" aria-hidden>
       <g transform={isUpper(tooth) ? undefined : "matrix(1 0 0 -1 0 80)"}>
         <path
           d={root}
@@ -65,7 +65,7 @@ function FaceDiagram({ tooth, summary }: { tooth: number; summary?: ToothSummary
     return state ? STATE_FILL[state] : "fill-white dark:fill-slate-200";
   };
   return (
-    <svg viewBox="0 0 40 40" className="h-6 w-6" aria-hidden>
+    <svg viewBox="0 0 40 40" className="h-auto w-3/4 max-w-6" aria-hidden>
       {(Object.keys(FACE_SECTOR_PATHS) as (keyof typeof FACE_SECTOR_PATHS)[]).map((position) => (
         <path
           key={position}
@@ -103,7 +103,7 @@ function Tooth({
   const number = (
     <span
       className={cn(
-        "text-xs font-medium tabular-nums transition-colors",
+        "text-[11px] font-medium tabular-nums transition-colors lg:text-xs",
         summary
           ? STATE_TEXT[summary.state]
           : "text-crm-secondary-indigo/70 group-hover:text-crm-secondary-indigo",
@@ -120,7 +120,7 @@ function Tooth({
       title={label}
       onClick={onClick}
       className={cn(
-        "group flex flex-col items-center gap-1 rounded-lg px-0.5 py-1.5 outline-none transition-all duration-200",
+        "group flex min-w-0 max-w-9 flex-1 flex-col items-center gap-1 rounded-lg px-px py-1.5 outline-none transition-all duration-200 sm:px-0.5",
         "hover:bg-primary/5 focus-visible:ring-2 focus-visible:ring-ring",
         upper ? "hover:translate-y-0.5" : "hover:-translate-y-0.5",
         selected && "bg-primary/10 ring-2 ring-primary",
@@ -140,6 +140,15 @@ function Tooth({
         </>
       )}
     </button>
+  );
+}
+
+/** Só no celular, onde os quadrantes ficam empilhados. */
+function QuadrantLabel({ children }: { children: string }) {
+  return (
+    <p className="mb-1 text-center text-[11px] font-medium text-muted-foreground sm:hidden">
+      {children}
+    </p>
   );
 }
 
@@ -188,16 +197,27 @@ export function Odontogram({
           </div>
         </div>
       )}
-      <div className="overflow-x-auto rounded-xl bg-crm-surface-light p-4 dark:bg-muted/30">
-        <div className="mx-auto grid w-max grid-cols-2 gap-x-4 gap-y-6">
-          <div className="flex justify-end border-b border-r border-dashed pb-3 pr-3">
-            {row(upperRight)}
+      {/* Celular: um quadrante por linha. A partir de sm: as duas arcadas lado a lado, na largura disponível. */}
+      <div className="rounded-xl bg-crm-surface-light p-2 dark:bg-muted/30 sm:p-4">
+        <div className="mx-auto grid max-w-2xl grid-cols-1 gap-y-3 sm:grid-cols-2 sm:gap-x-2 sm:gap-y-6 lg:gap-x-4">
+          <div className="min-w-0 border-b border-dashed pb-3 sm:border-r sm:pr-2 lg:pr-3">
+            <QuadrantLabel>Superior direito</QuadrantLabel>
+            <div className="flex justify-center sm:justify-end">{row(upperRight)}</div>
           </div>
-          <div className="flex border-b border-dashed pb-3">{row(upperLeft)}</div>
-          <div className="flex justify-end border-r border-dashed pr-3">
-            {row(lowerRight.slice().reverse())}
+          <div className="min-w-0 border-b border-dashed pb-3">
+            <QuadrantLabel>Superior esquerdo</QuadrantLabel>
+            <div className="flex justify-center sm:justify-start">{row(upperLeft)}</div>
           </div>
-          <div className="flex">{row(lowerLeft)}</div>
+          <div className="min-w-0 border-b border-dashed pb-3 sm:border-b-0 sm:border-r sm:pb-0 sm:pr-2 lg:pr-3">
+            <QuadrantLabel>Inferior direito</QuadrantLabel>
+            <div className="flex justify-center sm:justify-end">
+              {row(lowerRight.slice().reverse())}
+            </div>
+          </div>
+          <div className="min-w-0">
+            <QuadrantLabel>Inferior esquerdo</QuadrantLabel>
+            <div className="flex justify-center sm:justify-start">{row(lowerLeft)}</div>
+          </div>
         </div>
       </div>
       {showLegend && (

@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useState } from "react";
 import { Loader2 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
@@ -16,13 +16,11 @@ import {
 import { useAuth } from "@/features/identity/auth/hooks/useAuth";
 import { useCompanyModules, useUpdateCompanyModules } from "../hooks/useCompanyModules";
 import {
-  MODULE_GROUPS,
-  MODULE_OPTIONS,
   SEGMENT_DEFAULT_MODULES,
   SEGMENT_OPTIONS,
   type CompanyModuleName,
   type CompanySegment,
-  segmentHasPatients,
+  moduleGroupsFor,
 } from "../types/modules.types";
 
 /** Especialidade e módulos da empresa — exclusivo do SUPER_ADMIN (dono da plataforma). */
@@ -55,11 +53,6 @@ export function CompanyModulesCard({ companyId }: { companyId: string }) {
     setSegment(value);
     setModules(SEGMENT_DEFAULT_MODULES[value] ?? []);
   };
-
-  const moduleByValue = useMemo(
-    () => new Map(MODULE_OPTIONS.map((option) => [option.value, option])),
-    [],
-  );
 
   return (
     <Card>
@@ -101,15 +94,12 @@ export function CompanyModulesCard({ companyId }: { companyId: string }) {
 
             <fieldset className="space-y-4">
               <legend className="text-sm font-medium">Módulos habilitados</legend>
-              {MODULE_GROUPS.map((group) => (
+              {moduleGroupsFor(segment).map((group) => (
                 <div key={group.title} className="space-y-3">
                   <p className="text-xs font-semibold uppercase tracking-wider text-muted-foreground">
                     {group.title}
                   </p>
-                  {group.modules.map((moduleValue) => {
-                    const option = moduleByValue.get(moduleValue);
-                    if (!option) return null;
-                    if (option.value === "PATIENTS" && !segmentHasPatients(segment)) return null;
+                  {group.options.map((option) => {
                     const checked = modules.includes(option.value);
                     return (
                       <div key={option.value} className="flex items-start gap-3">

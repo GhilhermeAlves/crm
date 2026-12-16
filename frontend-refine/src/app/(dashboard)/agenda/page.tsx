@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, useMemo, useCallback } from "react";
+import { useState, useMemo, useCallback, type ReactElement } from "react";
 import {
   format,
   startOfWeek,
@@ -30,6 +30,7 @@ import {
   CalendarPlus,
   UserPlus,
   Lock,
+  ListFilter,
   Link2,
   ExternalLink,
   SlidersHorizontal,
@@ -42,6 +43,7 @@ import { ROUTES } from "@/lib/constants";
 import { useRouter } from "next/navigation";
 import { useAuth } from "@/features/identity/auth/hooks/useAuth";
 import { useLocalStorage } from "@/hooks/useLocalStorage";
+import { useMediaQuery } from "@/hooks/useMediaQuery";
 import { useMembers } from "@/features/identity/members/hooks/useMembers";
 import { useContacts } from "@/features/masterdata/contacts/hooks/useContacts";
 import { Button } from "@/components/ui/button";
@@ -54,6 +56,7 @@ import {
 } from "@/components/ui/dropdown-menu";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 import { Label } from "@/components/ui/label";
+import { Sheet, SheetContent, SheetHeader, SheetTitle } from "@/components/ui/sheet";
 import { Switch } from "@/components/ui/switch";
 import { Input } from "@/components/ui/input";
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from "@/components/ui/tooltip";
@@ -122,11 +125,20 @@ function AgendaCalendar() {
   const [currentDate, setCurrentDate] = useState(new Date());
   const [miniMonth, setMiniMonth] = useState(new Date());
   // Por usuário: o computador da recepção costuma ser compartilhado.
-  const [storedView, setView] = useLocalStorage<CalendarView>(
+  const [desktopView, setDesktopView] = useLocalStorage<CalendarView>(
     `agenda-view:${user?.id ?? "anon"}`,
     "week",
   );
+  // No celular sete colunas não cabem: abre no dia e guarda a escolha à parte.
+  const [phoneView, setPhoneView] = useLocalStorage<CalendarView>(
+    `agenda-view-phone:${user?.id ?? "anon"}`,
+    "day",
+  );
+  const isPhone = useMediaQuery("(max-width: 639px)");
+  const storedView = isPhone ? phoneView : desktopView;
+  const setView = isPhone ? setPhoneView : setDesktopView;
   const view: CalendarView = CALENDAR_VIEWS.includes(storedView) ? storedView : "week";
+  const [filtersOpen, setFiltersOpen] = useState(false);
   const [activeTab, setActiveTab] = useState<AgendaTab>("agenda");
   const [createOpen, setCreateOpen] = useState(false);
   const [selectedAppointment, setSelectedAppointment] = useState<Appointment | null>(null);
@@ -355,6 +367,79 @@ function AgendaCalendar() {
     return `${format(ws, "dd MMM", { locale: ptBR })} – ${format(we, "dd MMM yyyy", { locale: ptBR })}`;
   }, [currentDate, view]);
 
+  const activeFilters = statusFilter.size + tagFilter.size + (patientSearch.trim() ? 1 : 0);
+
+  // Estes blocos aparecem na barra e na coluna lateral (computador) e no painel Filtros (celular e tablet).
+  const createMenu = (trigger: ReactElement) => (
+    <DropdownMenu>
+      <DropdownMenuTrigger asChild>{trigger}</DropdownMenuTrigger>
+      <DropdownMenuContent align="start">
+        <DropdownMenuItem onClick={() => setCreateOpen(true)}>
+          <CalendarPlus className="mr-2 h-4 w-4" />
+          Agendamento
+        </DropdownMenuItem>
+        <DropdownMenuItem onClick={() => setCreateOpen(true)}>
+          <Lock className="mr-2 h-4 w-4" />
+          Bloqueio de agenda
+        </DropdownMenuItem>
+        <DropdownMenuSeparator />
+        <DropdownMenuItem disabled>
+          <Link2 className="mr-2 h-4 w-4" />
+          Link de agendamento
+        </DropdownMenuItem>
+      </DropdownMenuContent>
+    </DropdownMenu>
+  );
+  const filters = (
+    <>
+      <div className="relative">
+        <Search className="pointer-events-none absolute left-2 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-muted-foreground" />
+        <Input
+          value={patientSearch}
+          onChange={(e) => setPatientSearch(e.target.value)}
+          placeholder="Buscar paciente"
+          aria-label="Buscar paciente"
+          className="h-8 w-full pl-7 text-sm lg:w-44"
+        />
+      </div>
+      <StatusFilter value={statusFilter} onChange={setStatusFilter} />
+      <TagFilter tags={tags} value={tagFilter} onChange={setTagFilter} />
+    </>
+  );
+  const sidePanel = (
+    <>
+      <MiniCalendar
+        selected={currentDate}
+        onSelect={(date) => {
+          handleMiniSelect(date);
+          setFiltersOpen(false);
+        }}
+        month={miniMonth}
+        onMonthChange={setMiniMonth}
+      />
+
+      <div className="border-t pt-3">
+        <div className="mb-2 flex items-center justify-between">
+          <span className="text-xs font-semibold uppercase tracking-wider text-muted-foreground">
+            Profissionais
+          </span>
+          <Link
+            href={ROUTES.SETTINGS_COMPANY_USERS}
+            className="text-muted-foreground transition-colors hover:text-foreground"
+          >
+            <ExternalLink className="h-3.5 w-3.5" />
+          </Link>
+        </div>
+        <MemberFilter
+          members={memberOptions}
+          selectedIds={effectiveSelectedIds}
+          onToggle={handleToggleMember}
+          onToggleAll={handleToggleAllMembers}
+        />
+      </div>
+    </>
+  );
+
   return (
     <div
       ref={fullscreen.ref}
@@ -362,31 +447,57 @@ function AgendaCalendar() {
         "flex flex-col bg-background",
         fullscreen.isFullscreen
           ? "h-screen w-screen"
-          : "-m-4 h-[calc(100%+2rem)] lg:-m-6 lg:h-[calc(100%+3rem)]",
+          : // Ocupa a tela toda: anula as folgas da página, inclusive a de baixo no celular.
+            "-mx-4 -mb-24 -mt-4 h-[calc(100%+7rem)] lg:-m-6 lg:h-[calc(100%+3rem)]",
       )}
     >
       {/* ── Toolbar (Capim style) ── */}
-      <div className="flex shrink-0 items-center gap-2 border-b px-3 py-2">
+      <div className="flex shrink-0 flex-wrap items-center gap-2 border-b px-3 py-2">
         {/* Left: Hoje + nav */}
         <Button variant="outline" size="sm" onClick={goToday}>
           Hoje
         </Button>
-        <Button variant="ghost" size="icon" className="h-8 w-8" onClick={goPrev}>
+        <Button
+          variant="ghost"
+          size="icon"
+          className="h-8 w-8"
+          aria-label="Anterior"
+          onClick={goPrev}
+        >
           <ChevronLeft className="h-4 w-4" />
         </Button>
-        <Button variant="ghost" size="icon" className="h-8 w-8" onClick={goNext}>
+        <Button
+          variant="ghost"
+          size="icon"
+          className="h-8 w-8"
+          aria-label="Próximo"
+          onClick={goNext}
+        >
           <ChevronRight className="h-4 w-4" />
         </Button>
 
-        <span className="min-w-[160px] text-center text-sm font-medium tabular-nums">
+        <span className="min-w-0 flex-1 truncate text-center text-sm font-medium tabular-nums sm:min-w-[160px] sm:flex-none">
           {periodLabel}
         </span>
+
+        {perms.canCreate && (
+          <div className="lg:hidden">
+            {createMenu(
+              <Button size="sm" className="h-8 px-2 sm:px-3" aria-label="Criar">
+                <Plus className="h-4 w-4" />
+                <span className="hidden sm:inline">Criar</span>
+              </Button>,
+            )}
+          </div>
+        )}
+        {/* No celular o que vem depois começa na segunda linha. */}
+        <div className="h-0 basis-full sm:hidden" />
 
         {/* View selector + options */}
         <Popover>
           <PopoverTrigger asChild>
             <Button variant="outline" size="sm" className="h-8 gap-1.5">
-              <SlidersHorizontal className="h-3.5 w-3.5" />
+              <SlidersHorizontal className="hidden h-3.5 w-3.5 sm:block" />
               {view === "day"
                 ? "Dia"
                 : view === "week"
@@ -489,26 +600,29 @@ function AgendaCalendar() {
           </PopoverContent>
         </Popover>
 
-        <div className="relative">
-          <Search className="pointer-events-none absolute left-2 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-muted-foreground" />
-          <Input
-            value={patientSearch}
-            onChange={(e) => setPatientSearch(e.target.value)}
-            placeholder="Buscar paciente"
-            aria-label="Buscar paciente"
-            className="h-8 w-44 pl-7 text-sm"
-          />
-        </div>
-        <StatusFilter value={statusFilter} onChange={setStatusFilter} />
-        <TagFilter tags={tags} value={tagFilter} onChange={setTagFilter} />
+        <Button
+          variant="outline"
+          size="sm"
+          className="h-8 gap-1.5 lg:hidden"
+          onClick={() => setFiltersOpen(true)}
+        >
+          <ListFilter className="hidden h-3.5 w-3.5 sm:block" />
+          Filtros
+          {activeFilters > 0 && (
+            <span className="rounded-full bg-primary px-1.5 text-xs text-primary-foreground">
+              {activeFilters}
+            </span>
+          )}
+        </Button>
+        <div className="hidden items-center gap-2 lg:flex">{filters}</div>
 
-        <div className="mx-auto" />
+        <div className="ml-auto" />
 
         {/* Right: Agenda/Retornos toggle + settings */}
         <div className="flex items-center rounded-md border">
           <button
             className={cn(
-              "px-3 py-1 text-sm font-medium transition-colors",
+              "px-2 py-1 text-xs font-medium transition-colors sm:px-3 sm:text-sm",
               activeTab === "agenda"
                 ? "bg-primary text-primary-foreground"
                 : "text-muted-foreground hover:text-foreground",
@@ -519,7 +633,7 @@ function AgendaCalendar() {
           </button>
           <button
             className={cn(
-              "px-3 py-1 text-sm font-medium transition-colors",
+              "px-2 py-1 text-xs font-medium transition-colors sm:px-3 sm:text-sm",
               activeTab === "retornos"
                 ? "bg-primary text-primary-foreground"
                 : "text-muted-foreground hover:text-foreground",
@@ -537,7 +651,7 @@ function AgendaCalendar() {
                 <Button
                   variant="ghost"
                   size="icon"
-                  className="h-8 w-8"
+                  className="hidden h-8 w-8 lg:inline-flex"
                   aria-label={fullscreen.isFullscreen ? "Sair da tela cheia" : "Tela cheia"}
                   onClick={fullscreen.toggle}
                 >
@@ -558,7 +672,8 @@ function AgendaCalendar() {
               <Button
                 variant="ghost"
                 size="icon"
-                className="h-8 w-8"
+                className="hidden h-8 w-8 lg:inline-flex"
+                aria-label="Configurações da agenda"
                 onClick={() => router.push("/settings/agenda")}
               >
                 <Settings className="h-4 w-4" />
@@ -573,59 +688,14 @@ function AgendaCalendar() {
       <div className="flex flex-1 overflow-hidden">
         {/* Sidebar (Capim style: Ações + Criar + mini cal + members) */}
         <aside className="hidden w-52 shrink-0 flex-col gap-3 overflow-y-auto border-r p-3 lg:flex">
-          {/* Action button */}
-          {perms.canCreate && (
-            <DropdownMenu>
-              <DropdownMenuTrigger asChild>
-                <Button size="sm" className="w-full justify-start">
-                  <Plus className="mr-1.5 h-3.5 w-3.5" />
-                  Criar
-                </Button>
-              </DropdownMenuTrigger>
-              <DropdownMenuContent align="start">
-                <DropdownMenuItem onClick={() => setCreateOpen(true)}>
-                  <CalendarPlus className="mr-2 h-4 w-4" />
-                  Agendamento
-                </DropdownMenuItem>
-                <DropdownMenuItem onClick={() => setCreateOpen(true)}>
-                  <Lock className="mr-2 h-4 w-4" />
-                  Bloqueio de agenda
-                </DropdownMenuItem>
-                <DropdownMenuSeparator />
-                <DropdownMenuItem disabled>
-                  <Link2 className="mr-2 h-4 w-4" />
-                  Link de agendamento
-                </DropdownMenuItem>
-              </DropdownMenuContent>
-            </DropdownMenu>
-          )}
-
-          <MiniCalendar
-            selected={currentDate}
-            onSelect={handleMiniSelect}
-            month={miniMonth}
-            onMonthChange={setMiniMonth}
-          />
-
-          <div className="border-t pt-3">
-            <div className="mb-2 flex items-center justify-between">
-              <span className="text-xs font-semibold uppercase tracking-wider text-muted-foreground">
-                Profissionais
-              </span>
-              <Link
-                href={ROUTES.SETTINGS_COMPANY_USERS}
-                className="text-muted-foreground transition-colors hover:text-foreground"
-              >
-                <ExternalLink className="h-3.5 w-3.5" />
-              </Link>
-            </div>
-            <MemberFilter
-              members={memberOptions}
-              selectedIds={effectiveSelectedIds}
-              onToggle={handleToggleMember}
-              onToggleAll={handleToggleAllMembers}
-            />
-          </div>
+          {perms.canCreate &&
+            createMenu(
+              <Button size="sm" className="w-full justify-start">
+                <Plus className="mr-1.5 h-3.5 w-3.5" />
+                Criar
+              </Button>,
+            )}
+          {sidePanel}
         </aside>
 
         {/* Calendar grid */}
@@ -702,6 +772,23 @@ function AgendaCalendar() {
         )}
       </div>
 
+      {/* ── Filtros no celular e no tablet ── */}
+      <Sheet open={filtersOpen} onOpenChange={setFiltersOpen}>
+        <SheetContent className="flex w-[88%] flex-col gap-4 overflow-y-auto p-4">
+          <SheetHeader className="text-left">
+            <SheetTitle>Filtros da agenda</SheetTitle>
+          </SheetHeader>
+          <div className="flex flex-wrap gap-2 [&>.relative]:w-full">{filters}</div>
+          {sidePanel}
+          <Button variant="outline" size="sm" asChild>
+            <Link href="/settings/agenda">
+              <Settings className="mr-1.5 h-4 w-4" />
+              Configurações da agenda
+            </Link>
+          </Button>
+        </SheetContent>
+      </Sheet>
+
       {/* ── Dialogs ── */}
       <CreateAppointmentDialog
         open={createOpen}
@@ -767,7 +854,7 @@ function MonthView({
     : ["Seg", "Ter", "Qua", "Qui", "Sex"];
 
   return (
-    <div className="flex flex-1 flex-col overflow-hidden rounded-lg border bg-card">
+    <div className="flex min-w-0 flex-1 flex-col overflow-hidden bg-card">
       <div
         className={cn("grid border-b bg-muted/30", showWeekends ? "grid-cols-7" : "grid-cols-5")}
       >
@@ -781,7 +868,10 @@ function MonthView({
         ))}
       </div>
       <div
-        className={cn("grid flex-1 overflow-hidden", showWeekends ? "grid-cols-7" : "grid-cols-5")}
+        className={cn(
+          "grid flex-1 overflow-y-auto pb-20 lg:pb-0",
+          showWeekends ? "grid-cols-7" : "grid-cols-5",
+        )}
       >
         {days.map((day) => {
           const isCurrentMonth = isSameMonth(day, currentDate);
@@ -793,7 +883,7 @@ function MonthView({
             <div
               key={day.toISOString()}
               className={cn(
-                "min-h-[80px] cursor-pointer border-b border-r p-1 transition-colors last:border-r-0 hover:bg-muted/20",
+                "min-h-[64px] min-w-0 cursor-pointer border-b border-r p-1 transition-colors last:border-r-0 hover:bg-muted/20 sm:min-h-[80px]",
                 !isCurrentMonth && "bg-muted/10 text-muted-foreground/50",
                 holiday && "bg-red-50 dark:bg-red-950/20",
               )}
@@ -815,7 +905,22 @@ function MonthView({
                   </span>
                 )}
               </div>
-              <div className="mt-0.5 space-y-0.5">
+              {/* Celular: só as bolinhas; tocar no dia abre a agenda dele. */}
+              <div className="mt-1 flex flex-wrap items-center gap-0.5 sm:hidden">
+                {dayAppts.slice(0, 4).map((appt) => (
+                  <span
+                    key={appt.id}
+                    className="h-1.5 w-1.5 rounded-full"
+                    style={{
+                      backgroundColor: memberColorMap.get(appt.hostId) ?? "hsl(var(--primary))",
+                    }}
+                  />
+                ))}
+                {dayAppts.length > 4 && (
+                  <span className="text-[10px] text-muted-foreground">+{dayAppts.length - 4}</span>
+                )}
+              </div>
+              <div className="mt-0.5 hidden space-y-0.5 sm:block">
                 {dayAppts.slice(0, 3).map((appt) => {
                   const color = memberColorMap.get(appt.hostId);
                   return (
@@ -895,7 +1000,7 @@ function ListView({
   }
 
   return (
-    <div className="flex-1 overflow-y-auto rounded-lg border bg-card p-4 [-ms-overflow-style:none] [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
+    <div className="flex-1 overflow-y-auto bg-card p-3 pb-20 [-ms-overflow-style:none] [scrollbar-width:none] lg:p-4 [&::-webkit-scrollbar]:hidden">
       <div className="space-y-4">
         {Array.from(grouped.entries()).map(([dateKey, appts]) => (
           <div key={dateKey}>
@@ -919,9 +1024,11 @@ function ListView({
                       {format(parseISO(appt.startAt), "HH:mm")} –{" "}
                       {format(parseISO(appt.endAt), "HH:mm")}
                     </span>
-                    <span className="flex-1 truncate font-medium">{appt.title}</span>
-                    <span className="shrink-0 text-xs text-muted-foreground">
-                      {memberNameMap.get(appt.hostId) ?? ""}
+                    <span className="min-w-0 flex-1 sm:flex sm:items-center sm:gap-3">
+                      <span className="block truncate font-medium sm:flex-1">{appt.title}</span>
+                      <span className="block truncate text-xs text-muted-foreground sm:shrink-0">
+                        {memberNameMap.get(appt.hostId) ?? ""}
+                      </span>
                     </span>
                   </button>
                 );

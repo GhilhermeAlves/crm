@@ -86,7 +86,7 @@ export function AppointmentDetailPanel({
   };
 
   return (
-    <div className="flex w-80 flex-col gap-4 border-l bg-card p-4">
+    <div className="fixed inset-y-0 right-0 z-40 flex w-full max-w-sm flex-col gap-4 overflow-y-auto border-l bg-card p-4 shadow-xl lg:static lg:z-auto lg:w-80 lg:shrink-0 lg:shadow-none">
       <div className="flex items-start justify-between gap-2">
         <h3 className="text-lg font-semibold leading-tight">{appointment.title}</h3>
         <div className="flex shrink-0 items-center">

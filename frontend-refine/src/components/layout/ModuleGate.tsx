@@ -4,17 +4,24 @@ import { type ReactNode } from "react";
 import { usePathname } from "next/navigation";
 import { useActiveCompanyModules } from "@/features/identity/modules/hooks/useCompanyModules";
 import type { CompanyModuleName } from "@/features/identity/modules/types/modules.types";
-import { NAVIGATION, SETTINGS_NAV_ITEMS } from "./navigation";
+import { childForSegment, NAVIGATION, SETTINGS_NAV_ITEMS } from "./navigation";
 
 const matches = (pathname: string, href: string) =>
   pathname === href || pathname.startsWith(href + "/");
 
 /** Módulo exigido pela rota, a partir dos itens do menu (e seus submenus). */
-export function moduleForPath(pathname: string): CompanyModuleName | undefined {
+export function moduleForPath(
+  pathname: string,
+  segment?: string | null,
+): CompanyModuleName | undefined {
   // Submenu com módulo próprio (ex.: Migração de dados em Minha Empresa) vence o item.
   for (const group of [...NAVIGATION, { items: SETTINGS_NAV_ITEMS }]) {
     for (const item of group.items) {
-      const child = item.children?.find((c) => c.module && matches(pathname, c.href));
+      // O subitem que repete o endereço do item (Pessoas) não responde pelas páginas abaixo dele:
+      // /people/:id é a ficha comum de pacientes, fornecedores e funcionários.
+      const child = item.children
+        ?.map((c) => childForSegment(c, segment))
+        .find((c) => c.module && c.href !== item.href && matches(pathname, c.href));
       if (child?.module) return child.module;
     }
   }
@@ -31,8 +38,8 @@ export function moduleForPath(pathname: string): CompanyModuleName | undefined {
 /** Bloqueia a página de um módulo desligado para a empresa (acesso direto pela URL). */
 export function ModuleGate({ children }: { children: ReactNode }) {
   const pathname = usePathname();
-  const { isEnabled } = useActiveCompanyModules();
-  const required = moduleForPath(pathname);
+  const { isEnabled, segment } = useActiveCompanyModules();
+  const required = moduleForPath(pathname, segment);
 
   if (required && !isEnabled(required)) {
     return (

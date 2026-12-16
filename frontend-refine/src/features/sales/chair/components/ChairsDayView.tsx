@@ -59,7 +59,7 @@ export function ChairsDayView({
   }
 
   return (
-    <div className="flex flex-1 gap-2 overflow-x-auto rounded-lg border bg-card p-2">
+    <div className="flex min-w-0 flex-1 gap-2 overflow-x-auto bg-card p-2 pb-20 lg:pb-2">
       {columns.map((col) => (
         <section
           key={col.key}

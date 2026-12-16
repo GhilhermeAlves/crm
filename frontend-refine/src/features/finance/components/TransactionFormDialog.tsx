@@ -78,6 +78,8 @@ type TransactionFormDialogProps = {
   transaction?: FinancialTransaction | null;
   /** Tipo pré-selecionado na criação; quando informado, o tipo fica travado. */
   defaultType?: TransactionType;
+  /** Categoria pré-selecionada na criação (ex.: Laboratório no débito do paciente). */
+  defaultCategory?: TransactionCategory;
   /** Paciente pré-selecionado e travado na criação (ex.: aberto pela ficha). */
   lockedContact?: { id: string; name: string };
 };
@@ -280,6 +282,7 @@ export function TransactionFormDialog({
   companyId,
   transaction,
   defaultType,
+  defaultCategory,
   lockedContact,
 }: TransactionFormDialogProps) {
   const isEditing = !!transaction;
@@ -300,8 +303,12 @@ export function TransactionFormDialog({
 
   useEffect(() => {
     if (!open) return;
-    form.reset(transaction ? fromTransaction(transaction) : emptyValues(defaultType));
-  }, [open, transaction, defaultType, form]);
+    form.reset(
+      transaction
+        ? fromTransaction(transaction)
+        : { ...emptyValues(defaultType), category: defaultCategory ?? "" },
+    );
+  }, [open, transaction, defaultType, defaultCategory, form]);
 
   useEffect(() => {
     if (open && !transaction && lockedContact) {

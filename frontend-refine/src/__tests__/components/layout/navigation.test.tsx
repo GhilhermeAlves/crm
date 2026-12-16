@@ -7,12 +7,19 @@ import { useSidebarStore } from "@/stores/sidebar.store";
 
 const nav = vi.hoisted(() => ({ pathname: "/crm" }));
 vi.mock("next/navigation", () => ({ usePathname: () => nav.pathname }));
-const state = vi.hoisted(() => ({ permissions: [] as string[], off: [] as string[] }));
+const state = vi.hoisted(() => ({
+  permissions: [] as string[],
+  off: [] as string[],
+  segment: null as string | null,
+}));
 vi.mock("@/features/identity/auth/hooks/useAuth", () => ({
   useAuth: () => ({ permissions: state.permissions, roles: [] }),
 }));
 vi.mock("@/features/identity/modules/hooks/useCompanyModules", () => ({
-  useActiveCompanyModules: () => ({ isEnabled: (m: string) => !state.off.includes(m) }),
+  useActiveCompanyModules: () => ({
+    isEnabled: (m: string) => !state.off.includes(m),
+    segment: state.segment,
+  }),
 }));
 
 const AGENT = [
@@ -124,5 +131,53 @@ describe("Menu Conexões", () => {
   it("as rotas antigas apontam para Conexões", () => {
     expect(navItemForPath("/connections/channels")?.href).toBe("/connections/channels");
     expect(navItemForPath("/connections/integrations/email")?.label).toBe("Integrações");
+  });
+});
+
+describe("Menu Pessoas", () => {
+  const people = () =>
+    render(
+      <SidebarGroup group={NAVIGATION.find((g) => g.title === "Principal")!} collapsed={false} />,
+    );
+  beforeEach(() => {
+    state.off = [];
+    state.permissions = [];
+    nav.pathname = "/people/customers";
+    useSidebarStore.setState({ openGroup: "Principal" });
+  });
+  const hrefs = () => screen.getAllByRole("link").map((a) => a.textContent);
+
+  const children = () => hrefs().slice(hrefs().indexOf("Pessoas") + 1);
+
+  it.each(["DENTAL", "TRICHOLOGY"])("%s tem Pacientes separado de Pessoas", (s) => {
+    state.segment = s;
+    people();
+    expect(children()).toEqual(
+      expect.arrayContaining(["Pacientes", "Pessoas", "Fornecedores", "Funcionários"]),
+    );
+    expect(hrefs()).not.toContain("Clientes");
+  });
+
+  it("desligar Pessoas não tira Pacientes nem os outros cadastros", () => {
+    state.segment = "DENTAL";
+    state.off = ["PEOPLE"];
+    people();
+    expect(children()).toEqual(expect.arrayContaining(["Pacientes", "Fornecedores"]));
+    expect(children()).not.toContain("Pessoas");
+  });
+
+  it("desligar Pacientes não tira Pessoas", () => {
+    state.segment = "DENTAL";
+    state.off = ["PATIENTS"];
+    people();
+    expect(children()).toContain("Pessoas");
+    expect(children()).not.toContain("Pacientes");
+  });
+
+  it("fora da saúde continua Clientes, no módulo Pessoas", () => {
+    state.segment = "GENERIC";
+    people();
+    expect(children()).toEqual(expect.arrayContaining(["Clientes", "Pessoas"]));
+    expect(children()).not.toContain("Pacientes");
   });
 });

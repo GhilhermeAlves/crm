@@ -16,6 +16,7 @@ import {
   SelectValue,
 } from "@/components/ui/select";
 import { centsToBRL } from "@/features/finance/utils/money";
+import { budgetName } from "@/features/clinical/budgets/utils/budget-name";
 import { TrichologyService } from "../services/trichology.service";
 import type { AssessmentDetail, CatalogOption, PlanSuggestion } from "../types/trichology.types";
 
@@ -50,7 +51,6 @@ export function PlanStep({
   const [rows, setRows] = useState<Row[]>([]);
   const [months, setMonths] = useState(6);
   const [notes, setNotes] = useState<string | null>(null);
-  const [title, setTitle] = useState("Plano de tratamento capilar");
 
   const suggest = useMutation({
     mutationFn: () => TrichologyService.planSuggestion(companyId, contactId, assessment.id),
@@ -103,6 +103,7 @@ export function PlanStep({
   const optionName = (id: string) => catalog.find((c) => c.catalogItemId === id)?.name ?? "";
   const patch = (key: string, p: Partial<Row>) =>
     setRows((cur) => cur.map((r) => (r.key === key ? { ...r, ...p } : r)));
+  const title = budgetName(rows.map((r) => optionName(r.catalogItemId)));
   const total = rows.reduce((sum, r) => sum + r.sessions * r.priceCents, 0);
   const ready = rows.length > 0 && rows.every((r) => r.catalogItemId && r.sessions > 0);
 
@@ -232,10 +233,6 @@ export function PlanStep({
           </Button>
 
           <div className="flex flex-wrap items-end gap-3">
-            <div className="min-w-[14rem] flex-1 space-y-1">
-              <Label htmlFor="plan-title">Título do orçamento</Label>
-              <Input id="plan-title" value={title} onChange={(e) => setTitle(e.target.value)} />
-            </div>
             <div className="w-48 space-y-1">
               <Label>Reavaliação</Label>
               <Select value={String(months)} onValueChange={(v) => setMonths(Number(v))}>
@@ -253,6 +250,11 @@ export function PlanStep({
             </div>
           </div>
 
+          {title && (
+            <p className="break-words text-sm text-muted-foreground">
+              Nome do orçamento: <span className="font-medium text-foreground">{title}</span>
+            </p>
+          )}
           <div className="flex flex-wrap items-center justify-between gap-2">
             <p className="text-sm font-medium">Total: {centsToBRL(total)}</p>
             <Button

@@ -43,7 +43,8 @@ public final class PlatformDtos {
     public record McpSettingsRequest(boolean enabled, List<String> enabledTools) {
     }
 
-    public record McpTool(String name, String description, String permission) {
+    /** {@code name} é o identificador técnico; a tela mostra título, área e descrição. */
+    public record McpTool(String name, String title, String group, String description, String permission) {
     }
 
     public record McpSettingsResponse(boolean enabled, List<String> enabledTools, List<McpTool> availableTools) {

@@ -2,13 +2,13 @@
 
 import { useAuth } from "@/features/identity/auth/hooks/useAuth";
 import { useActiveCompanyModules } from "@/features/identity/modules/hooks/useCompanyModules";
-import type { NavItem } from "./navigation";
+import { childForSegment, type NavItem } from "./navigation";
 
 /** Filtro do menu: só os itens e subitens liberados para o usuário e a empresa. */
 export function useVisibleNavItems() {
   const { permissions, roles } = useAuth();
   const isPlatformAdmin = roles.includes("SUPER_ADMIN");
-  const { isEnabled: isModuleEnabled } = useActiveCompanyModules();
+  const { isEnabled: isModuleEnabled, segment } = useActiveCompanyModules();
 
   const hasPermission = (permission?: string) => {
     if (!permission) return true;
@@ -31,16 +31,12 @@ export function useVisibleNavItems() {
           ? {
               ...item,
               children: item.children
+                .map((child) => childForSegment(child, segment))
                 .filter(
                   (child) =>
                     (!child.crmAdminOnly || isPlatformAdmin) &&
                     hasPermission(child.permission) &&
                     (!child.module || isModuleEnabled(child.module)),
-                )
-                .map((child) =>
-                  child.patientsLabel && isModuleEnabled("PATIENTS")
-                    ? { ...child, label: child.patientsLabel }
-                    : child,
                 ),
             }
           : item,
