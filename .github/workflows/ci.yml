@@ -32,6 +32,9 @@ jobs:
     services:
       postgres:
         image: postgres:16
+        credentials:
+          username: ${{ secrets.DOCKERHUB_USERNAME }}
+          password: ${{ secrets.DOCKERHUB_TOKEN }}
         env:
           POSTGRES_DB: crm_test
           POSTGRES_USER: postgres
@@ -46,6 +49,9 @@ jobs:
 
       redis:
         image: redis:7
+        credentials:
+          username: ${{ secrets.DOCKERHUB_USERNAME }}
+          password: ${{ secrets.DOCKERHUB_TOKEN }}
         ports:
           - 6379:6379
         options: >-
@@ -56,6 +62,9 @@ jobs:
 
       rabbitmq:
         image: rabbitmq:3
+        credentials:
+          username: ${{ secrets.DOCKERHUB_USERNAME }}
+          password: ${{ secrets.DOCKERHUB_TOKEN }}
         ports:
           - 5672:5672
         options: >-
@@ -67,6 +76,13 @@ jobs:
     steps:
       - name: Checkout code
         uses: actions/checkout@v7
+
+      # Os testes com Testcontainers também baixam imagens do Docker Hub.
+      - name: Login no Docker Hub
+        uses: docker/login-action@v4
+        with:
+          username: ${{ secrets.DOCKERHUB_USERNAME }}
+          password: ${{ secrets.DOCKERHUB_TOKEN }}
 
       - name: Set up JDK 25
         uses: actions/setup-java@v6
@@ -196,6 +212,12 @@ jobs:
       - name: Map keycloak hostname to localhost
         run: sudo tee -a /etc/hosts > /dev/null <<< "127.0.0.1 keycloak"
 
+      - name: Login no Docker Hub
+        uses: docker/login-action@v4
+        with:
+          username: ${{ secrets.DOCKERHUB_USERNAME }}
+          password: ${{ secrets.DOCKERHUB_TOKEN }}
+
       - name: Build E2E stack images
         run: docker compose -f e2e/compose.ci.yml build
         env:
@@ -259,6 +281,12 @@ jobs:
     steps:
       - name: Checkout code
         uses: actions/checkout@v7
+
+      - name: Login no Docker Hub
+        uses: docker/login-action@v4
+        with:
+          username: ${{ secrets.DOCKERHUB_USERNAME }}
+          password: ${{ secrets.DOCKERHUB_TOKEN }}
 
       - name: Set up Docker Buildx
         uses: docker/setup-buildx-action@v4
