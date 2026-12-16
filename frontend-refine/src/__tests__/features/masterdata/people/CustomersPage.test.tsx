@@ -37,13 +37,14 @@ describe("CustomersPage", () => {
     state.params = [];
   });
 
-  it("tem só a busca, sem os filtros", () => {
+  it("tem só a busca e o filtro de consulta futura", () => {
     render(<CustomersPage />);
     expect(screen.getByLabelText("Buscar paciente")).toBeTruthy();
     for (const label of ["Situação", "Bloqueio", "Convênio", "Aniversariantes do mês"]) {
       expect(screen.queryByLabelText(label)).toBeNull();
     }
-    expect(screen.queryByText("Com consulta futura")).toBeNull();
+    fireEvent.click(screen.getByLabelText("Com consulta futura"));
+    expect(state.params.at(-1)).toMatchObject({ upcoming: true, page: 0 });
   });
 
   it("abre com os ativos e a busca acha também os inativos", () => {

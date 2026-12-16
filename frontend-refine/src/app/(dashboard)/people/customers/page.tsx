@@ -44,12 +44,14 @@ export default function CustomersPage() {
   const { canCreate } = usePeoplePermissions();
   const [draft, setDraft] = useState("");
   const [q, setQ] = useState("");
+  const [upcoming, setUpcoming] = useState(false);
   const [page, setPage] = useState(0);
   const [size, setSize] = useState(25);
   const { data, isLoading, isError, refetch, isFetching } = useCustomers({
     q,
     // Sem filtro de situação na tela: a lista abre só com ativos e a busca acha também os inativos.
     active: q ? undefined : "true",
+    upcoming: upcoming || undefined,
     page,
     size,
   });
@@ -68,24 +70,39 @@ export default function CustomersPage() {
       </div>
 
       <form
-        className="flex gap-2"
+        className="space-y-3"
         onSubmit={(e) => {
           e.preventDefault();
           setQ(draft.trim());
           setPage(0);
         }}
       >
-        <div className="relative min-w-0 flex-1">
-          <Search className="absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
-          <Input
-            value={draft}
-            onChange={(e) => setDraft(e.target.value)}
-            placeholder={health ? "Buscar por nome ou CPF" : "Buscar por nome ou CPF/CNPJ"}
-            className="pl-9"
-            aria-label={health ? "Buscar paciente" : "Buscar cliente"}
-          />
+        <div className="flex gap-2">
+          <div className="relative min-w-0 flex-1">
+            <Search className="absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
+            <Input
+              value={draft}
+              onChange={(e) => setDraft(e.target.value)}
+              placeholder={health ? "Buscar por nome ou CPF" : "Buscar por nome ou CPF/CNPJ"}
+              className="pl-9"
+              aria-label={health ? "Buscar paciente" : "Buscar cliente"}
+            />
+          </div>
+          <Button type="submit">Buscar</Button>
         </div>
-        <Button type="submit">Buscar</Button>
+        {health && (
+          <label className="flex w-fit items-center gap-2 text-sm">
+            <input
+              type="checkbox"
+              checked={upcoming}
+              onChange={(e) => {
+                setUpcoming(e.target.checked);
+                setPage(0);
+              }}
+            />
+            Com consulta futura
+          </label>
+        )}
       </form>
 
       {isLoading ? (
