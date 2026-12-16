@@ -42,6 +42,7 @@ public class ApiKeyService {
             new ApiPackage("tarefas", "Tarefas", List.of("task:read", "task:create", "task:update")),
             new ApiPackage("agenda", "Agenda", List.of("appointment:read", "appointment:create",
                     "appointment:update")),
+            new ApiPackage("atividades", "Atividades (só consulta)", List.of("activity:read")),
             new ApiPackage("financeiro", "Financeiro (só consulta)", List.of("finance:read")),
             new ApiPackage("estoque", "Estoque (só consulta)", List.of("inventory:read")),
             new ApiPackage("catalogo", "Catálogo (só consulta)", List.of("catalog:read")),

@@ -54,9 +54,9 @@ class Phase3UnitTest {
     }
 
     @Test
-    void financeiroEstoqueECatalogoSoConsultam() {
-        assertThat(ApiKeyService.expand(List.of("financeiro", "estoque", "catalogo")))
-                .containsExactly("finance:read", "inventory:read", "catalog:read");
+    void pacotesDeConsultaNaoGravam() {
+        assertThat(ApiKeyService.expand(List.of("atividades", "financeiro", "estoque", "catalogo")))
+                .containsExactly("activity:read", "finance:read", "inventory:read", "catalog:read");
     }
 
     @Test
