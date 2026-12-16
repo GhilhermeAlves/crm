@@ -1,6 +1,7 @@
 package com.becommerce.crm.automation.campaign.web;
 
 import com.becommerce.crm.automation.campaign.application.dto.AttachChannelRequest;
+import com.becommerce.crm.automation.campaign.application.dto.CampaignMetricsResponse;
 import com.becommerce.crm.automation.campaign.application.dto.CampaignResponse;
 import com.becommerce.crm.automation.campaign.application.dto.CreateCampaignRequest;
 import com.becommerce.crm.automation.campaign.application.dto.ExecutionResponse;
@@ -40,9 +41,17 @@ public class CampaignController {
             @CurrentCompanyId("Você só pode acessar campanhas da sua própria empresa.") UUID companyId,
             @RequestParam(required = false) String status,
             @RequestParam(required = false) String audienceType,
+            @RequestParam(required = false) String name,
             @RequestParam(defaultValue = "0") int page,
             @RequestParam(defaultValue = "10") int pageSize) {
-        return ResponseEntity.ok(campaignUseCase.list(companyId, status, audienceType, page, pageSize));
+        return ResponseEntity.ok(campaignUseCase.list(companyId, status, audienceType, name, page, pageSize));
+    }
+
+    @GetMapping("/metrics")
+    @PreAuthorize("hasAuthority('campaign:read')")
+    public ResponseEntity<CampaignMetricsResponse> metrics(
+            @CurrentCompanyId("Você só pode acessar campanhas da sua própria empresa.") UUID companyId) {
+        return ResponseEntity.ok(campaignUseCase.getMetrics(companyId));
     }
 
     @PostMapping

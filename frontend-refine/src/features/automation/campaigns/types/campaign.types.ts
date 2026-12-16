@@ -46,6 +46,7 @@ export type Campaign = {
   startedAt: string | null;
   completedAt: string | null;
   createdBy: string | null;
+  costCents: number;
   channelId: string | null;
   channelType: string | null;
   providerChannelId: string | null;
@@ -53,6 +54,13 @@ export type Campaign = {
   templateVersion: number | null;
   createdAt: string;
   updatedAt: string;
+};
+
+export type CampaignMetrics = {
+  campaigns: number;
+  sentMessages: number;
+  deliveryRatePercent: number | null;
+  totalCostCents: number;
 };
 
 export type MessageTemplate = {
@@ -88,6 +96,7 @@ export type ListCampaignsParams = {
   pageSize?: number;
   status?: CampaignStatus;
   audienceType?: AudienceType;
+  name?: string;
 };
 
 export type CreateCampaignRequest = {

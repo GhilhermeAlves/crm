@@ -15,11 +15,13 @@ public interface CampaignJpaRepository extends JpaRepository<CampaignJpaEntity, 
 
     @Query("SELECT c FROM CampaignJpaEntity c WHERE c.companyId = :companyId " +
             "AND (:status IS NULL OR :status = '' OR c.status = :status) " +
-            "AND (:audienceType IS NULL OR :audienceType = '' OR c.audienceType = :audienceType)")
+            "AND (:audienceType IS NULL OR :audienceType = '' OR c.audienceType = :audienceType) " +
+            "AND (:name IS NULL OR :name = '' OR LOWER(c.name) LIKE LOWER(CONCAT('%', :name, '%')))")
     Page<CampaignJpaEntity> findByCompanyWithFilters(
             @Param("companyId") UUID companyId,
             @Param("status") String status,
             @Param("audienceType") String audienceType,
+            @Param("name") String name,
             Pageable pageable);
 
     /** Claim atômico SCHEDULED -> RUNNING (idempotência do start). */

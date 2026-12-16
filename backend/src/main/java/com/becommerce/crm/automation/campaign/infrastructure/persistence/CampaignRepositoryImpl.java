@@ -39,14 +39,15 @@ public class CampaignRepositoryImpl implements CampaignRepository {
     }
 
     @Override
-    public PageResult findByCompanyWithFilters(UUID companyId, String status, String audienceType,
+    public PageResult<Campaign> findByCompanyWithFilters(UUID companyId, String status, String audienceType, String name,
                                                int page, int pageSize) {
         Sort sort = Sort.by(Sort.Direction.DESC, "createdAt");
         Page<CampaignJpaEntity> result = jpaRepository.findByCompanyWithFilters(
-                companyId, status, audienceType, PageRequest.of(page, pageSize, sort));
+                companyId, status, audienceType, name == null ? "" : name.trim(),
+                PageRequest.of(page, pageSize, sort));
         List<Campaign> content = result.getContent().stream()
                 .map(CampaignRepositoryImpl::toDomain).toList();
-        return new PageResult(content, result.getTotalElements());
+        return new PageResult<>(content, result.getTotalElements());
     }
 
     @Override
@@ -82,6 +83,7 @@ public class CampaignRepositoryImpl implements CampaignRepository {
         e.setStartedAt(c.getStartedAt());
         e.setCompletedAt(c.getCompletedAt());
         e.setCreatedBy(c.getCreatedBy());
+        e.setCostCents(c.getCostCents());
         e.setCreatedAt(c.getCreatedAt());
         e.setUpdatedAt(c.getUpdatedAt());
         return e;
@@ -94,6 +96,6 @@ public class CampaignRepositoryImpl implements CampaignRepository {
                 e.getAudienceType() != null ? AudienceType.valueOf(e.getAudienceType()) : AudienceType.CONTACTS,
                 e.getAudienceCriteria(), e.getEstimatedRecipients(), e.getScheduledAt(),
                 e.getTimezone(), e.getStartedAt(), e.getCompletedAt(), e.getCreatedBy(),
-                e.getCreatedAt(), e.getUpdatedAt());
+                e.getCostCents(), e.getCreatedAt(), e.getUpdatedAt());
     }
 }

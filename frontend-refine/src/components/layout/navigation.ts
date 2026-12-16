@@ -330,6 +330,13 @@ export const NAVIGATION: NavGroup[] = [
         module: "CAMPAIGNS",
       },
       {
+        label: "Publicações",
+        href: ROUTES.PUBLICATIONS,
+        icon: MessageSquare,
+        permission: "publication:read",
+        module: "CAMPAIGNS",
+      },
+      {
         label: "Automações",
         href: ROUTES.WORKFLOWS,
         icon: WorkflowIcon,

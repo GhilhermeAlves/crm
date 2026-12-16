@@ -20,6 +20,7 @@ public record CampaignResponse(
         LocalDateTime startedAt,
         LocalDateTime completedAt,
         UUID createdBy,
+        long costCents,
         UUID channelId,
         String channelType,
         UUID providerChannelId,

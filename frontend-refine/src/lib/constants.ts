@@ -36,6 +36,8 @@ export const ROUTES = {
   ORDERS: "/pedidos",
   CAMPAIGNS: "/campaigns",
   CAMPAIGNS_NEW: "/campaigns/new",
+  PUBLICATIONS: "/publications",
+  PUBLICATIONS_NEW: "/publications/new",
   REPORTS: "/reports",
   PAYMENT_PENDING: "/pagamento-pendente",
   SETTINGS: "/settings",

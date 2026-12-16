@@ -27,6 +27,7 @@ public class Campaign {
     private LocalDateTime startedAt;
     private LocalDateTime completedAt;
     private final UUID createdBy;
+    private long costCents;
     private final LocalDateTime createdAt;
     private LocalDateTime updatedAt;
 
@@ -34,7 +35,7 @@ public class Campaign {
                      CampaignStatus status, AudienceType audienceType, String audienceCriteria,
                      int estimatedRecipients, LocalDateTime scheduledAt, String timezone,
                      LocalDateTime startedAt, LocalDateTime completedAt, UUID createdBy,
-                     LocalDateTime createdAt, LocalDateTime updatedAt) {
+                     long costCents, LocalDateTime createdAt, LocalDateTime updatedAt) {
         this.id = id;
         this.companyId = companyId;
         this.name = name;
@@ -48,6 +49,7 @@ public class Campaign {
         this.startedAt = startedAt;
         this.completedAt = completedAt;
         this.createdBy = createdBy;
+        this.costCents = costCents;
         this.createdAt = createdAt;
         this.updatedAt = updatedAt;
     }
@@ -65,7 +67,7 @@ public class Campaign {
         return new Campaign(UUID.randomUUID(), companyId, name, description,
                 CampaignStatus.DRAFT, audienceType, audienceCriteria, 0,
                 null, timezone != null ? timezone : "America/Sao_Paulo",
-                null, null, createdBy, now, now);
+                null, null, createdBy, 0L, now, now);
     }
 
     public static Campaign reconstitute(UUID id, UUID companyId, String name, String description,
@@ -73,10 +75,10 @@ public class Campaign {
                                         String audienceCriteria, int estimatedRecipients,
                                         LocalDateTime scheduledAt, String timezone,
                                         LocalDateTime startedAt, LocalDateTime completedAt,
-                                        UUID createdBy, LocalDateTime createdAt, LocalDateTime updatedAt) {
+                                        UUID createdBy, long costCents, LocalDateTime createdAt, LocalDateTime updatedAt) {
         return new Campaign(id, companyId, name, description, status, audienceType,
                 audienceCriteria, estimatedRecipients, scheduledAt, timezone,
-                startedAt, completedAt, createdBy, createdAt, updatedAt);
+                startedAt, completedAt, createdBy, costCents, createdAt, updatedAt);
     }
 
     /**
@@ -161,6 +163,8 @@ public class Campaign {
     public LocalDateTime getStartedAt() { return startedAt; }
     public LocalDateTime getCompletedAt() { return completedAt; }
     public UUID getCreatedBy() { return createdBy; }
+    public long getCostCents() { return costCents; }
+    public void setCostCents(long costCents) { this.costCents = Math.max(0L, costCents); touch(); }
     public LocalDateTime getCreatedAt() { return createdAt; }
     public LocalDateTime getUpdatedAt() { return updatedAt; }
 }

@@ -1,15 +1,16 @@
 package com.becommerce.crm.automation.campaign.application.port.input;
 
+import com.becommerce.crm.automation.campaign.application.dto.AttachChannelRequest;
+import com.becommerce.crm.automation.campaign.application.dto.CampaignMetricsResponse;
 import com.becommerce.crm.automation.campaign.application.dto.CampaignResponse;
 import com.becommerce.crm.automation.campaign.application.dto.CreateCampaignRequest;
 import com.becommerce.crm.automation.campaign.application.dto.ExecutionResponse;
-import com.becommerce.crm.shared.application.dto.PageResponse;
 import com.becommerce.crm.automation.campaign.application.dto.ScheduleCampaignRequest;
 import com.becommerce.crm.automation.campaign.application.dto.UpdateCampaignRequest;
+import com.becommerce.crm.shared.application.dto.PageResponse;
 
 import java.util.UUID;
 
-/** Casos de uso de Campanhas (Sprint 17): CRUD + ciclo de vida + execução. */
 public interface CampaignUseCase {
 
     CampaignResponse create(UUID companyId, CreateCampaignRequest request, UUID createdBy);
@@ -21,18 +22,12 @@ public interface CampaignUseCase {
     void delete(UUID companyId, UUID campaignId);
 
     PageResponse<CampaignResponse> list(UUID companyId, String status, String audienceType,
-                                        int page, int pageSize);
+                                        String name, int page, int pageSize);
 
-    /** Define data de agendamento e move DRAFT -> SCHEDULED. */
-    CampaignResponse schedule(UUID companyId, UUID campaignId, ScheduleCampaignRequest request,
-                              UUID actorUserId);
+    CampaignResponse attachChannel(UUID companyId, UUID campaignId, AttachChannelRequest request, UUID actorUserId);
 
-    /** Vincula canal (Omnichannel) + template à campanha. */
-    CampaignResponse attachChannel(UUID companyId, UUID campaignId,
-                                   com.becommerce.crm.automation.campaign.application.dto.AttachChannelRequest request,
-                                   UUID actorUserId);
+    CampaignResponse schedule(UUID companyId, UUID campaignId, ScheduleCampaignRequest request, UUID actorUserId);
 
-    /** Execução imediata: DRAFT/SCHEDULED -> RUNNING e despacho assíncrono. */
     ExecutionResponse executeNow(UUID companyId, UUID campaignId, UUID actorUserId);
 
     CampaignResponse pause(UUID companyId, UUID campaignId, UUID actorUserId);
@@ -42,4 +37,6 @@ public interface CampaignUseCase {
     CampaignResponse cancel(UUID companyId, UUID campaignId, UUID actorUserId);
 
     ExecutionResponse getExecution(UUID companyId, UUID campaignId);
+
+    CampaignMetricsResponse getMetrics(UUID companyId);
 }
