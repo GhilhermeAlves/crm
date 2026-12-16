@@ -37,9 +37,7 @@ export default function SuppliersPage() {
   return (
     <div className="space-y-6">
       <div className="flex flex-wrap items-center justify-between gap-3">
-        <h1 className="text-2xl font-bold tracking-tight">
-          Fornecedores{data ? ` (${data.total})` : ""}
-        </h1>
+        <h1 className="text-2xl font-bold tracking-tight">Fornecedores</h1>
         {canSuppliers && (
           <Button asChild>
             <Link href={`${ROUTES.PEOPLE}/new?role=SUPPLIER`}>

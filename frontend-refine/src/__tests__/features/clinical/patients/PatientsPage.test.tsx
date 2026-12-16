@@ -60,7 +60,7 @@ describe("PatientsPage", () => {
     patientsState.value = [ana];
     render(<PatientsPage />);
 
-    expect(screen.getByRole("heading", { name: "Lista de Pacientes (1)" })).toBeTruthy();
+    expect(screen.getByRole("heading", { name: "Lista de Pacientes" })).toBeTruthy();
     expect(screen.getByText("Ana Souza").closest("a")?.getAttribute("href")).toBe("/patients/p1");
     expect(screen.getByText("PRT-7")).toBeTruthy();
     expect(screen.getByText("10/01/2025")).toBeTruthy();
