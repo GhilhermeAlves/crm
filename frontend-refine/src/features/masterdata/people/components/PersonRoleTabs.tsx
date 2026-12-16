@@ -1,13 +1,11 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import Link from "next/link";
 import { Loader2, Plus, Trash2 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
 import { ConfirmDialog } from "@/components/common/ConfirmDialog";
-import { ROUTES } from "@/lib/constants";
 import { PeopleService } from "../services/people.service";
 import {
   useJobTitles,
@@ -71,6 +69,7 @@ function RemoveRole({
 
 export function CustomerTab({ person, canEdit }: { person: PersonDetail; canEdit: boolean }) {
   const c = person.customer;
+  const roleName = person.healthSegment ? "Paciente" : "Cliente";
   const [form, setForm] = useState<CustomerRequest>({});
   useEffect(() => {
     setForm({
@@ -91,11 +90,11 @@ export function CustomerTab({ person, canEdit }: { person: PersonDetail; canEdit
   }, [c, person.healthSegment]);
   const save = usePeopleMutation<CustomerRequest>(
     (cid, d) => PeopleService.saveCustomer(cid, person.id, d),
-    c ? "Cliente salvo" : "Papel Cliente habilitado",
+    c ? `${roleName} salvo` : `Papel ${roleName} habilitado`,
   );
   const disable = usePeopleMutation<void>(
     (cid) => PeopleService.disableCustomer(cid, person.id),
-    "Papel Cliente removido",
+    `Papel ${roleName} removido`,
   );
   const pt = form.patient;
   const setPt = (patch: Partial<NonNullable<CustomerRequest["patient"]>>) =>
@@ -113,18 +112,12 @@ export function CustomerTab({ person, canEdit }: { person: PersonDetail; canEdit
 
   return (
     <SectionCard
-      title={person.healthSegment ? "Cliente · Paciente" : "Cliente"}
-      description={person.healthSegment ? "O paciente é um cliente com dados clínicos." : undefined}
+      title={roleName}
       actions={
         <>
-          {c?.patient && (
-            <Button asChild size="sm" variant="outline">
-              <Link href={`${ROUTES.PATIENTS}/${person.id}`}>Abrir ficha clínica</Link>
-            </Button>
-          )}
           {c && canEdit && (
             <RemoveRole
-              label="Cliente"
+              label={roleName}
               pending={disable.isPending}
               onConfirm={() => disable.mutate()}
             />
@@ -135,7 +128,9 @@ export function CustomerTab({ person, canEdit }: { person: PersonDetail; canEdit
       {c && (
         <div className="mb-4 flex flex-wrap gap-4 text-sm text-muted-foreground">
           <span>Código {c.customerCode ?? "—"}</span>
-          <span>Cliente desde {formatDate(c.customerSince)}</span>
+          <span>
+            {roleName} desde {formatDate(c.customerSince)}
+          </span>
           {c.blocked && <Pill tone="red">Bloqueado</Pill>}
         </div>
       )}
@@ -180,7 +175,7 @@ export function CustomerTab({ person, canEdit }: { person: PersonDetail; canEdit
             </Field>
           </>
         )}
-        <Field label="Cliente desde" htmlFor="cu-since">
+        <Field label={`${roleName} desde`} htmlFor="cu-since">
           <Input
             id="cu-since"
             type="date"
@@ -243,7 +238,7 @@ export function CustomerTab({ person, canEdit }: { person: PersonDetail; canEdit
             {c
               ? "Salvar"
               : person.healthSegment
-                ? "Habilitar como cliente (paciente)"
+                ? "Habilitar como paciente"
                 : "Habilitar como cliente"}
           </Button>
         </div>
