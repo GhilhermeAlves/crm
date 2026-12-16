@@ -230,7 +230,7 @@ export function NotificationBell({ placement = "header" }: NotificationBellProps
           </div>
         )}
 
-        <div className="flex gap-4 overflow-x-auto border-b px-5" role="tablist">
+        <div className="flex flex-wrap gap-x-4 border-b px-5" role="tablist">
           {TABS.map((t) => {
             const count = unreadIn(t.value);
             return (
