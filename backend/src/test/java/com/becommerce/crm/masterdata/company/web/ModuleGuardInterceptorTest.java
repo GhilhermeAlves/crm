@@ -98,6 +98,36 @@ class ModuleGuardInterceptorTest {
     }
 
     @Test
+    void personRecordShouldWorkWithAnyPeopleModule() {
+        login("ADMIN");
+        for (CompanyModule module : List.of(CompanyModule.PEOPLE, CompanyModule.PATIENTS,
+                CompanyModule.SUPPLIERS, CompanyModule.EMPLOYEES)) {
+            when(modules.isEnabled(any(), any())).thenReturn(false);
+            when(modules.isEnabled(companyId, module)).thenReturn(true);
+            assertTrue(call("/api/v1/companies/" + companyId + "/persons/" + UUID.randomUUID()));
+        }
+    }
+
+    @Test
+    void patientListShouldWorkWithPeopleDisabled() {
+        login("ADMIN");
+        when(modules.isEnabled(companyId, CompanyModule.PATIENTS)).thenReturn(true);
+
+        assertTrue(call("/api/v1/companies/" + companyId + "/customers"));
+        assertThrows(ModuleDisabledException.class,
+                () -> call("/api/v1/companies/" + companyId + "/persons-duplicates"));
+    }
+
+    @Test
+    void personRecordShouldBeBlockedWhenEveryPeopleModuleIsDisabled() {
+        login("ADMIN");
+        when(modules.isEnabled(any(), any())).thenReturn(false);
+
+        assertThrows(ModuleDisabledException.class, () -> call("/api/v1/companies/" + companyId + "/persons"));
+        assertThrows(ModuleDisabledException.class, () -> call("/api/v1/companies/" + companyId + "/customers"));
+    }
+
+    @Test
     void shouldIgnoreUnguardedRoutes() {
         login("ADMIN");
 

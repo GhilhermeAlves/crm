@@ -91,4 +91,15 @@ class CompanyModulesServiceTest {
                 CompanyModules.parseCsv(" crm, ,FINANCE,foo"));
         assertTrue(CompanyModules.parseCsv(null).isEmpty());
     }
+
+    @Test
+    void trichologyShouldFollowTheSegment() {
+        for (CompanySegment segment : CompanySegment.values()) {
+            boolean expected = segment == CompanySegment.TRICHOLOGY;
+            assertEquals(expected, new CompanyModules(segment, EnumSet.noneOf(CompanyModule.class))
+                    .isEnabled(CompanyModule.TRICHOLOGY));
+            assertEquals(expected, new CompanyModules(segment, EnumSet.of(CompanyModule.TRICHOLOGY))
+                    .isEnabled(CompanyModule.TRICHOLOGY));
+        }
+    }
 }

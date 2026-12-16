@@ -20,9 +20,9 @@ import { DEFAULT_PAGE_SIZE } from "@/types/page";
 export default function PatientsPage() {
   const router = useRouter();
   const { enabledModules } = useActiveCompanyModules();
-  // A lista de pacientes passou para Pessoas → Clientes (doc 22.3); a ficha clínica continua aqui.
+  // A lista de pacientes fica em Pessoas → Pacientes (doc 22.3); a ficha clínica continua aqui.
   useEffect(() => {
-    if (enabledModules?.includes("PEOPLE")) router.replace(ROUTES.PEOPLE_CUSTOMERS);
+    if (enabledModules?.includes("PATIENTS")) router.replace(ROUTES.PEOPLE_CUSTOMERS);
   }, [enabledModules, router]);
   const { user } = useAuth();
   const companyId = user?.companyId ?? null;

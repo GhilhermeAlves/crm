@@ -11,8 +11,10 @@ import org.springframework.security.core.context.SecurityContextHolder;
 import org.springframework.stereotype.Component;
 import org.springframework.web.servlet.HandlerInterceptor;
 
+import java.util.EnumSet;
 import java.util.Map;
 import java.util.Optional;
+import java.util.Set;
 import java.util.UUID;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
@@ -72,6 +74,14 @@ public class ModuleGuardInterceptor implements HandlerInterceptor {
             Map.entry("job-titles", CompanyModule.EMPLOYEES),
             Map.entry("trichology", CompanyModule.TRICHOLOGY));
 
+    /**
+     * Recursos compartilhados: basta um destes módulos ligado. A ficha da pessoa é a mesma de
+     * pacientes, fornecedores e funcionários; desligar Pessoas não pode travar esses cadastros.
+     */
+    private static final Map<String, Set<CompanyModule>> ALTERNATIVE_MODULES = Map.of(
+            "persons", EnumSet.of(CompanyModule.PATIENTS, CompanyModule.SUPPLIERS, CompanyModule.EMPLOYEES),
+            "customers", EnumSet.of(CompanyModule.PATIENTS));
+
     private final CompanyModulesService modulesService;
 
     public ModuleGuardInterceptor(CompanyModulesService modulesService) {
@@ -95,7 +105,10 @@ public class ModuleGuardInterceptor implements HandlerInterceptor {
         } catch (IllegalArgumentException e) {
             return true;
         }
-        if (!modulesService.isEnabled(companyId, required.get())) {
+        boolean enabled = modulesService.isEnabled(companyId, required.get())
+                || ALTERNATIVE_MODULES.getOrDefault(matcher.group(2), Set.of()).stream()
+                        .anyMatch(module -> modulesService.isEnabled(companyId, module));
+        if (!enabled) {
             throw new ModuleDisabledException(required.get());
         }
         return true;

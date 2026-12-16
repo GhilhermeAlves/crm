@@ -25,6 +25,12 @@ public record CompanyModules(CompanySegment segment, Set<CompanyModule> enabledM
             // Fora de Odontologia/Tricologia não há paciente: o módulo nunca vale, mesmo se gravado.
             enabledModules.remove(CompanyModule.PATIENTS);
         }
+        // Tricologia é especialidade, não módulo opcional: acompanha sempre o segmento.
+        if (segment == CompanySegment.TRICHOLOGY) {
+            enabledModules.add(CompanyModule.TRICHOLOGY);
+        } else {
+            enabledModules.remove(CompanyModule.TRICHOLOGY);
+        }
     }
 
     public boolean isEnabled(CompanyModule module) {

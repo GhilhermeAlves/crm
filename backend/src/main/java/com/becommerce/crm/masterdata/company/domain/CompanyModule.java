@@ -57,7 +57,7 @@ public enum CompanyModule {
     WHATSAPP,
     /** Telegram do assistente Léo (Configurações). */
     TELEGRAM,
-    /** Pessoas: cadastro central e Clientes (paciente no segmento saúde). */
+    /** Cadastro geral de pessoas e, fora da saúde, Clientes. Pacientes tem módulo próprio. */
     PEOPLE,
     /** Pessoas → Fornecedores. */
     SUPPLIERS,
@@ -65,6 +65,6 @@ public enum CompanyModule {
     EMPLOYEES,
     /** Pessoas → Localidades (país, estado, cidade e bairro). */
     LOCATIONS,
-    /** Exame tricológico, IA na tricoscopia e relatório (só para o segmento TRICHOLOGY). */
+    /** Exame tricológico, IA na tricoscopia e relatório: ligado pelo segmento TRICHOLOGY, não é opcional. */
     TRICHOLOGY
 }

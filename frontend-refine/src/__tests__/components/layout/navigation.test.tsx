@@ -147,20 +147,37 @@ describe("Menu Pessoas", () => {
   });
   const hrefs = () => screen.getAllByRole("link").map((a) => a.textContent);
 
-  it.each(["DENTAL", "TRICHOLOGY"])(
-    "%s não mostra a lista geral, só Pacientes e as demais",
-    (s) => {
-      state.segment = s;
-      people();
-      expect(hrefs().filter((t) => t === "Pessoas")).toHaveLength(1);
-      expect(hrefs()).toContain("Pacientes");
-      expect(hrefs()).toContain("Fornecedores");
-    },
-  );
+  const children = () => hrefs().slice(hrefs().indexOf("Pessoas") + 1);
 
-  it("as outras especialidades continuam com a lista geral", () => {
+  it.each(["DENTAL", "TRICHOLOGY"])("%s tem Pacientes separado de Pessoas", (s) => {
+    state.segment = s;
+    people();
+    expect(children()).toEqual(
+      expect.arrayContaining(["Pacientes", "Pessoas", "Fornecedores", "Funcionários"]),
+    );
+    expect(hrefs()).not.toContain("Clientes");
+  });
+
+  it("desligar Pessoas não tira Pacientes nem os outros cadastros", () => {
+    state.segment = "DENTAL";
+    state.off = ["PEOPLE"];
+    people();
+    expect(children()).toEqual(expect.arrayContaining(["Pacientes", "Fornecedores"]));
+    expect(children()).not.toContain("Pessoas");
+  });
+
+  it("desligar Pacientes não tira Pessoas", () => {
+    state.segment = "DENTAL";
+    state.off = ["PATIENTS"];
+    people();
+    expect(children()).toContain("Pessoas");
+    expect(children()).not.toContain("Pacientes");
+  });
+
+  it("fora da saúde continua Clientes, no módulo Pessoas", () => {
     state.segment = "GENERIC";
     people();
-    expect(hrefs().filter((t) => t === "Pessoas")).toHaveLength(2);
+    expect(children()).toEqual(expect.arrayContaining(["Clientes", "Pessoas"]));
+    expect(children()).not.toContain("Pacientes");
   });
 });

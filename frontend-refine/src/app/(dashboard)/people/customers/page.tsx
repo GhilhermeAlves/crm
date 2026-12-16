@@ -23,7 +23,7 @@ import {
 
 const MONTHS = ["Jan", "Fev", "Mar", "Abr", "Mai", "Jun", "Jul", "Ago", "Set", "Out", "Nov", "Dez"];
 
-/** Pessoas → Clientes (no segmento saúde, os pacientes). Doc 22.3. */
+/** Pessoas → Clientes; em Odontologia e Tricologia, Pacientes. Doc 22.3. */
 export default function CustomersPage() {
   const health = useHealthSegment();
   const { canCreate } = usePeoplePermissions();
@@ -52,7 +52,7 @@ export default function CustomersPage() {
     <div className="space-y-6">
       <div className="flex flex-wrap items-center justify-between gap-3">
         <h1 className="text-2xl font-bold tracking-tight">
-          {health ? "Clientes (pacientes)" : "Clientes"}
+          {health ? "Pacientes" : "Clientes"}
           {data ? ` (${data.total})` : ""}
         </h1>
         {canCreate && (
@@ -83,7 +83,7 @@ export default function CustomersPage() {
                 : "Nome, CPF/CNPJ, celular ou código"
             }
             className="pl-9"
-            aria-label="Buscar cliente"
+            aria-label={health ? "Buscar paciente" : "Buscar cliente"}
           />
         </div>
         <NativeSelect
@@ -163,12 +163,15 @@ export default function CustomersPage() {
           <Loader2 className="h-5 w-5 animate-spin" /> Carregando…
         </div>
       ) : isError ? (
-        <ErrorCard message="Não foi possível carregar os clientes." onRetry={() => refetch()} />
+        <ErrorCard
+          message={`Não foi possível carregar os ${health ? "pacientes" : "clientes"}.`}
+          onRetry={() => refetch()}
+        />
       ) : !data || data.items.length === 0 ? (
         <EmptyState
           icon={<UsersRound className="h-8 w-8" />}
-          title="Nenhum cliente encontrado"
-          description="Ajuste os filtros ou cadastre um cliente."
+          title={`Nenhum ${health ? "paciente" : "cliente"} encontrado`}
+          description={`Ajuste os filtros ou cadastre um ${health ? "paciente" : "cliente"}.`}
         />
       ) : (
         <div className="space-y-4">
@@ -187,7 +190,7 @@ export default function CustomersPage() {
                   ) : (
                     <th className="px-4 py-3">Código</th>
                   )}
-                  <th className="px-4 py-3">Cliente desde</th>
+                  <th className="px-4 py-3">{health ? "Paciente desde" : "Cliente desde"}</th>
                   <th className="px-4 py-3">Situação</th>
                   {health && (
                     <th className="px-4 py-3">

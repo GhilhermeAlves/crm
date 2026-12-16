@@ -107,7 +107,7 @@ export const MODULE_OPTIONS: { value: CompanyModuleName; label: string; descript
   {
     value: "PEOPLE",
     label: "Pessoas e Clientes",
-    description: "Cadastro central de pessoas e Clientes (na área da saúde o cliente é o paciente)",
+    description: "Cadastro geral de pessoas e lista de clientes",
   },
   {
     value: "SUPPLIERS",
@@ -123,11 +123,6 @@ export const MODULE_OPTIONS: { value: CompanyModuleName; label: string; descript
     value: "LOCATIONS",
     label: "Localidades",
     description: "Países, estados, cidades e bairros usados nos endereços e no CEP",
-  },
-  {
-    value: "TRICHOLOGY",
-    label: "Tricologia",
-    description: "Exame tricológico com IA na tricoscopia e relatório (clínicas de tricologia)",
   },
 ];
 
@@ -261,9 +256,9 @@ export const ALL_COMPANY_MODULES: CompanyModuleName[] = MODULE_OPTIONS.map(
 export const MODULE_GROUPS: { title: string; modules: CompanyModuleName[] }[] = [
   {
     title: "Principal",
-    modules: ["AGENDA", "PATIENTS", "TRICHOLOGY", "FINANCE", "TASKS", "ASSISTANT"],
+    modules: ["AGENDA", "FINANCE", "TASKS", "ASSISTANT"],
   },
-  { title: "Pessoas", modules: ["PEOPLE", "SUPPLIERS", "EMPLOYEES", "LOCATIONS"] },
+  { title: "Pessoas", modules: ["PATIENTS", "PEOPLE", "SUPPLIERS", "EMPLOYEES", "LOCATIONS"] },
   { title: "Financeiro", modules: ["CREDIT_SIMULATOR", "CARD_FEES", "PATIENT_BILLING"] },
   { title: "Comercial", modules: ["CRM"] },
   { title: "Atendimento", modules: ["INBOX", "FOLLOW_UPS", "CAMPAIGNS", "WORKFLOWS"] },
@@ -286,8 +281,31 @@ export const MODULE_GROUPS: { title: string; modules: CompanyModuleName[] }[] = 
 ];
 
 /**
+ * Grupos e nomes dos módulos para a especialidade. Pacientes só existe em Odontologia e
+ * Tricologia; nelas "Pessoas" é só o cadastro geral, pois os clientes são os pacientes.
+ * Tricologia é especialidade e não aparece aqui: liga sozinha (CompanyModules no backend).
+ */
+export function moduleGroupsFor(segment: CompanySegment | string | null | undefined) {
+  const health = segmentHasPatients(segment);
+  return MODULE_GROUPS.map((group) => ({
+    title: group.title,
+    options: group.modules
+      .filter((module) => module !== "PATIENTS" || health)
+      .map((module) =>
+        module === "PEOPLE" && health
+          ? {
+              value: module,
+              label: "Pessoas",
+              description: "Cadastro geral de pessoas. Desligar não afeta Pacientes",
+            }
+          : MODULE_OPTIONS.find((option) => option.value === module)!,
+      ),
+  }));
+}
+
+/**
  * Módulo de cada recurso de permissão (coluna permissions.resource). Recursos fora
- * do mapa (contatos, empresa, perfis...) não dependem de módulo e aparecem sempre.
+ * do mapa (contatos, pessoas, empresa, perfis...) não dependem de módulo e aparecem sempre.
  */
 export const PERMISSION_RESOURCE_MODULES: Record<string, CompanyModuleName> = {
   lead: "CRM",
@@ -311,7 +329,6 @@ export const PERMISSION_RESOURCE_MODULES: Record<string, CompanyModuleName> = {
   workflow: "WORKFLOWS",
   catalog: "CATALOG",
   inventory: "INVENTORY",
-  person: "PEOPLE",
   supplier: "SUPPLIERS",
   employee: "EMPLOYEES",
   location: "LOCATIONS",

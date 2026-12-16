@@ -11,7 +11,7 @@ import { ErrorCard } from "@/components/common/ErrorCard";
 import { ListPagination } from "@/components/common/ListPagination";
 import { ROUTES } from "@/lib/constants";
 import { useActiveCompanyModules } from "@/features/identity/modules/hooks/useCompanyModules";
-import { segmentHasPatients } from "@/features/identity/modules/types/modules.types";
+import type { CompanyModuleName } from "@/features/identity/modules/types/modules.types";
 import { NativeSelect, Pill } from "@/features/masterdata/people/components/FormBits";
 import {
   usePeoplePermissions,
@@ -24,14 +24,25 @@ import {
   UF_LIST,
 } from "@/features/masterdata/people/lib/people-labels";
 
+const FALLBACKS: [CompanyModuleName, string][] = [
+  ["PATIENTS", ROUTES.PEOPLE_CUSTOMERS],
+  ["SUPPLIERS", ROUTES.PEOPLE_SUPPLIERS],
+  ["EMPLOYEES", ROUTES.PEOPLE_EMPLOYEES],
+  ["LOCATIONS", ROUTES.PEOPLE_LOCATIONS],
+];
+
 /** Pessoas → lista central (doc 22.2). */
 export default function PeoplePage() {
   const router = useRouter();
-  const { segment } = useActiveCompanyModules();
-  // Odontologia e Tricologia não usam a lista geral: vão direto para Pacientes.
+  const { enabledModules } = useActiveCompanyModules();
+  // Pessoas desligado: abre o primeiro cadastro ligado (Pacientes, Fornecedores...).
+  const peopleOff = !!enabledModules && !enabledModules.includes("PEOPLE");
+  const fallback = peopleOff
+    ? FALLBACKS.find(([module]) => enabledModules.includes(module))?.[1]
+    : undefined;
   useEffect(() => {
-    if (segmentHasPatients(segment)) router.replace(ROUTES.PEOPLE_CUSTOMERS);
-  }, [segment, router]);
+    if (fallback) router.replace(fallback);
+  }, [fallback, router]);
   const { canCreate } = usePeoplePermissions();
   const [draft, setDraft] = useState("");
   const [q, setQ] = useState("");
@@ -54,6 +65,16 @@ export default function PeoplePage() {
     size,
   });
   const reset = () => setPage(0);
+
+  if (peopleOff) {
+    return fallback ? null : (
+      <EmptyState
+        icon={<UsersRound className="h-8 w-8" />}
+        title="Módulo não habilitado para esta empresa"
+        description="Fale com o administrador da plataforma para liberar este módulo."
+      />
+    );
+  }
 
   return (
     <div className="space-y-6">
