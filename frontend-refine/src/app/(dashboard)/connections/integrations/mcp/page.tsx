@@ -8,10 +8,20 @@ import { Checkbox } from "@/components/ui/checkbox";
 import { Label } from "@/components/ui/label";
 import { Switch } from "@/components/ui/switch";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
+import { AssistantIcon, type AssistantBrand } from "@/components/brand/AssistantIcons";
 import { PageTitle } from "@/components/common/PageTitle";
 import { CopyField } from "@/features/connections/components/integrations/CopyField";
 import { useMcpSettings, useSaveMcp } from "@/features/connections/hooks/usePlatform";
 import { mcpUrl } from "@/features/connections/services/platform.service";
+import type { McpTool } from "@/features/connections/types/platform.types";
+
+const ASSISTANTS: { brand: AssistantBrand; label: string }[] = [
+  { brand: "claude", label: "Claude" },
+  { brand: "chatgpt", label: "ChatGPT" },
+  { brand: "gemini", label: "Gemini" },
+];
+
+const groupOf = (tool: McpTool) => tool.group ?? "Outras";
 
 /** Integrações › MCP: ligar o servidor e escolher as ferramentas de leitura expostas. */
 export default function McpPage() {
@@ -26,11 +36,12 @@ export default function McpPage() {
     }
   }, [data]);
   const url = mcpUrl();
+  const groups = Array.from(new Set((data?.availableTools ?? []).map(groupOf)));
 
   if (isLoading || !data) return <Loader2 className="h-5 w-5 animate-spin text-muted-foreground" />;
 
   return (
-    <div className="mx-auto max-w-3xl space-y-6">
+    <div className="w-full space-y-6">
       <PageTitle>Servidor MCP</PageTitle>
       <Card>
         <CardContent className="space-y-3 pt-6">
@@ -61,10 +72,17 @@ export default function McpPage() {
             MCP&quot; e os pacotes dos dados que a ferramenta lê.
           </p>
           <Tabs defaultValue="claude">
-            <TabsList>
-              <TabsTrigger value="claude">Claude</TabsTrigger>
-              <TabsTrigger value="chatgpt">ChatGPT</TabsTrigger>
-              <TabsTrigger value="gemini">Gemini</TabsTrigger>
+            <TabsList className="grid h-auto w-full grid-cols-1 gap-2 bg-transparent p-0 sm:grid-cols-3">
+              {ASSISTANTS.map(({ brand, label }) => (
+                <TabsTrigger
+                  key={brand}
+                  value={brand}
+                  className="h-12 gap-2 border bg-background text-sm data-[state=active]:border-primary data-[state=active]:ring-1 data-[state=active]:ring-primary"
+                >
+                  <AssistantIcon brand={brand} className="h-5 w-5 shrink-0" />
+                  {label}
+                </TabsTrigger>
+              ))}
             </TabsList>
             <TabsContent value="claude" className="space-y-2 pt-3">
               <p className="text-sm">No Claude Code:</p>
@@ -103,29 +121,40 @@ export default function McpPage() {
 
       <Card>
         <CardHeader>
-          <CardTitle className="text-base">Ferramentas habilitadas</CardTitle>
+          <CardTitle className="text-base">O que o assistente pode consultar</CardTitle>
         </CardHeader>
         <CardContent className="space-y-2">
           <p className="text-xs text-muted-foreground">
-            Só ferramentas de leitura. Cada uma ainda exige a permissão indicada em quem conecta.
+            O assistente só consulta, nunca altera nada. Quem conecta vê apenas o que a chave ou o
+            usuário já pode ver no CRM.
           </p>
-          {data.availableTools.map((t) => (
-            <label key={t.name} className="flex items-start gap-2 text-sm">
-              <Checkbox
-                checked={tools.includes(t.name)}
-                onCheckedChange={() =>
-                  setTools(
-                    tools.includes(t.name) ? tools.filter((x) => x !== t.name) : [...tools, t.name],
-                  )
-                }
-              />
-              <span>
-                <span className="font-mono">{t.name}</span>{" "}
-                <span className="text-xs text-muted-foreground">({t.permission})</span>
-                <span className="block text-xs text-muted-foreground">{t.description}</span>
-              </span>
-            </label>
-          ))}
+          <div className="grid gap-x-8 gap-y-4 md:grid-cols-2 xl:grid-cols-3">
+            {groups.map((group) => (
+              <section key={group} className="space-y-2 pt-2">
+                <h3 className="text-sm font-semibold">{group}</h3>
+                {data.availableTools
+                  .filter((t) => groupOf(t) === group)
+                  .map((t) => (
+                    <label key={t.name} className="flex items-start gap-2 text-sm">
+                      <Checkbox
+                        checked={tools.includes(t.name)}
+                        onCheckedChange={() =>
+                          setTools(
+                            tools.includes(t.name)
+                              ? tools.filter((x) => x !== t.name)
+                              : [...tools, t.name],
+                          )
+                        }
+                      />
+                      <span>
+                        {t.title ?? t.name}
+                        <span className="block text-xs text-muted-foreground">{t.description}</span>
+                      </span>
+                    </label>
+                  ))}
+              </section>
+            ))}
+          </div>
         </CardContent>
       </Card>
 

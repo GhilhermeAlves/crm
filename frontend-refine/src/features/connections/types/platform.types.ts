@@ -52,7 +52,10 @@ export interface ApiKey {
 }
 
 export interface McpTool {
+  /** Identificador técnico, salvo na empresa e usado pelos assistentes. */
   name: string;
+  title?: string;
+  group?: string;
   description: string;
   permission: string;
 }

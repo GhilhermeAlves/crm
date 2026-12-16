@@ -64,7 +64,7 @@ public class McpController {
             case "initialize" -> Map.of(
                     "protocolVersion", params.getOrDefault("protocolVersion", McpService.PROTOCOL_VERSION),
                     "capabilities", Map.of("tools", Map.of("listChanged", false)),
-                    "serverInfo", Map.of("name", "crm", "version", "1.0.0"));
+                    "serverInfo", Map.of("name", "crm", "title", "Clin3D Pro", "version", "1.0.0"));
             case "ping" -> Map.of();
             case "tools/list" -> Map.of("tools", mcp.listTools(user));
             case "tools/call" -> mcp.call(user, String.valueOf(params.get("name")),
