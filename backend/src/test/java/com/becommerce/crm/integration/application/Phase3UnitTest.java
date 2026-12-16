@@ -54,6 +54,12 @@ class Phase3UnitTest {
     }
 
     @Test
+    void financeiroEstoqueECatalogoSoConsultam() {
+        assertThat(ApiKeyService.expand(List.of("financeiro", "estoque", "catalogo")))
+                .containsExactly("finance:read", "inventory:read", "catalog:read");
+    }
+
+    @Test
     void catalogoTemQuinzeGrupos() {
         assertThat(OutboundEventCatalog.GROUPS).hasSize(15);
     }
