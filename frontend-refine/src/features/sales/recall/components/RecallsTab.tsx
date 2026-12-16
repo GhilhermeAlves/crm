@@ -181,7 +181,7 @@ export function RecallsTab() {
   };
 
   return (
-    <div className="flex flex-1 flex-col gap-4 overflow-y-auto p-4">
+    <div className="flex min-w-0 flex-1 flex-col gap-4 overflow-y-auto p-3 pb-20 lg:p-4">
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div>
           <h2 className="text-lg font-semibold">Retornos</h2>
@@ -202,10 +202,10 @@ export function RecallsTab() {
           placeholder="Buscar paciente…"
           value={search}
           onChange={(event) => setSearch(event.target.value)}
-          className="w-56"
+          className="w-full sm:w-56"
         />
         <Select value={hostFilter} onValueChange={setHostFilter}>
-          <SelectTrigger className="w-48">
+          <SelectTrigger className="w-full sm:w-48">
             <SelectValue placeholder="Dentista" />
           </SelectTrigger>
           <SelectContent>
@@ -221,7 +221,7 @@ export function RecallsTab() {
           value={windowFilter}
           onValueChange={(value) => setWindowFilter(value as RecallWindow)}
         >
-          <SelectTrigger className="w-40" aria-label="Janela de vencimento">
+          <SelectTrigger className="w-full sm:w-40" aria-label="Janela de vencimento">
             <SelectValue />
           </SelectTrigger>
           <SelectContent>
@@ -233,7 +233,7 @@ export function RecallsTab() {
           </SelectContent>
         </Select>
         <Select value={tagFilter} onValueChange={setTagFilter}>
-          <SelectTrigger className="w-44" aria-label="Filtrar por marcador">
+          <SelectTrigger className="w-full sm:w-44" aria-label="Filtrar por marcador">
             <SelectValue />
           </SelectTrigger>
           <SelectContent>

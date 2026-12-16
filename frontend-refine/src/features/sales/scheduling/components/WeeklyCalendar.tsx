@@ -64,7 +64,12 @@ function HourLabels({
   for (let h = rangeStart; h < rangeEnd; h++) {
     hours.push(
       <div key={h} className="relative" style={{ height: hourHeight }}>
-        <span className="absolute -top-2 right-2 text-[10px] tabular-nums text-muted-foreground">
+        <span
+          className={cn(
+            "absolute right-2 text-[10px] tabular-nums text-muted-foreground",
+            h === rangeStart ? "top-0" : "-top-2",
+          )}
+        >
           {String(h).padStart(2, "0")}:00
         </span>
       </div>,
@@ -79,7 +84,7 @@ function HourLabels({
       </div>,
     );
   }
-  return <div className="w-12 shrink-0 border-r bg-card">{hours}</div>;
+  return <div className="sticky left-0 z-20 w-12 shrink-0 border-r bg-card">{hours}</div>;
 }
 
 function NowLine({
@@ -369,64 +374,75 @@ export function WeeklyCalendar({
   const hourHeight = fitsInView ? containerHeight / totalHours : MIN_HOUR_HEIGHT;
 
   return (
-    <div ref={gridRef} className="flex flex-1 flex-col overflow-y-auto rounded-lg border bg-card">
-      {/* Header — sticky so it stays visible while scrolling */}
-      <div className="sticky top-0 z-10 flex border-b bg-muted/30">
-        <div className="w-12 shrink-0 border-r bg-muted/30" />
-        {days.map((d) => {
-          const today = isToday(d);
-          const holiday = holidayName?.(d);
-          return (
-            <div
-              key={d.toISOString()}
-              className={cn(
-                "flex-1 border-r py-1.5 text-center text-xs last:border-r-0",
-                today ? "bg-primary/10" : holiday ? "bg-red-50 dark:bg-red-950/20" : "bg-muted/30",
-              )}
-            >
-              <span className="text-muted-foreground">{format(d, "EEE.", { locale: ptBR })} </span>
-              <span
+    <div ref={gridRef} className="min-w-0 flex-1 overflow-auto bg-card pb-20 lg:pb-0">
+      {/* No celular a semana rola para o lado, com as horas sempre à vista. */}
+      <div
+        className={cn("flex min-h-full flex-col", view === "week" && "min-w-[680px] sm:min-w-0")}
+      >
+        {/* Header — sticky so it stays visible while scrolling */}
+        <div className="sticky top-0 z-30 flex border-b bg-card">
+          <div className="sticky left-0 z-10 w-12 shrink-0 border-r bg-card" />
+          {days.map((d) => {
+            const today = isToday(d);
+            const holiday = holidayName?.(d);
+            return (
+              <div
+                key={d.toISOString()}
                 className={cn(
-                  "inline-flex h-6 w-6 items-center justify-center rounded-full font-medium tabular-nums",
-                  today && "bg-primary text-primary-foreground",
+                  "flex-1 border-r py-1.5 text-center text-xs last:border-r-0",
+                  today
+                    ? "bg-primary/10"
+                    : holiday
+                      ? "bg-red-50 dark:bg-red-950/20"
+                      : "bg-muted/30",
                 )}
               >
-                {format(d, "d")}
-              </span>
-              {holiday && (
-                <span
-                  className="block truncate px-1 text-[10px] font-medium text-red-600 dark:text-red-400"
-                  title={holiday}
-                >
-                  {holiday}
+                <span className="text-muted-foreground">
+                  {format(d, "EEE.", { locale: ptBR })}{" "}
                 </span>
-              )}
-            </div>
-          );
-        })}
-      </div>
+                <span
+                  className={cn(
+                    "inline-flex h-6 w-6 items-center justify-center rounded-full font-medium tabular-nums",
+                    today && "bg-primary text-primary-foreground",
+                  )}
+                >
+                  {format(d, "d")}
+                </span>
+                {holiday && (
+                  <span
+                    className="block truncate px-1 text-[10px] font-medium text-red-600 dark:text-red-400"
+                    title={holiday}
+                  >
+                    {holiday}
+                  </span>
+                )}
+              </div>
+            );
+          })}
+        </div>
 
-      {/* Grid body */}
-      <div className="flex flex-1">
-        <HourLabels hourHeight={hourHeight} rangeStart={rangeStart} rangeEnd={rangeEnd} />
-        {days.map((d) => (
-          <DayColumn
-            key={d.toISOString()}
-            date={d}
-            appointments={appointments}
-            blocks={blocks}
-            onSlotClick={onSlotClick}
-            onAppointmentClick={onAppointmentClick}
-            onAppointmentDrop={onAppointmentDrop}
-            selectedAppointmentId={selectedAppointmentId}
-            memberColorMap={memberColorMap}
-            tagColorMap={tagColorMap}
-            hourHeight={hourHeight}
-            rangeStart={rangeStart}
-            rangeEnd={rangeEnd}
-            totalHours={totalHours}
-          />
-        ))}
+        {/* Grid body */}
+        <div className="flex flex-1">
+          <HourLabels hourHeight={hourHeight} rangeStart={rangeStart} rangeEnd={rangeEnd} />
+          {days.map((d) => (
+            <DayColumn
+              key={d.toISOString()}
+              date={d}
+              appointments={appointments}
+              blocks={blocks}
+              onSlotClick={onSlotClick}
+              onAppointmentClick={onAppointmentClick}
+              onAppointmentDrop={onAppointmentDrop}
+              selectedAppointmentId={selectedAppointmentId}
+              memberColorMap={memberColorMap}
+              tagColorMap={tagColorMap}
+              hourHeight={hourHeight}
+              rangeStart={rangeStart}
+              rangeEnd={rangeEnd}
+              totalHours={totalHours}
+            />
+          ))}
+        </div>
       </div>
     </div>
   );
