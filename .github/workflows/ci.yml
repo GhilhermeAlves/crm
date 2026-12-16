@@ -142,6 +142,11 @@ jobs:
         working-directory: frontend-refine
         run: npm run format:check
 
+      - name: Unit tests
+        working-directory: frontend-refine
+        timeout-minutes: 25
+        run: npm test
+
       - name: Build
         working-directory: frontend-refine
         run: npm run build
