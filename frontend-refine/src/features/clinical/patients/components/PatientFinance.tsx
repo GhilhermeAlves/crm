@@ -20,6 +20,12 @@ import {
 } from "lucide-react";
 import { Card, CardContent } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuTrigger,
+} from "@/components/ui/dropdown-menu";
 import { StatusBadge } from "@/components/ui/status-badge";
 import { cn } from "@/lib/utils";
 import { useAuth } from "@/features/identity/auth/hooks/useAuth";
@@ -275,7 +281,7 @@ export function PatientFinance({ contact }: { contact: Contact }) {
   });
   const transactions = useMemo(() => data ?? [], [data]);
   // Despesas da clínica por causa deste paciente (laboratório, protético...). Ficam separadas:
-  // não entram no que o paciente deve nem no extrato impresso.
+  // não entram no que o paciente deve nem no extrato entregue a ele.
   const { data: costData, isLoading: costsLoading } = useAllTransactions(companyId, {
     contactId: contact.id,
     type: "EXPENSE",
@@ -423,12 +429,35 @@ export function PatientFinance({ contact }: { contact: Contact }) {
             </button>
           ))}
         </div>
-        <Button asChild size="sm" variant="outline" className="gap-1.5">
-          <a href={`/patients/${contact.id}/financeiro/imprimir`} target="_blank" rel="noreferrer">
-            <Printer className="h-4 w-4" />
-            Imprimir extrato
-          </a>
-        </Button>
+        <DropdownMenu>
+          <DropdownMenuTrigger asChild>
+            <Button size="sm" variant="outline" className="gap-1.5">
+              <Printer className="h-4 w-4" />
+              Imprimir extrato
+              <ChevronDown className="h-4 w-4" />
+            </Button>
+          </DropdownMenuTrigger>
+          <DropdownMenuContent align="end">
+            <DropdownMenuItem asChild>
+              <a
+                href={`/patients/${contact.id}/financeiro/imprimir?debitos=1`}
+                target="_blank"
+                rel="noreferrer"
+              >
+                Para a clínica (com laboratório)
+              </a>
+            </DropdownMenuItem>
+            <DropdownMenuItem asChild>
+              <a
+                href={`/patients/${contact.id}/financeiro/imprimir`}
+                target="_blank"
+                rel="noreferrer"
+              >
+                Para o paciente (sem laboratório)
+              </a>
+            </DropdownMenuItem>
+          </DropdownMenuContent>
+        </DropdownMenu>
         {can("finance:manage") && (
           <div className="flex flex-wrap gap-2">
             <Button

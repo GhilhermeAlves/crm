@@ -172,7 +172,7 @@ export function NotificationBell({ placement = "header" }: NotificationBellProps
         className="w-[min(400px,calc(100vw-16px))] rounded-2xl p-0 shadow-xl"
       >
         <div className="flex items-start justify-between gap-2 px-5 pb-2 pt-4">
-          <div>
+          <div className="min-w-0">
             <h2 className="text-base font-semibold">Notificações</h2>
             <p className="text-xs text-muted-foreground">
               {unread > 0
@@ -180,7 +180,20 @@ export function NotificationBell({ placement = "header" }: NotificationBellProps
                 : "Você está em dia"}
             </p>
           </div>
-          <div className="flex items-center gap-1">
+          <Button
+            variant="ghost"
+            size="icon"
+            className="-mr-2 h-9 w-9 shrink-0"
+            onClick={() => setOpen(false)}
+            aria-label="Fechar"
+          >
+            <X className="h-4 w-4" />
+          </Button>
+        </div>
+
+        {/* Ações em linha própria: ao lado do título empurravam o X para fora do painel. */}
+        {notifications.length > 0 && perms.canUpdate && (
+          <div className="-mt-1 flex flex-wrap items-center gap-1 px-3 pb-2">
             {unread > 0 && perms.canUpdate && (
               <Button
                 variant="ghost"
@@ -214,19 +227,10 @@ export function NotificationBell({ placement = "header" }: NotificationBellProps
                 {confirmClear ? "Confirmar" : "Limpar todas"}
               </Button>
             )}
-            <Button
-              variant="ghost"
-              size="icon"
-              className="h-8 w-8"
-              onClick={() => setOpen(false)}
-              aria-label="Fechar"
-            >
-              <X className="h-4 w-4" />
-            </Button>
           </div>
-        </div>
+        )}
 
-        <div className="flex gap-4 border-b px-5" role="tablist">
+        <div className="flex gap-4 overflow-x-auto border-b px-5" role="tablist">
           {TABS.map((t) => {
             const count = unreadIn(t.value);
             return (
