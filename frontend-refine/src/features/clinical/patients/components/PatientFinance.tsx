@@ -11,7 +11,9 @@ import {
   ChevronRight,
   Clock,
   CreditCard,
+  FlaskConical,
   Plus,
+  Scale,
   Wallet,
   type LucideIcon,
   Printer,
@@ -32,7 +34,9 @@ import { TransactionRowActions } from "@/features/finance/components/Transaction
 import { useAllTransactions } from "@/features/finance/hooks/useFinance";
 import {
   PAYMENT_METHOD_LABELS,
+  TRANSACTION_CATEGORY_LABELS,
   type FinancialTransaction,
+  type TransactionType,
 } from "@/features/finance/types/finance.types";
 import { centsToBRL } from "@/features/finance/utils/money";
 import { summarizePatientTransactions } from "@/features/finance/utils/patient-summary";
@@ -45,7 +49,7 @@ type CardDefinition = {
   tone: "income" | "warning" | "danger" | "neutral";
 };
 
-type Section = "budgets" | "procedures" | "standalone";
+type Section = "budgets" | "procedures" | "standalone" | "costs";
 
 const TONE_CLASSES: Record<CardDefinition["tone"], string> = {
   income: "bg-emerald-500/10 text-emerald-600 dark:text-emerald-400",
@@ -270,6 +274,13 @@ export function PatientFinance({ contact }: { contact: Contact }) {
     type: "INCOME",
   });
   const transactions = useMemo(() => data ?? [], [data]);
+  // Despesas da clínica por causa deste paciente (laboratório, protético...). Ficam separadas:
+  // não entram no que o paciente deve nem no extrato impresso.
+  const { data: costData, isLoading: costsLoading } = useAllTransactions(companyId, {
+    contactId: contact.id,
+    type: "EXPENSE",
+  });
+  const costs = useMemo(() => [...(costData ?? [])].sort(byDueDate), [costData]);
   const { data: budgets = [] } = useBudgets(companyId ?? "", contact.id);
   const { data: procedures = [] } = useProcedures(companyId ?? "", contact.id);
 
@@ -283,11 +294,13 @@ export function PatientFinance({ contact }: { contact: Contact }) {
     })),
   });
 
-  const [dialogOpen, setDialogOpen] = useState(false);
+  const [creating, setCreating] = useState<TransactionType | null>(null);
   const [section, setSection] = useState<Section>("budgets");
   const [viewingBudget, setViewingBudget] = useState<string | null>(null);
 
   const summary = useMemo(() => summarizePatientTransactions(transactions), [transactions]);
+  const costsCents = useMemo(() => summarizePatientTransactions(costs).totalCents, [costs]);
+  const resultCents = summary.paidCents - costsCents;
 
   const details = budgetDetails
     .map((q) => q.data)
@@ -355,12 +368,25 @@ export function PatientFinance({ contact }: { contact: Contact }) {
       icon: AlertTriangle,
       tone: "danger",
     },
+    {
+      label: "Débito de laboratório",
+      valueCents: costsCents,
+      icon: FlaskConical,
+      tone: "warning",
+    },
+    {
+      label: "Pago menos laboratório",
+      valueCents: resultCents,
+      icon: Scale,
+      tone: resultCents < 0 ? "danger" : "income",
+    },
   ];
 
   const sections: { value: Section; label: string; count: number }[] = [
     { value: "budgets", label: "Orçamentos", count: budgetGroups.length },
     { value: "procedures", label: "Procedimentos", count: procedureRows.length },
     { value: "standalone", label: "Avulsos", count: standalone.length },
+    { value: "costs", label: "Laboratório", count: costs.length },
   ];
 
   const empty = (text: string) => (
@@ -371,14 +397,14 @@ export function PatientFinance({ contact }: { contact: Contact }) {
 
   return (
     <div className="space-y-6">
-      <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
+      <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
         {cards.map((card) => (
           <SummaryCard key={card.label} {...card} />
         ))}
       </div>
 
       <div className="flex flex-wrap items-center justify-between gap-3">
-        <div role="tablist" className="inline-flex rounded-full border bg-background p-1">
+        <div role="tablist" className="inline-flex flex-wrap rounded-3xl border bg-background p-1">
           {sections.map(({ value, label, count }) => (
             <button
               key={value}
@@ -404,14 +430,25 @@ export function PatientFinance({ contact }: { contact: Contact }) {
           </a>
         </Button>
         {can("finance:manage") && (
-          <Button size="sm" className="gap-1.5" onClick={() => setDialogOpen(true)}>
-            <Plus className="h-4 w-4" />
-            Novo lançamento avulso
-          </Button>
+          <div className="flex flex-wrap gap-2">
+            <Button
+              size="sm"
+              variant="outline"
+              className="gap-1.5"
+              onClick={() => setCreating("EXPENSE")}
+            >
+              <Plus className="h-4 w-4" />
+              Novo débito de laboratório
+            </Button>
+            <Button size="sm" className="gap-1.5" onClick={() => setCreating("INCOME")}>
+              <Plus className="h-4 w-4" />
+              Novo lançamento avulso
+            </Button>
+          </div>
         )}
       </div>
 
-      {isLoading ? (
+      {(section === "costs" ? costsLoading : isLoading) ? (
         <p className="py-16 text-center text-sm text-muted-foreground">Carregando lançamentos…</p>
       ) : section === "budgets" ? (
         budgetGroups.length === 0 ? (
@@ -446,6 +483,23 @@ export function PatientFinance({ contact }: { contact: Contact }) {
             </CardContent>
           </Card>
         )
+      ) : section === "costs" ? (
+        costs.length === 0 ? (
+          empty("Nenhum débito de laboratório deste paciente.")
+        ) : (
+          <Card>
+            <CardContent className="p-3">
+              <PaymentsTable
+                transactions={costs}
+                extraColumn={{
+                  header: "Categoria",
+                  value: (t) => TRANSACTION_CATEGORY_LABELS[t.category],
+                }}
+                renderActions={renderActions}
+              />
+            </CardContent>
+          </Card>
+        )
       ) : standalone.length === 0 ? (
         empty("Nenhum pagamento avulso.")
       ) : (
@@ -464,17 +518,18 @@ export function PatientFinance({ contact }: { contact: Contact }) {
       />
 
       <TransactionFormDialog
-        open={dialogOpen || editing !== null}
+        open={creating !== null || editing !== null}
         onOpenChange={(open) => {
           if (!open) {
-            setDialogOpen(false);
+            setCreating(null);
             setEditing(null);
             queryClient.invalidateQueries({ queryKey: ["finance", companyId] });
           }
         }}
         companyId={companyId}
         transaction={editing}
-        defaultType="INCOME"
+        defaultType={editing?.type ?? creating ?? "INCOME"}
+        defaultCategory={creating === "EXPENSE" ? "LAB" : undefined}
         lockedContact={{ id: contact.id, name: contactName }}
       />
     </div>
