@@ -9,7 +9,8 @@ import { EmptyState } from "@/components/common/EmptyState";
 import { ErrorCard } from "@/components/common/ErrorCard";
 import { ListPagination } from "@/components/common/ListPagination";
 import { ROUTES } from "@/lib/constants";
-import { NativeSelect, Pill } from "@/features/masterdata/people/components/FormBits";
+import { cn } from "@/lib/utils";
+import { Pill } from "@/features/masterdata/people/components/FormBits";
 import {
   useCustomers,
   useHealthSegment,
@@ -20,8 +21,22 @@ import {
   formatPhone,
   formatTaxId,
 } from "@/features/masterdata/people/lib/people-labels";
+import type { CustomerRow } from "@/features/masterdata/people/types/people.types";
 
-const MONTHS = ["Jan", "Fev", "Mar", "Abr", "Mai", "Jun", "Jul", "Ago", "Set", "Out", "Nov", "Dez"];
+function StatusPill({ customer }: { customer: CustomerRow }) {
+  if (customer.blocked) return <Pill tone="red">Bloqueado</Pill>;
+  return customer.active ? <Pill tone="green">Ativo</Pill> : <Pill>Inativo</Pill>;
+}
+
+function ClinicalRecordButton({ id, className }: { id: string; className?: string }) {
+  return (
+    <Button asChild size="sm" variant="outline" className={className}>
+      <Link href={`${ROUTES.PATIENTS}/${id}`}>
+        <HeartPulse className="mr-1 h-4 w-4" /> Ficha clínica
+      </Link>
+    </Button>
+  );
+}
 
 /** Pessoas → Clientes; em Odontologia e Tricologia, Pacientes. Doc 22.3. */
 export default function CustomersPage() {
@@ -29,24 +44,15 @@ export default function CustomersPage() {
   const { canCreate } = usePeoplePermissions();
   const [draft, setDraft] = useState("");
   const [q, setQ] = useState("");
-  const [status, setStatus] = useState("true");
-  const [blocked, setBlocked] = useState("");
-  const [plan, setPlan] = useState("");
-  const [upcoming, setUpcoming] = useState(false);
-  const [birthMonth, setBirthMonth] = useState("");
   const [page, setPage] = useState(0);
   const [size, setSize] = useState(25);
   const { data, isLoading, isError, refetch, isFetching } = useCustomers({
     q,
-    active: status === "" ? undefined : status,
-    blocked: blocked === "" ? undefined : blocked,
-    healthPlan: plan,
-    upcoming: upcoming || undefined,
-    birthMonth: birthMonth || undefined,
+    // Sem filtro de situação na tela: a lista abre só com ativos e a busca acha também os inativos.
+    active: q ? undefined : "true",
     page,
     size,
   });
-  const reset = () => setPage(0);
 
   return (
     <div className="space-y-6">
@@ -62,97 +68,24 @@ export default function CustomersPage() {
       </div>
 
       <form
-        className="flex flex-col gap-3 lg:flex-row lg:flex-wrap lg:items-end"
+        className="flex gap-2"
         onSubmit={(e) => {
           e.preventDefault();
           setQ(draft.trim());
-          reset();
+          setPage(0);
         }}
       >
-        <div className="relative min-w-[240px] flex-1">
+        <div className="relative min-w-0 flex-1">
           <Search className="absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
           <Input
             value={draft}
             onChange={(e) => setDraft(e.target.value)}
-            placeholder={
-              health
-                ? "Nome, CPF, celular, prontuário ou código"
-                : "Nome, CPF/CNPJ, celular ou código"
-            }
+            placeholder={health ? "Buscar por nome ou CPF" : "Buscar por nome ou CPF/CNPJ"}
             className="pl-9"
             aria-label={health ? "Buscar paciente" : "Buscar cliente"}
           />
         </div>
-        <NativeSelect
-          aria-label="Situação"
-          className="lg:w-36"
-          value={status}
-          onChange={(e) => {
-            setStatus(e.target.value);
-            reset();
-          }}
-        >
-          <option value="true">Ativos</option>
-          <option value="false">Inativos</option>
-          <option value="">Todos</option>
-        </NativeSelect>
-        <NativeSelect
-          aria-label="Bloqueio"
-          className="lg:w-40"
-          value={blocked}
-          onChange={(e) => {
-            setBlocked(e.target.value);
-            reset();
-          }}
-        >
-          <option value="">Bloqueados ou não</option>
-          <option value="true">Só bloqueados</option>
-          <option value="false">Só liberados</option>
-        </NativeSelect>
-        {health && (
-          <>
-            <Input
-              aria-label="Convênio"
-              className="lg:w-40"
-              placeholder="Convênio"
-              value={plan}
-              onChange={(e) => {
-                setPlan(e.target.value);
-                reset();
-              }}
-            />
-            <NativeSelect
-              aria-label="Aniversariantes do mês"
-              className="lg:w-40"
-              value={birthMonth}
-              onChange={(e) => {
-                setBirthMonth(e.target.value);
-                reset();
-              }}
-            >
-              <option value="">Aniversário: todos</option>
-              {MONTHS.map((m, i) => (
-                <option key={m} value={i + 1}>
-                  Aniversário em {m}
-                </option>
-              ))}
-            </NativeSelect>
-            <label className="flex items-center gap-2 text-sm">
-              <input
-                type="checkbox"
-                checked={upcoming}
-                onChange={(e) => {
-                  setUpcoming(e.target.checked);
-                  reset();
-                }}
-              />
-              Com consulta futura
-            </label>
-          </>
-        )}
-        <Button type="submit" variant="outline">
-          Buscar
-        </Button>
+        <Button type="submit">Buscar</Button>
       </form>
 
       {isLoading ? (
@@ -168,11 +101,49 @@ export default function CustomersPage() {
         <EmptyState
           icon={<UsersRound className="h-8 w-8" />}
           title={`Nenhum ${health ? "paciente" : "cliente"} encontrado`}
-          description={`Ajuste os filtros ou cadastre um ${health ? "paciente" : "cliente"}.`}
+          description={`Confira a busca ou cadastre um ${health ? "paciente" : "cliente"}.`}
         />
       ) : (
         <div className="space-y-4">
-          <div className="overflow-x-auto rounded-lg border">
+          {/* Celular e tablet: cartões, sem rolagem lateral. */}
+          <ul className={cn("grid gap-3 sm:grid-cols-2 lg:hidden", isFetching && "opacity-60")}>
+            {data.items.map((c) => (
+              <li key={c.id} className="flex min-w-0 flex-col gap-3 rounded-lg border bg-card p-4">
+                <div className="flex items-start justify-between gap-2">
+                  <Link
+                    href={`${ROUTES.PEOPLE}/${c.id}`}
+                    className="min-w-0 break-words font-medium text-primary hover:underline"
+                  >
+                    {c.name}
+                  </Link>
+                  <StatusPill customer={c} />
+                </div>
+                <dl className="grid grid-cols-[auto_1fr] gap-x-3 gap-y-1 text-sm">
+                  <dt className="text-muted-foreground">{health ? "CPF" : "CPF/CNPJ"}</dt>
+                  <dd className="break-words text-right">{formatTaxId(c.taxId)}</dd>
+                  <dt className="text-muted-foreground">Celular</dt>
+                  <dd className="break-words text-right">{formatPhone(c.mobile)}</dd>
+                  {health && c.recordNumber && (
+                    <>
+                      <dt className="text-muted-foreground">Prontuário</dt>
+                      <dd className="min-w-0 break-words text-right">{c.recordNumber}</dd>
+                    </>
+                  )}
+                  {health && c.healthPlan && (
+                    <>
+                      <dt className="text-muted-foreground">Convênio</dt>
+                      <dd className="min-w-0 break-words text-right">{c.healthPlan}</dd>
+                    </>
+                  )}
+                </dl>
+                {health && c.patient && (
+                  <ClinicalRecordButton id={c.id} className="mt-auto w-full" />
+                )}
+              </li>
+            ))}
+          </ul>
+
+          <div className="hidden overflow-x-auto rounded-lg border lg:block">
             <table className="w-full text-sm">
               <thead className="bg-muted/50 text-left text-xs uppercase tracking-wide text-muted-foreground">
                 <tr>
@@ -182,12 +153,14 @@ export default function CustomersPage() {
                   {health ? (
                     <>
                       <th className="px-4 py-3">Prontuário</th>
-                      <th className="px-4 py-3">Convênio</th>
+                      <th className="hidden px-4 py-3 xl:table-cell">Convênio</th>
                     </>
                   ) : (
                     <th className="px-4 py-3">Código</th>
                   )}
-                  <th className="px-4 py-3">{health ? "Paciente desde" : "Cliente desde"}</th>
+                  <th className="hidden px-4 py-3 xl:table-cell">
+                    {health ? "Paciente desde" : "Cliente desde"}
+                  </th>
                   <th className="px-4 py-3">Situação</th>
                   {health && (
                     <th className="px-4 py-3">
@@ -212,30 +185,20 @@ export default function CustomersPage() {
                     {health ? (
                       <>
                         <td className="px-4 py-3">{c.recordNumber ?? "—"}</td>
-                        <td className="px-4 py-3">{c.healthPlan ?? "—"}</td>
+                        <td className="hidden px-4 py-3 xl:table-cell">{c.healthPlan ?? "—"}</td>
                       </>
                     ) : (
                       <td className="px-4 py-3">{c.customerCode ?? "—"}</td>
                     )}
-                    <td className="px-4 py-3">{formatDate(c.customerSince)}</td>
+                    <td className="hidden px-4 py-3 xl:table-cell">
+                      {formatDate(c.customerSince)}
+                    </td>
                     <td className="px-4 py-3">
-                      {c.blocked ? (
-                        <Pill tone="red">Bloqueado</Pill>
-                      ) : c.active ? (
-                        <Pill tone="green">Ativo</Pill>
-                      ) : (
-                        <Pill>Inativo</Pill>
-                      )}
+                      <StatusPill customer={c} />
                     </td>
                     {health && (
                       <td className="px-4 py-3 text-right">
-                        {c.patient && (
-                          <Button asChild size="sm" variant="ghost">
-                            <Link href={`${ROUTES.PATIENTS}/${c.id}`}>
-                              <HeartPulse className="mr-1 h-4 w-4" /> Ficha clínica
-                            </Link>
-                          </Button>
-                        )}
+                        {c.patient && <ClinicalRecordButton id={c.id} />}
                       </td>
                     )}
                   </tr>
