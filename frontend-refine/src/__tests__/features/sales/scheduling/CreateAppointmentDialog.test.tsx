@@ -16,6 +16,10 @@ vi.mock("@/features/masterdata/catalog/hooks/useCatalog", () => ({
   },
 }));
 
+vi.mock("@/features/masterdata/contacts/hooks/useContacts", () => ({
+  useCreateContact: () => ({ mutate: vi.fn(), mutateAsync: vi.fn(), isPending: false }),
+}));
+
 vi.mock("@/features/sales/tag/hooks/useTags", () => ({
   useCreateTag: () => ({ mutate: vi.fn(), isPending: false }),
 }));

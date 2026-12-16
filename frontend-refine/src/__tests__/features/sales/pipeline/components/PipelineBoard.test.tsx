@@ -58,12 +58,12 @@ describe("PipelineBoard", () => {
     expect(onMove).toHaveBeenCalledWith(expect.objectContaining({ id: "a" }), "s2", undefined);
   });
 
-  it("ganha só a partir da última etapa; perde de qualquer uma", () => {
+  it("ganha e perde a partir de qualquer etapa", () => {
     const { onWin, onLost, onMove } = setup();
     drag("a", "Ganhas");
-    expect(onWin).not.toHaveBeenCalled();
+    expect(onWin).toHaveBeenLastCalledWith(expect.objectContaining({ id: "a" }));
     drag("c", "Ganhas");
-    expect(onWin).toHaveBeenCalledTimes(1);
+    expect(onWin).toHaveBeenLastCalledWith(expect.objectContaining({ id: "c" }));
     drag("a", "Perdidas");
     expect(onLost).toHaveBeenCalledTimes(1);
     expect(onMove).not.toHaveBeenCalled();

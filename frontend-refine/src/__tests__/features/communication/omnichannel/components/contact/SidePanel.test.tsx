@@ -230,7 +230,7 @@ describe("SidePanel", () => {
     click("Nova oportunidade");
     expect(screen.queryByText("Contato *")).toBeNull();
     type("Título *", "Implante");
-    type("Valor (R$) *", "1500");
+    type("Valor (R$)", "1500");
     click("Criar Oportunidade");
     await waitFor(() => expect(createDeal).toHaveBeenCalled());
     expect(createDeal.mock.calls[0][0]).toMatchObject({ title: "Implante", contactId: CONTACT_ID });
