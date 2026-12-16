@@ -1,6 +1,6 @@
 "use client";
 
-import { Suspense, useEffect, useMemo } from "react";
+import { Suspense, useMemo } from "react";
 import { useParams, useSearchParams } from "next/navigation";
 import { format, parseISO } from "date-fns";
 import { useCompanyId } from "@/features/identity/auth/hooks/useCompanyId";
@@ -14,6 +14,7 @@ import {
 } from "@/features/finance/types/finance.types";
 import { summarizePatientTransactions } from "@/features/finance/utils/patient-summary";
 import { centsToBRL } from "@/features/finance/utils/money";
+import { usePrintWhenReady } from "@/features/clinical/patients/components/print/print-images";
 import { formatCpf } from "@/lib/format";
 import {
   PrintHeader,
@@ -82,9 +83,7 @@ function PatientStatement() {
   const summary = useMemo(() => summarizePatientTransactions(rows), [rows]);
   const ready = Boolean(patient && budgets && !isLoading && settled && costsReady);
 
-  useEffect(() => {
-    if (ready) window.print();
-  }, [ready]);
+  usePrintWhenReady(ready);
 
   if (!ready || !patient) return <p className="p-8 text-sm">Carregando...</p>;
 

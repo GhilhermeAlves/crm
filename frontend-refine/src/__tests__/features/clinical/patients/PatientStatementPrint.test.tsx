@@ -1,5 +1,5 @@
 import { beforeEach, expect, it, vi } from "vitest";
-import { render, screen } from "@testing-library/react";
+import { act, render, screen, waitFor } from "@testing-library/react";
 import PatientStatementPrintPage from "@/app/(print)/patients/[id]/financeiro/imprimir/page";
 
 const state = vi.hoisted(() => ({ query: "" }));
@@ -44,13 +44,27 @@ beforeEach(() => {
   window.print = vi.fn();
 });
 
-it("extrato da clínica mostra o débito e a sobra", () => {
+it("só imprime depois que o logo carregou", async () => {
+  state.query = "";
+  let loaded = () => {};
+  const logo = document.createElement("img");
+  logo.decode = () => new Promise<void>((resolve) => (loaded = resolve));
+  document.body.appendChild(logo);
+  render(<PatientStatementPrintPage />);
+  await act(async () => {});
+  expect(window.print).not.toHaveBeenCalled();
+  await act(async () => loaded());
+  expect(window.print).toHaveBeenCalledTimes(1);
+  logo.remove();
+});
+
+it("extrato da clínica mostra o débito e a sobra", async () => {
   state.query = "debitos=1";
   render(<PatientStatementPrintPage />);
   expect(screen.getByText("Extrato do paciente (uso interno)")).toBeTruthy();
   expect(screen.getByText("Pagamento laboratório")).toBeTruthy();
   expect(screen.getByText(/700,00/)).toBeTruthy();
-  expect(window.print).toHaveBeenCalled();
+  await waitFor(() => expect(window.print).toHaveBeenCalled());
 });
 
 it("extrato do paciente não mostra o custo da clínica", () => {

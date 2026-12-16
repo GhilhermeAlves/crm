@@ -1,11 +1,11 @@
 "use client";
 
-import { useEffect } from "react";
 import { useParams, useSearchParams } from "next/navigation";
 import { BudgetPrintView } from "@/features/clinical/budgets/components/BudgetPrintView";
 import { useBudget } from "@/features/clinical/budgets/hooks/useBudgets";
 import { parseBlocks } from "@/features/clinical/budgets/utils/blocks";
 import { usePatient } from "@/features/clinical/patients/hooks/usePatient";
+import { usePrintWhenReady } from "@/features/clinical/patients/components/print/print-images";
 import { useCompanyId } from "@/features/identity/auth/hooks/useCompanyId";
 import { useCompanyModules } from "@/features/identity/modules/hooks/useCompanyModules";
 import { useTenant } from "@/features/identity/tenants/hooks/useTenants";
@@ -24,9 +24,7 @@ export default function BudgetPrintPage() {
   const tenantSettled = !tenant.isLoading;
   const ready = Boolean(budget && patient && modules && tenantSettled);
 
-  useEffect(() => {
-    if (ready && typeof window !== "undefined") window.print();
-  }, [ready]);
+  usePrintWhenReady(ready);
 
   if (!budget || !patient || !modules || !tenantSettled) {
     return <p className="p-8 text-sm text-muted-foreground">Carregando...</p>;
