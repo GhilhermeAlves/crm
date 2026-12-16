@@ -74,7 +74,6 @@ export function PipelineBoard({
       probability: column.probability ?? 0,
       color: column.color,
     }));
-  const lastStageId = stages[stages.length - 1]?.id;
 
   const accepts = (column: BoardColumn): boolean => {
     if (!dragging) return false;

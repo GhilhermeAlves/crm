@@ -25,6 +25,10 @@ vi.mock("@/features/sales/pipeline/components/EntryRuleForm", () => ({
   EntryRuleForm: () => null,
 }));
 
+vi.mock("@/features/sales/pipeline/components/AutomationRuleForm", () => ({
+  AutomationRuleForm: () => null,
+}));
+
 describe("PipelineSettingsDialog", () => {
   beforeEach(() => save.mockReset());
 

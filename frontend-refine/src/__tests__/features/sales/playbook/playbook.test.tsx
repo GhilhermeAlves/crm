@@ -1,4 +1,5 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
+import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { fireEvent, render, screen } from "@testing-library/react";
 import { PlaybookEditor } from "@/features/sales/playbook/components/PlaybookEditor";
 import { SalesGuide } from "@/features/sales/playbook/components/SalesGuide";
@@ -77,6 +78,11 @@ describe("Manual de vendas", () => {
         playbook={{ version: 3, items: [item({})] }}
         canEdit
       />,
+      {
+        wrapper: ({ children }) => (
+          <QueryClientProvider client={new QueryClient()}>{children}</QueryClientProvider>
+        ),
+      },
     );
     expect(screen.getByText("Nada escrito")).toBeTruthy();
     fireEvent.click(screen.getByText("Adicionar passo"));

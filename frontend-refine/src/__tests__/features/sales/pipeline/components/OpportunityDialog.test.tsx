@@ -101,16 +101,20 @@ describe("OpportunityDialog", () => {
     expect(screen.getByRole("alert").textContent).toContain("Não foi possível abrir");
   });
 
-  it("inclui produto com o preço do catálogo", () => {
+  it("inclui produto com o preço digitado, sem trazer o do catálogo", () => {
     render(<ItemsTab companyId="c1" details={sample()} canEdit />);
     fireEvent.change(screen.getByLabelText("Produto ou serviço"), { target: { value: "p1" } });
     fireEvent.change(screen.getByLabelText("Quantidade"), { target: { value: "2" } });
+    const price = document.querySelector<HTMLInputElement>("#item-price")!;
+    expect(price.value).toBe("");
+    expect(price.required).toBe(true);
+    fireEvent.change(price, { target: { value: "95.5" } });
     fireEvent.submit(screen.getByText("Incluir").closest("form")!);
     expect(change.mock.calls[0][0]).toEqual({
       type: "add",
       catalogItemId: "p1",
       quantity: 2,
-      unitPrice: 120,
+      unitPrice: 95.5,
     });
   });
 });
