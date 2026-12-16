@@ -282,7 +282,7 @@ export function CreateAppointmentDialog({
 
   const { user } = useAuth();
   const companyId = user?.companyId ?? null;
-  const { data: procedures = [] } = useCatalogLookup(companyId, { active: true });
+  const { data: procedures = [] } = useCatalogLookup(companyId, { type: "SERVICE", active: true });
   const createTag = useCreateTag(companyId);
   const createContact = useCreateContact(companyId);
 
