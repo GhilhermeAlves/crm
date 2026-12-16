@@ -8,7 +8,7 @@ export default function PrescriptionsPage() {
   const [includeDefault, setIncludeDefault] = useState(true);
 
   return (
-    <div className="mx-auto max-w-3xl space-y-6">
+    <div className="w-full space-y-6">
       <h2 className="text-xl font-semibold">Receituários</h2>
 
       <section className="space-y-4 rounded-lg border bg-card p-5">
