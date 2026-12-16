@@ -7,12 +7,19 @@ import { useSidebarStore } from "@/stores/sidebar.store";
 
 const nav = vi.hoisted(() => ({ pathname: "/crm" }));
 vi.mock("next/navigation", () => ({ usePathname: () => nav.pathname }));
-const state = vi.hoisted(() => ({ permissions: [] as string[], off: [] as string[] }));
+const state = vi.hoisted(() => ({
+  permissions: [] as string[],
+  off: [] as string[],
+  segment: null as string | null,
+}));
 vi.mock("@/features/identity/auth/hooks/useAuth", () => ({
   useAuth: () => ({ permissions: state.permissions, roles: [] }),
 }));
 vi.mock("@/features/identity/modules/hooks/useCompanyModules", () => ({
-  useActiveCompanyModules: () => ({ isEnabled: (m: string) => !state.off.includes(m) }),
+  useActiveCompanyModules: () => ({
+    isEnabled: (m: string) => !state.off.includes(m),
+    segment: state.segment,
+  }),
 }));
 
 const AGENT = [
@@ -124,5 +131,36 @@ describe("Menu Conexões", () => {
   it("as rotas antigas apontam para Conexões", () => {
     expect(navItemForPath("/connections/channels")?.href).toBe("/connections/channels");
     expect(navItemForPath("/connections/integrations/email")?.label).toBe("Integrações");
+  });
+});
+
+describe("Menu Pessoas", () => {
+  const people = () =>
+    render(
+      <SidebarGroup group={NAVIGATION.find((g) => g.title === "Principal")!} collapsed={false} />,
+    );
+  beforeEach(() => {
+    state.off = [];
+    state.permissions = [];
+    nav.pathname = "/people/customers";
+    useSidebarStore.setState({ openGroup: "Principal" });
+  });
+  const hrefs = () => screen.getAllByRole("link").map((a) => a.textContent);
+
+  it.each(["DENTAL", "TRICHOLOGY"])(
+    "%s não mostra a lista geral, só Pacientes e as demais",
+    (s) => {
+      state.segment = s;
+      people();
+      expect(hrefs().filter((t) => t === "Pessoas")).toHaveLength(1);
+      expect(hrefs()).toContain("Pacientes");
+      expect(hrefs()).toContain("Fornecedores");
+    },
+  );
+
+  it("as outras especialidades continuam com a lista geral", () => {
+    state.segment = "GENERIC";
+    people();
+    expect(hrefs().filter((t) => t === "Pessoas")).toHaveLength(2);
   });
 });

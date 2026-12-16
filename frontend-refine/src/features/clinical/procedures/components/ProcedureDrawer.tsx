@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useId, useState } from "react";
-import { ChevronDown, Plus } from "lucide-react";
+import { ChevronDown } from "lucide-react";
 import { format } from "date-fns";
 import { Button } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
@@ -39,6 +39,7 @@ import type {
 } from "../types/procedure.types";
 import { centsToMask, maskToCents } from "../utils/currency";
 import { DENTITION_LABELS, FACES, QUADRANTS, STATE_LABELS } from "../utils/teeth";
+import { ServiceCombobox } from "./ServiceCombobox";
 
 type Props = {
   companyId: string;
@@ -56,7 +57,6 @@ type Props = {
 };
 
 const NO_PROFESSIONAL = "none";
-const NEW_SERVICE = "__new__";
 const STATES: ProcedureState[] = ["PLANNED", "DONE", "PRE_EXISTING"];
 const today = () => format(new Date(), "yyyy-MM-dd");
 /** Preço do catálogo em centavos; zero (procedimento sem preço) vira vazio. */
@@ -153,10 +153,6 @@ export function ProcedureDrawer({
   };
 
   const chooseService = (id: string) => {
-    if (id === NEW_SERVICE) {
-      setNewServiceOpen(true);
-      return;
-    }
     setCatalogItemId(id);
     const item = services.find((s) => s.id === id);
     setPriceCents(catalogCents(item));
@@ -292,34 +288,15 @@ export function ProcedureDrawer({
 
             <div className="space-y-2">
               <Label htmlFor={`${uid}-service`}>Procedimentos</Label>
-              <Select
+              <ServiceCombobox
+                id={`${uid}-service`}
+                services={services}
                 value={catalogItemId}
-                onValueChange={chooseService}
+                fallbackName={procedure?.name}
                 disabled={locked || editing}
-              >
-                <SelectTrigger id={`${uid}-service`}>
-                  <SelectValue placeholder="Selecione um procedimento" />
-                </SelectTrigger>
-                <SelectContent>
-                  {services.length === 0 && (
-                    <p className="px-2 py-1.5 text-sm text-muted-foreground">
-                      Nenhum procedimento cadastrado.
-                    </p>
-                  )}
-                  {services.map((s) => (
-                    <SelectItem key={s.id} value={s.id}>
-                      {s.price ? `${s.name} — ${formatBRL(s.price)}` : s.name}
-                    </SelectItem>
-                  ))}
-                  {canCreateService && (
-                    <SelectItem value={NEW_SERVICE} className="font-medium text-primary">
-                      <span className="inline-flex items-center gap-1.5">
-                        <Plus className="h-3.5 w-3.5" /> Criar procedimento
-                      </span>
-                    </SelectItem>
-                  )}
-                </SelectContent>
-              </Select>
+                onChange={chooseService}
+                onCreate={canCreateService ? () => setNewServiceOpen(true) : undefined}
+              />
             </div>
 
             <div className="space-y-2">
@@ -503,7 +480,7 @@ function ToothPicker({ dentition, selected, disabled, onToggle }: ToothPickerPro
             type="button"
             size="sm"
             variant={pressed ? "default" : "outline"}
-            className="h-8 w-9 px-0 text-xs"
+            className="h-9 min-w-0 flex-1 px-0 text-xs md:h-8 md:w-9 md:flex-none"
             aria-label={`Dente ${tooth}`}
             aria-pressed={pressed}
             disabled={disabled}
@@ -542,15 +519,18 @@ function ToothPicker({ dentition, selected, disabled, onToggle }: ToothPickerPro
           <ChevronDown className="h-4 w-4 shrink-0 opacity-60" />
         </Button>
       </PopoverTrigger>
-      <PopoverContent align="start" className="w-auto p-3">
-        <div className="mb-2 flex justify-between text-[11px] font-medium uppercase tracking-wide text-muted-foreground">
+      <PopoverContent align="start" className="w-[--radix-popover-trigger-width] p-3 md:w-auto">
+        <div className="mb-2 hidden justify-between text-[11px] font-medium uppercase tracking-wide text-muted-foreground md:flex">
           <span>Direito</span>
           <span>Esquerdo</span>
         </div>
-        <div className="grid w-max grid-cols-2 gap-x-2 gap-y-2">
-          {group(upperRight, "justify-end border-b border-r pb-2 pr-2")}
+        <div className="grid grid-cols-1 gap-2 md:w-max md:grid-cols-2">
+          {group(upperRight, "border-b pb-2 md:justify-end md:border-r md:pr-2")}
           {group(upperLeft, "border-b pb-2")}
-          {group(lowerRight.slice().reverse(), "justify-end border-r pr-2")}
+          {group(
+            lowerRight.slice().reverse(),
+            "border-b pb-2 md:justify-end md:border-b-0 md:border-r md:pb-0 md:pr-2",
+          )}
           {group(lowerLeft, "")}
         </div>
       </PopoverContent>

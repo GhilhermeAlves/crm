@@ -1,7 +1,8 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import Link from "next/link";
+import { useRouter } from "next/navigation";
 import { Loader2, Plus, Search, UsersRound } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -9,6 +10,8 @@ import { EmptyState } from "@/components/common/EmptyState";
 import { ErrorCard } from "@/components/common/ErrorCard";
 import { ListPagination } from "@/components/common/ListPagination";
 import { ROUTES } from "@/lib/constants";
+import { useActiveCompanyModules } from "@/features/identity/modules/hooks/useCompanyModules";
+import { segmentHasPatients } from "@/features/identity/modules/types/modules.types";
 import { NativeSelect, Pill } from "@/features/masterdata/people/components/FormBits";
 import {
   usePeoplePermissions,
@@ -23,6 +26,12 @@ import {
 
 /** Pessoas → lista central (doc 22.2). */
 export default function PeoplePage() {
+  const router = useRouter();
+  const { segment } = useActiveCompanyModules();
+  // Odontologia e Tricologia não usam a lista geral: vão direto para Pacientes.
+  useEffect(() => {
+    if (segmentHasPatients(segment)) router.replace(ROUTES.PEOPLE_CUSTOMERS);
+  }, [segment, router]);
   const { canCreate } = usePeoplePermissions();
   const [draft, setDraft] = useState("");
   const [q, setQ] = useState("");

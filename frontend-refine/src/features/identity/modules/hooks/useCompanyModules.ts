@@ -32,7 +32,12 @@ export function useActiveCompanyModules() {
   const isEnabled = (module: CompanyModuleName) =>
     enabledModules === null || enabledModules.includes(module);
 
-  return { enabledModules, isEnabled, isLoading: query.isLoading };
+  return {
+    enabledModules,
+    segment: query.data?.segment ?? null,
+    isEnabled,
+    isLoading: query.isLoading,
+  };
 }
 
 export function useUpdateCompanyModules(companyId: string) {
