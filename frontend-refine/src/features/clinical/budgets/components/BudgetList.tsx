@@ -74,7 +74,7 @@ export function BudgetList({
             columns={[
               {
                 id: "titulo",
-                header: "Título",
+                header: "Procedimentos",
                 className: "font-medium",
                 sortValue: (b) => b.title,
                 cell: (b) => <>{b.title}</>,

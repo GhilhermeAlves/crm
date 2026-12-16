@@ -54,6 +54,8 @@ type Props = {
   showTeeth?: boolean;
   /** Chamado com o procedimento recém-criado (ex.: marcar no orçamento). */
   onCreated?: (procedure: PatientProcedureResponse) => void;
+  /** Chamado com o procedimento editado (ex.: atualizar o valor no orçamento). */
+  onUpdated?: (procedure: PatientProcedureResponse) => void;
 };
 
 const NO_PROFESSIONAL = "none";
@@ -79,6 +81,7 @@ export function ProcedureDrawer({
   initialDentition,
   showTeeth = true,
   onCreated,
+  onUpdated,
 }: Props) {
   const uid = useId();
   const { can } = useAuthorization();
@@ -239,7 +242,15 @@ export function ProcedureDrawer({
       },
     };
     if (procedure) {
-      update.mutate({ procedureId: procedure.id, payload }, options);
+      update.mutate(
+        { procedureId: procedure.id, payload },
+        {
+          onSuccess: (updated) => {
+            options.onSuccess();
+            onUpdated?.(updated);
+          },
+        },
+      );
     } else {
       create.mutate(payload, {
         onSuccess: (created) => {
