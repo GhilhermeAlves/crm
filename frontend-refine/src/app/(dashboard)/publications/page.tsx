@@ -209,7 +209,7 @@ export default function PublicationsPage() {
       </div>
 
       <div className="flex flex-wrap items-center gap-3">
-        <Tabs value={view} onValueChange={(v) => setView(v as any)}>
+        <Tabs value={view} onValueChange={(v) => setView(v as typeof view)}>
           <TabsList>
             <TabsTrigger value="month">
               <CalendarDays className="mr-2 h-4 w-4" />
