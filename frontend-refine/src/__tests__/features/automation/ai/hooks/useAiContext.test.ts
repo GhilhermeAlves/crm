@@ -37,7 +37,7 @@ describe("resolveAiContext (AI-04 §8-11)", () => {
 
   it("retorna null sem contexto (tela sem registro em foco)", () => {
     expect(resolveAiContext("/dashboard")).toBeNull();
-    expect(resolveAiContext("/assistant")).toBeNull();
+    expect(resolveAiContext("/assistente")).toBeNull();
     expect(resolveAiContext("/")).toBeNull();
   });
 

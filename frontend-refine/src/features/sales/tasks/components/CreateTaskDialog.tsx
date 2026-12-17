@@ -9,6 +9,7 @@ import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/u
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
+import { DateInput } from "@/components/ui/date-input";
 import { useAuth } from "@/features/identity/auth/hooks/useAuth";
 import { useAuthorization } from "@/features/identity/auth/hooks/useAuthorization";
 import { useContacts } from "@/features/masterdata/contacts/hooks/useContacts";
@@ -94,7 +95,7 @@ export function CreateTaskDialog({ onClose, contactId, conversationId }: Props) 
           </Field>
           <div className="grid gap-4 sm:grid-cols-2">
             <Field id="task-due" label={t("task.due")}>
-              <Input id="task-due" type="datetime-local" {...register("dueAt")} />
+              <DateInput id="task-due" type="datetime-local" {...register("dueAt")} />
             </Field>
             <Field id="task-type" label={t("task.type")}>
               <select id="task-type" className={SELECT_CLASS} {...register("type")}>

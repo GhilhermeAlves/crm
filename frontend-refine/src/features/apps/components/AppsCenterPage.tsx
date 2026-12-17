@@ -111,7 +111,7 @@ export function AppsCenterPage() {
   const groups = APP_GROUPS.filter((g) => apps.some((a) => a.group === g));
 
   return (
-    <div className="space-y-4">
+    <div className="w-full space-y-4">
       <div>
         <PageTitle>Central de Apps</PageTitle>
         <p className="text-sm text-muted-foreground">Conecte o CRM às ferramentas que você usa.</p>
@@ -152,7 +152,7 @@ export function AppsCenterPage() {
           {groups.map((g) => (
             <section key={g} className="space-y-2">
               <h2 className="font-semibold">{g}</h2>
-              <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
+              <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 2xl:grid-cols-5">
                 {apps
                   .filter((a) => a.group === g)
                   .map((a) => (
@@ -167,7 +167,7 @@ export function AppsCenterPage() {
           ))}
         </TabsContent>
         <TabsContent value="modulos" className="pt-2">
-          <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
+          <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 2xl:grid-cols-5">
             {SYSTEM_MODULES.map((m) => (
               <Card key={m.name}>
                 <CardContent className="space-y-2 p-4">

@@ -195,46 +195,6 @@ export function useUpdateAiWallet() {
   });
 }
 
-/** Insights proativos de fila/SLA (GET /api/v1/ai/insights). */
-export function useAiInsights(enabled: boolean) {
-  return useQuery({
-    queryKey: ["ai", "insights"],
-    queryFn: () => AiService.listInsights(),
-    enabled,
-    refetchInterval: 60_000,
-    staleTime: 30_000,
-  });
-}
-
-export function useSnoozeInsight() {
-  const queryClient = useQueryClient();
-  return useMutation({
-    mutationFn: ({ id, hours }: { id: string; hours?: number }) =>
-      AiService.snoozeInsight(id, hours),
-    onError: (error: Error) => {
-      toast.error(aiErrorMessage(error));
-    },
-    onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: ["ai", "insights"] });
-      toast.success("Insight adiado por algumas horas.");
-    },
-  });
-}
-
-export function useMuteInsight() {
-  const queryClient = useQueryClient();
-  return useMutation({
-    mutationFn: (id: string) => AiService.muteInsight(id),
-    onError: (error: Error) => {
-      toast.error(aiErrorMessage(error));
-    },
-    onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: ["ai", "insights"] });
-      toast.success("Insight silenciado.");
-    },
-  });
-}
-
 /** Gera o relatório do dia do Léo (POST /api/v1/ai/daily-report). */
 export function useGenerateDailyReport() {
   const queryClient = useQueryClient();

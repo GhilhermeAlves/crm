@@ -35,7 +35,7 @@ export default function ConnectionsHttpPage() {
   };
 
   return (
-    <div className="mx-auto max-w-4xl space-y-6">
+    <div className="w-full space-y-6">
       <div className="flex items-center justify-between gap-2">
         <div className="space-y-1">
           <PageTitle>Conexões</PageTitle>

@@ -82,12 +82,16 @@ public class AiChatRepositoryImpl implements AiChatRepository {
         e.setRole(m.getRole());
         e.setContent(m.getContent());
         e.setCreatedAt(m.getCreatedAt());
+        e.setCostBrl(m.getAssessment().costBrl());
+        e.setSources(m.getAssessment().sources());
+        e.setUnanswered(m.getAssessment().unanswered());
         return e;
     }
 
     private static AiMessage toDomain(AiMessageJpaEntity e) {
         return AiMessage.reconstitute(
                 e.getId(), e.getCompanyId(), e.getConversationId(), e.getRole(),
-                e.getContent(), e.getCreatedAt());
+                e.getContent(), e.getCreatedAt(), new AiMessage.Assessment(
+                        e.getCostBrl(), e.getSources(), e.isUnanswered(), e.getFeedback()));
     }
 }

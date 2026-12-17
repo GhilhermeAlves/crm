@@ -15,6 +15,7 @@ import {
   DropdownMenuSeparator,
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
+import { DateInput } from "@/components/ui/date-input";
 import type { BoardFilters, BoardSort } from "../types/pipeline.types";
 
 const SELECT_CLASS = "h-8 rounded-md border border-input bg-background px-1.5 text-xs";
@@ -178,19 +179,19 @@ export function BoardToolbar({
               {t("funnel.filter.period")}
             </span>
             <div className="flex items-center gap-1">
-              <input
+              <DateInput
                 type="date"
                 aria-label={t("funnel.filter.from")}
-                className={cn(SELECT_CLASS, "min-w-0 flex-1")}
+                className="h-8 min-w-0 flex-1 text-xs"
                 value={filters.from ?? ""}
                 max={filters.to}
                 onChange={(e) => set({ from: e.target.value || undefined })}
               />
               <span className="text-muted-foreground">{t("funnel.filter.to")}</span>
-              <input
+              <DateInput
                 type="date"
                 aria-label={t("funnel.filter.until")}
-                className={cn(SELECT_CLASS, "min-w-0 flex-1")}
+                className="h-8 min-w-0 flex-1 text-xs"
                 value={filters.to ?? ""}
                 min={filters.from}
                 onChange={(e) => set({ to: e.target.value || undefined })}

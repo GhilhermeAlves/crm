@@ -18,7 +18,7 @@ export default function AddressesPage() {
   const base = typeof window === "undefined" ? "" : window.location.origin;
 
   return (
-    <div className="mx-auto max-w-4xl space-y-6">
+    <div className="w-full space-y-6">
       <div className="space-y-1">
         <PageTitle>Endereços</PageTitle>
         <p className="text-sm text-muted-foreground">

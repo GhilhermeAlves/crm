@@ -22,6 +22,7 @@ import {
   SelectValue,
 } from "@/components/ui/select";
 import { Textarea } from "@/components/ui/textarea";
+import { DateInput } from "@/components/ui/date-input";
 import { TrichoscopyCamera } from "@/features/clinical/trichoscopy/components/TrichoscopyCamera";
 import type { useAssessmentMutations } from "../hooks/useTrichology";
 import { useTrichologySettings } from "../hooks/useTrichology";
@@ -539,7 +540,7 @@ export function LabsStep({
         <h3 className="text-sm font-semibold">Resultados</h3>
         <div className="w-48 space-y-1">
           <Label htmlFor={`${uid}-date`}>Data da coleta</Label>
-          <Input
+          <DateInput
             id={`${uid}-date`}
             type="date"
             value={collectedOn}

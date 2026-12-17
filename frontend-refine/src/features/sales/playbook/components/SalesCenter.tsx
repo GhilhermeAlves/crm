@@ -6,6 +6,7 @@ import { Button } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
+import { DateInput } from "@/components/ui/date-input";
 import { useSavePlaybook } from "../hooks/usePlaybook";
 import type { Playbook, PlaybookItemKind } from "../types/playbook.types";
 import {
@@ -305,7 +306,7 @@ export function SalesCenter({
           <div className="min-w-0 flex-1 space-y-1">
             <div className="flex flex-wrap items-center gap-2">
               De
-              <Input
+              <DateInput
                 type="date"
                 aria-label="Quando começa"
                 className="h-9 w-40"
@@ -315,7 +316,7 @@ export function SalesCenter({
                 onChange={(e) => change(item.key, { startsOn: e.target.value || null })}
               />
               a
-              <Input
+              <DateInput
                 type="date"
                 aria-label="Quando acaba"
                 className="h-9 w-40"

@@ -4,9 +4,9 @@ import { t } from "@/i18n";
 import { cn } from "@/lib/utils";
 import { Button } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
-import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
+import { DateInput } from "@/components/ui/date-input";
 import type { InboxAgent, InboxExtraFilters } from "../../types/omnichannel.types";
 
 type Props = {
@@ -128,7 +128,7 @@ export function InboxFilters({ value, onChange, agents, tags = [], onOpenChange 
         <fieldset className="space-y-1">
           <legend className="text-sm font-medium">{t("filter.lastMessage")}</legend>
           <div className="flex items-center gap-2">
-            <Input
+            <DateInput
               type="date"
               className="h-9"
               aria-label={t("filter.from")}
@@ -136,7 +136,7 @@ export function InboxFilters({ value, onChange, agents, tags = [], onOpenChange 
               max={value.lastTo}
               onChange={(e) => set({ lastFrom: e.target.value })}
             />
-            <Input
+            <DateInput
               type="date"
               className="h-9"
               aria-label={t("filter.to")}

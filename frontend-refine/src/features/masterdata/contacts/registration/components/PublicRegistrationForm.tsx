@@ -6,6 +6,7 @@ import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
+import { DateInput } from "@/components/ui/date-input";
 import { formatCpf, validateCpf } from "@/lib/format";
 import { maskCep, maskPhone, onlyDigits } from "@/lib/masks";
 import {
@@ -230,15 +231,24 @@ export function PublicRegistrationForm({ token }: { token: string }) {
   ) => (
     <div className={`space-y-1.5 ${opts.className ?? ""}`}>
       <Label htmlFor={`reg-${key}`}>{label}</Label>
-      <Input
-        id={`reg-${key}`}
-        type={opts.type ?? "text"}
-        inputMode={opts.inputMode}
-        autoComplete={opts.autoComplete}
-        maxLength={opts.maxLength}
-        value={form[key]}
-        onChange={(e) => set(key, opts.mask ? opts.mask(e.target.value) : e.target.value)}
-      />
+      {opts.type === "date" ? (
+        <DateInput
+          id={`reg-${key}`}
+          autoComplete={opts.autoComplete}
+          value={form[key]}
+          onChange={(e) => set(key, e.target.value)}
+        />
+      ) : (
+        <Input
+          id={`reg-${key}`}
+          type={opts.type ?? "text"}
+          inputMode={opts.inputMode}
+          autoComplete={opts.autoComplete}
+          maxLength={opts.maxLength}
+          value={form[key]}
+          onChange={(e) => set(key, opts.mask ? opts.mask(e.target.value) : e.target.value)}
+        />
+      )}
       {errors[key] && <p className="text-sm text-destructive">{errors[key]}</p>}
     </div>
   );

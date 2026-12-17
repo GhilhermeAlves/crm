@@ -143,9 +143,9 @@ export const NAVIGATION: NavGroup[] = [
         module: "TASKS",
       },
       {
-        label: "Léo · Assistente IA",
+        label: "Assistente da conta",
         href: ROUTES.ASSISTANT,
-        icon: LionIcon,
+        icon: Sparkles,
         permission: "ai:chat",
         module: "ASSISTANT",
       },

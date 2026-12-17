@@ -192,7 +192,7 @@ public class AiInsightService {
         return Math.max(0, minutes);
     }
 
-    static String humanizeMinutes(long minutes) {
+    public static String humanizeMinutes(long minutes) {
         if (minutes < 1) {
             return "menos de 1 minuto";
         }

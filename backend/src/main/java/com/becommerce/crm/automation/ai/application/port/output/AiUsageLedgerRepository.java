@@ -23,6 +23,9 @@ public interface AiUsageLedgerRepository {
     BigDecimal sumCostBrlBySource(UUID companyId, AiUsageSource source,
                                   Instant fromInclusive, Instant toExclusive);
 
+    /** Soma o custo em reais das chamadas de uma referência (ex.: conversa do assistente). */
+    BigDecimal sumCostBrlByRef(UUID companyId, String refId, Instant fromInclusive);
+
     /** Soma o custo em reais de features que começam com o prefixo (ex.: pipeline). */
     BigDecimal sumCostBrlByFeaturePrefix(UUID companyId, String featurePrefix,
                                          Instant fromInclusive, Instant toExclusive);

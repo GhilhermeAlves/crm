@@ -5,6 +5,7 @@ import Link from "next/link";
 import { AlertTriangle } from "lucide-react";
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
+import { DateInput } from "@/components/ui/date-input";
 import { ROUTES } from "@/lib/constants";
 import { useCompanyId, useCountries } from "../hooks/usePeople";
 import { PeopleService } from "../services/people.service";
@@ -162,7 +163,7 @@ export function IdentityFields({
           className="sm:col-span-2"
           required={req("PERSON_BIRTH_DATE")}
         >
-          <Input
+          <DateInput
             id="p-birth"
             type="date"
             value={value.birthOrFoundationDate ?? ""}

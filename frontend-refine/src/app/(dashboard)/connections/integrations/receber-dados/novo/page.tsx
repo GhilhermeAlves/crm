@@ -5,7 +5,7 @@ import { NewInboundWebhook } from "@/features/connections/components/integration
 
 export default function NewInboundWebhookPage() {
   return (
-    <div className="mx-auto max-w-3xl space-y-6">
+    <div className="w-full space-y-6">
       <PageTitle>Receber dados</PageTitle>
       <NewInboundWebhook />
     </div>

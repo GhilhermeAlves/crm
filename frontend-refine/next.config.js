@@ -4,12 +4,12 @@ const devGatewayTarget = (process.env.DEV_GATEWAY_TARGET || "").trim().replace(/
 
 const nextConfig = {
   reactStrictMode: true,
-  output: 'standalone',
+  output: "standalone",
   images: {
     remotePatterns: [
       {
-        protocol: 'https',
-        hostname: '**',
+        protocol: "https",
+        hostname: "**",
       },
     ],
   },
@@ -17,7 +17,16 @@ const nextConfig = {
   // das abas clínicas continuam funcionando. /contacts/:id/edit segue sendo a
   // edição do contato.
   async redirects() {
+    const assistantTabs = { hoje: "hoje", crescer: "para-crescer", relatorio: "relatorio" };
     return [
+      // Endereço antigo do assistente, com a aba em "?tab=".
+      ...Object.entries(assistantTabs).map(([tab, path]) => ({
+        source: "/assistant",
+        has: [{ type: "query", key: "tab", value: tab }],
+        destination: `/assistente/${path}`,
+        permanent: false,
+      })),
+      { source: "/assistant", destination: "/assistente", permanent: false },
       { source: "/contacts/:id/consultas", destination: "/patients/:id", permanent: false },
       {
         source: "/contacts/:id/:tab(financeiro|arquivos|anotacoes)",

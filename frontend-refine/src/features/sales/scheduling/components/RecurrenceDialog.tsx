@@ -20,6 +20,7 @@ import {
   SelectTrigger,
   SelectValue,
 } from "@/components/ui/select";
+import { DateInput } from "@/components/ui/date-input";
 import { RECURRENCE_FREQUENCIES, type RecurrenceValue } from "../schemas/scheduling.schema";
 
 export const FREQUENCY_LABELS: Record<RecurrenceValue["frequency"], string> = {
@@ -161,7 +162,7 @@ export function RecurrenceDialog({ open, onOpenChange, initialValue, onConfirm }
               <div className="flex items-center gap-2 text-sm">
                 <RadioGroupItem value="ON_DATE" aria-label="Em" />
                 <span>Em</span>
-                <Input
+                <DateInput
                   type="date"
                   aria-label="Data final da recorrência"
                   className="w-[170px]"

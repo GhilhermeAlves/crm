@@ -70,7 +70,7 @@ export default function AgendaGeneralPage() {
   const memberOptions = members.map((m) => ({ id: m.userId, name: m.name }));
 
   return (
-    <div className="mx-auto max-w-3xl space-y-6">
+    <div className="w-full space-y-6">
       <div>
         <h2 className="text-xl font-semibold">Ajustes gerais</h2>
         <p className="text-sm text-muted-foreground">

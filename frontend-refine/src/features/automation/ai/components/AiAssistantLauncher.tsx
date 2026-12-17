@@ -19,7 +19,7 @@ type Pos = { x: number; y: number } | null;
 
 /**
  * Launcher flutuante do assistente Léo (AI-04). Um botão fixo arrastável que
- * abre o painel com o chat em modo {@code embedded}. Escondido na rota
+ * abre o painel com o chat em modo painel. Escondido na rota
  * {@code ROUTES.ASSISTANT} (a tela cheia do assistente é assumida lá) e sem
  * permissão {@code ai:chat}. A posição é persistida via {@code useLocalStorage}.
  */
@@ -53,7 +53,7 @@ export function AiAssistantLauncher() {
     return () => window.removeEventListener("keydown", onKeyDown);
   }, [open]);
 
-  const isVisible = canChat && pathname !== ROUTES.ASSISTANT;
+  const isVisible = canChat && !pathname?.startsWith(ROUTES.ASSISTANT);
   if (!isVisible) {
     return null;
   }
@@ -180,7 +180,7 @@ export function AiAssistantLauncher() {
             </div>
           </div>
           <div className="min-h-0 flex-1">
-            <AiChatAssistant embedded />
+            <AiChatAssistant />
           </div>
         </div>
       )}

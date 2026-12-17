@@ -4,6 +4,7 @@ import { t } from "@/i18n";
 import { useDebouncedValue } from "@/hooks/useDebouncedValue";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
+import { DateInput } from "@/components/ui/date-input";
 import { useSearchAllMessages } from "../../hooks/useOmnichannel";
 import type { ChannelType, InboxMessageHit } from "../../types/omnichannel.types";
 import { conversationTitle } from "../../utils/inbox";
@@ -68,7 +69,7 @@ export function MessageSearch({ channelType, queueId, onClose, onSelect }: Props
           </Button>
         </div>
         <div className="flex items-center gap-2">
-          <Input
+          <DateInput
             type="date"
             className="h-8 text-xs"
             aria-label={t("filter.from")}
@@ -76,7 +77,7 @@ export function MessageSearch({ channelType, queueId, onClose, onSelect }: Props
             max={to || undefined}
             onChange={(e) => setFrom(e.target.value)}
           />
-          <Input
+          <DateInput
             type="date"
             className="h-8 text-xs"
             aria-label={t("filter.to")}

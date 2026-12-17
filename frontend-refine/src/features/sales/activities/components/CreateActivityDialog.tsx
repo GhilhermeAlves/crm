@@ -24,6 +24,7 @@ import {
   SelectTrigger,
   SelectValue,
 } from "@/components/ui/select";
+import { DateInput } from "@/components/ui/date-input";
 
 type Props = {
   open: boolean;
@@ -116,7 +117,7 @@ export function CreateActivityDialog({
                 <FormItem>
                   <FormLabel>Data e hora</FormLabel>
                   <FormControl>
-                    <Input type="datetime-local" {...field} />
+                    <DateInput type="datetime-local" {...field} />
                   </FormControl>
                   <FormMessage />
                 </FormItem>

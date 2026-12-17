@@ -24,6 +24,7 @@ import {
   SelectTrigger,
   SelectValue,
 } from "@/components/ui/select";
+import { DateInput } from "@/components/ui/date-input";
 import { ROUTES } from "@/lib/constants";
 import type { AudienceType, Campaign } from "@/features/automation/campaigns/types/campaign.types";
 
@@ -443,7 +444,7 @@ export function CampaignWizard({ campaign: editing }: CampaignWizardProps) {
             {state.mode === "scheduled" && (
               <div className="space-y-2">
                 <Label htmlFor="schedule-at">Data e hora</Label>
-                <Input
+                <DateInput
                   id="schedule-at"
                   type="datetime-local"
                   value={state.scheduledAt}

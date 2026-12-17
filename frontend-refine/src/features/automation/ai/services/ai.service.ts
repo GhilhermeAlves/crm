@@ -14,7 +14,6 @@ import type {
   AiDailyReport,
   AiGovernance,
   AiGovernanceRequest,
-  AiInsight,
   AiMessage,
   AiWallet,
   AiWalletUpdateRequest,
@@ -194,22 +193,6 @@ export const AiService = {
   /** Atualiza a carteira de IA (PUT /ai/wallet). */
   async updateWallet(request: AiWalletUpdateRequest): Promise<AiWallet> {
     const response = await api.put<AiWallet>("/ai/wallet", request);
-    return response.data;
-  },
-
-  /** Insights proativos de fila/SLA (GET /ai/insights). */
-  async listInsights(): Promise<AiInsight[]> {
-    const response = await api.get<AiInsight[]>("/ai/insights");
-    return response.data;
-  },
-
-  async snoozeInsight(id: string, hours = 4): Promise<AiInsight> {
-    const response = await api.post<AiInsight>(`/ai/insights/${id}/snooze`, { hours });
-    return response.data;
-  },
-
-  async muteInsight(id: string): Promise<AiInsight> {
-    const response = await api.post<AiInsight>(`/ai/insights/${id}/mute`);
     return response.data;
   },
 

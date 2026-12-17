@@ -51,6 +51,10 @@ type Props = {
   error?: boolean;
   /** Indicador de processamento da IA (AI-04 §13). */
   pending?: boolean;
+  /** Ocupa a largura da área (tela cheia do assistente). */
+  wide?: boolean;
+  /** Rodapé da bolha. */
+  children?: ReactNode;
 };
 
 /**
@@ -58,7 +62,14 @@ type Props = {
  * primária) de ASSISTANT (esquerda, neutra). Renderiza texto de forma segura
  * (whitespace-pre-wrap + break-words) - nunca executa HTML/markdown do LLM.
  */
-export function AiMessageBubble({ role, content, error = false, pending = false }: Props) {
+export function AiMessageBubble({
+  role,
+  content,
+  error = false,
+  pending = false,
+  wide = false,
+  children,
+}: Props) {
   const isUser = role === "user";
   const file = splitFileMessage(content);
 
@@ -77,7 +88,8 @@ export function AiMessageBubble({ role, content, error = false, pending = false 
       )}
       <div
         className={cn(
-          "max-w-[85%] rounded-2xl px-4 py-2.5 text-sm shadow-sm sm:max-w-[75%]",
+          "rounded-2xl px-4 py-2.5 text-sm shadow-sm",
+          wide ? cn("min-w-0", !isUser && "flex-1") : "max-w-[85%] sm:max-w-[75%]",
           isUser
             ? "bg-primary text-primary-foreground"
             : error
@@ -103,6 +115,7 @@ export function AiMessageBubble({ role, content, error = false, pending = false 
                 ? file.text
                 : linkifyRoutes(content).map((node, i) => <Fragment key={i}>{node}</Fragment>)}
             </p>
+            {children}
           </>
         )}
       </div>

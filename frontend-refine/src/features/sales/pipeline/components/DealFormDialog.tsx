@@ -27,6 +27,7 @@ import {
   SelectTrigger,
   SelectValue,
 } from "@/components/ui/select";
+import { DateInput } from "@/components/ui/date-input";
 
 type DealFormDialogProps = {
   open: boolean;
@@ -141,7 +142,7 @@ export function DealFormDialog({ open, onOpenChange, onSubmit, deal }: DealFormD
           <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
             <div className="space-y-1.5">
               <Label htmlFor="expectedCloseDate">Data de fechamento esperada</Label>
-              <Input id="expectedCloseDate" type="date" {...register("expectedCloseDate")} />
+              <DateInput id="expectedCloseDate" type="date" {...register("expectedCloseDate")} />
             </div>
             <div className="space-y-1.5">
               <Label htmlFor="probability">Probabilidade (%)</Label>

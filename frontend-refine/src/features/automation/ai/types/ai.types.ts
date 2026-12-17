@@ -38,6 +38,8 @@ export type AiChatResponse = {
   provider: string;
   /** Propostas de escrita criadas nesta chamada (AI-05). Vazio em mensagens normais. */
   actions?: AiAction[];
+  /** Mensagem gravada, com custo e apuração. */
+  reply?: AiMessage | null;
 };
 
 /** Conversa do assistente (GET /api/v1/ai/conversations). */
@@ -57,7 +59,15 @@ export type AiMessage = {
   role: AiChatRole;
   content: string;
   createdAt: string;
+  /** Custo no crédito de IA; nulo quando não foi possível apurar. */
+  costBrl?: number | null;
+  /** Contagens usadas na resposta, explicadas em "Como contamos". */
+  sources?: AiMessageSource[];
+  unanswered?: boolean;
+  feedback?: "LIKE" | "DISLIKE" | null;
 };
+
+export type AiMessageSource = "TASK_COUNT" | "TASK_LIST" | "WAITING" | "STALE_DEALS";
 
 /** Estados obrigatórios da UX do chat (AI-04 §12). */
 export type AiChatState = "idle" | "sending" | "processing" | "success" | "error";
@@ -200,27 +210,6 @@ export type AiWalletUpdateRequest = {
   monthlyAllowanceBrl?: number | null;
   pipelineLimitBrl?: number | null;
   hardBlockEnabled?: boolean;
-};
-
-export type AiInsightStatus = "OPEN" | "SNOOZED" | "MUTED" | "RESOLVED";
-export type AiInsightSeverity = "INFO" | "WARNING" | "CRITICAL";
-
-/** Insight proativo de operação (GET /api/v1/ai/insights). */
-export type AiInsight = {
-  id: string;
-  type: string;
-  severity: AiInsightSeverity;
-  title: string;
-  description: string | null;
-  actionLabel: string | null;
-  actionRoute: string | null;
-  metadata: Record<string, unknown>;
-  status: AiInsightStatus;
-  snoozedUntil: string | null;
-  muted: boolean;
-  actionable: boolean;
-  createdAt: string;
-  updatedAt: string;
 };
 
 /** Relatório do dia gerado pelo Léo (POST /api/v1/ai/daily-report). */

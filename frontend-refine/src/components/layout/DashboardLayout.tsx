@@ -20,7 +20,10 @@ export function DashboardLayout({ children }: DashboardLayoutProps) {
   const { isEnabled } = useActiveCompanyModules();
   useRecordRecentShortcut();
   // Conversas ocupa a tela toda: os painéis rolam por dentro, não a página.
-  const fullScreen = usePathname() === ROUTES.INBOX;
+  const pathname = usePathname();
+  const fullScreen = pathname === ROUTES.INBOX;
+  // O Assistente da conta também rola por dentro, mas mantém o topo e as margens.
+  const innerScroll = !!pathname?.startsWith(ROUTES.ASSISTANT);
   return (
     <div className="flex h-dvh overflow-hidden">
       <Sidebar />
@@ -34,7 +37,11 @@ export function DashboardLayout({ children }: DashboardLayoutProps) {
         <main
           className={cn(
             "min-h-0 flex-1",
-            fullScreen ? "overflow-hidden p-2" : "overflow-y-auto p-4 pb-24 lg:p-6",
+            fullScreen
+              ? "overflow-hidden p-2"
+              : innerScroll
+                ? "overflow-hidden p-4 lg:p-6"
+                : "overflow-y-auto p-4 pb-24 lg:p-6",
           )}
         >
           <ModuleGate>{children}</ModuleGate>

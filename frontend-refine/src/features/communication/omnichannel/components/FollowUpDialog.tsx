@@ -4,9 +4,9 @@ import { t } from "@/i18n";
 import { useState } from "react";
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { Button } from "@/components/ui/button";
-import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
+import { DateInput } from "@/components/ui/date-input";
 import { toast } from "sonner";
 import type { FollowUpRequest } from "../types/omnichannel.types";
 
@@ -64,7 +64,7 @@ export function FollowUpDialog({
         <form onSubmit={handleSubmit} className="space-y-4">
           <div className="space-y-1.5">
             <Label htmlFor="followup-datetime">{t("followup.when")}</Label>
-            <Input
+            <DateInput
               id="followup-datetime"
               type="datetime-local"
               value={executeAt}

@@ -10,6 +10,8 @@ import com.becommerce.crm.automation.ai.application.dto.AiChatRequest;
 import com.becommerce.crm.automation.ai.application.dto.AiContextPayload;
 import com.becommerce.crm.automation.ai.application.port.output.AiChatRepository;
 import com.becommerce.crm.automation.ai.application.port.output.AiProvider;
+import com.becommerce.crm.automation.ai.application.port.output.AiUsageLedgerRepository;
+import com.becommerce.crm.automation.ai.application.port.output.AssistantStoreRepository;
 import com.becommerce.crm.automation.ai.application.tool.AiToolRegistry;
 import com.becommerce.crm.automation.ai.application.tool.AiToolResult;
 import com.becommerce.crm.analytics.audit.application.service.TenantAuditRecorder;
@@ -25,6 +27,7 @@ import org.mockito.InjectMocks;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 
+import java.math.BigDecimal;
 import java.time.LocalDateTime;
 import java.util.List;
 import java.util.Map;
@@ -33,6 +36,7 @@ import java.util.UUID;
 
 import static org.junit.jupiter.api.Assertions.*;
 import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.anyInt;
 import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.*;
 
@@ -44,6 +48,8 @@ class AiAssistantServiceTest {
     @Mock AiContextResolver contextResolver;
     @Mock AiToolRegistry toolRegistry;
     @Mock TenantAuditRecorder auditor;
+    @Mock AiUsageLedgerRepository ledger;
+    @Mock AssistantStoreRepository assistantStore;
 
     @InjectMocks AiAssistantService aiAssistantService;
 
@@ -98,6 +104,35 @@ class AiAssistantServiceTest {
         verify(auditor).record(eq(companyId), any(), any(), eq("AiConversation"),
                 any(), any(), eq(userId), any());
         assertNull(TenantContext.getCompanyId(), "contexto deve ser limpo");
+    }
+
+    @Test
+    void savesCostSourcesAndUnansweredWithoutShowingTheMark() {
+        when(aiProvider.chatWithTools(any()))
+                .thenReturn(AiProvider.ChatResult.withToolCalls(List.of(
+                        new AiProvider.ToolCall("1", "summarize_team_tasks", Map.of()))))
+                .thenReturn(AiProvider.ChatResult.content("Não tenho esse dado. [[SEM_RESPOSTA]]"));
+        when(aiProvider.providerName()).thenReturn("FAKE");
+        when(toolRegistry.execute(eq("summarize_team_tasks"), any(), any()))
+                .thenReturn(AiToolResult.ok("summarize_team_tasks", "ok"));
+        when(contextResolver.resolve(any(), any(), any(), any())).thenReturn(resolved(null));
+        when(chatRepository.saveConversation(any())).thenAnswer(inv -> inv.getArgument(0));
+        when(ledger.sumCostBrlByRef(eq(companyId), any(), any())).thenReturn(new BigDecimal("0.0787"));
+        when(assistantStore.searchKnowledge(eq(companyId), any(), anyInt())).thenReturn(
+                List.of(new AssistantStoreRepository.KnowledgeEntry("Tem estacionamento?", "Sim, gratuito.")));
+
+        var response = aiAssistantService.chat(companyId, userId, permissions,
+                new AiChatRequest("Quem tem mais tarefas?", null, null));
+
+        assertEquals("Não tenho esse dado.", response.message());
+        assertEquals(new BigDecimal("0.0787"), response.reply().costBrl());
+        assertEquals(List.of("TASK_COUNT"), response.reply().sources());
+        assertTrue(response.reply().unanswered());
+
+        ArgumentCaptor<AiProvider.ChatRequest> sent = ArgumentCaptor.forClass(AiProvider.ChatRequest.class);
+        verify(aiProvider, times(2)).chatWithTools(sent.capture());
+        assertTrue(sent.getAllValues().get(0).messages().stream()
+                .anyMatch(m -> m.content() != null && m.content().contains("Sim, gratuito.")));
     }
 
     @Test

@@ -26,7 +26,7 @@ public final class AiScreenCatalog {
         add("/estoque", "Estoque", "saldo dos produtos, entradas, saídas e ajustes");
         add("/activities", "Timeline", "histórico de atividades");
         add("/workflows", "Automações", "regras automáticas");
-        add("/assistant", "Léo · Assistente IA", "conversas com o Léo");
+        add("/assistente", "Assistente da conta", "conversa, sinais de hoje, sugestões e relatório da conta");
         add("/inbox", "Inbox", "conversas de WhatsApp com pacientes");
         add("/channels", "Canais", "conexão do WhatsApp e outros canais");
         add("/follow-up-sequences", "Sequências de Follow-up", "mensagens automáticas em sequência");

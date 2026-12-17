@@ -63,7 +63,7 @@ public class AiDailyReportService {
 
             LocalDate today = LocalDate.now(ZONE);
             AiConversation conversation = chatRepository.saveConversation(AiConversation.create(
-                    companyId, userId, "/assistant", null, "Relatório do dia — " + today.format(DAY_FORMAT)));
+                    companyId, userId, "/assistente", null, "Relatório do dia — " + today.format(DAY_FORMAT)));
             TenantContext.setCompanyId(companyId);
             chatRepository.saveMessage(AiMessage.create(companyId, conversation.getId(), "user",
                     "Gere o relatório do dia da operação."));

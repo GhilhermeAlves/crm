@@ -24,6 +24,7 @@ import { Textarea } from "@/components/ui/textarea";
 import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Badge } from "@/components/ui/badge";
 import { Checkbox } from "@/components/ui/checkbox";
+import { DateInput } from "@/components/ui/date-input";
 import { toast } from "sonner";
 import { ROUTES } from "@/lib/constants";
 import { ArrowLeft, ImagePlus, Video, X } from "lucide-react";
@@ -511,7 +512,7 @@ export default function NewPublicationPage() {
             </CardHeader>
             <CardContent className="space-y-2">
               <Label htmlFor="scheduledAt">Data e hora (opcional)</Label>
-              <Input
+              <DateInput
                 id="scheduledAt"
                 type="datetime-local"
                 value={scheduledAt}

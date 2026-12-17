@@ -1,5 +1,6 @@
 "use client";
 
+import { format } from "date-fns";
 import { useState } from "react";
 import { Search, X, Calendar, Filter } from "lucide-react";
 import { Button } from "@/components/ui/button";
@@ -11,7 +12,11 @@ import {
   SelectTrigger,
   SelectValue,
 } from "@/components/ui/select";
+import { DateInput } from "@/components/ui/date-input";
 import type { AuditLogSearchParams } from "../types/audit.types";
+
+/** O filtro guarda UTC; o campo mostra o horário local. */
+const toLocalInput = (iso?: string) => (iso ? format(new Date(iso), "yyyy-MM-dd'T'HH:mm") : "");
 
 interface AuditFiltersProps {
   params: AuditLogSearchParams;
@@ -197,9 +202,9 @@ export function AuditFilters({ params, onParamsChange }: AuditFiltersProps) {
 
         <div className="flex items-center gap-1">
           <Calendar className="h-4 w-4 text-muted-foreground" />
-          <Input
+          <DateInput
             type="datetime-local"
-            value={params.startDate ? params.startDate.slice(0, 16) : ""}
+            value={toLocalInput(params.startDate)}
             onChange={(e) =>
               onParamsChange({
                 ...params,
@@ -210,9 +215,9 @@ export function AuditFilters({ params, onParamsChange }: AuditFiltersProps) {
             className="w-[200px]"
           />
           <span className="text-muted-foreground">até</span>
-          <Input
+          <DateInput
             type="datetime-local"
-            value={params.endDate ? params.endDate.slice(0, 16) : ""}
+            value={toLocalInput(params.endDate)}
             onChange={(e) =>
               onParamsChange({
                 ...params,
