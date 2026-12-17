@@ -247,6 +247,20 @@ export const SEGMENT_DEFAULT_MODULES: Record<CompanySegment, CompanyModuleName[]
   ],
 };
 
+/**
+ * Módulos ao trocar a especialidade: valem os que a empresa já tinha. Só Pacientes liga
+ * sozinho quando a anterior não tinha esse módulo (Tricologia é decidida no backend).
+ */
+export function modulesForSegment(
+  modules: CompanyModuleName[],
+  from: CompanySegment,
+  to: CompanySegment,
+): CompanyModuleName[] {
+  const needsPatients =
+    segmentHasPatients(to) && !segmentHasPatients(from) && !modules.includes("PATIENTS");
+  return needsPatients ? [...modules, "PATIENTS"] : modules;
+}
+
 /** Todos os módulos, na ordem do enum do backend. */
 export const ALL_COMPANY_MODULES: CompanyModuleName[] = MODULE_OPTIONS.map(
   (option) => option.value,

@@ -9,6 +9,8 @@ public final class TenantContext {
     private static final ThreadLocal<String> CURRENT_IDENTITY_EMAIL = new ThreadLocal<>();
     private static final ThreadLocal<String> CURRENT_RESET_TOKEN = new ThreadLocal<>();
 
+    private static final ThreadLocal<String> SEGMENT_OVERRIDE = new ThreadLocal<>();
+
     private TenantContext() {}
 
     public static void setCompanyId(UUID companyId) {
@@ -101,8 +103,25 @@ public final class TenantContext {
         CURRENT_RESET_TOKEN.remove();
     }
 
+    /**
+     * Especialidade em que a sessão deve agir (V210). Sem valor, o banco usa a ativa da empresa.
+     * Só para processos que precisam alcançar a inativa, como um pagamento recebido do Asaas.
+     */
+    public static void setSegmentOverride(String segment) {
+        SEGMENT_OVERRIDE.set(segment);
+    }
+
+    public static String getSegmentOverride() {
+        return SEGMENT_OVERRIDE.get();
+    }
+
+    public static void clearSegmentOverride() {
+        SEGMENT_OVERRIDE.remove();
+    }
+
     public static void clear() {
         CURRENT_COMPANY.remove();
+        SEGMENT_OVERRIDE.remove();
         CURRENT_KEYCLOAK_SUB.remove();
         CURRENT_IDENTITY_EMAIL.remove();
         CURRENT_RESET_TOKEN.remove();

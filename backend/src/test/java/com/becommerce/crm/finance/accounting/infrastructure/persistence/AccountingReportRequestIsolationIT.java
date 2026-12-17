@@ -70,6 +70,12 @@ class AccountingReportRequestIsolationIT {
             try (Statement st = conn.createStatement()) {
                 st.execute(new ClassPathResource("db/migration/V093__accounting_report_requests.sql")
                         .getContentAsString(StandardCharsets.UTF_8));
+                // V210: a unicidade passou a ser por especialidade.
+                st.execute("ALTER TABLE accounting_report_requests "
+                        + "ADD COLUMN segment VARCHAR(30) NOT NULL DEFAULT 'GENERIC'");
+                st.execute("ALTER TABLE accounting_report_requests DROP CONSTRAINT uq_accounting_report_requests");
+                st.execute("CREATE UNIQUE INDEX uq_accounting_report_requests ON accounting_report_requests "
+                        + "(company_id, segment, type, format, month)");
             }
             try (Statement st = conn.createStatement()) {
                 st.execute("CREATE ROLE " + APP_USER + " LOGIN PASSWORD '" + APP_PASSWORD

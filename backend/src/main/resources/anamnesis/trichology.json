@@ -1,0 +1,476 @@
+{
+  "name": "Anamnese Capilar Padrão",
+  "description": "Preencha as informações abaixo antes da sua consulta capilar. Os campos com asterisco são obrigatórios.",
+  "sections": [
+    {
+      "title": "1. Identificação e histórico de saúde",
+      "professional": false,
+      "questions": [
+        {
+          "text": "Nome completo",
+          "type": "SHORT_TEXT",
+          "required": true,
+          "binding": "PERSON_NAME"
+        },
+        {
+          "text": "Data de nascimento",
+          "type": "DATE",
+          "required": true,
+          "binding": "PERSON_BIRTH_DATE"
+        },
+        {
+          "text": "Idade",
+          "type": "NUMBER"
+        },
+        {
+          "text": "Sexo",
+          "type": "SINGLE_SELECT",
+          "binding": "PERSON_SEX",
+          "options": [
+            [
+              "Feminino",
+              "F"
+            ],
+            [
+              "Masculino",
+              "M"
+            ]
+          ]
+        },
+        {
+          "text": "Estado civil",
+          "type": "SHORT_TEXT"
+        },
+        {
+          "text": "Profissão",
+          "type": "SHORT_TEXT"
+        },
+        {
+          "text": "Telefone / WhatsApp",
+          "type": "SHORT_TEXT",
+          "required": true,
+          "binding": "PERSON_MOBILE"
+        },
+        {
+          "text": "E-mail",
+          "type": "SHORT_TEXT",
+          "binding": "PERSON_EMAIL"
+        },
+        {
+          "text": "Cidade / endereço",
+          "type": "LONG_TEXT",
+          "binding": "PERSON_ADDRESS"
+        }
+      ]
+    },
+    {
+      "title": "Histórico de saúde",
+      "professional": false,
+      "questions": [
+        {
+          "text": "Possui alguma doença crônica?",
+          "type": "YES_NO",
+          "required": true
+        },
+        {
+          "text": "Se sim, qual?",
+          "type": "LONG_TEXT"
+        },
+        {
+          "text": "Já realizou alguma cirurgia?",
+          "type": "YES_NO",
+          "required": true
+        },
+        {
+          "text": "Se sim, qual e quando?",
+          "type": "LONG_TEXT"
+        },
+        {
+          "text": "Faz uso de algum medicamento?",
+          "type": "YES_NO",
+          "required": true
+        },
+        {
+          "text": "Se sim, quais?",
+          "type": "LONG_TEXT"
+        },
+        {
+          "text": "Possui alergia a medicamentos ou cosméticos?",
+          "type": "YES_NO",
+          "required": true
+        },
+        {
+          "text": "Se sim, quais?",
+          "type": "LONG_TEXT"
+        },
+        {
+          "text": "Tem condição mental, física ou hormonal diagnosticada?",
+          "type": "YES_NO",
+          "required": true
+        },
+        {
+          "text": "Se sim, qual?",
+          "type": "LONG_TEXT"
+        },
+        {
+          "text": "Está grávida ou amamentando?",
+          "type": "SINGLE_SELECT",
+          "required": true,
+          "options": [
+            [
+              "Sim",
+              "Sim"
+            ],
+            [
+              "Não",
+              "Não"
+            ],
+            [
+              "Não se aplica",
+              "Não se aplica"
+            ]
+          ]
+        },
+        {
+          "text": "Fuma?",
+          "type": "YES_NO",
+          "required": true
+        },
+        {
+          "text": "Consome bebidas alcoólicas?",
+          "type": "YES_NO",
+          "required": true
+        }
+      ]
+    },
+    {
+      "title": "2. Hábitos, queixas e informações capilares",
+      "professional": false,
+      "questions": [
+        {
+          "text": "Pratica atividades físicas?",
+          "type": "YES_NO",
+          "required": true
+        },
+        {
+          "text": "Como descreve sua alimentação?",
+          "type": "SINGLE_SELECT",
+          "required": true,
+          "options": [
+            [
+              "Saudável",
+              "Saudável"
+            ],
+            [
+              "Moderada",
+              "Moderada"
+            ],
+            [
+              "Ruim",
+              "Ruim"
+            ]
+          ]
+        }
+      ]
+    },
+    {
+      "title": "Histórico capilar",
+      "professional": false,
+      "questions": [
+        {
+          "text": "Qual é sua principal queixa ou disfunção capilar?",
+          "type": "LONG_TEXT",
+          "required": true,
+          "binding": "TRICHO_CHIEF_COMPLAINT"
+        },
+        {
+          "text": "Quais são suas expectativas em relação ao tratamento?",
+          "type": "LONG_TEXT",
+          "required": true
+        },
+        {
+          "text": "Já realizou algum tratamento capilar anteriormente?",
+          "type": "YES_NO",
+          "required": true
+        },
+        {
+          "text": "Se sim, qual?",
+          "type": "LONG_TEXT"
+        },
+        {
+          "text": "Tem preferência por algum tipo de tratamento?",
+          "type": "LONG_TEXT"
+        }
+      ]
+    },
+    {
+      "title": "Características do cabelo e exposição solar",
+      "professional": false,
+      "questions": [
+        {
+          "text": "Tipo de cabelo (pode marcar mais de uma opção)",
+          "type": "MULTI_SELECT",
+          "required": true,
+          "options": [
+            [
+              "Seco",
+              "Seco"
+            ],
+            [
+              "Oleoso",
+              "Oleoso"
+            ],
+            [
+              "Fino",
+              "Fino"
+            ],
+            [
+              "Frágil",
+              "Frágil"
+            ],
+            [
+              "Outro",
+              "Outro"
+            ]
+          ]
+        },
+        {
+          "text": "Se marcou 'Outro', descreva",
+          "type": "SHORT_TEXT"
+        },
+        {
+          "text": "Exposição ao sol",
+          "type": "SINGLE_SELECT",
+          "required": true,
+          "options": [
+            [
+              "Alta",
+              "Alta"
+            ],
+            [
+              "Moderada",
+              "Moderada"
+            ],
+            [
+              "Baixa",
+              "Baixa"
+            ]
+          ]
+        }
+      ]
+    },
+    {
+      "title": "Declaração e envio",
+      "professional": false,
+      "questions": [
+        {
+          "text": "Declaro que as informações prestadas são verdadeiras e completas.",
+          "type": "YES_NO",
+          "required": true
+        },
+        {
+          "text": "Autorizo expressamente o tratamento dos dados pessoais, inclusive dados referentes à minha saúde, para avaliação, preparação e realização do meu atendimento capilar, conforme o aviso de privacidade apresentado.",
+          "type": "YES_NO",
+          "required": true
+        },
+        {
+          "text": "Nome completo para confirmação",
+          "type": "SHORT_TEXT",
+          "required": true
+        },
+        {
+          "text": "Data",
+          "type": "DATE",
+          "required": true
+        }
+      ]
+    },
+    {
+      "title": "Avaliação tricológica",
+      "professional": false,
+      "questions": [
+        {
+          "text": "Há quanto tempo a queda ou o afinamento começou?",
+          "type": "SINGLE_SELECT",
+          "required": true,
+          "binding": "TRICHO_ONSET",
+          "options": [
+            [
+              "Menos de 3 meses",
+              "LT_3M"
+            ],
+            [
+              "De 3 a 12 meses",
+              "3_12M"
+            ],
+            [
+              "Mais de 1 ano",
+              "GT_1Y"
+            ]
+          ]
+        },
+        {
+          "text": "Como é a perda ou o afinamento?",
+          "type": "SINGLE_SELECT",
+          "required": true,
+          "binding": "TRICHO_PATTERN",
+          "options": [
+            [
+              "Queda espalhada pela cabeça",
+              "DIFFUSE_SHEDDING"
+            ],
+            [
+              "Afinamento no topo, entradas ou coroa",
+              "THINNING_TOP"
+            ],
+            [
+              "Falhas arredondadas",
+              "PATCHES"
+            ],
+            [
+              "Principalmente coceira, ardor ou descamação",
+              "SCALP_SYMPTOMS"
+            ],
+            [
+              "Fios quebrando no comprimento",
+              "BREAKAGE"
+            ]
+          ]
+        },
+        {
+          "text": "Quantos fios você vê caindo por dia (banho, travesseiro, escova)?",
+          "type": "SINGLE_SELECT",
+          "required": true,
+          "binding": "TRICHO_DAILY_SHEDDING",
+          "options": [
+            [
+              "Menos de 50",
+              "LT_50"
+            ],
+            [
+              "Entre 50 e 100",
+              "50_100"
+            ],
+            [
+              "Mais de 100",
+              "GT_100"
+            ]
+          ]
+        },
+        {
+          "text": "Nos últimos 6 meses aconteceu algo destes?",
+          "type": "MULTI_SELECT",
+          "required": true,
+          "binding": "TRICHO_RECENT_TRIGGERS",
+          "options": [
+            [
+              "Febre alta, COVID ou infecção",
+              "FEVER_INFECTION"
+            ],
+            [
+              "Cirurgia",
+              "SURGERY"
+            ],
+            [
+              "Perda de peso rápida ou dieta restritiva",
+              "WEIGHT_LOSS"
+            ],
+            [
+              "Estresse intenso",
+              "SEVERE_STRESS"
+            ],
+            [
+              "Remédio novo",
+              "NEW_MEDICATION"
+            ],
+            [
+              "Nenhum",
+              "NONE"
+            ]
+          ]
+        },
+        {
+          "text": "Pais ou irmãos têm calvície ou afinamento?",
+          "type": "YES_NO",
+          "required": true,
+          "binding": "TRICHO_FAMILY_HISTORY"
+        },
+        {
+          "text": "Sente algo no couro cabeludo?",
+          "type": "MULTI_SELECT",
+          "required": true,
+          "binding": "TRICHO_SCALP_SYMPTOMS",
+          "options": [
+            [
+              "Coceira",
+              "ITCH"
+            ],
+            [
+              "Ardor",
+              "BURNING"
+            ],
+            [
+              "Dor",
+              "PAIN"
+            ],
+            [
+              "Oleosidade",
+              "OILINESS"
+            ],
+            [
+              "Descamação",
+              "FLAKING"
+            ],
+            [
+              "Nada",
+              "NONE"
+            ]
+          ]
+        },
+        {
+          "text": "Faz procedimentos no cabelo?",
+          "type": "MULTI_SELECT",
+          "binding": "TRICHO_HAIR_PROCEDURES",
+          "options": [
+            [
+              "Química/alisamento",
+              "CHEMICAL"
+            ],
+            [
+              "Chapinha ou secador quase todo dia",
+              "HEAT"
+            ],
+            [
+              "Penteados presos/apertados",
+              "TIGHT_STYLES"
+            ],
+            [
+              "Nenhum",
+              "NONE"
+            ]
+          ]
+        },
+        {
+          "text": "(Mulheres) Teve parto nos últimos 12 meses?",
+          "type": "YES_NO",
+          "binding": "TRICHO_POSTPARTUM"
+        },
+        {
+          "text": "(Mulheres) Ciclo menstrual irregular?",
+          "type": "YES_NO",
+          "binding": "TRICHO_IRREGULAR_CYCLES"
+        },
+        {
+          "text": "(Mulheres) Acne ou aumento de pelos no rosto/corpo?",
+          "type": "YES_NO",
+          "binding": "TRICHO_ACNE_HIRSUTISM"
+        },
+        {
+          "text": "(Homens) Usa ou usou testosterona/anabolizantes?",
+          "type": "YES_NO",
+          "binding": "TRICHO_ANABOLIC_USE"
+        }
+      ]
+    }
+  ]
+}

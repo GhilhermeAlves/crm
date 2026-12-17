@@ -27,7 +27,7 @@ export default function AnamnesisEditorPage() {
 
   if (isLoading) {
     return (
-      <div className="mx-auto max-w-4xl">
+      <div className="w-full">
         <SkeletonTable rows={4} columns={3} />
       </div>
     );
@@ -35,7 +35,7 @@ export default function AnamnesisEditorPage() {
 
   if (error) {
     return (
-      <div className="mx-auto max-w-4xl">
+      <div className="w-full">
         <ErrorCard message={error.message} onRetry={() => refetch()} />
       </div>
     );

@@ -52,7 +52,7 @@ public class OpportunityReasonRepositoryImpl implements OpportunityReasonReposit
         return jdbc.query("""
                 INSERT INTO opportunity_reasons AS r (id, company_id, kind, name)
                 VALUES (:id, :companyId, :kind, :name)
-                ON CONFLICT (company_id, kind, LOWER(name)) DO UPDATE
+                ON CONFLICT (company_id, segment, kind, LOWER(name)) DO UPDATE
                    SET active = TRUE, name = EXCLUDED.name, updated_at = CURRENT_TIMESTAMP
                  WHERE NOT r.active
                 RETURNING id, name

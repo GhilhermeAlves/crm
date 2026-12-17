@@ -21,9 +21,13 @@ import com.becommerce.crm.masterdata.anamnesis.domain.AnamnesisQuestion;
 import com.becommerce.crm.masterdata.anamnesis.domain.AnamnesisQuestionOption;
 import com.becommerce.crm.masterdata.anamnesis.domain.AnamnesisQuestionType;
 import com.becommerce.crm.masterdata.anamnesis.domain.AnamnesisSection;
+import com.becommerce.crm.masterdata.anamnesis.domain.AnamnesisTrichologyTemplate;
 import com.becommerce.crm.masterdata.anamnesis.domain.exception.AnamnesisModelNotFoundException;
 import com.becommerce.crm.masterdata.anamnesis.domain.exception.AnamnesisValidationException;
+import com.becommerce.crm.masterdata.company.application.service.CompanyModulesService;
+import com.becommerce.crm.masterdata.company.domain.CompanySegment;
 import com.becommerce.crm.shared.tenant.context.TenantContext;
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -37,7 +41,7 @@ import java.util.UUID;
 /**
  * Modelos de anamnese editáveis por empresa (V090). Isolamento por
  * {@code TenantContext} + RLS FORCE. A primeira consulta de uma empresa
- * provisiona, de forma idempotente, a "Anamnese Odontológica Padrão" — que a
+ * provisiona, de forma idempotente, o modelo padrão da especialidade — que a
  * partir daí é totalmente editável e não afeta outras empresas.
  */
 @Service
@@ -52,6 +56,8 @@ public class AnamnesisService {
     private final AnamnesisQuestionOptionRepository optionRepository;
     private final TenantAuditRecorder auditor;
 
+    private CompanyModulesService modules;
+
     public AnamnesisService(AnamnesisModelRepository modelRepository,
                             AnamnesisSectionRepository sectionRepository,
                             AnamnesisQuestionRepository questionRepository,
@@ -62,6 +68,12 @@ public class AnamnesisService {
         this.questionRepository = questionRepository;
         this.optionRepository = optionRepository;
         this.auditor = auditor;
+    }
+
+    /** Opcional: sem ele, o modelo inicial é sempre o odontológico. */
+    @Autowired(required = false)
+    public void setModules(CompanyModulesService modules) {
+        this.modules = modules;
     }
 
     @Transactional
@@ -227,7 +239,9 @@ public class AnamnesisService {
             return;
         }
         try {
-            persistDraft(AnamnesisDefaultTemplate.build(companyId, createdBy));
+            boolean trichology = modules != null && modules.segmentOf(companyId) == CompanySegment.TRICHOLOGY;
+            persistDraft(trichology ? AnamnesisTrichologyTemplate.build(companyId, createdBy)
+                    : AnamnesisDefaultTemplate.build(companyId, createdBy));
         } catch (DataIntegrityViolationException raceLost) {
             // Outra requisição provisionou primeiro (índice único parcial de is_default).
         }

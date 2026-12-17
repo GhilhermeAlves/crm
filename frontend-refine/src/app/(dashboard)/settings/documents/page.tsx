@@ -132,7 +132,7 @@ export default function DocumentTemplatesPage() {
   };
 
   return (
-    <div className="mx-auto max-w-4xl space-y-6">
+    <div className="w-full space-y-6">
       <h2 className="text-xl font-semibold">Modelos de documentos</h2>
 
       <section className="space-y-4 rounded-lg border bg-card p-5">
