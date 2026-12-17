@@ -23,6 +23,8 @@ Aprovado em 2026-12-17. Evolui o assistente interno (antes em `/assistant`) para
 - Clientes esperando: conversa aberta, fora de grupo, não adiada, com `waiting_since`. Quem não tem
   `omnichannel:update` vê as próprias e as sem responsável.
 - Negócio parado: prazo da etapa, senão o do funil, senão 7 dias; prazo zero desliga.
+  O quadro do funil não tem esse padrão de 7 dias: sem prazo configurado, ele não marca ninguém como parado.
+  Por isso "Ver os negócios parados" abre o funil sem o filtro, que poderia vir vazio.
 - Clientes respondidos: resposta de pessoa ou agente de IA logo depois de mensagem do cliente; fluxo,
   campanha e sistema não contam; cada cliente uma vez.
 - Negócios retomados: mudaram de etapa depois de passar do prazo de parado.

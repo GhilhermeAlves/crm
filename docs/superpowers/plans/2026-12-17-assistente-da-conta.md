@@ -12,4 +12,4 @@
 - [x] 7. `AccountAssistantController` em `/api/v1/ai/assistant/*`.
 - [x] 8. Frontend: casca, 4 abas, `/assistant` redireciona, menu, botão flutuante.
 - [x] 9. Testes, Checkstyle, Prettier, tsc, build, commit.
-- [ ] 10. 2º prompt: conferir item a item, sem `max-w-*`/`container`/`mx-auto` nas 4 abas.
+- [x] 10. 2º prompt: conferir item a item, sem `max-w-*`/`container`/`mx-auto` nas 4 abas.
