@@ -78,7 +78,7 @@ export const ROUTES = {
   FOLLOW_UP_SEQUENCES: "/follow-up-sequences",
   STORAGE: "/storage",
   NOTIFICATIONS: "/notifications",
-  ASSISTANT: "/assistant",
+  ASSISTANT: "/assistente",
   DESIGN_SYSTEM: "/design-system",
   SETTINGS_DOCUMENTS: "/settings/documents",
   SETTINGS_TRICHOLOGY: "/settings/trichology",

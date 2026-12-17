@@ -2,6 +2,7 @@
 
 import { CheckCircle2, CircleDashed, Loader2, MessageSquare, Phone, Settings2 } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
+import { ROUTES } from "@/lib/constants";
 import { Button } from "@/components/ui/button";
 import {
   Sheet,
@@ -137,9 +138,7 @@ export function TemplateDrawer({ template, onOpenChange, onUsed }: Props) {
             <SheetFooter className="mt-6 gap-2">
               <Button
                 variant="outline"
-                onClick={() =>
-                  window.open(`/assistant?tab=conversa`, "_blank", "noopener,noreferrer")
-                }
+                onClick={() => window.open(ROUTES.ASSISTANT, "_blank", "noopener,noreferrer")}
               >
                 Testar antes
               </Button>

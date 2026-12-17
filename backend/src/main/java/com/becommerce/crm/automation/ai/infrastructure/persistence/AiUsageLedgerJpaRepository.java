@@ -59,4 +59,16 @@ public interface AiUsageLedgerJpaRepository extends JpaRepository<AiUsageLedgerJ
                                          @Param("featurePrefix") String featurePrefix,
                                          @Param("fromInclusive") Instant fromInclusive,
                                          @Param("toExclusive") Instant toExclusive);
+
+    /** Sem soma quando nenhuma chamada tem preço conhecido: nulo, não zero. */
+    @Query(value = """
+            SELECT SUM(cost_brl)
+            FROM ai_usage_ledger
+            WHERE company_id = :companyId
+              AND ref_id = :refId
+              AND created_at >= :fromInclusive
+            """, nativeQuery = true)
+    BigDecimal sumCostBrlByRef(@Param("companyId") UUID companyId,
+                               @Param("refId") String refId,
+                               @Param("fromInclusive") Instant fromInclusive);
 }

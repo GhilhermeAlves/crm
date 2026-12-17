@@ -65,6 +65,12 @@ public class AiUsageLedgerRepositoryImpl implements AiUsageLedgerRepository {
         return jpaRepository.sumCostBrlByFeaturePrefix(companyId, featurePrefix, fromInclusive, toExclusive);
     }
 
+    @Override
+    @Transactional(readOnly = true)
+    public BigDecimal sumCostBrlByRef(UUID companyId, String refId, Instant fromInclusive) {
+        return jpaRepository.sumCostBrlByRef(companyId, refId, fromInclusive);
+    }
+
     private static AiUsageLedgerJpaEntity toEntity(AiUsageEntry entry) {
         AiUsageLedgerJpaEntity entity = new AiUsageLedgerJpaEntity();
         entity.setId(entry.id());

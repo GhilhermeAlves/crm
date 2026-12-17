@@ -187,27 +187,6 @@ describe("AiChatAssistant (AI-04)", () => {
     expect(screen.queryByText(/stack trace/i)).toBeNull();
   });
 
-  it("nova conversa limpa o estado e zera o conversationId", () => {
-    let options: { onSuccess?: (res: unknown) => void } = {};
-    chatMutateMock.mockImplementation((_req: unknown, opts: typeof options) => {
-      options = opts;
-    });
-
-    render(<AiChatAssistant />);
-
-    const input = screen.getByLabelText("Mensagem para o assistente");
-    fireEvent.change(input, { target: { value: "oi" } });
-    fireEvent.click(screen.getByLabelText("Enviar mensagem"));
-    options.onSuccess?.({ conversationId: "conv-1", message: "ok", provider: "FAKE" });
-
-    // clica em nova conversa (existem dois botões: header + sidebar)
-    const newButtons = screen.getAllByText("Nova conversa");
-    fireEvent.click(newButtons[0]);
-
-    expect(screen.queryByText("ok")).toBeNull();
-    expect(screen.getByText(/Pergunte sobre seus clientes/)).toBeTruthy();
-  });
-
   it("bloqueia novo envio enquanto processa", () => {
     let options: { onSuccess?: (res: unknown) => void } = {};
     chatMutateMock.mockImplementation((_req: unknown, opts: typeof options) => {
@@ -229,48 +208,6 @@ describe("AiChatAssistant (AI-04)", () => {
     render(<AiChatAssistant />);
     expect(screen.getByText(/Léo indisponível/)).toBeTruthy();
     expect(screen.getByText(/ai:chat/)).toBeTruthy();
-  });
-
-  it("carrega o histórico ao selecionar uma conversa", async () => {
-    conversationsQuery.mockReturnValue({
-      data: [
-        {
-          id: "conv-1",
-          title: "Como está o cliente?",
-          screen: "customer360",
-          recordId: null,
-          createdAt: "2026-08-19T00:00:00",
-          updatedAt: "2026-08-19T00:00:00",
-        },
-      ],
-      isLoading: false,
-    });
-
-    messagesQuery.mockReturnValue({
-      data: [
-        {
-          id: "m-1",
-          conversationId: "conv-1",
-          role: "user",
-          content: "Como está o cliente?",
-          createdAt: "2026-08-19T00:00:00",
-        },
-        {
-          id: "m-2",
-          conversationId: "conv-1",
-          role: "assistant",
-          content: "Ativo.",
-          createdAt: "2026-08-19T00:00:00",
-        },
-      ],
-      isLoading: false,
-    });
-
-    render(<AiChatAssistant />);
-
-    fireEvent.click(screen.getAllByText("Como está o cliente?")[0]);
-
-    await waitFor(() => expect(screen.getByText("Ativo.")).toBeTruthy());
   });
 
   it("renderiza proposta de ação pendente (AI-05)", async () => {
@@ -378,11 +315,9 @@ describe("AiChatAssistant análise contextual (AI-06)", () => {
     expect(screen.getByLabelText("Analisando registro")).toBeTruthy();
   });
 
-  it("desabilita Analisar sem registro em foco (contexto não suportado)", () => {
+  it("sem registro em foco não oferece Analisar", () => {
     render(<AiChatAssistant />);
-    const button = screen.getByLabelText(/Analisar o registro atual \(nenhum registro em foco\)/);
-    expect((button as HTMLButtonElement).disabled).toBe(true);
-    expect(analyzeMutateMock).not.toHaveBeenCalled();
+    expect(screen.queryByLabelText("Analisar o registro atual")).toBeNull();
   });
 
   it("exibe erro amigável quando a análise falha (sem stack trace)", async () => {

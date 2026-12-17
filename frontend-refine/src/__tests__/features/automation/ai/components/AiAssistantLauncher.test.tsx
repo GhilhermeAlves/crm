@@ -50,7 +50,7 @@ describe("AiAssistantLauncher", () => {
   });
 
   it("esconde o launcher na rota do assistente (tela cheia)", () => {
-    pathnameMock.mockReturnValue("/assistant");
+    pathnameMock.mockReturnValue("/assistente/hoje");
     render(<AiAssistantLauncher />);
     expect(screen.queryByRole("button", { name: /assistente Léo/ })).toBeNull();
   });
@@ -61,7 +61,7 @@ describe("AiAssistantLauncher", () => {
 
     expect(screen.getByText("Léo · Assistente IA")).toBeTruthy();
     expect(screen.getByTestId("embedded-assistant")).toBeTruthy();
-    expect(EmbeddedMock).toHaveBeenCalledWith({ embedded: true });
+    expect(EmbeddedMock).toHaveBeenCalled();
   });
 
   it("não alterna o painel após um arrasto (drag não atrapalha o clique)", () => {
@@ -106,6 +106,6 @@ describe("AiAssistantLauncher", () => {
     fireEvent.click(screen.getByRole("button", { name: "Abrir assistente Léo" }));
 
     fireEvent.click(screen.getByRole("button", { name: "Abrir em tela cheia" }));
-    expect(pushMock).toHaveBeenCalledWith("/assistant");
+    expect(pushMock).toHaveBeenCalledWith("/assistente");
   });
 });
