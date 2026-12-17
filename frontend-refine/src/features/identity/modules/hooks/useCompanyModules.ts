@@ -41,14 +41,17 @@ export function useActiveCompanyModules() {
 }
 
 export function useUpdateCompanyModules(companyId: string) {
-  const { onSuccess, onError } = useMutationDefaults();
+  const { queryClient, onSuccess, onError } = useMutationDefaults();
   return useMutation({
     mutationFn: (data: UpdateCompanyModulesRequest) =>
       CompanyModulesService.update(companyId, data),
     onSuccess: onSuccess({
       successMessage: "Módulos da empresa atualizados",
-      // Trocar a especialidade cria/ativa/desativa procedimentos no catálogo.
-      invalidateKeys: [[QUERY_KEY], ["catalog"]],
+      extraInvalidate: () => {
+        // Cada especialidade tem os próprios dados: nada do que está em memória continua valendo.
+        queryClient.removeQueries({ type: "inactive" });
+        void queryClient.invalidateQueries();
+      },
     }),
     onError: onError({ errorMessage: "Erro ao atualizar os módulos" }),
   });

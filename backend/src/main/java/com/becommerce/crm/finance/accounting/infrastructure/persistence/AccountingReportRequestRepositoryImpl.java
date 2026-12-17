@@ -30,7 +30,7 @@ public class AccountingReportRequestRepositoryImpl implements AccountingReportRe
                         UUID requestedBy) {
         String sql = "INSERT INTO accounting_report_requests (company_id, type, format, month, requested_by) "
                 + "VALUES (:companyId, :type, :format, :month, :requestedBy) "
-                + "ON CONFLICT (company_id, type, format, month) DO UPDATE SET "
+                + "ON CONFLICT (company_id, segment, type, format, month) DO UPDATE SET "
                 + "generated_count = accounting_report_requests.generated_count + 1, "
                 + "requested_at = now(), "
                 + "requested_by = EXCLUDED.requested_by "

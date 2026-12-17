@@ -29,6 +29,7 @@ public class CompanyModulesService {
     private final CompanyModulesRepository repository;
 
     private CatalogTemplateSeeder catalogTemplateSeeder;
+    private SegmentStarterSeeder segmentStarterSeeder;
 
     public CompanyModulesService(CompanyModulesRepository repository) {
         this.repository = repository;
@@ -38,6 +39,12 @@ public class CompanyModulesService {
     @Autowired(required = false)
     public void setCatalogTemplateSeeder(CatalogTemplateSeeder catalogTemplateSeeder) {
         this.catalogTemplateSeeder = catalogTemplateSeeder;
+    }
+
+    /** Opcional: cria funil, agenda e automações na primeira vez em uma especialidade. */
+    @Autowired(required = false)
+    public void setSegmentStarterSeeder(SegmentStarterSeeder segmentStarterSeeder) {
+        this.segmentStarterSeeder = segmentStarterSeeder;
     }
 
     @Transactional(readOnly = true)
@@ -85,6 +92,9 @@ public class CompanyModulesService {
             }
             if (segmentChanged) {
                 catalogTemplateSeeder.applySegment(companyId, segment);
+                if (segmentStarterSeeder != null) {
+                    segmentStarterSeeder.seed(companyId);
+                }
             }
         } finally {
             TenantContext.setCompanyId(previousTenant);

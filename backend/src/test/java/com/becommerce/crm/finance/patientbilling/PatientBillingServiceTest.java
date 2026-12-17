@@ -185,6 +185,24 @@ class PatientBillingServiceTest {
     }
 
     @Test
+    void webhookActsInTheSpecialtyOfTheChargeAndCleansUp() {
+        when(store.segment(companyId, txId)).thenReturn(Optional.of("TRICHOLOGY"));
+        when(store.find(companyId, txId)).thenAnswer(call -> {
+            assertEquals(companyId, TenantContext.getCompanyId());
+            assertEquals("TRICHOLOGY", TenantContext.getSegmentOverride());
+            return Optional.empty();
+        });
+
+        assertTrue(service.applyWebhook(new AsaasClient.AsaasPayment("pay_1", null,
+                PatientBillingService.ref(companyId, txId), "RECEIVED", false, LocalDate.of(2026, 11, 25), 500, "u",
+                LocalDate.of(2026, 11, 18))));
+
+        verify(store).find(companyId, txId);
+        assertNull(TenantContext.getCompanyId());
+        assertNull(TenantContext.getSegmentOverride());
+    }
+
+    @Test
     void webhookRepeatedIsIdempotent() {
         when(store.find(companyId, txId)).thenReturn(Optional.of(
                 new PatientCharge(txId, companyId, "pay_1", "u", "RECEIVED", null)));

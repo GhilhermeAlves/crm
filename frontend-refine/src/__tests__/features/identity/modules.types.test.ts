@@ -1,5 +1,8 @@
 import { describe, expect, it } from "vitest";
-import { moduleGroupsFor } from "@/features/identity/modules/types/modules.types";
+import {
+  moduleGroupsFor,
+  modulesForSegment,
+} from "@/features/identity/modules/types/modules.types";
 
 const options = (segment: string) => moduleGroupsFor(segment).flatMap((group) => group.options);
 const group = (segment: string, title: string) =>
@@ -21,5 +24,23 @@ describe("moduleGroupsFor", () => {
     for (const segment of ["GENERIC", "DENTAL", "TRICHOLOGY"]) {
       expect(options(segment).map((o) => o.value)).not.toContain("TRICHOLOGY");
     }
+  });
+});
+
+describe("modulesForSegment", () => {
+  it("mantém os módulos da empresa ao trocar de especialidade", () => {
+    expect(modulesForSegment(["CRM", "INVENTORY", "PATIENTS"], "TRICHOLOGY", "DENTAL")).toEqual([
+      "CRM",
+      "INVENTORY",
+      "PATIENTS",
+    ]);
+  });
+
+  it("respeita Pacientes desligado entre especialidades de saúde", () => {
+    expect(modulesForSegment(["CRM"], "DENTAL", "TRICHOLOGY")).toEqual(["CRM"]);
+  });
+
+  it("liga Pacientes ao entrar em uma especialidade de saúde", () => {
+    expect(modulesForSegment(["CRM"], "GENERIC", "DENTAL")).toEqual(["CRM", "PATIENTS"]);
   });
 });

@@ -80,8 +80,8 @@ public class SlaRepositoryImpl implements SlaRepository {
     @Override
     public void savePolicy(UUID companyId, SlaPolicy p, LocalDateTime now) {
         // O índice único é parcial (com e sem setor): o alvo do ON CONFLICT muda junto.
-        String target = p.queueId() == null ? "(company_id) WHERE queue_id IS NULL"
-                : "(company_id, queue_id) WHERE queue_id IS NOT NULL";
+        String target = p.queueId() == null ? "(company_id, segment) WHERE queue_id IS NULL"
+                : "(company_id, segment, queue_id) WHERE queue_id IS NOT NULL";
         jdbc.update("""
                 INSERT INTO omnichannel_sla_policies AS cur
                     (id, company_id, queue_id, enabled, first_attention_minutes, first_critical_minutes,

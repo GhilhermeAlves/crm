@@ -32,6 +32,12 @@ public class PatientChargeStore {
                 (rs, i) -> map(rs), companyId, transactionId).stream().findFirst());
     }
 
+    /** Especialidade da cobrança, mesmo que a empresa esteja em outra (V210). */
+    public Optional<String> segment(UUID companyId, UUID transactionId) {
+        return Optional.ofNullable(jdbc.queryForObject(
+                "SELECT app.patient_charge_segment(?, ?)", String.class, companyId, transactionId));
+    }
+
     public List<PatientCharge> findAll(UUID companyId, Collection<UUID> transactionIds) {
         if (transactionIds.isEmpty()) return List.of();
         String marks = String.join(",", java.util.Collections.nCopies(transactionIds.size(), "?"));
