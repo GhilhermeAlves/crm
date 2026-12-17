@@ -52,7 +52,7 @@ public class CloseReasonRepositoryImpl implements CloseReasonRepository {
         return jdbc.query("""
                 INSERT INTO omnichannel_close_reasons (id, company_id, name)
                 VALUES (:id, :companyId, :name)
-                ON CONFLICT (company_id, LOWER(name)) DO UPDATE
+                ON CONFLICT (company_id, segment, LOWER(name)) DO UPDATE
                    SET active = TRUE, name = EXCLUDED.name, updated_at = CURRENT_TIMESTAMP
                  WHERE NOT omnichannel_close_reasons.active
                 RETURNING id, name

@@ -13,6 +13,7 @@ import com.becommerce.crm.finance.transaction.domain.TransactionStatus;
 import com.becommerce.crm.finance.transaction.domain.TransactionType;
 import com.becommerce.crm.masterdata.contact.application.port.out.ContactRepository;
 import com.becommerce.crm.masterdata.contact.domain.Contact;
+import com.becommerce.crm.shared.tenant.context.TenantContext;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.stereotype.Service;
@@ -192,15 +193,30 @@ public class PatientBillingService {
         } catch (IllegalArgumentException e) {
             return true;
         }
+        // A empresa pode ter trocado de especialidade depois da cobrança: a baixa vale na de origem.
+        UUID previous = TenantContext.getCompanyId();
+        String segment = store.segment(companyId, transactionId).orElse(null);
+        try {
+            TenantContext.setCompanyId(companyId);
+            TenantContext.setSegmentOverride(segment);
+            applyPayment(companyId, transactionId, p);
+        } finally {
+            TenantContext.clearSegmentOverride();
+            if (previous == null) TenantContext.clearCompanyId(); else TenantContext.setCompanyId(previous);
+        }
+        return true;
+    }
+
+    private void applyPayment(UUID companyId, UUID transactionId, AsaasClient.AsaasPayment p) {
         Optional<PatientCharge> charge = store.find(companyId, transactionId);
-        if (charge.isEmpty() || !p.id().equals(charge.get().asaasPaymentId())) return true;
+        if (charge.isEmpty() || !p.id().equals(charge.get().asaasPaymentId())) return;
         String status = p.status() == null ? "" : p.status();
         if (p.deleted()) {
             store.setStatus(companyId, transactionId, CANCELLED, null);
-            return true;
+            return;
         }
         if (status.equals("RECEIVED") || status.equals("CONFIRMED")) {
-            if (RECEIVED.equals(charge.get().status()) || RECEIVED_IN_CASH.equals(charge.get().status())) return true;
+            if (RECEIVED.equals(charge.get().status()) || RECEIVED_IN_CASH.equals(charge.get().status())) return;
             store.setStatus(companyId, transactionId, RECEIVED, null);
             FinancialTransaction tx = BillingTenant.run(companyId, () -> transactions.findById(transactionId)).orElse(null);
             if (tx != null && tx.getStatus() == TransactionStatus.PENDING) {
@@ -208,7 +224,6 @@ public class PatientBillingService {
                 transactionService.pay(companyId, transactionId, new PayTransactionRequest(paid), null);
             }
         }
-        return true;
     }
 
     private String sendWhatsApp(UUID companyId, Contact contact, PatientCharge charge) {

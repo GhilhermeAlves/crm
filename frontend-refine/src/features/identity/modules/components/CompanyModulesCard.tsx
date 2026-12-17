@@ -2,6 +2,16 @@
 
 import { useEffect, useState } from "react";
 import { Loader2 } from "lucide-react";
+import {
+  AlertDialog,
+  AlertDialogAction,
+  AlertDialogCancel,
+  AlertDialogContent,
+  AlertDialogDescription,
+  AlertDialogFooter,
+  AlertDialogHeader,
+  AlertDialogTitle,
+} from "@/components/ui/alert-dialog";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Checkbox } from "@/components/ui/checkbox";
@@ -16,11 +26,11 @@ import {
 import { useAuth } from "@/features/identity/auth/hooks/useAuth";
 import { useCompanyModules, useUpdateCompanyModules } from "../hooks/useCompanyModules";
 import {
-  SEGMENT_DEFAULT_MODULES,
   SEGMENT_OPTIONS,
   type CompanyModuleName,
   type CompanySegment,
   moduleGroupsFor,
+  modulesForSegment,
 } from "../types/modules.types";
 
 /** Especialidade e módulos da empresa — exclusivo do SUPER_ADMIN (dono da plataforma). */
@@ -31,6 +41,7 @@ export function CompanyModulesCard({ companyId }: { companyId: string }) {
   const isPlatformAdmin = roles.includes("SUPER_ADMIN");
   const [segment, setSegment] = useState<CompanySegment>("GENERIC");
   const [modules, setModules] = useState<CompanyModuleName[]>([]);
+  const [confirming, setConfirming] = useState(false);
 
   useEffect(() => {
     if (data) {
@@ -51,8 +62,12 @@ export function CompanyModulesCard({ companyId }: { companyId: string }) {
   const handleSegmentChange = (value: CompanySegment) => {
     if (!isPlatformAdmin) return;
     setSegment(value);
-    setModules(SEGMENT_DEFAULT_MODULES[value] ?? []);
+    setModules((current) => modulesForSegment(current, segment, value));
   };
+
+  const segmentLabel = (value: CompanySegment | undefined) =>
+    SEGMENT_OPTIONS.find((option) => option.value === value)?.label ?? value;
+  const save = () => update.mutate({ segment, enabledModules: modules });
 
   return (
     <Card>
@@ -126,7 +141,7 @@ export function CompanyModulesCard({ companyId }: { companyId: string }) {
               <Button
                 type="button"
                 disabled={update.isPending}
-                onClick={() => update.mutate({ segment, enabledModules: modules })}
+                onClick={() => (segment !== data?.segment ? setConfirming(true) : save())}
               >
                 {update.isPending && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
                 Salvar módulos
@@ -140,6 +155,25 @@ export function CompanyModulesCard({ companyId }: { companyId: string }) {
           </>
         )}
       </CardContent>
+
+      <AlertDialog open={confirming} onOpenChange={setConfirming}>
+        <AlertDialogContent>
+          <AlertDialogHeader>
+            <AlertDialogTitle>Mudar para {segmentLabel(segment)}?</AlertDialogTitle>
+            <AlertDialogDescription>
+              Todos os usuários desta empresa passam a ver só os dados de {segmentLabel(segment)}:
+              pacientes, conversas, agenda, funil, financeiro e demais telas. Os dados de{" "}
+              {segmentLabel(data?.segment)} não são apagados e voltam a aparecer quando a empresa
+              retornar a essa especialidade. Mensagens, campanhas e retornos agendados nela ficam
+              parados até lá.
+            </AlertDialogDescription>
+          </AlertDialogHeader>
+          <AlertDialogFooter>
+            <AlertDialogCancel>Cancelar</AlertDialogCancel>
+            <AlertDialogAction onClick={save}>Mudar especialidade</AlertDialogAction>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
     </Card>
   );
 }

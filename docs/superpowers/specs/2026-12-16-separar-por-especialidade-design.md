@@ -9,12 +9,14 @@ volta. Nada é apagado. Pacientes também são separados: quem trata nas duas te
 - Vale para todas as telas, não só conversas, anamnese, agenda e funil.
 - Cadastro de paciente é por especialidade.
 - Um WhatsApp por empresa: o canal não é separado; a mensagem entra na especialidade ativa.
+- Sem seletor de especialidade e sem "Todas": o dono do CRM troca de empresa pelo perfil, como hoje, e vê a
+  especialidade ativa da empresa em que entrou.
 - Os dados atuais da Praia são teste e não precisam de classificação especial.
 
 ## Abordagem
 Isolamento no banco, ao lado do isolamento por empresa que já existe (184 tabelas com a mesma policy RLS).
 - `app.current_segment()`: especialidade da empresa da sessão; NULL sem empresa definida.
-- Coluna `segment` nas tabelas de negócio, com DEFAULT `app.current_segment()`: o código Java não muda nos INSERTs.
+- Coluna `segment` nas tabelas de negócio, preenchida por trigger BEFORE INSERT: o código Java não muda nos INSERTs.
 - Policy RESTRICTIVE: `(select app.current_segment()) IS NULL OR segment = (select app.current_segment())`.
   O caso NULL preserva os fluxos por token, que continuam limitados pelas policies atuais.
 - Carga inicial: cada registro recebe a especialidade atual da empresa.
@@ -33,7 +35,8 @@ Todas as demais são separadas. A lista exata fica na migration, com teste que f
 1. **Unicidade.** Índices de nome, CPF, telefone da conversa, número do prontuário e "padrão" passam a incluir
    `segment`. Os `ON CONFLICT` correspondentes no Java (motivos de fechamento, motivos do funil, relatório
    contábil, SLA) mudam junto. Índices por id ou por evento externo não mudam.
-2. **Gatilho de pessoas.** `sync_person_from_contact` procura CPF repetido: a busca precisa respeitar `segment`.
+2. **Gatilho de pessoas.** `sync_person_from_contact` procura CPF repetido: roda com o papel da aplicação, então a policy já
+   limita a busca à especialidade ativa.
 3. **Agendadores.** Funções SECURITY DEFINER (follow-up, campanhas, mensagens e publicações agendadas, fluxos)
    devolvem só itens da especialidade ativa. Os da outra ficam parados até ela voltar.
 4. **Pagamento recebido (Asaas).** A baixa precisa achar a cobrança mesmo com a outra especialidade ativa.

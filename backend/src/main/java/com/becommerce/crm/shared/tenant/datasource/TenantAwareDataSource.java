@@ -62,12 +62,14 @@ public class TenantAwareDataSource implements DataSource {
         final String keycloakSub;
         final String identityEmail;
         final String resetToken;
+        final String segmentOverride;
 
         TenantSnapshot() {
             this.companyId = TenantContext.getCompanyId();
             this.keycloakSub = TenantContext.getKeycloakSub();
             this.identityEmail = TenantContext.getIdentityEmail();
             this.resetToken = TenantContext.getResetToken();
+            this.segmentOverride = TenantContext.getSegmentOverride();
         }
 
         boolean sameAs(TenantSnapshot other) {
@@ -75,7 +77,8 @@ public class TenantAwareDataSource implements DataSource {
                     && Objects.equals(this.companyId, other.companyId)
                     && Objects.equals(this.keycloakSub, other.keycloakSub)
                     && Objects.equals(this.identityEmail, other.identityEmail)
-                    && Objects.equals(this.resetToken, other.resetToken);
+                    && Objects.equals(this.resetToken, other.resetToken)
+                    && Objects.equals(this.segmentOverride, other.segmentOverride);
         }
     }
 
@@ -155,6 +158,13 @@ public class TenantAwareDataSource implements DataSource {
                 stmt.execute("SET app.current_reset_token = '" + safeToken + "'");
             } else if (reset) {
                 stmt.execute("RESET app.current_reset_token");
+            }
+            if (ctx.segmentOverride != null && !ctx.segmentOverride.isBlank()) {
+                String safeSegment = ctx.segmentOverride.replace("'", "''");
+                stmt.execute("SET app.segment_override = '" + safeSegment + "'");
+            } else if (reset || ctx.companyId != null) {
+                // Com empresa definida, a troca de especialidade não pode sobrar do contexto anterior.
+                stmt.execute("RESET app.segment_override");
             }
             if (ctx.companyId != null) {
                 String safeId = ctx.companyId.toString();
