@@ -18,6 +18,7 @@ import {
 } from "@/components/ui/select";
 import { Sheet, SheetContent, SheetFooter, SheetHeader, SheetTitle } from "@/components/ui/sheet";
 import { Textarea } from "@/components/ui/textarea";
+import { DateInput } from "@/components/ui/date-input";
 import { useAuthorization } from "@/features/identity/auth/hooks/useAuthorization";
 import { useMembers } from "@/features/identity/members/hooks/useMembers";
 import { CatalogItemDialog } from "@/features/masterdata/catalog/components/CatalogItemDialog";
@@ -333,7 +334,7 @@ export function ProcedureDrawer({
             {state === "DONE" && (
               <div className="space-y-2">
                 <Label htmlFor={`${uid}-performed-at`}>Data de realização</Label>
-                <Input
+                <DateInput
                   id={`${uid}-performed-at`}
                   type="date"
                   disabled={locked}
@@ -437,7 +438,7 @@ export function ProcedureDrawer({
                 {state === "DONE" && generateTransaction && (
                   <div className="space-y-2">
                     <Label htmlFor={`${uid}-due`}>Vencimento</Label>
-                    <Input
+                    <DateInput
                       id={`${uid}-due`}
                       type="date"
                       value={dueDate}

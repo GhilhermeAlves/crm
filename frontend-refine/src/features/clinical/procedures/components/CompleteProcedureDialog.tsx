@@ -12,7 +12,6 @@ import {
   DialogHeader,
   DialogTitle,
 } from "@/components/ui/dialog";
-import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import {
   Select,
@@ -21,6 +20,7 @@ import {
   SelectTrigger,
   SelectValue,
 } from "@/components/ui/select";
+import { DateInput } from "@/components/ui/date-input";
 import { useAuthorization } from "@/features/identity/auth/hooks/useAuthorization";
 import { useMembers } from "@/features/identity/members/hooks/useMembers";
 import { useCompleteProcedure } from "../hooks/useProcedures";
@@ -82,7 +82,7 @@ export function CompleteProcedureDialog({ companyId, contactId, procedure, onOpe
         <div className="space-y-4">
           <div className="space-y-2">
             <Label htmlFor="complete-performed-at">Data de realização</Label>
-            <Input
+            <DateInput
               id="complete-performed-at"
               type="date"
               value={performedAt}
@@ -123,7 +123,7 @@ export function CompleteProcedureDialog({ companyId, contactId, procedure, onOpe
               {generateTransaction && (
                 <div className="space-y-2">
                   <Label htmlFor="complete-due">Vencimento</Label>
-                  <Input
+                  <DateInput
                     id="complete-due"
                     type="date"
                     value={dueDate}

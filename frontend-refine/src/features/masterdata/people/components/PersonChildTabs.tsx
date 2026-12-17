@@ -11,6 +11,7 @@ import {
   DialogHeader,
   DialogTitle,
 } from "@/components/ui/dialog";
+import { DateInput } from "@/components/ui/date-input";
 import { toHttpError } from "@/lib/http-error";
 import { PeopleService } from "../services/people.service";
 import {
@@ -426,7 +427,7 @@ export function DocumentsTab({ person, canEdit }: { person: PersonDetail; canEdi
                 />
               </Field>
               <Field label="Emissão" htmlFor="doc-issue">
-                <Input
+                <DateInput
                   id="doc-issue"
                   type="date"
                   value={form.issueDate ?? ""}
@@ -434,7 +435,7 @@ export function DocumentsTab({ person, canEdit }: { person: PersonDetail; canEdi
                 />
               </Field>
               <Field label="Validade" htmlFor="doc-exp">
-                <Input
+                <DateInput
                   id="doc-exp"
                   type="date"
                   value={form.expiryDate ?? ""}

@@ -15,6 +15,7 @@ import {
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
+import { DateInput } from "@/components/ui/date-input";
 import type { Appointment } from "@/features/sales/scheduling/types/scheduling.types";
 
 export type EditAppointmentValues = {
@@ -74,7 +75,7 @@ export function EditAppointmentDialog({ appointment, onOpenChange, onSubmit, isL
         <form onSubmit={handleSubmit} className="space-y-4">
           <div className="space-y-1.5">
             <Label htmlFor="edit-appointment-date">Data</Label>
-            <Input
+            <DateInput
               id="edit-appointment-date"
               type="date"
               value={date}

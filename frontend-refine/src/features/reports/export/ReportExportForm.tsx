@@ -6,8 +6,8 @@ import { FileSpreadsheet, FileText, Loader2, Printer } from "lucide-react";
 
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
-import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
+import { DateInput } from "@/components/ui/date-input";
 import { resolveReportPeriod } from "@/features/finance/components/reports/report-period";
 
 import type { ExportFormat, ReportExportDefinition, ReportExportRequest } from "./types";
@@ -64,7 +64,7 @@ export function ReportExportForm({ definition, isSubmitting, onSubmit }: ReportE
         {isMonth ? (
           <div className="max-w-xs space-y-1.5">
             <Label htmlFor="report-month">Mês de referência</Label>
-            <Input
+            <DateInput
               id="report-month"
               type="month"
               value={month}
@@ -93,7 +93,7 @@ export function ReportExportForm({ definition, isSubmitting, onSubmit }: ReportE
             <div className="grid max-w-md grid-cols-2 gap-3">
               <div className="space-y-1.5">
                 <Label htmlFor="report-from">De</Label>
-                <Input
+                <DateInput
                   id="report-from"
                   type="date"
                   value={from}
@@ -102,7 +102,7 @@ export function ReportExportForm({ definition, isSubmitting, onSubmit }: ReportE
               </div>
               <div className="space-y-1.5">
                 <Label htmlFor="report-to">Até</Label>
-                <Input
+                <DateInput
                   id="report-to"
                   type="date"
                   value={to}

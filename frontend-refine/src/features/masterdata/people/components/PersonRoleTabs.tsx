@@ -5,6 +5,7 @@ import { Loader2, Plus, Trash2 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
+import { DateInput } from "@/components/ui/date-input";
 import { ConfirmDialog } from "@/components/common/ConfirmDialog";
 import { PeopleService } from "../services/people.service";
 import {
@@ -176,7 +177,7 @@ export function CustomerTab({ person, canEdit }: { person: PersonDetail; canEdit
           </>
         )}
         <Field label={`${roleName} desde`} htmlFor="cu-since">
-          <Input
+          <DateInput
             id="cu-since"
             type="date"
             disabled={!canEdit}
@@ -455,7 +456,7 @@ export function EmployeeTab({ person }: { person: PersonDetail }) {
             </NativeSelect>
           </Field>
           <Field label="Admissão" htmlFor="em-hire">
-            <Input
+            <DateInput
               id="em-hire"
               type="date"
               disabled={!canEmployees}
@@ -464,7 +465,7 @@ export function EmployeeTab({ person }: { person: PersonDetail }) {
             />
           </Field>
           <Field label="Desligamento" htmlFor="em-term">
-            <Input
+            <DateInput
               id="em-term"
               type="date"
               disabled={!canEmployees}

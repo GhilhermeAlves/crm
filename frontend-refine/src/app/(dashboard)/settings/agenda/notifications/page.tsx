@@ -45,7 +45,7 @@ export default function NotificationsPage() {
     save.mutate({ ...current, [key]: !current[key] });
 
   return (
-    <div className="mx-auto max-w-3xl space-y-6">
+    <div className="w-full space-y-6">
       <h2 className="text-xl font-semibold">Central de notificações</h2>
 
       <div className="rounded-lg border border-blue-200 bg-blue-50 p-3 text-sm text-blue-800 dark:border-blue-900 dark:bg-blue-950/30 dark:text-blue-300">

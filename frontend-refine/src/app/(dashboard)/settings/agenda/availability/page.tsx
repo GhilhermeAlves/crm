@@ -52,7 +52,7 @@ export default function AvailabilityPage() {
   const setAvailability = useSetAvailability(companyId);
 
   return (
-    <div className="mx-auto max-w-3xl space-y-6">
+    <div className="w-full space-y-6">
       <div>
         <h2 className="text-xl font-semibold">Disponibilidade do link de agendamento</h2>
         <p className="text-sm text-muted-foreground">

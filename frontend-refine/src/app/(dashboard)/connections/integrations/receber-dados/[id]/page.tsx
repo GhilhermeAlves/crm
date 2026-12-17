@@ -7,7 +7,7 @@ import { InboundWebhookEditor } from "@/features/connections/components/integrat
 export default function InboundWebhookPage() {
   const { id } = useParams<{ id: string }>();
   return (
-    <div className="mx-auto max-w-3xl space-y-6">
+    <div className="w-full space-y-6">
       <PageTitle>Receber dados</PageTitle>
       <InboundWebhookEditor id={id} />
     </div>

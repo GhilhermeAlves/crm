@@ -10,8 +10,8 @@ import {
   DialogHeader,
   DialogTitle,
 } from "@/components/ui/dialog";
-import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
+import { DateInput } from "@/components/ui/date-input";
 import { toServerDateTime } from "../../utils/messageDates";
 import { snoozePresets } from "../../utils/snooze";
 
@@ -77,7 +77,7 @@ export function SnoozeDialog({ open, onOpenChange, isSubmitting, onSubmit }: Pro
         <form onSubmit={handleSubmit} className="space-y-4" noValidate>
           <div className="space-y-1.5">
             <Label htmlFor="snooze-until">{t("snooze.other")}</Label>
-            <Input
+            <DateInput
               id="snooze-until"
               type="datetime-local"
               value={value}

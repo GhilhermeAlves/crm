@@ -14,6 +14,7 @@ import {
   SelectTrigger,
   SelectValue,
 } from "@/components/ui/select";
+import { DateInput } from "@/components/ui/date-input";
 import { createBlockSchema, type CreateBlockFormValues } from "../schemas/scheduling.schema";
 
 interface Props {
@@ -89,11 +90,11 @@ export function CreateBlockDialog({
           <div className="grid grid-cols-2 gap-4">
             <div className="space-y-2">
               <Label htmlFor="block-startAt">Início *</Label>
-              <Input id="block-startAt" type="datetime-local" {...form.register("startAt")} />
+              <DateInput id="block-startAt" type="datetime-local" {...form.register("startAt")} />
             </div>
             <div className="space-y-2">
               <Label htmlFor="block-endAt">Fim *</Label>
-              <Input id="block-endAt" type="datetime-local" {...form.register("endAt")} />
+              <DateInput id="block-endAt" type="datetime-local" {...form.register("endAt")} />
             </div>
           </div>
 

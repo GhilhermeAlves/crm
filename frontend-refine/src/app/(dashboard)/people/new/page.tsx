@@ -5,6 +5,7 @@ import { useRouter, useSearchParams } from "next/navigation";
 import { Loader2 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
+import { DateInput } from "@/components/ui/date-input";
 import { ROUTES } from "@/lib/constants";
 import { AddressFields } from "@/features/masterdata/people/components/AddressFields";
 import { Field, NativeSelect, SectionCard } from "@/features/masterdata/people/components/FormBits";
@@ -271,7 +272,7 @@ function NewPersonForm() {
               </NativeSelect>
             </Field>
             <Field label="Admissão" htmlFor="n-hire" required={req("EMPLOYEE_HIRE_DATE")}>
-              <Input
+              <DateInput
                 id="n-hire"
                 type="date"
                 value={hireDate}

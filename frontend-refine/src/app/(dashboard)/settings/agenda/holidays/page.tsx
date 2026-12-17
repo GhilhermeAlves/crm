@@ -16,6 +16,7 @@ import { Button } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
 import { Input } from "@/components/ui/input";
 import { Switch } from "@/components/ui/switch";
+import { DateInput } from "@/components/ui/date-input";
 import { ConfirmDialog } from "@/components/common/ConfirmDialog";
 
 export default function HolidaysSettingsPage() {
@@ -50,7 +51,7 @@ export default function HolidaysSettingsPage() {
   };
 
   return (
-    <div className="mx-auto max-w-3xl space-y-6">
+    <div className="w-full space-y-6">
       <div>
         <h2 className="text-xl font-semibold">Feriados da clínica</h2>
         <p className="text-sm text-muted-foreground">
@@ -62,7 +63,7 @@ export default function HolidaysSettingsPage() {
 
       {canConfigure && (
         <div className="flex flex-wrap items-center gap-2 rounded-lg border bg-card p-3">
-          <Input
+          <DateInput
             type="date"
             value={date}
             onChange={(e) => setDate(e.target.value)}

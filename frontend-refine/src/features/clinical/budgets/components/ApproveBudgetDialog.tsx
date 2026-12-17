@@ -23,6 +23,7 @@ import {
 import { PAYMENT_METHOD_LABELS } from "@/features/finance/types/finance.types";
 import { centsToBRL } from "@/features/finance/utils/money";
 import { Checkbox } from "@/components/ui/checkbox";
+import { DateInput } from "@/components/ui/date-input";
 import { usePatientBillingEnabled } from "@/features/finance/patient-billing/hooks";
 import { useContact } from "@/features/masterdata/contacts/hooks/useContacts";
 import { useApproveBudget } from "../hooks/useBudgets";
@@ -131,7 +132,7 @@ export function ApproveBudgetDialog({ companyId, contactId, budget, onOpenChange
             </div>
             <div className="space-y-2">
               <Label htmlFor={`${uid}-due`}>1º vencimento</Label>
-              <Input
+              <DateInput
                 id={`${uid}-due`}
                 type="date"
                 value={firstDueDate}

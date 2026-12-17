@@ -8,9 +8,9 @@ import {
   DialogHeader,
   DialogTitle,
 } from "@/components/ui/dialog";
-import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
+import { DateInput } from "@/components/ui/date-input";
 import type {
   ScheduleHolidayRule,
   ScheduleMessageRequest,
@@ -68,7 +68,7 @@ export function ScheduleDialog({ onClose, initialBody, hasWindow, isSubmitting, 
           <div className="grid gap-4 sm:grid-cols-2">
             <div className="space-y-1.5">
               <Label htmlFor="schedule-at">{t("schedule.at")}</Label>
-              <Input
+              <DateInput
                 id="schedule-at"
                 type="datetime-local"
                 value={at}

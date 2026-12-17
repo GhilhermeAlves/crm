@@ -25,6 +25,7 @@ import {
   TableRow,
 } from "@/components/ui/table";
 import { Textarea } from "@/components/ui/textarea";
+import { DateInput } from "@/components/ui/date-input";
 import { RatesForm, draftsAreComplete } from "@/features/finance/credit/components/RatesForm";
 import {
   mapToRates,
@@ -188,7 +189,7 @@ export default function CardFeePresetsPage() {
                 </div>
                 <div className="space-y-1">
                   <Label htmlFor="preset-checked">Conferido em</Label>
-                  <Input
+                  <DateInput
                     id="preset-checked"
                     type="date"
                     value={editing.checkedAt}

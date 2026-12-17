@@ -12,7 +12,7 @@ export default function TelegramSettingsPage() {
   const { canChat } = useAiPermissions();
 
   return (
-    <div className="mx-auto max-w-5xl space-y-6">
+    <div className="w-full space-y-6">
       <div className="space-y-1">
         <PageTitle>Telegram (Leo)</PageTitle>
         <p className="text-sm text-muted-foreground">

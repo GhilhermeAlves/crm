@@ -12,6 +12,7 @@ import { Checkbox } from "@/components/ui/checkbox";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
+import { DateInput } from "@/components/ui/date-input";
 import { useSavePlaybook } from "../hooks/usePlaybook";
 import { PlaybookService } from "../services/playbook.service";
 import {
@@ -290,7 +291,7 @@ function ItemFields({
       {item.kind === "OFFER" && (
         <div className="flex flex-wrap items-center gap-2 text-xs">
           <Label htmlFor={`start-${item.key}`}>{t("playbook.field.start")}</Label>
-          <Input
+          <DateInput
             id={`start-${item.key}`}
             type="date"
             className="h-8 w-40"
@@ -299,7 +300,7 @@ function ItemFields({
             onChange={(e) => onChange({ startsOn: e.target.value || null })}
           />
           <Label htmlFor={`end-${item.key}`}>{t("playbook.field.end")}</Label>
-          <Input
+          <DateInput
             id={`end-${item.key}`}
             type="date"
             className="h-8 w-40"
