@@ -1,8 +1,8 @@
 name: CI Pipeline
 
 on:
-  # Branches do fluxo em DEPLOYMENT_WORKFLOW.md: feature/* -> crm-improvements-deploy-phase.
-  # O deploy segue manual; este workflow só testa.
+  # O CI roda nos PRs para a branch de deploy e no push dela (depois do merge).
+  # Branch sem PR: rodar à mão pelo botão "Run workflow" (workflow_dispatch).
   push:
     branches: [crm-improvements-deploy-phase]
   pull_request:
