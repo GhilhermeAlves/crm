@@ -71,7 +71,10 @@ export function AddressFields({ control, setValue, clearErrors, setError }: Addr
                 ref={field.ref}
                 onChange={(e) => {
                   clearErrors("address.zipCode");
-                  field.onChange(maskCep(e.target.value));
+                  const masked = maskCep(e.target.value);
+                  field.onChange(masked);
+                  // Busca assim que o 8º número é digitado; o blur continua como reserva.
+                  if (masked.replace(/\D/g, "").length === 8) void handleCepBlur(masked);
                 }}
                 onBlur={() => handleCepBlur(field.value)}
               />

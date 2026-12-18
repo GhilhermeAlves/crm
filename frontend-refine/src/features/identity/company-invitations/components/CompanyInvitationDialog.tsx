@@ -41,7 +41,14 @@ import {
   MailNotConfiguredNotice,
   useCompanyMailStatus,
 } from "@/features/masterdata/company/mail/useCompanyMailStatus";
-import type { CompanyInvitationLink, CompanyPrefill, InvitedCompanyDetails } from "../types";
+import type {
+  CompanyInvitationLink,
+  CompanyPrefill,
+  DocumentReadResult,
+  InvitedCompanyDetails,
+} from "../types";
+import { CompanyCepInput, withCepAddress } from "./CompanyCepInput";
+import { CompanyDocumentButton } from "./CompanyDocumentButton";
 
 const EMAIL_PATTERN = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 
@@ -84,6 +91,7 @@ export function CompanyInvitationDialog() {
   const [maxUsers, setMaxUsers] = useState(String(tenantPlanDefaults.starter.maxUsers));
   const [sendEmail, setSendEmail] = useState(true);
   const [prefill, setPrefill] = useState<CompanyPrefill>({});
+  const [prefillOpen, setPrefillOpen] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [created, setCreated] = useState<CompanyInvitationLink | null>(null);
   const create = useCreateCompanyInvitation();
@@ -101,6 +109,7 @@ export function CompanyInvitationDialog() {
     setMaxUsers(String(tenantPlanDefaults.starter.maxUsers));
     setSendEmail(true);
     setPrefill({});
+    setPrefillOpen(false);
     setError(null);
     setCreated(null);
   }
@@ -116,6 +125,12 @@ export function CompanyInvitationDialog() {
         ? [...current.filter((m) => m !== module), module]
         : current.filter((m) => m !== module),
     );
+  }
+
+  /** O documento lido sobrescreve os campos que trouxe; os outros ficam como estão. */
+  function applyDocument(result: DocumentReadResult) {
+    setPrefill((current) => ({ ...current, ...(filledPrefill(result.company ?? {}) ?? {}) }));
+    setPrefillOpen(true);
   }
 
   function submit() {
@@ -266,7 +281,13 @@ export function CompanyInvitationDialog() {
               ))}
             </fieldset>
 
-            <details className="rounded-md border border-border p-3">
+            <CompanyDocumentButton onRead={applyDocument} />
+
+            <details
+              className="rounded-md border border-border p-3"
+              open={prefillOpen}
+              onToggle={(e) => setPrefillOpen(e.currentTarget.open)}
+            >
               <summary className="cursor-pointer text-sm font-medium">
                 Adiantar dados da empresa (opcional)
               </summary>
@@ -278,11 +299,26 @@ export function CompanyInvitationDialog() {
                 {PREFILL_FIELDS.map((field) => (
                   <div key={field.key} className="space-y-1">
                     <Label htmlFor={`company-invite-prefill-${field.key}`}>{field.label}</Label>
-                    <Input
-                      id={`company-invite-prefill-${field.key}`}
-                      value={prefill[field.key] ?? ""}
-                      onChange={(e) => setPrefill({ ...prefill, [field.key]: e.target.value })}
-                    />
+                    {field.key === "addressZipCode" ? (
+                      <CompanyCepInput
+                        id={`company-invite-prefill-${field.key}`}
+                        value={prefill.addressZipCode ?? ""}
+                        onChange={(zip) =>
+                          setPrefill((current) => ({ ...current, addressZipCode: zip }))
+                        }
+                        onAddress={(address) =>
+                          setPrefill((current) => withCepAddress(current, address))
+                        }
+                      />
+                    ) : (
+                      <Input
+                        id={`company-invite-prefill-${field.key}`}
+                        value={prefill[field.key] ?? ""}
+                        onChange={(e) =>
+                          setPrefill((current) => ({ ...current, [field.key]: e.target.value }))
+                        }
+                      />
+                    )}
                   </div>
                 ))}
               </div>

@@ -62,7 +62,6 @@ public final class CompanyInvitationDtos {
             String email,
             String inviteeName,
             String segment,
-            List<String> enabledModules,
             String plan,
             int maxUsers,
             InvitationStatus status,
@@ -140,6 +139,12 @@ public final class CompanyInvitationDtos {
             }
         }
     }
+
+    /**
+     * Leitura de um documento em PDF no modal de convite: o tipo reconhecido
+     * ({@code CNPJ_CARD}, {@code CNH} ou {@code CPF_RECEIPT}) e os campos achados.
+     */
+    public record DocumentReadResponse(String documentType, CompanyPrefill company) {}
 
     /** Quem já tem conta: entra e aceita informando os dados da empresa. */
     public record AcceptRequest(

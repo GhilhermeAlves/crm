@@ -1,0 +1,106 @@
+import { describe, it, expect, vi, beforeEach } from "vitest";
+import { fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
+import { CompanyInvitationDialog } from "@/features/identity/company-invitations/components/CompanyInvitationDialog";
+
+const { readDocument, fetchCep } = vi.hoisted(() => ({
+  readDocument: vi.fn(),
+  fetchCep: vi.fn(),
+}));
+
+vi.mock("@/features/identity/company-invitations/service", () => ({
+  CompanyInvitationService: { readDocument, create: vi.fn(), list: vi.fn() },
+}));
+vi.mock("@/features/identity/tenants/services/cep.service", () => ({
+  fetchAddressByCep: fetchCep,
+}));
+vi.mock("@/features/identity/auth/hooks/useAuth", () => ({
+  useAuth: () => ({ user: null, roles: ["SUPER_ADMIN"] }),
+}));
+vi.mock("@/features/masterdata/company/mail/useCompanyMailStatus", () => ({
+  useCompanyMailStatus: () => ({ data: true }),
+  MailNotConfiguredNotice: () => null,
+}));
+
+function openDialog() {
+  const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+  render(
+    <QueryClientProvider client={client}>
+      <CompanyInvitationDialog />
+    </QueryClientProvider>,
+  );
+  fireEvent.click(screen.getByRole("button", { name: /Convidar empresa/ }));
+}
+
+const valueOf = (label: string) => (screen.getByLabelText(label) as HTMLInputElement).value;
+
+function upload() {
+  const file = new File(["%PDF-1.4"], "cartao.pdf", { type: "application/pdf" });
+  fireEvent.change(screen.getByLabelText("Documento em PDF"), { target: { files: [file] } });
+  return file;
+}
+
+describe("CompanyInvitationDialog — leitura do documento", () => {
+  beforeEach(() => {
+    readDocument.mockReset();
+    fetchCep.mockReset();
+    fetchCep.mockResolvedValue(null);
+  });
+
+  it("preenche os dados da empresa com o cartão CNPJ", async () => {
+    readDocument.mockResolvedValue({
+      documentType: "CNPJ_CARD",
+      company: {
+        legalName: "EMPRESA TESTE LTDA",
+        tradingName: "SANDBOX",
+        cnpj: "00.000.000/0001-91",
+        addressZipCode: "00000-000",
+        addressCity: "UBERLANDIA",
+        addressState: "MG",
+      },
+    });
+    openDialog();
+
+    const file = upload();
+
+    expect(await screen.findByText(/Cartão CNPJ lido: 6 campos preenchidos/)).toBeTruthy();
+    expect(readDocument).toHaveBeenCalledWith(file);
+    expect(valueOf("Razão social")).toBe("EMPRESA TESTE LTDA");
+    expect(valueOf("Nome fantasia")).toBe("SANDBOX");
+    expect(valueOf("CNPJ ou CPF")).toBe("00.000.000/0001-91");
+    expect(valueOf("Cidade")).toBe("UBERLANDIA");
+    expect(fetchCep).not.toHaveBeenCalled();
+  });
+
+  it("mostra o motivo quando o PDF não pode ser lido", async () => {
+    readDocument.mockRejectedValue({
+      response: { status: 422, data: { message: "Não consegui ler este PDF." } },
+    });
+    openDialog();
+
+    upload();
+
+    expect(await screen.findByRole("alert")).toHaveProperty(
+      "textContent",
+      "Não consegui ler este PDF.",
+    );
+  });
+
+  it("busca o endereço ao digitar o CEP", async () => {
+    fetchCep.mockResolvedValue({
+      street: "Praça da Sé",
+      complement: "",
+      neighborhood: "Sé",
+      city: "São Paulo",
+      state: "SP",
+    });
+    openDialog();
+    fireEvent.click(screen.getByText("Adiantar dados da empresa (opcional)"));
+
+    fireEvent.change(screen.getByLabelText("CEP"), { target: { value: "01001000" } });
+
+    await waitFor(() => expect(valueOf("Rua")).toBe("Praça da Sé"));
+    expect(valueOf("CEP")).toBe("01001-000");
+    expect(valueOf("Estado (UF)")).toBe("SP");
+  });
+});

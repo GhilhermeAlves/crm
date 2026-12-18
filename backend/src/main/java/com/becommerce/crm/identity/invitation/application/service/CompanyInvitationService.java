@@ -157,7 +157,8 @@ public class CompanyInvitationService {
                     .orElseThrow(CompanyInvitationService::notFound);
             InvitationStatus status = i.effectiveStatus();
             boolean hasAccount = status == InvitationStatus.PENDING && accountExists(i.getEmail());
-            return new PreviewResponse(i.getEmail(), i.getInviteeName(), i.getSegment(), modules(i),
+            // Sem a lista de módulos: o convidado não vê nem escolhe módulos (decisão do dono do CRM).
+            return new PreviewResponse(i.getEmail(), i.getInviteeName(), i.getSegment(),
                     i.getPlan(), i.getMaxUsers(), status, i.getExpiresAt(), hasAccount,
                     status == InvitationStatus.PENDING ? CompanyPrefill.fromMap(i.getCompanyPrefill()) : null);
         });

@@ -2,15 +2,18 @@ package com.becommerce.crm.identity.invitation.web;
 
 import com.becommerce.crm.identity.invitation.application.dto.CompanyInvitationDtos.AcceptRequest;
 import com.becommerce.crm.identity.invitation.application.dto.CompanyInvitationDtos.CreateRequest;
+import com.becommerce.crm.identity.invitation.application.dto.CompanyInvitationDtos.DocumentReadResponse;
 import com.becommerce.crm.identity.invitation.application.dto.CompanyInvitationDtos.LinkResponse;
 import com.becommerce.crm.identity.invitation.application.dto.CompanyInvitationDtos.PreviewResponse;
 import com.becommerce.crm.identity.invitation.application.dto.CompanyInvitationDtos.RegisterRequest;
 import com.becommerce.crm.identity.invitation.application.dto.CompanyInvitationDtos.Response;
+import com.becommerce.crm.identity.invitation.application.service.CompanyDocumentReader;
 import com.becommerce.crm.identity.invitation.application.service.CompanyInvitationService;
 import com.becommerce.crm.identity.invitation.application.service.CompanyInvitationSignupService;
 import com.becommerce.crm.shared.security.filter.CurrentUser;
 import jakarta.validation.Valid;
 import org.springframework.http.HttpStatus;
+import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
@@ -22,8 +25,11 @@ import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestHeader;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
+import org.springframework.web.bind.annotation.RequestPart;
 import org.springframework.web.bind.annotation.RestController;
+import org.springframework.web.multipart.MultipartFile;
 
+import java.io.IOException;
 import java.util.List;
 import java.util.UUID;
 
@@ -38,11 +44,14 @@ public class CompanyInvitationController {
 
     private final CompanyInvitationService invitationService;
     private final CompanyInvitationSignupService signupService;
+    private final CompanyDocumentReader documentReader;
 
     public CompanyInvitationController(CompanyInvitationService invitationService,
-                                       CompanyInvitationSignupService signupService) {
+                                       CompanyInvitationSignupService signupService,
+                                       CompanyDocumentReader documentReader) {
         this.invitationService = invitationService;
         this.signupService = signupService;
+        this.documentReader = documentReader;
     }
 
     @PostMapping
@@ -51,6 +60,17 @@ public class CompanyInvitationController {
                                                @AuthenticationPrincipal CurrentUser principal) {
         return ResponseEntity.status(HttpStatus.CREATED)
                 .body(invitationService.create(principal.companyId(), request, principal.userId()));
+    }
+
+    /**
+     * Lê o cartão CNPJ, a CNH ou o comprovante de CPF (PDF com texto) e devolve
+     * os campos da empresa para adiantar no convite. Nada é gravado.
+     */
+    @PostMapping(value = "/read-document", consumes = MediaType.MULTIPART_FORM_DATA_VALUE)
+    @PreAuthorize("hasRole('SUPER_ADMIN')")
+    public ResponseEntity<DocumentReadResponse> readDocument(@RequestPart("file") MultipartFile file)
+            throws IOException {
+        return ResponseEntity.ok(documentReader.read(file.getBytes()));
     }
 
     @GetMapping

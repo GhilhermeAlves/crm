@@ -4,6 +4,7 @@ import type {
   CompanyInvitationLink,
   CompanyInvitationPreview,
   CreateCompanyInvitationRequest,
+  DocumentReadResult,
   InvitedCompanyDetails,
 } from "./types";
 
@@ -27,6 +28,15 @@ export const CompanyInvitationService = {
   async regenerate(id: string, send = false): Promise<CompanyInvitationLink> {
     const response = await api.post<CompanyInvitationLink>(`${BASE}/${id}/regenerate`, null, {
       params: { send },
+    });
+    return response.data;
+  },
+  /** Lê o cartão CNPJ, a CNH ou o comprovante de CPF (PDF com texto); nada é gravado. */
+  async readDocument(file: File): Promise<DocumentReadResult> {
+    const form = new FormData();
+    form.append("file", file);
+    const response = await api.post<DocumentReadResult>(`${BASE}/read-document`, form, {
+      headers: { "Content-Type": null },
     });
     return response.data;
   },
