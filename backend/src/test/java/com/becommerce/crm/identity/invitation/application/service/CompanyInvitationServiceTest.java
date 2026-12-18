@@ -109,6 +109,27 @@ class CompanyInvitationServiceTest {
     }
 
     @Test
+    void deletesRevokedInvitation() {
+        CompanyInvitation revoked = pendingInvitation();
+        revoked.revoke();
+        when(repository.findById(revoked.getId())).thenReturn(Optional.of(revoked));
+
+        service.delete(adminCompanyId, revoked.getId(), crmAdminId);
+
+        verify(repository).deleteById(revoked.getId());
+    }
+
+    @Test
+    void refusesToDeleteInvitationThatIsNotRevoked() {
+        CompanyInvitation pending = pendingInvitation();
+        when(repository.findById(pending.getId())).thenReturn(Optional.of(pending));
+
+        assertThrows(InvitationRuleViolationException.class,
+                () -> service.delete(adminCompanyId, pending.getId(), crmAdminId));
+        verify(repository, never()).deleteById(any());
+    }
+
+    @Test
     void createsInvitationWithoutEmailForWhatsApp() {
         service.create(adminCompanyId, request("DENTAL", "STARTER", false), crmAdminId);
 

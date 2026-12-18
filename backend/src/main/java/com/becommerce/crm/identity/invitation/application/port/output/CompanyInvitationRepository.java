@@ -20,4 +20,7 @@ public interface CompanyInvitationRepository {
 
     /** Convites enviados a partir da empresa (RLS: inviter_company_id). */
     List<CompanyInvitation> findByInviterCompanyId(UUID inviterCompanyId);
+
+    /** Exclusão definitiva (RLS: só convites da empresa ativa). */
+    void deleteById(UUID id);
 }

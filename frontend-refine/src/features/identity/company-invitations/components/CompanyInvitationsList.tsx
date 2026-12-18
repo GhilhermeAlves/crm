@@ -16,6 +16,7 @@ import { SEGMENT_OPTIONS } from "@/features/identity/modules/types/modules.types
 import { InvitationLinkPanel } from "@/features/identity/invitations/components/InvitationLinkPanel";
 import {
   useCompanyInvitations,
+  useDeleteCompanyInvitation,
   useRegenerateCompanyInvitation,
   useRevokeCompanyInvitation,
 } from "../hooks";
@@ -35,6 +36,9 @@ export function CompanyInvitationsList() {
   const { data: invitations } = useCompanyInvitations(true);
   const regenerate = useRegenerateCompanyInvitation();
   const revoke = useRevokeCompanyInvitation();
+  const remove = useDeleteCompanyInvitation();
+  // Excluir é definitivo: confirma antes.
+  const [deleting, setDeleting] = useState<CompanyInvitation | null>(null);
   const [link, setLink] = useState<CompanyInvitationLink | null>(null);
   // Gerar link novo invalida o anterior (inclusive o do e-mail): sempre confirma antes.
   const [confirming, setConfirming] = useState<CompanyInvitation | null>(null);
@@ -104,6 +108,19 @@ export function CompanyInvitationsList() {
                     <Trash2 className="h-4 w-4" />
                   </Button>
                 )}
+                {invitation.status === "REVOKED" && (
+                  <Button
+                    variant="ghost"
+                    size="icon"
+                    className="h-8 w-8 text-destructive"
+                    title="Excluir convite"
+                    aria-label="Excluir convite"
+                    disabled={remove.isPending}
+                    onClick={() => setDeleting(invitation)}
+                  >
+                    <Trash2 className="h-4 w-4" />
+                  </Button>
+                )}
               </div>
             </div>
           );
@@ -132,6 +149,32 @@ export function CompanyInvitationsList() {
             </Button>
             <Button disabled={regenerate.isPending} onClick={() => regenerateLink(true)}>
               Gerar e reenviar por e-mail
+            </Button>
+          </div>
+        </DialogContent>
+      </Dialog>
+
+      <Dialog open={!!deleting} onOpenChange={(open) => !open && setDeleting(null)}>
+        <DialogContent>
+          <DialogHeader>
+            <DialogTitle>Excluir convite?</DialogTitle>
+            <DialogDescription>
+              O convite revogado de {deleting?.email} sai da lista de vez. Isso não pode ser
+              desfeito.
+            </DialogDescription>
+          </DialogHeader>
+          <div className="flex flex-col-reverse gap-2 sm:flex-row sm:justify-end">
+            <Button variant="ghost" onClick={() => setDeleting(null)}>
+              Cancelar
+            </Button>
+            <Button
+              variant="destructive"
+              disabled={remove.isPending}
+              onClick={() =>
+                deleting && remove.mutate(deleting.id, { onSuccess: () => setDeleting(null) })
+              }
+            >
+              Excluir
             </Button>
           </div>
         </DialogContent>
