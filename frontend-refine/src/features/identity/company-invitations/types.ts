@@ -17,6 +17,12 @@ export type CreateCompanyInvitationRequest = {
 /** Dados adiantados no convite: todos opcionais (só os preenchidos são enviados). */
 export type CompanyPrefill = Partial<InvitedCompanyDetails>;
 
+/** Documento lido no modal de convite e os campos achados nele. */
+export type DocumentReadResult = {
+  documentType: "CNPJ_CARD" | "CNH" | "CPF_RECEIPT";
+  company: CompanyPrefill;
+};
+
 export type CompanyInvitation = {
   id: string;
   email: string;
@@ -43,7 +49,6 @@ export type CompanyInvitationPreview = {
   email: string;
   inviteeName: string | null;
   segment: string;
-  enabledModules: string[];
   plan: string;
   maxUsers: number;
   status: InvitationStatus;

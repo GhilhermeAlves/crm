@@ -3,14 +3,18 @@ import { fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { CompanyInvitationLanding } from "@/features/identity/company-invitations/components/CompanyInvitationLanding";
 
-const { preview, register, login } = vi.hoisted(() => ({
+const { preview, register, login, fetchCep } = vi.hoisted(() => ({
   preview: vi.fn(),
   register: vi.fn(),
   login: vi.fn(),
+  fetchCep: vi.fn(),
 }));
 
 vi.mock("@/features/identity/company-invitations/service", () => ({
   CompanyInvitationService: { preview, register, accept: vi.fn() },
+}));
+vi.mock("@/features/identity/tenants/services/cep.service", () => ({
+  fetchAddressByCep: fetchCep,
 }));
 vi.mock("@/lib/gateway-auth", () => ({ loginWithGateway: login, logoutWithGateway: vi.fn() }));
 vi.mock("next/navigation", () => ({ useRouter: () => ({ push: vi.fn() }) }));
@@ -22,7 +26,6 @@ const PENDING = {
   email: "dono@clinica.com",
   inviteeName: "Dono",
   segment: "DENTAL",
-  enabledModules: ["CRM", "AGENDA"],
   plan: "STARTER",
   maxUsers: 3,
   status: "PENDING",
@@ -47,6 +50,54 @@ describe("CompanyInvitationLanding", () => {
     preview.mockReset();
     register.mockReset();
     login.mockReset();
+    fetchCep.mockReset();
+    fetchCep.mockResolvedValue(null);
+  });
+
+  it("não mostra nada sobre módulos ao convidado", async () => {
+    preview.mockResolvedValue(PENDING);
+    renderLanding();
+
+    await screen.findByText("Convite para criar sua empresa");
+    expect(screen.queryByText(/módulo/i)).toBeNull();
+  });
+
+  it("busca o endereço ao digitar o 8º número do CEP", async () => {
+    preview.mockResolvedValue(PENDING);
+    fetchCep.mockResolvedValue({
+      street: "Praça da Sé",
+      complement: "lado ímpar",
+      neighborhood: "Sé",
+      city: "São Paulo",
+      state: "SP",
+    });
+    renderLanding();
+
+    await screen.findByText("Convite para criar sua empresa");
+    fill("Número", "10");
+    fill("CEP", "0100100");
+    expect(fetchCep).not.toHaveBeenCalled();
+    fill("CEP", "01001000");
+
+    await waitFor(() =>
+      expect((screen.getByLabelText("Rua") as HTMLInputElement).value).toBe("Praça da Sé"),
+    );
+    expect(fetchCep).toHaveBeenCalledWith("01001000");
+    expect((screen.getByLabelText("CEP") as HTMLInputElement).value).toBe("01001-000");
+    expect((screen.getByLabelText("Bairro") as HTMLInputElement).value).toBe("Sé");
+    expect((screen.getByLabelText("Cidade") as HTMLInputElement).value).toBe("São Paulo");
+    expect((screen.getByLabelText("Estado (UF)") as HTMLInputElement).value).toBe("SP");
+    expect((screen.getByLabelText("Número") as HTMLInputElement).value).toBe("10");
+  });
+
+  it("avisa quando o CEP não existe", async () => {
+    preview.mockResolvedValue(PENDING);
+    renderLanding();
+
+    await screen.findByText("Convite para criar sua empresa");
+    fill("CEP", "99999999");
+
+    expect(await screen.findByText("CEP não encontrado.")).toBeTruthy();
   });
 
   it("cria a conta e a empresa de quem ainda não tem conta", async () => {

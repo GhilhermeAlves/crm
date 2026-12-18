@@ -1,6 +1,6 @@
 "use client";
 
-import { useRef, useState, type ReactNode } from "react";
+import { useRef, useState, type Dispatch, type ReactNode, type SetStateAction } from "react";
 import { useRouter } from "next/navigation";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { AlertTriangle, Building2, CheckCircle2, Loader2 } from "lucide-react";
@@ -16,6 +16,7 @@ import { loginWithGateway, logoutWithGateway } from "@/lib/gateway-auth";
 import { ROUTES, companyInvitationPath } from "@/lib/constants";
 import { CompanyInvitationService } from "../service";
 import type { CompanyInvitationPreview, InvitedCompanyDetails } from "../types";
+import { CompanyCepInput, withCepAddress } from "./CompanyCepInput";
 
 const SEGMENT_LABEL = new Map<string, string>(
   SEGMENT_OPTIONS.map((option) => [option.value, option.label]),
@@ -74,7 +75,8 @@ function errorMessage(error: unknown): string {
 /**
  * Convite de criação de empresa (/convite-empresa/{token}). Pública: quem não
  * tem conta cria a conta e a empresa de uma vez; quem tem entra e informa os
- * dados da empresa. Especialidade, módulos e plano vêm fixos do convite.
+ * dados da empresa. Especialidade, módulos e plano vêm fixos do convite e o
+ * convidado não vê nem escolhe módulos: quem decide é o dono do CRM.
  */
 export function CompanyInvitationLanding({ token }: { token: string }) {
   const preview = useQuery({
@@ -166,8 +168,7 @@ function Summary({ preview }: { preview: CompanyInvitationPreview }) {
       </h1>
       <p className="break-all text-sm font-medium text-crm-text">{preview.email}</p>
       <p className="text-sm text-crm-text-secondary">
-        {SEGMENT_LABEL.get(preview.segment) ?? preview.segment} · até {preview.maxUsers} usuários ·{" "}
-        {preview.enabledModules.length} módulos
+        {SEGMENT_LABEL.get(preview.segment) ?? preview.segment} · até {preview.maxUsers} usuários
       </p>
     </div>
   );
@@ -178,7 +179,7 @@ function CompanyFields({
   onChange,
 }: {
   value: InvitedCompanyDetails;
-  onChange: (next: InvitedCompanyDetails) => void;
+  onChange: Dispatch<SetStateAction<InvitedCompanyDetails>>;
 }) {
   return (
     <fieldset className="space-y-3">
@@ -193,11 +194,22 @@ function CompanyFields({
               {field.label}
               {field.optional ? " (opcional)" : ""}
             </Label>
-            <Input
-              id={`company-${field.key}`}
-              value={value[field.key] ?? ""}
-              onChange={(e) => onChange({ ...value, [field.key]: e.target.value })}
-            />
+            {field.key === "addressZipCode" ? (
+              <CompanyCepInput
+                id={`company-${field.key}`}
+                value={value.addressZipCode ?? ""}
+                onChange={(zip) => onChange((current) => ({ ...current, addressZipCode: zip }))}
+                onAddress={(address) => onChange((current) => withCepAddress(current, address))}
+              />
+            ) : (
+              <Input
+                id={`company-${field.key}`}
+                value={value[field.key] ?? ""}
+                onChange={(e) =>
+                  onChange((current) => ({ ...current, [field.key]: e.target.value }))
+                }
+              />
+            )}
           </div>
         ))}
       </div>
