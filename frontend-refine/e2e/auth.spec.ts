@@ -20,9 +20,7 @@ import { login, E2E_ADMIN } from "./fixtures/auth";
 test.describe("Login / Logout (Keycloak E2E)", () => {
   test.describe.configure({ timeout: 120_000 });
 
-  test("login com credenciais válidas redireciona para o CRM autenticado", async ({
-    page,
-  }) => {
+  test("login com credenciais válidas redireciona para o CRM autenticado", async ({ page }) => {
     await login(page);
 
     await expect(page).toHaveURL(/\/crm/, { timeout: 30_000 });
@@ -33,9 +31,7 @@ test.describe("Login / Logout (Keycloak E2E)", () => {
     expect(cookies.find((c) => c.name === "crm_session")).toBeTruthy();
   });
 
-  test("login com credenciais inválidas mostra erro e não autentica", async ({
-    page,
-  }) => {
+  test("login com credenciais inválidas mostra erro e não autentica", async ({ page }) => {
     await page.goto("/login");
 
     // Redirecionamento para Keycloak
@@ -47,10 +43,10 @@ test.describe("Login / Logout (Keycloak E2E)", () => {
     await page.locator("#password").fill("senha-incorreta");
     await page.locator("#kc-login").click();
 
-    // Keycloak exibe erro e permanece na página de login
-    await expect(
-      page.getByText(/Invalid username or password/i),
-    ).toBeVisible({ timeout: 15_000 });
+    // Keycloak exibe erro (realm em pt-BR) e permanece na página de login
+    await expect(page.getByText(/senha inválid|Invalid username or password/i)).toBeVisible({
+      timeout: 15_000,
+    });
     await expect(page).toHaveURL(/realms\/CRM\/login-actions/);
 
     // crm_session NÃO foi criado
@@ -58,9 +54,7 @@ test.describe("Login / Logout (Keycloak E2E)", () => {
     expect(cookies.find((c) => c.name === "crm_session")).toBeUndefined();
   });
 
-  test("logout encerra a sessão e bloqueia acesso protegido", async ({
-    page,
-  }) => {
+  test("logout encerra a sessão e bloqueia acesso protegido", async ({ page }) => {
     await login(page);
     await expect(page).toHaveURL(/\/crm/);
 
@@ -69,9 +63,9 @@ test.describe("Login / Logout (Keycloak E2E)", () => {
     await page.getByRole("menuitem", { name: "Sair" }).click();
 
     // Redirecionamento para landing pública após logout
-    await expect(
-      page.getByRole("heading", { name: /O CRM que atende/ }),
-    ).toBeVisible({ timeout: 30_000 });
+    await expect(page.getByRole("heading", { name: /O CRM que atende/ })).toBeVisible({
+      timeout: 30_000,
+    });
     await expect(page.getByRole("link", { name: "Entrar", exact: true })).toBeVisible();
 
     // Rota protegida redireciona para /login (middleware, sem sessão), que segue
