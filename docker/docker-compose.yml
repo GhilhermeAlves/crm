@@ -145,9 +145,13 @@ services:
       - AUTH_GATEWAY_RATE_LIMIT_API=${AUTH_GATEWAY_RATE_LIMIT_API:-600}
       - AUTH_GATEWAY_ISSUER_URI=https://clin3dpro.cloud/realms/CRM
       - AUTH_GATEWAY_SESSION_STORE=redis
-      # Sprint 6.10 (Task 1.8) — timeout de sessão ociosa do gateway:
-      # sessões permanecem ativas por 4h de inatividade (padrão era 0s = sem timeout).
-      - AUTH_GATEWAY_SESSION_IDLE_TIMEOUT=4h
+      # Sessão (LGPD): o frontend encerra após 1h sem uso + 1 min de aviso; o
+      # servidor corta com 70 min ociosa (margem para o último refresh, que
+      # pode ser até 5 min anterior ao último uso) e com 4h de sessão no total.
+      # Manter em linha com o realm CRM do Keycloak: ssoSessionIdleTimeout=4200
+      # e ssoSessionMaxLifespan=14400.
+      - AUTH_GATEWAY_SESSION_IDLE_TIMEOUT=70m
+      - AUTH_GATEWAY_SESSION_TTL=4h
       - AUTH_GATEWAY_AUTHORIZATION_REQUEST_TTL=30m
       - REDIS_HOST=redis
       - REDIS_PORT=6379
