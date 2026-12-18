@@ -3,6 +3,7 @@ package com.becommerce.auth.application.gateway.service;
 import com.becommerce.auth.application.gateway.port.input.GatewayOidcUseCase;
 import com.becommerce.auth.application.gateway.port.input.IdentityProviderCatalog;
 import com.becommerce.auth.application.gateway.port.output.OidcTokenClient;
+import com.becommerce.auth.application.identity.port.output.LoginRecorder;
 import com.becommerce.auth.application.identity.port.input.CurrentUserResolutionUseCase;
 import com.becommerce.auth.domain.gateway.GatewaySession;
 import com.becommerce.auth.domain.gateway.OidcAuthorizationRequest;
@@ -29,6 +30,7 @@ import com.becommerce.auth.infrastructure.gateway.SecureTokenGenerator;
 import com.becommerce.auth.infrastructure.security.KeycloakIdentityConverter;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.security.authentication.AbstractAuthenticationToken;
 import org.springframework.security.oauth2.jwt.Jwt;
 import org.springframework.stereotype.Service;
@@ -74,6 +76,7 @@ public class GatewayOidcService implements GatewayOidcUseCase {
     private final IdentityProviderCatalog identityProviderCatalog;
     private final BackendIdentityClient backendIdentityClient;
     private final PendingLinkStore pendingLinkStore;
+    private final LoginRecorder loginRecorder;
 
     public GatewayOidcService(OidcGatewayProperties properties,
                               SecureTokenGenerator tokenGenerator,
@@ -90,6 +93,30 @@ public class GatewayOidcService implements GatewayOidcUseCase {
                               IdentityProviderCatalog identityProviderCatalog,
                               BackendIdentityClient backendIdentityClient,
                               PendingLinkStore pendingLinkStore) {
+        this(properties, tokenGenerator, pkceGenerator, redirectUriValidator, authorizationRequestStore,
+                tokenClient, tokenValidator, identityConverter, currentUserResolutionUseCase, sessionStore,
+                sessionResolver, providerMetadata, identityProviderCatalog, backendIdentityClient,
+                pendingLinkStore, LoginRecorder.NOOP);
+    }
+
+    @Autowired
+    public GatewayOidcService(OidcGatewayProperties properties,
+                              SecureTokenGenerator tokenGenerator,
+                              PkceGenerator pkceGenerator,
+                              RedirectUriValidator redirectUriValidator,
+                              OidcAuthorizationRequestStore authorizationRequestStore,
+                              OidcTokenClient tokenClient,
+                              OidcTokenValidator tokenValidator,
+                              KeycloakIdentityConverter identityConverter,
+                              CurrentUserResolutionUseCase currentUserResolutionUseCase,
+                              GatewaySessionStore sessionStore,
+                              GatewaySessionResolver sessionResolver,
+                              OidcProviderMetadata providerMetadata,
+                              IdentityProviderCatalog identityProviderCatalog,
+                              BackendIdentityClient backendIdentityClient,
+                              PendingLinkStore pendingLinkStore,
+                              LoginRecorder loginRecorder) {
+        this.loginRecorder = loginRecorder;
         this.properties = properties;
         this.tokenGenerator = tokenGenerator;
         this.pkceGenerator = pkceGenerator;
@@ -454,6 +481,7 @@ public class GatewayOidcService implements GatewayOidcUseCase {
         GatewaySession session = createSession(currentUser, tokens);
         sessionStore.put(session);
         log.info("OIDC gateway session created: correlation={} user={}", correlation, session.userId());
+        loginRecorder.recordLogin(currentUser.userId(), currentUser.email());
         return new AuthenticationResult(session, null, redirectTarget);
     }
 

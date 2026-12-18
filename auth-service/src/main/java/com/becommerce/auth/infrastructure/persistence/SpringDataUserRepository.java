@@ -1,8 +1,10 @@
 package com.becommerce.auth.infrastructure.persistence;
 
 import org.springframework.data.jpa.repository.JpaRepository;
+import org.springframework.data.jpa.repository.Modifying;
 import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
+import org.springframework.transaction.annotation.Transactional;
 
 import java.util.List;
 import java.util.Optional;
@@ -18,6 +20,12 @@ public interface SpringDataUserRepository extends JpaRepository<UserJpaEntity, U
     Optional<UserJpaEntity> findByKeycloakSub(String keycloakSub);
 
     Optional<UserJpaEntity> findByEmail(String email);
+
+    /** Último acesso (login). RLS: exige app.current_identity_email = e-mail da linha. */
+    @Modifying
+    @Transactional
+    @Query(value = "UPDATE users SET last_login_at = now() WHERE id = :userId", nativeQuery = true)
+    int touchLastLogin(@Param("userId") UUID userId);
 
     @Query(value = """
             SELECT r.name
