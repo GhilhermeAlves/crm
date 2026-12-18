@@ -218,13 +218,27 @@ jobs:
           username: ${{ secrets.DOCKERHUB_USERNAME }}
           password: ${{ secrets.DOCKERHUB_TOKEN }}
 
-      - name: Build E2E stack images
-        run: docker compose -f e2e/compose.ci.yml build
-        env:
-          DOCKER_BUILDKIT: "1"
+      - name: Set up Docker Buildx
+        uses: docker/setup-buildx-action@v4
+
+      - name: Build backend image (com cache)
+        uses: docker/build-push-action@v7
+        with:
+          context: ./backend
+          load: true
+          tags: crm-e2e-backend:latest
+          cache-from: type=gha,scope=backend
+
+      - name: Build auth-service image (com cache)
+        uses: docker/build-push-action@v7
+        with:
+          context: ./auth-service
+          load: true
+          tags: crm-e2e-auth-service:latest
+          cache-from: type=gha,scope=auth-service
 
       - name: Start E2E stack
-        run: docker compose -f e2e/compose.ci.yml up -d --wait
+        run: docker compose -f e2e/compose.ci.yml up -d --wait --no-build
         timeout-minutes: 15
 
       - name: Seed E2E user (após Flyway/seeders do backend)
@@ -298,7 +312,7 @@ jobs:
           push: false
           tags: crm-backend:latest
           cache-from: type=gha,scope=backend
-          cache-to: type=gha,mode=min,scope=backend
+          cache-to: type=gha,mode=max,scope=backend
 
       - name: Build auth-service image
         uses: docker/build-push-action@v7
@@ -307,7 +321,7 @@ jobs:
           push: false
           tags: crm-auth-service:latest
           cache-from: type=gha,scope=auth-service
-          cache-to: type=gha,mode=min,scope=auth-service
+          cache-to: type=gha,mode=max,scope=auth-service
 
       - name: Build frontend image
         uses: docker/build-push-action@v7
