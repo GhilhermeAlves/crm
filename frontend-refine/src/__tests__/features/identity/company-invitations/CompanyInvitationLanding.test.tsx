@@ -3,7 +3,8 @@ import { fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { CompanyInvitationLanding } from "@/features/identity/company-invitations/components/CompanyInvitationLanding";
 
-const { preview, register, login, fetchCep } = vi.hoisted(() => ({
+const { preview, register, login, fetchCep, forgot } = vi.hoisted(() => ({
+  forgot: vi.fn(),
   preview: vi.fn(),
   register: vi.fn(),
   login: vi.fn(),
@@ -20,6 +21,13 @@ vi.mock("@/lib/gateway-auth", () => ({ loginWithGateway: login, logoutWithGatewa
 vi.mock("next/navigation", () => ({ useRouter: () => ({ push: vi.fn() }) }));
 vi.mock("@/features/identity/auth/hooks/useAuthMutations", () => ({
   useMe: () => ({ isLoading: false, data: null }),
+  useForgotPassword: () => ({
+    isPending: false,
+    mutate: (data: unknown, options?: { onSettled?: () => void }) => {
+      forgot(data);
+      options?.onSettled?.();
+    },
+  }),
 }));
 
 const PENDING = {
@@ -51,6 +59,7 @@ describe("CompanyInvitationLanding", () => {
     register.mockReset();
     login.mockReset();
     fetchCep.mockReset();
+    forgot.mockReset();
     fetchCep.mockResolvedValue(null);
   });
 
@@ -172,6 +181,18 @@ describe("CompanyInvitationLanding", () => {
     expect(body.company.tradingName).toBe("Ana Estética");
     expect(body.company.email).toBe("dono@clinica.com");
     expect(body.company.cnpj).toBe("");
+  });
+
+  it("quem já tem conta não cria senha no convite: recebe o link de redefinição por e-mail", async () => {
+    preview.mockResolvedValue({ ...PENDING, hasAccount: true });
+    renderLanding();
+
+    await screen.findByText("Este e-mail já tem conta. Entre com ela para criar a empresa.");
+    expect(screen.queryByLabelText("Senha")).toBeNull();
+    fireEvent.click(screen.getByRole("button", { name: "Esqueci minha senha" }));
+
+    expect(forgot).toHaveBeenCalledWith({ email: "dono@clinica.com" });
+    expect((await screen.findByRole("status")).textContent).toContain("dono@clinica.com");
   });
 
   it("explica quando o convite já foi usado", async () => {

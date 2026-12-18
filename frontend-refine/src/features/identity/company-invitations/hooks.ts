@@ -44,6 +44,18 @@ export function useRevokeCompanyInvitation() {
   });
 }
 
+export function useDeleteCompanyInvitation() {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: (id: string) => CompanyInvitationService.remove(id),
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: KEY });
+      toast.success("Convite excluído");
+    },
+    onError: showError,
+  });
+}
+
 export function useRegenerateCompanyInvitation() {
   const queryClient = useQueryClient();
   return useMutation({

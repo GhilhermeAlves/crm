@@ -9,7 +9,7 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { PasswordRequirements } from "@/features/identity/auth/components/PasswordRequirements";
 import { PASSWORD_PATTERN } from "@/features/identity/auth/schemas/auth.schema";
-import { useMe } from "@/features/identity/auth/hooks/useAuthMutations";
+import { useForgotPassword, useMe } from "@/features/identity/auth/hooks/useAuthMutations";
 import { INVITATION_STATUS_MESSAGE } from "@/features/identity/invitations/lib/invitation-errors";
 import { SEGMENT_OPTIONS } from "@/features/identity/modules/types/modules.types";
 import { loginWithGateway, logoutWithGateway } from "@/lib/gateway-auth";
@@ -308,6 +308,36 @@ function SignupForm({
   );
 }
 
+/**
+ * Conta que já existe: a senha só é criada no primeiro acesso (cadastro pelo
+ * convite). Quem esqueceu recebe o link de redefinição no próprio e-mail.
+ */
+function ForgotPasswordByEmail({ email }: { email: string }) {
+  const forgot = useForgotPassword();
+  const [sent, setSent] = useState(false);
+
+  if (sent) {
+    return (
+      <p className="text-sm text-crm-text-secondary" role="status">
+        Enviamos para <span className="break-all font-medium text-crm-text">{email}</span> um link
+        para criar uma nova senha. Depois volte a este convite e clique em Entrar.
+      </p>
+    );
+  }
+
+  return (
+    <Button
+      variant="link"
+      className="h-auto p-0 text-sm"
+      disabled={forgot.isPending}
+      onClick={() => forgot.mutate({ email }, { onSettled: () => setSent(true) })}
+    >
+      {forgot.isPending && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
+      Esqueci minha senha
+    </Button>
+  );
+}
+
 function ExistingAccount({ token, preview }: { token: string; preview: CompanyInvitationPreview }) {
   const router = useRouter();
   const queryClient = useQueryClient();
@@ -335,6 +365,7 @@ function ExistingAccount({ token, preview }: { token: string; preview: CompanyIn
         <Button className="w-full" onClick={() => loginWithGateway(companyInvitationPath(token))}>
           Entrar
         </Button>
+        <ForgotPasswordByEmail email={preview.email} />
       </div>
     );
   }

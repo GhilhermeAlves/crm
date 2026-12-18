@@ -1,5 +1,6 @@
 package com.becommerce.auth.application.gateway.service;
 
+import com.becommerce.auth.application.identity.port.output.LoginRecorder;
 import com.becommerce.auth.application.gateway.port.input.GatewayOidcUseCase;
 import com.becommerce.auth.application.gateway.port.output.OidcTokenClient;
 import com.becommerce.auth.application.identity.port.input.CurrentUserResolutionUseCase;
@@ -45,6 +46,8 @@ import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.never;
+import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
 @ExtendWith(MockitoExtension.class)
@@ -62,6 +65,7 @@ class GatewayOidcServiceTest {
     @Mock private KeycloakIdentityConverter identityConverter;
     @Mock private CurrentUserResolutionUseCase currentUserResolutionUseCase;
     @Mock private BackendIdentityClient backendIdentityClient;
+    @Mock private LoginRecorder loginRecorder;
 
     private OidcGatewayProperties properties;
     private OidcAuthorizationRequestStore requestStore;
@@ -101,7 +105,8 @@ class GatewayOidcServiceTest {
                 new OidcProviderMetadata(properties),
                 new ConfiguredIdentityProviderCatalog(properties),
                 backendIdentityClient,
-                pendingLinkStore);
+                pendingLinkStore,
+                loginRecorder);
     }
 
     private AuthenticatedIdentity identity() {
@@ -269,6 +274,7 @@ class GatewayOidcServiceTest {
         assertTrue(!session.sessionToken().contains("."), "session token must be opaque, not a JWT");
         assertTrue(sessionStore.get(session.sessionToken()).isPresent());
         assertTrue(requestStore.size() == 0, "state must be consumed (single-use)");
+        verify(loginRecorder).recordLogin(USER_ID, resolvedCurrentUser().email());
     }
 
     @Test
@@ -337,6 +343,7 @@ class GatewayOidcServiceTest {
         assertEquals("PROVISIONING_REQUIRED", ex.getCode());
         assertEquals(403, ex.getStatus());
         assertEquals(0, sessionStore.size());
+        verify(loginRecorder, never()).recordLogin(any(), any());
     }
 
     @Test
