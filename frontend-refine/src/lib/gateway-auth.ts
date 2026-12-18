@@ -49,8 +49,18 @@ export function loginWithGateway(redirectPath?: string, provider?: IdentityProvi
   window.location.replace(`/auth/authorize?${params.toString()}`);
 }
 
-export function logoutWithGateway(): void {
-  window.location.assign("/auth/logout");
+/**
+ * Encerra a sessão. {@code afterLogoutPath} (caminho do app, ex.: "/login")
+ * define para onde o navegador volta depois do logout no Keycloak; sem ele,
+ * vale o destino padrão do gateway.
+ */
+export function logoutWithGateway(afterLogoutPath?: string): void {
+  if (!afterLogoutPath) {
+    window.location.assign("/auth/logout");
+    return;
+  }
+  const params = new URLSearchParams({ post_logout_redirect_uri: afterLogoutPath });
+  window.location.assign(`/auth/logout?${params.toString()}`);
 }
 
 /** Lê o token CSRF do cookie não-HttpOnly (padrão cookie-to-header). */

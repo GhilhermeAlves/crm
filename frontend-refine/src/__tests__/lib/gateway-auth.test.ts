@@ -65,6 +65,13 @@ describe("gateway-auth (BFF session)", () => {
     expect(window.location.assign).toHaveBeenCalledWith("/auth/logout");
   });
 
+  it("logoutWithGateway volta ao caminho pedido depois do logout", () => {
+    logoutWithGateway("/login?redirect=%2Fcrm");
+    expect(window.location.assign).toHaveBeenCalledWith(
+      "/auth/logout?post_logout_redirect_uri=%2Flogin%3Fredirect%3D%252Fcrm",
+    );
+  });
+
   it("getCsrfToken reads the XSRF-TOKEN cookie", () => {
     document.cookie = `${CSRF_COOKIE}=abc123; path=/`;
     expect(getCsrfToken()).toBe("abc123");

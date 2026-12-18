@@ -22,6 +22,7 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
+import java.util.Set;
 
 /**
  * Access Gateway OIDC (Sprints 6.1/6.2).
@@ -45,6 +46,17 @@ import java.util.Objects;
  */
 @RestController
 public class OidcGatewayController {
+
+    /** Página do app que inicia um login novo (redireciona ao Keycloak). */
+    static final String LOGIN_PATH = "/login";
+
+    /**
+     * Erros do callback causados por um link velho/reutilizado, não por falha
+     * do provedor: recomeçar o login resolve. Falhas de troca de código ou de
+     * acesso continuam como erro (recomeçar poderia entrar em laço).
+     */
+    private static final Set<String> RESTARTABLE_CALLBACK_ERRORS =
+            Set.of("INVALID_STATE", "INVALID_CALLBACK");
 
     private final GatewayOidcUseCase gatewayOidcUseCase;
     private final GatewayCookieFactory cookieFactory;
@@ -91,7 +103,21 @@ public class OidcGatewayController {
             throw new OidcGatewayException("OIDC_ERROR", HttpStatus.BAD_REQUEST.value(), errorMessage(error));
         }
 
-        GatewayOidcUseCase.AuthenticationResult result = gatewayOidcUseCase.completeAuthorization(code, state);
+        GatewayOidcUseCase.AuthenticationResult result;
+        try {
+            result = gatewayOidcUseCase.completeAuthorization(code, state);
+        } catch (OidcGatewayException e) {
+            if (!RESTARTABLE_CALLBACK_ERRORS.contains(e.getCode())) {
+                throw e;
+            }
+            // Callback velho (aba reaberta, histórico, tela de login aberta além
+            // do prazo do state): o state é de uso único, então recarregar nunca
+            // resolve. Recomeça o login em vez de deixar a pessoa num JSON de
+            // erro. Sem risco de laço: o novo login gera um state novo.
+            return ResponseEntity.status(HttpStatus.FOUND)
+                    .location(URI.create(LOGIN_PATH))
+                    .build();
+        }
 
         if (result.pendingLink() != null) {
             // Caso B (Sprint 7.2): segue para /link-account com o vínculo

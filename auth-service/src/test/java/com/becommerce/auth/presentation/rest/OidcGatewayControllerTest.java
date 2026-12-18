@@ -164,6 +164,37 @@ class OidcGatewayControllerTest {
     }
 
     @Test
+    void shouldRestartLoginWhenCallbackStateIsStale() throws Exception {
+        when(gatewayOidcUseCase.completeAuthorization(anyString(), anyString()))
+                .thenThrow(new OidcGatewayException("INVALID_STATE", 400, "State desconhecido, expirado ou reutilizado."));
+
+        mockMvc.perform(get("/auth/callback").param("code", "c").param("state", "old-state"))
+                .andExpect(status().isFound())
+                .andExpect(redirectedUrl("/login"))
+                .andExpect(header().doesNotExist("Set-Cookie"));
+    }
+
+    @Test
+    void shouldRestartLoginWhenCallbackHasNoCodeOrState() throws Exception {
+        when(gatewayOidcUseCase.completeAuthorization(nullable(String.class), nullable(String.class)))
+                .thenThrow(new OidcGatewayException("INVALID_CALLBACK", 400, "Callback inválido: code/state obrigatórios."));
+
+        mockMvc.perform(get("/auth/callback"))
+                .andExpect(status().isFound())
+                .andExpect(redirectedUrl("/login"));
+    }
+
+    @Test
+    void shouldKeepTokenExchangeFailureAsError() throws Exception {
+        when(gatewayOidcUseCase.completeAuthorization(anyString(), anyString()))
+                .thenThrow(new OidcGatewayException("TOKEN_EXCHANGE_FAILED", 502, "falha na troca"));
+
+        mockMvc.perform(get("/auth/callback").param("code", "c").param("state", "s"))
+                .andExpect(status().isBadGateway())
+                .andExpect(jsonPath("$.code").value("TOKEN_EXCHANGE_FAILED"));
+    }
+
+    @Test
     void shouldRejectProvisioningRequiredWithoutCookie() throws Exception {
         when(gatewayOidcUseCase.completeAuthorization(anyString(), anyString()))
                 .thenThrow(new OidcGatewayException("PROVISIONING_REQUIRED", 403, "sem usuário CRM"));
