@@ -9,19 +9,21 @@ import {
 describe("resolveIdlePhase", () => {
   const start = 1_000_000;
 
-  it("fica ativa antes do aviso", () => {
-    const now = start + SESSION_IDLE_LIMIT_MS - SESSION_IDLE_WARNING_MS - 1;
+  it("fica ativa até completar 1h sem uso", () => {
+    const now = start + SESSION_IDLE_LIMIT_MS - 1;
     expect(resolveIdlePhase(start, now)).toEqual({ phase: "active" });
   });
 
-  it("avisa no último minuto com a contagem em segundos", () => {
-    const now = start + SESSION_IDLE_LIMIT_MS - SESSION_IDLE_WARNING_MS;
+  it("ao completar 1h mostra a contagem de 1 minuto em segundos", () => {
+    const now = start + SESSION_IDLE_LIMIT_MS;
     expect(resolveIdlePhase(start, now)).toEqual({ phase: "warning", secondsLeft: 60 });
     expect(resolveIdlePhase(start, now + 59_500)).toEqual({ phase: "warning", secondsLeft: 1 });
   });
 
-  it("expira ao atingir 1h sem atividade", () => {
-    expect(resolveIdlePhase(start, start + SESSION_IDLE_LIMIT_MS)).toEqual({ phase: "expired" });
+  it("expira quando a contagem termina (1h + 1 min)", () => {
+    expect(
+      resolveIdlePhase(start, start + SESSION_IDLE_LIMIT_MS + SESSION_IDLE_WARNING_MS),
+    ).toEqual({ phase: "expired" });
   });
 
   it("expira direto quando o computador volta depois do limite", () => {

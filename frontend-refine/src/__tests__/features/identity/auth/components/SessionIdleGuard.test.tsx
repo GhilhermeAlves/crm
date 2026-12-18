@@ -18,7 +18,7 @@ vi.mock("@/lib/gateway-auth", () => ({
   refreshGatewaySession: refreshMock,
 }));
 
-const UNTIL_WARNING_MS = SESSION_IDLE_LIMIT_MS - SESSION_IDLE_WARNING_MS;
+const UNTIL_WARNING_MS = SESSION_IDLE_LIMIT_MS;
 
 async function advance(ms: number) {
   await act(async () => {
@@ -47,7 +47,7 @@ describe("SessionIdleGuard", () => {
     expect(screen.queryByText("Você ainda está aí?")).toBeNull();
   });
 
-  it("mostra a contagem regressiva depois de 59 minutos sem uso", async () => {
+  it("mostra a contagem regressiva ao completar 1h sem uso", async () => {
     render(<SessionIdleGuard />);
     await advance(UNTIL_WARNING_MS + 1_000);
     expect(screen.getByText("Você ainda está aí?")).toBeTruthy();
@@ -58,7 +58,7 @@ describe("SessionIdleGuard", () => {
 
   it("encerra a sessão e volta ao login quando a contagem termina", async () => {
     render(<SessionIdleGuard />);
-    await advance(SESSION_IDLE_LIMIT_MS + 1_000);
+    await advance(SESSION_IDLE_LIMIT_MS + SESSION_IDLE_WARNING_MS + 1_000);
     expect(logoutMock).toHaveBeenCalledTimes(1);
     expect(logoutMock).toHaveBeenCalledWith("/login?redirect=%2Fcrm%2Fpacientes%3Faba%3D1");
   });
