@@ -4,7 +4,7 @@ on:
   # Branches do fluxo em DEPLOYMENT_WORKFLOW.md: feature/* -> crm-improvements-deploy-phase.
   # O deploy segue manual; este workflow só testa.
   push:
-    branches: [crm-improvements-deploy-phase, 'feature/**']
+    branches: [crm-improvements-deploy-phase]
   pull_request:
     branches: [crm-improvements-deploy-phase]
   workflow_dispatch:
