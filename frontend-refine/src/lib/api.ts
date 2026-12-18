@@ -1,6 +1,7 @@
 import axios, { type AxiosRequestConfig } from "axios";
 import { refreshGatewaySession } from "@/lib/gateway-auth";
 import { isPublicPathname } from "@/lib/middleware-auth";
+import { notifySessionEnded } from "@/lib/session-events";
 
 /**
  * Client HTTP da aplicação (Sprint 6.4). Mesma origem via BFF relay:
@@ -54,10 +55,14 @@ api.interceptors.response.use(
       }
     }
 
-    // Sessão realmente inválida (refresh falhou ou o backend rejeitou de novo):
-    // volta ao login uma única vez — o guard `_retry` garante que não há loop.
+    // Sessão realmente inválida (refresh falhou ou o backend rejeitou de novo,
+    // por exemplo no limite de 4h): nas telas protegidas, o modal de novo
+    // login avisa a pessoa; sem ele, volta ao login uma única vez — o guard
+    // `_retry` garante que não há loop.
     if (typeof window !== "undefined" && !isPublicPathname(window.location.pathname)) {
-      window.location.assign("/login");
+      if (!notifySessionEnded()) {
+        window.location.assign("/login");
+      }
     }
     return Promise.reject(error);
   },

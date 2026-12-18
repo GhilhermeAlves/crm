@@ -41,3 +41,16 @@ export function parseLastActivity(raw: string | null): number | null {
   const value = Number(raw);
   return Number.isFinite(value) && value > 0 ? value : null;
 }
+
+/**
+ * Fundo dos avisos de sessão: tela esfumaçada (desfocada e levemente escura)
+ * com o modal por cima — a tela continua aparecendo, mas os dados de pacientes
+ * não ficam legíveis (LGPD).
+ */
+export const SESSION_PRIVACY_OVERLAY = "bg-black/40 backdrop-blur-md";
+
+/** Caminho do login que volta para a tela atual depois de entrar. */
+export function loginPathForCurrentPage(): string {
+  const current = `${window.location.pathname}${window.location.search}`;
+  return `/login?redirect=${encodeURIComponent(current)}`;
+}

@@ -12,9 +12,11 @@ import {
 } from "@/components/ui/alert-dialog";
 import { Button } from "@/components/ui/button";
 import { logoutWithGateway, refreshGatewaySession } from "@/lib/gateway-auth";
-import { ROUTES } from "@/lib/constants";
+import { notifySessionEnded, onSessionEnded } from "@/lib/session-events";
 import {
   LAST_ACTIVITY_KEY,
+  SESSION_PRIVACY_OVERLAY,
+  loginPathForCurrentPage,
   parseLastActivity,
   resolveIdlePhase,
   type IdlePhase,
@@ -42,12 +44,6 @@ function writeLastActivity(value: number): void {
   } catch {
     // localStorage indisponível (modo privado restrito): vale só a memória.
   }
-}
-
-/** Volta ao login guardando a tela atual, para retomar dela após entrar. */
-function loginPathForCurrentPage(): string {
-  const current = `${window.location.pathname}${window.location.search}`;
-  return `${ROUTES.LOGIN}?redirect=${encodeURIComponent(current)}`;
 }
 
 /**
@@ -100,6 +96,20 @@ export function SessionIdleGuard() {
     });
   }, [endSession]);
 
+  // Com o aviso de novo login aberto, a contagem de inatividade para.
+  useEffect(
+    () =>
+      onSessionEnded(
+        () => {
+          leavingRef.current = true;
+          phaseRef.current = "active";
+          setState({ phase: "active" });
+        },
+        { passive: true },
+      ),
+    [],
+  );
+
   useEffect(() => {
     markActivity(true);
 
@@ -132,7 +142,15 @@ export function SessionIdleGuard() {
     const renewed = await refreshGatewaySession();
     setRenewing(false);
     if (!renewed) {
-      endSession();
+      // Sessão já encerrada no servidor (ex.: limite de 4h): o aviso de novo
+      // login explica; sem ele, sai direto.
+      phaseRef.current = "active";
+      setState({ phase: "active" });
+      if (notifySessionEnded()) {
+        leavingRef.current = true;
+      } else {
+        endSession();
+      }
       return;
     }
     markActivity(true);
@@ -145,7 +163,10 @@ export function SessionIdleGuard() {
 
   return (
     <AlertDialog open={open}>
-      <AlertDialogContent onEscapeKeyDown={(event) => event.preventDefault()}>
+      <AlertDialogContent
+        overlayClassName={SESSION_PRIVACY_OVERLAY}
+        onEscapeKeyDown={(event) => event.preventDefault()}
+      >
         <AlertDialogHeader>
           <AlertDialogTitle>Você ainda está aí?</AlertDialogTitle>
           <AlertDialogDescription>

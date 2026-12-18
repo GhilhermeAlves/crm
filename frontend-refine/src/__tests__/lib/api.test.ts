@@ -2,6 +2,7 @@ import { describe, it, expect, vi, beforeEach } from "vitest";
 import axios from "axios";
 import type { AxiosResponse, InternalAxiosRequestConfig } from "axios";
 import api from "@/lib/api";
+import { onSessionEnded } from "@/lib/session-events";
 
 const { refreshMock } = vi.hoisted(() => ({ refreshMock: vi.fn() }));
 
@@ -154,6 +155,22 @@ describe("api interceptors (cookie-based, Sprint 6.4)", () => {
 
     expect(refreshMock).toHaveBeenCalledTimes(1);
     expect(window.location.href).toBe("/login");
+  });
+
+  it("shows the new-login notice instead of redirecting when it is mounted", async () => {
+    refreshMock.mockResolvedValue(false);
+    adapterHandler = async (config) => {
+      throw unauthorizedError(config);
+    };
+    const shown = vi.fn();
+    const stop = onSessionEnded(shown);
+    const hrefBefore = window.location.href;
+
+    await expect(api.get("/contacts")).rejects.toBeTruthy();
+    stop();
+
+    expect(shown).toHaveBeenCalledTimes(1);
+    expect(window.location.href).toBe(hrefBefore);
   });
 
   it("does not redirect when the refresh fails on a public page (no loop on /login)", async () => {
