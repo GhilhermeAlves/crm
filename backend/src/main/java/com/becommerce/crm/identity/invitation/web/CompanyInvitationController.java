@@ -87,6 +87,15 @@ public class CompanyInvitationController {
         return ResponseEntity.noContent().build();
     }
 
+    /** Exclui de vez um convite já revogado (some da lista). */
+    @DeleteMapping("/{invitationId}/permanent")
+    @PreAuthorize("hasRole('SUPER_ADMIN')")
+    public ResponseEntity<Void> delete(@PathVariable UUID invitationId,
+                                       @AuthenticationPrincipal CurrentUser principal) {
+        invitationService.delete(principal.companyId(), invitationId, principal.userId());
+        return ResponseEntity.noContent().build();
+    }
+
     /** Novo link (o anterior deixa de valer). {@code send=true}: reenviar por e-mail. */
     @PostMapping("/{invitationId}/regenerate")
     @PreAuthorize("hasRole('SUPER_ADMIN')")

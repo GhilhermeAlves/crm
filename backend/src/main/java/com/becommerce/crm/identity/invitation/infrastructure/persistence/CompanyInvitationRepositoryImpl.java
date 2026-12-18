@@ -47,6 +47,12 @@ public class CompanyInvitationRepositoryImpl implements CompanyInvitationReposit
                 .map(CompanyInvitationRepositoryImpl::toDomain).toList();
     }
 
+    @Override
+    public void deleteById(UUID id) {
+        jpaRepository.deleteById(id);
+        jpaRepository.flush();
+    }
+
     private static JpaCompanyInvitation toEntity(CompanyInvitation i) {
         JpaCompanyInvitation e = new JpaCompanyInvitation();
         e.setId(i.getId());

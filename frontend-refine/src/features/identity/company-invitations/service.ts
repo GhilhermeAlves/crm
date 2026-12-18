@@ -23,7 +23,10 @@ export const CompanyInvitationService = {
   async revoke(id: string): Promise<void> {
     await api.delete(`${BASE}/${id}`);
   },
-  /** Novo link; o anterior deixa de valer. */
+  /** Exclui de vez um convite já revogado (some da lista). */
+  async remove(id: string): Promise<void> {
+    await api.delete(`${BASE}/${id}/permanent`);
+  },
   /** Novo link: o anterior deixa de valer. `send=true` reenvia por e-mail com o link novo. */
   async regenerate(id: string, send = false): Promise<CompanyInvitationLink> {
     const response = await api.post<CompanyInvitationLink>(`${BASE}/${id}/regenerate`, null, {

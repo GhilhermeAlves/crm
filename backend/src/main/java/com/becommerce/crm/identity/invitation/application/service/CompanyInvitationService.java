@@ -136,6 +136,23 @@ public class CompanyInvitationService {
         repository.save(invitation);
     }
 
+    /**
+     * Exclui de vez um convite revogado, para limpar a lista. Pendentes precisam
+     * ser revogados antes; aceitos e expirados ficam como histórico.
+     */
+    @Transactional
+    public void delete(UUID inviterCompanyId, UUID invitationId, UUID deletedBy) {
+        TenantContext.setCompanyId(inviterCompanyId);
+        CompanyInvitation invitation = findOwn(inviterCompanyId, invitationId);
+        if (invitation.getStatus() != InvitationStatus.REVOKED) {
+            throw new InvitationRuleViolationException("Somente convites revogados podem ser excluídos.");
+        }
+        repository.deleteById(invitationId);
+        auditor.record(inviterCompanyId, AuditAction.DELETE, AuditModule.INVITATIONS, "CompanyInvitation",
+                invitationId.toString(), "Convite de criação de empresa excluído: " + invitation.getEmail(),
+                deletedBy, Map.of("email", invitation.getEmail()));
+    }
+
     @Transactional
     public LinkResponse regenerate(UUID inviterCompanyId, UUID invitationId, boolean sendEmail) {
         TenantContext.setCompanyId(inviterCompanyId);
