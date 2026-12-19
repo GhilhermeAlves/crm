@@ -66,6 +66,7 @@ class CompanyModulesServiceTest {
     void especialidadeNuncaMudaDepoisDoCadastro() {
         when(repository.findByCompanyId(companyId)).thenReturn(Optional.of(new CompanyModules(
                 CompanySegment.DENTAL, EnumSet.of(CompanyModule.CRM))));
+        when(repository.isSegmentLocked(companyId)).thenReturn(true);
 
         InvalidCompanyModulesException e = assertThrows(InvalidCompanyModulesException.class, () -> service.update(
                 companyId, new UpdateCompanyModulesRequest("TRICHOLOGY", List.of("CRM"))));
@@ -75,9 +76,24 @@ class CompanyModulesServiceTest {
     }
 
     @Test
+    void empresaDaPlataformaPodeTrocarDeEspecialidade() {
+        when(repository.findByCompanyId(companyId)).thenReturn(Optional.of(new CompanyModules(
+                CompanySegment.GENERIC, EnumSet.of(CompanyModule.CRM))));
+        when(repository.isSegmentLocked(companyId)).thenReturn(false);
+        when(repository.update(eq(companyId), any())).thenReturn(true);
+
+        CompanyModulesResponse response = service.update(companyId,
+                new UpdateCompanyModulesRequest("DENTAL", List.of("CRM")));
+
+        assertEquals("DENTAL", response.segment());
+        assertFalse(response.segmentLocked());
+    }
+
+    @Test
     void mesmaEspecialidadeSalvaOsModulos() {
         when(repository.findByCompanyId(companyId)).thenReturn(Optional.of(new CompanyModules(
                 CompanySegment.DENTAL, EnumSet.of(CompanyModule.CRM))));
+        when(repository.isSegmentLocked(companyId)).thenReturn(true);
         when(repository.update(eq(companyId), any())).thenReturn(true);
 
         CompanyModulesResponse response = service.update(companyId,

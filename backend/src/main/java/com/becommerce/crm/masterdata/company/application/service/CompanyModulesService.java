@@ -29,6 +29,7 @@ public class CompanyModulesService {
     private final CompanyModulesRepository repository;
 
     private CatalogTemplateSeeder catalogTemplateSeeder;
+    private SegmentStarterSeeder segmentStarterSeeder;
 
     public CompanyModulesService(CompanyModulesRepository repository) {
         this.repository = repository;
@@ -40,6 +41,12 @@ public class CompanyModulesService {
         this.catalogTemplateSeeder = catalogTemplateSeeder;
     }
 
+    /** Opcional: cria funil, agenda e automações na primeira vez em uma especialidade. */
+    @Autowired(required = false)
+    public void setSegmentStarterSeeder(SegmentStarterSeeder segmentStarterSeeder) {
+        this.segmentStarterSeeder = segmentStarterSeeder;
+    }
+
     @Transactional(readOnly = true)
     public CompanyModulesResponse get(UUID companyId, UUID requesterCompanyId, boolean isPlatformAdmin) {
         if (!isPlatformAdmin && !companyId.equals(requesterCompanyId)) {
@@ -47,10 +54,13 @@ public class CompanyModulesService {
         }
         CompanyModules modules = repository.findByCompanyId(companyId)
                 .orElseThrow(() -> new CompanyNotFoundException(companyId));
-        return toResponse(companyId, modules);
+        return toResponse(companyId, modules, repository.isSegmentLocked(companyId));
     }
 
-    /** Regra (2026-12-19): a especialidade é do cadastro e nunca muda; outra especialidade = outra empresa. */
+    /**
+     * Regra (2026-12-19): a especialidade é do cadastro e nunca muda; outra especialidade = outra empresa.
+     * Exceção única: a empresa da plataforma (PG AUTOMAÇÃO, segment_locked = false).
+     */
     static final String SEGMENT_LOCKED = "A especialidade da empresa não pode ser alterada. "
             + "Para atender outra especialidade, cadastre outra empresa.";
 
@@ -62,33 +72,40 @@ public class CompanyModulesService {
         } catch (IllegalArgumentException e) {
             throw new InvalidCompanyModulesException("Especialidade inválida: " + request.segment());
         }
+        CompanyModules modules = new CompanyModules(segment, CompanyModules.parse(request.enabledModules()));
         CompanySegment previous = repository.findByCompanyId(companyId)
                 .map(CompanyModules::segment)
                 .orElse(null);
-        if (previous != null && previous != segment) {
+        boolean locked = repository.isSegmentLocked(companyId);
+        if (locked && previous != null && previous != segment) {
             throw new InvalidCompanyModulesException(SEGMENT_LOCKED);
         }
-        CompanyModules modules = new CompanyModules(segment, CompanyModules.parse(request.enabledModules()));
         if (!repository.update(companyId, modules)) {
             throw new CompanyNotFoundException(companyId);
         }
         if (catalogTemplateSeeder != null) {
-            seedInTenant(companyId, segment);
+            seedInTenant(companyId, segment, segment != previous);
         }
-        return toResponse(companyId, modules);
+        return toResponse(companyId, modules, locked);
     }
 
     /**
      * Carrega a lista do segmento no catálogo. O SUPER_ADMIN altera outra empresa:
      * o catálogo (RLS) precisa do tenant dela.
      */
-    private void seedInTenant(UUID companyId, CompanySegment segment) {
+    private void seedInTenant(UUID companyId, CompanySegment segment, boolean segmentChanged) {
         UUID previousTenant = TenantContext.getCompanyId();
         try {
             TenantContext.setCompanyId(companyId);
-            // Empresa antiga que nunca recebeu a lista da especialidade: salvar de novo carrega.
-            if (!catalogTemplateSeeder.hasSegmentProcedures(companyId, segment)) {
+            // Segmento novo, ou empresa antiga que nunca recebeu a lista (salvar de novo carrega).
+            if (segmentChanged || !catalogTemplateSeeder.hasSegmentProcedures(companyId, segment)) {
                 catalogTemplateSeeder.seedProcedures(companyId, segment);
+            }
+            if (segmentChanged) {
+                catalogTemplateSeeder.applySegment(companyId, segment);
+                if (segmentStarterSeeder != null) {
+                    segmentStarterSeeder.seed(companyId);
+                }
             }
         } finally {
             TenantContext.setCompanyId(previousTenant);
@@ -112,8 +129,8 @@ public class CompanyModulesService {
         return repository.findByCompanyId(companyId).map(CompanyModules::segment).orElse(CompanySegment.GENERIC);
     }
 
-    private static CompanyModulesResponse toResponse(UUID companyId, CompanyModules modules) {
+    private static CompanyModulesResponse toResponse(UUID companyId, CompanyModules modules, boolean locked) {
         return new CompanyModulesResponse(companyId.toString(), modules.segment().name(),
-                modules.orderedModules().stream().map(Enum::name).toList());
+                modules.orderedModules().stream().map(Enum::name).toList(), locked);
     }
 }

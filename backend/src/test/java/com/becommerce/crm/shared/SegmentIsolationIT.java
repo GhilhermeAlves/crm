@@ -1,5 +1,8 @@
 package com.becommerce.crm.shared;
 
+import com.becommerce.crm.automation.workflow.application.service.WorkflowTemplateSeeder;
+import com.becommerce.crm.masterdata.company.application.service.SegmentStarterSeeder;
+import com.becommerce.crm.sales.scheduling.application.service.SchedulingTemplateSeeder;
 import com.becommerce.crm.shared.tenant.context.TenantContext;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeAll;
@@ -14,11 +17,12 @@ import static org.junit.jupiter.api.Assertions.assertDoesNotThrow;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
+import static org.mockito.Mockito.mock;
 
 /**
  * Separação dos dados por especialidade (V210) e especialidade fixa (V217), com todas as migrations reais.
- * A empresa nunca troca de especialidade; os dados antigos de outra especialidade (anteriores à regra)
- * são simulados gravando a coluna segment da linha diretamente.
+ * A empresa nunca troca de especialidade (só a da plataforma, segment_locked = false); os dados antigos
+ * de outra especialidade (anteriores à regra) são simulados gravando a coluna segment da linha.
  */
 class SegmentIsolationIT {
 
@@ -81,6 +85,48 @@ class SegmentIsolationIT {
         assertTrue(e.getMessage().contains("não pode ser alterada"), e.getMessage());
         assertDoesNotThrow(() -> RealSchemaDatabase.admin().update(
                 "UPDATE companies SET segment = 'DENTAL', enabled_modules = 'CRM' WHERE id = ?", company));
+    }
+
+    @Test
+    void onlyTheDatabaseAdminUnlocksACompany() {
+        try {
+            app.update("UPDATE companies SET segment_locked = false WHERE id = ?", company);
+        } catch (Exception expected) {
+            // o trigger recusa; sem permissão de UPDATE no RLS a linha nem é alcançada
+        }
+        assertTrue(RealSchemaDatabase.admin().queryForObject(
+                "SELECT segment_locked FROM companies WHERE id = ?", Boolean.class, company));
+    }
+
+    @Test
+    void platformCompanySwitchesSpecialtyAndKeepsEachOnesData() {
+        UUID platform = unlockedCompany();
+        TenantContext.setCompanyId(platform);
+        app.update("INSERT INTO pipelines (id, company_id, name) VALUES (?, ?, 'Funil odonto')",
+                UUID.randomUUID(), platform);
+
+        RealSchemaDatabase.admin().update("UPDATE companies SET segment = 'TRICHOLOGY' WHERE id = ?", platform);
+        assertEquals(0, count("pipelines"));
+
+        RealSchemaDatabase.admin().update("UPDATE companies SET segment = 'DENTAL' WHERE id = ?", platform);
+        assertEquals(List.of("Funil odonto"), app.queryForList("SELECT name FROM pipelines", String.class));
+    }
+
+    @Test
+    void firstTimeInASpecialtyCreatesTheStarterPipelineOnce() {
+        UUID platform = unlockedCompany();
+        TenantContext.setCompanyId(platform);
+        SegmentStarterSeeder seeder = new SegmentStarterSeeder(app, mock(WorkflowTemplateSeeder.class),
+                mock(SchedulingTemplateSeeder.class));
+        app.update("INSERT INTO pipelines (id, company_id, name) VALUES (?, ?, 'Funil odonto')",
+                UUID.randomUUID(), platform);
+        RealSchemaDatabase.admin().update("UPDATE companies SET segment = 'TRICHOLOGY' WHERE id = ?", platform);
+
+        seeder.seed(platform);
+        seeder.seed(platform);
+
+        assertEquals(1, count("pipelines"));
+        assertEquals(5, count("stages"));
     }
 
     @Test
@@ -164,6 +210,12 @@ class SegmentIsolationIT {
         String definition = RealSchemaDatabase.admin().queryForObject(
                 "SELECT pg_get_indexdef('uq_omnichannel_sla_policies_queue'::regclass)", String.class);
         assertTrue(definition.contains("(company_id, segment, queue_id) WHERE"), definition);
+    }
+
+    private static UUID unlockedCompany() {
+        UUID id = RealSchemaDatabase.company("Plataforma", "DENTAL");
+        RealSchemaDatabase.admin().update("UPDATE companies SET segment_locked = false WHERE id = ?", id);
+        return id;
     }
 
     private void tag(String name) {
