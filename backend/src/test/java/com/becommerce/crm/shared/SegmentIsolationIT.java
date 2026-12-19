@@ -1,8 +1,5 @@
 package com.becommerce.crm.shared;
 
-import com.becommerce.crm.automation.workflow.application.service.WorkflowTemplateSeeder;
-import com.becommerce.crm.masterdata.company.application.service.SegmentStarterSeeder;
-import com.becommerce.crm.sales.scheduling.application.service.SchedulingTemplateSeeder;
 import com.becommerce.crm.shared.tenant.context.TenantContext;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeAll;
@@ -17,9 +14,12 @@ import static org.junit.jupiter.api.Assertions.assertDoesNotThrow;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
-import static org.mockito.Mockito.mock;
 
-/** Separação dos dados por especialidade (V210), com todas as migrations reais. */
+/**
+ * Separação dos dados por especialidade (V210) e especialidade fixa (V217), com todas as migrations reais.
+ * A empresa nunca troca de especialidade; os dados antigos de outra especialidade (anteriores à regra)
+ * são simulados gravando a coluna segment da linha diretamente.
+ */
 class SegmentIsolationIT {
 
     /** Tabelas da empresa inteira. Tabela nova: ou entra aqui, ou usa app.apply_segment_isolation. */
@@ -52,8 +52,7 @@ class SegmentIsolationIT {
 
     @BeforeEach
     void dentalCompany() {
-        company = RealSchemaDatabase.company("Clínica");
-        switchTo("DENTAL");
+        company = RealSchemaDatabase.company("Clínica", "DENTAL");
         TenantContext.setCompanyId(company);
     }
 
@@ -76,28 +75,62 @@ class SegmentIsolationIT {
     }
 
     @Test
-    void switchingSpecialtyHidesTheDataAndComingBackRestoresIt() {
+    void specialtyNeverChangesAfterSignup() {
+        Exception e = assertThrows(Exception.class, () -> RealSchemaDatabase.admin().update(
+                "UPDATE companies SET segment = 'TRICHOLOGY' WHERE id = ?", company));
+        assertTrue(e.getMessage().contains("não pode ser alterada"), e.getMessage());
+        assertDoesNotThrow(() -> RealSchemaDatabase.admin().update(
+                "UPDATE companies SET segment = 'DENTAL', enabled_modules = 'CRM' WHERE id = ?", company));
+    }
+
+    @Test
+    void signupMaySetTheSpecialtyInsideTheSameTransaction() {
+        UUID created = UUID.randomUUID();
+        RealSchemaDatabase.admin().execute((java.sql.Connection connection) -> {
+            connection.setAutoCommit(false);
+            try (var insert = connection.prepareStatement("""
+                    INSERT INTO companies (id, legal_name, trading_name, cnpj, email, phone,
+                        address_zip_code, address_street, address_number, address_neighborhood,
+                        address_city, address_state, address_country, plan, status, max_users, max_storage_mb)
+                    VALUES (?, 'Nova', 'Nova', ?, ?, '0000-0000', '00000-000', 'Rua', '0', 'Centro',
+                        'Sao Paulo', 'SP', 'Brasil', 'STARTER', 'ACTIVE', 10, 1024)
+                    """);
+                 var update = connection.prepareStatement(
+                         "UPDATE companies SET segment = 'TRICHOLOGY' WHERE id = ?")) {
+                insert.setObject(1, created);
+                insert.setString(2, created.toString().substring(0, 18));
+                insert.setString(3, created + "@crm.local");
+                insert.executeUpdate();
+                update.setObject(1, created);
+                update.executeUpdate();
+                connection.commit();
+            } finally {
+                connection.setAutoCommit(true);
+            }
+            return null;
+        });
+        assertEquals("TRICHOLOGY", RealSchemaDatabase.admin().queryForObject(
+                "SELECT segment FROM companies WHERE id = ?", String.class, created));
+    }
+
+    @Test
+    void dataOfAnotherSpecialtyStaysHidden() {
         tag("VIP");
         pipeline("Funil odonto");
+        UUID legacy = pipeline("Funil capilar antigo");
+        RealSchemaDatabase.admin().update("UPDATE pipelines SET segment = 'TRICHOLOGY' WHERE id = ?", legacy);
 
-        switchTo("TRICHOLOGY");
-        assertEquals(0, count("tags"));
-        assertEquals(0, count("pipelines"));
-        assertEquals(0, app.update("UPDATE pipelines SET name = 'x' WHERE company_id = ?", company));
-        assertEquals(0, app.update("DELETE FROM pipelines WHERE company_id = ?", company));
-        pipeline("Funil capilar");
-
-        switchTo("DENTAL");
-        assertEquals(1, count("tags"));
-        assertEquals(List.of("Funil odonto"),
-                app.queryForList("SELECT name FROM pipelines", String.class));
+        assertEquals(List.of("Funil odonto"), app.queryForList("SELECT name FROM pipelines", String.class));
+        assertEquals(0, app.update("UPDATE pipelines SET name = 'x' WHERE id = ?", legacy));
+        assertEquals(0, app.update("DELETE FROM pipelines WHERE id = ?", legacy));
     }
 
     @Test
     void sameNameIsUniqueOnlyInsideTheSpecialty() {
         tag("VIP");
         assertThrows(Exception.class, () -> tag("VIP"));
-        switchTo("TRICHOLOGY");
+        RealSchemaDatabase.admin().update(
+                "UPDATE tags SET segment = 'TRICHOLOGY' WHERE company_id = ? AND name = 'VIP'", company);
         assertDoesNotThrow(() -> tag("VIP"));
     }
 
@@ -110,9 +143,9 @@ class SegmentIsolationIT {
 
     @Test
     void overrideReachesTheInactiveSpecialtyAndDoesNotLeak() {
-        pipeline("Funil odonto");
-        switchTo("TRICHOLOGY");
-        TenantContext.setSegmentOverride("DENTAL");
+        UUID legacy = pipeline("Funil capilar antigo");
+        RealSchemaDatabase.admin().update("UPDATE pipelines SET segment = 'TRICHOLOGY' WHERE id = ?", legacy);
+        TenantContext.setSegmentOverride("TRICHOLOGY");
         assertEquals(1, count("pipelines"));
         TenantContext.clearSegmentOverride();
         assertEquals(0, count("pipelines"));
@@ -121,8 +154,7 @@ class SegmentIsolationIT {
     @Test
     void otherCompaniesStayIsolated() {
         pipeline("Funil odonto");
-        UUID other = RealSchemaDatabase.company("Outra");
-        RealSchemaDatabase.admin().update("UPDATE companies SET segment = 'DENTAL' WHERE id = ?", other);
+        UUID other = RealSchemaDatabase.company("Outra", "DENTAL");
         TenantContext.setCompanyId(other);
         assertEquals(0, count("pipelines"));
     }
@@ -134,32 +166,15 @@ class SegmentIsolationIT {
         assertTrue(definition.contains("(company_id, segment, queue_id) WHERE"), definition);
     }
 
-    @Test
-    void firstTimeInASpecialtyCreatesTheStarterPipelineOnce() {
-        SegmentStarterSeeder seeder = new SegmentStarterSeeder(app, mock(WorkflowTemplateSeeder.class),
-                mock(SchedulingTemplateSeeder.class));
-        pipeline("Funil odonto");
-        switchTo("TRICHOLOGY");
-
-        seeder.seed(company);
-        seeder.seed(company);
-
-        assertEquals(1, count("pipelines"));
-        assertEquals(5, count("stages"));
-    }
-
-    private void switchTo(String segment) {
-        RealSchemaDatabase.admin().update("UPDATE companies SET segment = ? WHERE id = ?", segment, company);
-    }
-
     private void tag(String name) {
         app.update("INSERT INTO tags (id, company_id, name, color) VALUES (?, ?, ?, '#000000')",
                 UUID.randomUUID(), company, name);
     }
 
-    private void pipeline(String name) {
-        app.update("INSERT INTO pipelines (id, company_id, name) VALUES (?, ?, ?)",
-                UUID.randomUUID(), company, name);
+    private UUID pipeline(String name) {
+        UUID id = UUID.randomUUID();
+        app.update("INSERT INTO pipelines (id, company_id, name) VALUES (?, ?, ?)", id, company, name);
+        return id;
     }
 
     private int count(String table) {

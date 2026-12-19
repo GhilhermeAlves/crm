@@ -219,6 +219,9 @@ export function CompanyInvitationDialog() {
                     ))}
                   </SelectContent>
                 </Select>
+                <p className="text-xs text-muted-foreground">
+                  Não muda depois: outra especialidade exige outra empresa.
+                </p>
               </div>
               <div className="grid grid-cols-2 gap-4">
                 <div className="space-y-2">

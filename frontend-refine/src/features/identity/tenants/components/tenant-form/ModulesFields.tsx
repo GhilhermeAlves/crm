@@ -62,7 +62,8 @@ export function ModulesFields({ setValue, watch }: ModulesFieldsProps) {
           </SelectContent>
         </Select>
         <p className="text-xs text-muted-foreground">
-          Ao trocar a especialidade, os módulos sugeridos são marcados. Você pode ajustar depois.
+          A especialidade não pode ser alterada depois do cadastro: outra especialidade exige outra
+          empresa. Ao escolher, os módulos sugeridos são marcados e podem ser ajustados.
         </p>
       </div>
 
