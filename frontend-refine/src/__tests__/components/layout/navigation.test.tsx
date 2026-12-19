@@ -48,14 +48,9 @@ describe("Menu Atendimento", () => {
     useSidebarStore.setState({ openGroup: null });
   });
 
-  const everyone = [
-    "Conversas /inbox",
-    "Chat interno /team-chat",
-    "Contatos /contacts",
-    "Atividades /tasks",
-  ];
+  const everyone = ["Conversas /inbox", "Chat interno /team-chat"];
 
-  it("gestor vê as cinco páginas, na ordem combinada", () => {
+  it("gestor vê as três páginas, na ordem combinada", () => {
     state.permissions = [...AGENT, "omnichannel:monitor"];
     expect(links("Atendimento")).toEqual([...everyone, "Painel ao vivo /live"]);
   });
@@ -81,7 +76,13 @@ describe("Menu Atendimento", () => {
   });
 
   it("as páginas que saíram do grupo continuam no menu", () => {
-    expect(links("Conexões")).toEqual(["Canais /connections/channels"]);
+    expect(links("Conexões")).toEqual([
+      "Canais /connections/channels",
+      "Central de Apps /connections/apps",
+    ]);
+    // Contatos saiu do menu (a lista é Pessoas); Atividades fica só em Principal.
+    expect(NAVIGATION.flatMap((g) => g.items.map((i) => i.href))).not.toContain("/contacts");
+    expect(links("Principal")).toContain("Atividades /tasks");
     for (const path of ["/follow-up-sequences", "/campaigns", "/workflows"]) {
       expect(navItemForPath(path)?.href).toBe(path);
     }
@@ -92,7 +93,7 @@ describe("Menu Atendimento", () => {
     expect(pinned).toEqual(["/reports", "/settings"]);
   });
 
-  it("página em dois grupos mantém aberto o grupo usado", () => {
+  it("abrir uma página de outro grupo abre o grupo dela", () => {
     const groups = NAVIGATION.filter((g) => g.title);
     const menu = () =>
       groups.map((g) => <SidebarGroup key={g.title} group={g} collapsed={false} />);
@@ -100,7 +101,7 @@ describe("Menu Atendimento", () => {
     fireEvent.click(screen.getByRole("button", { name: "Atendimento" }));
     nav.pathname = "/tasks";
     rerender(<>{menu()}</>);
-    expect(useSidebarStore.getState().openGroup).toBe("Atendimento");
+    expect(useSidebarStore.getState().openGroup).toBe("Principal");
   });
 });
 

@@ -11,7 +11,7 @@ import {
   CommandItem,
   CommandList,
 } from "@/components/ui/command";
-import { NAVIGATION } from "./navigation";
+import { APP_PAGES, NAVIGATION } from "./navigation";
 import { useSettingsSections } from "./useSettingsSections";
 import { useVisibleNavItems } from "./useVisibleNavItems";
 
@@ -40,6 +40,12 @@ function useAllowedPages(): Page[] {
         })),
       ]),
     ),
+    ...visibleItems(APP_PAGES).map((item) => ({
+      label: item.label,
+      group: "Conexões",
+      href: item.href,
+      icon: item.icon,
+    })),
     ...sections.flatMap((section) =>
       section.tabs.map((tab) => ({
         label: tab.label,

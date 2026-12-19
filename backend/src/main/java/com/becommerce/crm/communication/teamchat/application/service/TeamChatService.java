@@ -174,6 +174,21 @@ public class TeamChatService {
         });
     }
 
+    /**
+     * Apaga a conversa para todos. A permissão (team-chat:delete) é conferida no controller;
+     * aqui, só quem participa da conversa pode apagá-la.
+     */
+    @Transactional
+    public void delete(UUID companyId, UUID chatId, UUID userId) {
+        inTenant(companyId, () -> {
+            requireMember(companyId, chatId, userId);
+            Set<UUID> members = memberIds(companyId, chatId);
+            chats.delete(companyId, chatId);
+            notifier.changed(companyId, chatId, members);
+            return null;
+        });
+    }
+
     /** Se quem criou já saiu do grupo, qualquer participante pode. */
     private static boolean canRemove(Chat chat, Set<UUID> members, UUID userId) {
         return chat.kind() == TeamChatKind.GROUP

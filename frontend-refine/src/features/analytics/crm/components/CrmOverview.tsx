@@ -29,11 +29,11 @@ const formatCurrency = (value: number): string =>
 
 const modules: CrmModule[] = [
   {
-    title: "Contatos",
+    title: "Pessoas",
     description: "Gerencie pessoas e relacionamentos.",
     icon: <Contact className="h-4 w-4" />,
-    href: ROUTES.CONTACTS,
-    permission: "contact:page:view",
+    href: ROUTES.PEOPLE,
+    permission: "person:read",
   },
   {
     title: "Negociações",

@@ -139,8 +139,8 @@ export default function NewContactPage() {
   return (
     <div className="space-y-6">
       <nav className="flex items-center gap-1 text-sm text-muted-foreground">
-        <Link href={ROUTES.CONTACTS} className="hover:text-foreground">
-          Contatos
+        <Link href={ROUTES.PEOPLE} className="hover:text-foreground">
+          Pessoas
         </Link>
         <ChevronRight className="h-4 w-4" />
         <span className="text-foreground">Novo cadastro</span>
@@ -200,7 +200,7 @@ export default function NewContactPage() {
         onSubmit={handleSubmit}
         isLoading={createContact.isPending}
         submitLabel="Salvar"
-        onCancel={() => router.push(ROUTES.CONTACTS)}
+        onCancel={() => router.push(ROUTES.PEOPLE)}
       />
     </div>
   );

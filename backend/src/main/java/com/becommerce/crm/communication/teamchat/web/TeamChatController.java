@@ -80,6 +80,14 @@ public class TeamChatController {
         service.rename(user.companyId(), chatId, user.userId(), request.name());
     }
 
+    /** Apaga a conversa para todos os participantes; exige permissão própria. */
+    @DeleteMapping("/{chatId}")
+    @PreAuthorize("hasAuthority('team-chat:delete')")
+    @ResponseStatus(HttpStatus.NO_CONTENT)
+    public void delete(@PathVariable UUID chatId, @AuthenticationPrincipal CurrentUser user) {
+        service.delete(user.companyId(), chatId, user.userId());
+    }
+
     @GetMapping("/{chatId}/messages")
     public List<TeamMessageResponse> messages(@PathVariable UUID chatId, @RequestParam(required = false) Long before,
                                               @AuthenticationPrincipal CurrentUser user) {

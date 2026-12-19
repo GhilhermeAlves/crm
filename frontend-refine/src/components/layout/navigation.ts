@@ -5,7 +5,6 @@ import {
   Blocks,
   Smartphone,
   Users,
-  Contact,
   GitBranch,
   ShoppingBag,
   BookOpenCheck,
@@ -22,7 +21,6 @@ import {
   Workflow as WorkflowIcon,
   Sparkles,
   Home,
-  Bot,
   Palette,
   Shield,
   UsersRound,
@@ -39,6 +37,7 @@ import {
   Cable,
   LayoutGrid,
   Plug,
+  Send,
   CreditCard,
 } from "lucide-react";
 import { ROUTES } from "@/lib/constants";
@@ -120,22 +119,6 @@ export const NAVIGATION: NavGroup[] = [
         ],
       },
       {
-        label: "Financeiro",
-        href: ROUTES.FINANCE_CONTROL,
-        icon: CircleDollarSign,
-        permission: "finance:read",
-        module: "FINANCE",
-        children: [
-          { label: "Controle financeiro", href: ROUTES.FINANCE_CONTROL },
-          {
-            label: "Simulador de crédito",
-            href: ROUTES.FINANCE_CREDIT_SIMULATOR,
-            module: "CREDIT_SIMULATOR",
-          },
-          { label: "Taxas do cartão", href: ROUTES.FINANCE_CARD_FEES, module: "CARD_FEES" },
-        ],
-      },
-      {
         label: "Atividades",
         href: ROUTES.TASKS,
         icon: ClipboardList,
@@ -163,24 +146,23 @@ export const NAVIGATION: NavGroup[] = [
         module: "CRM",
       },
       {
-        label: "Contatos",
-        href: ROUTES.CONTACTS,
-        icon: Contact,
-        permission: "contact:page:view",
+        label: "Histórico de interações",
+        href: ROUTES.ACTIVITIES,
+        icon: MailPlus,
+        permission: "activity:page:view",
         module: "CRM",
       },
+    ],
+  },
+  {
+    title: "Vendas",
+    icon: ShoppingBag,
+    items: [
       {
         label: "Pipeline",
         href: ROUTES.PIPELINE,
         icon: GitBranch,
         permission: "pipeline:page:view",
-        module: "CRM",
-      },
-      {
-        label: "Produtos",
-        href: ROUTES.PRODUCTS,
-        icon: ShoppingBag,
-        permission: "catalog:read",
         module: "CRM",
       },
       {
@@ -195,13 +177,6 @@ export const NAVIGATION: NavGroup[] = [
         href: ROUTES.ORDERS,
         icon: ReceiptText,
         permission: "opportunity:read",
-        module: "CRM",
-      },
-      {
-        label: "Histórico",
-        href: ROUTES.ACTIVITIES,
-        icon: MailPlus,
-        permission: "activity:page:view",
         module: "CRM",
       },
     ],
@@ -224,24 +199,6 @@ export const NAVIGATION: NavGroup[] = [
         permission: "team-chat:use",
         module: "INBOX",
       },
-      // Contatos, Atividades e Agenda também ficam nos grupos de origem: quem não usa o
-      // atendimento continua achando essas páginas no lugar de sempre.
-      {
-        label: "Contatos",
-        href: ROUTES.CONTACTS,
-        icon: Contact,
-        permission: "contact:page:view",
-        module: "CRM",
-        groupModule: "INBOX",
-      },
-      {
-        label: "Atividades",
-        href: ROUTES.TASKS,
-        icon: ClipboardList,
-        permission: "task:page:view",
-        module: "TASKS",
-        groupModule: "INBOX",
-      },
       {
         label: "Painel ao vivo",
         href: ROUTES.LIVE,
@@ -249,83 +206,7 @@ export const NAVIGATION: NavGroup[] = [
         permission: "omnichannel:monitor",
         module: "INBOX",
       },
-      {
-        label: "Fluxos de atendimento",
-        href: ROUTES.SETTINGS_ATTENDANCE,
-        icon: GitBranch,
-        permission: "omnichannel:update",
-        module: "INBOX",
-      },
-    ],
-  },
-  {
-    title: "Conexões",
-    icon: Cable,
-    items: [
-      {
-        label: "Canais",
-        href: ROUTES.CHANNELS,
-        icon: Smartphone,
-        permission: "omnichannel:page:view",
-        module: "INBOX",
-      },
-      {
-        label: "Central de Apps",
-        href: ROUTES.APPS,
-        icon: LayoutGrid,
-        permission: "ai:agent-config",
-        module: "AI_AGENT",
-      },
-      {
-        label: "Integrações",
-        href: ROUTES.CONNECTIONS_INTEGRATIONS,
-        icon: Plug,
-        children: [
-          {
-            label: "Receber dados",
-            href: ROUTES.INTEGRATIONS_INBOUND,
-            permission: "omnichannel:update",
-          },
-          {
-            label: "Conexões HTTP",
-            href: ROUTES.INTEGRATIONS_HTTP,
-            permission: "omnichannel:update",
-          },
-          {
-            label: "Enviar avisos",
-            href: ROUTES.INTEGRATIONS_WEBHOOKS,
-            permission: "company:update",
-          },
-          {
-            label: "Chaves de API",
-            href: ROUTES.INTEGRATIONS_API_KEYS,
-            permission: "company:update",
-          },
-          {
-            label: "Servidor MCP",
-            href: ROUTES.INTEGRATIONS_MCP,
-            permission: "company:update",
-          },
-          {
-            label: "WhatsApp por QR code",
-            href: ROUTES.SETTINGS_WHATSAPP,
-            permission: "omnichannel:update",
-            module: "WHATSAPP",
-          },
-          {
-            label: "E-mail da empresa",
-            href: ROUTES.SETTINGS_EMAIL,
-            permission: "company:update",
-            module: "EMAIL_SETTINGS",
-          },
-          {
-            label: "Telegram (Leo)",
-            href: ROUTES.SETTINGS_TELEGRAM,
-            permission: "company:update",
-            module: "TELEGRAM",
-          },
-        ],
-      },
+      // Os fluxos de atendimento ficam em Configurações › Atendimento.
     ],
   },
   {
@@ -363,9 +244,73 @@ export const NAVIGATION: NavGroup[] = [
     ],
   },
   {
+    title: "Conexões",
+    icon: Cable,
+    items: [
+      {
+        label: "Canais",
+        href: ROUTES.CHANNELS,
+        icon: Smartphone,
+        permission: "omnichannel:page:view",
+        module: "INBOX",
+      },
+      // Cada app da Central confere a própria permissão e o próprio módulo.
+      { label: "Central de Apps", href: ROUTES.APPS, icon: LayoutGrid },
+      {
+        label: "Integrações",
+        href: ROUTES.CONNECTIONS_INTEGRATIONS,
+        icon: Plug,
+        children: [
+          {
+            label: "Receber dados",
+            href: ROUTES.INTEGRATIONS_INBOUND,
+            permission: "omnichannel:update",
+          },
+          {
+            label: "Conexões HTTP",
+            href: ROUTES.INTEGRATIONS_HTTP,
+            permission: "omnichannel:update",
+          },
+          {
+            label: "Enviar avisos",
+            href: ROUTES.INTEGRATIONS_WEBHOOKS,
+            permission: "company:update",
+          },
+          {
+            label: "Chaves de API",
+            href: ROUTES.INTEGRATIONS_API_KEYS,
+            permission: "company:update",
+          },
+          {
+            label: "Servidor MCP",
+            href: ROUTES.INTEGRATIONS_MCP,
+            permission: "company:update",
+          },
+        ],
+      },
+    ],
+  },
+  {
     title: "Gestão",
     icon: LineChart,
     items: [
+      {
+        label: "Financeiro",
+        href: ROUTES.FINANCE_CONTROL,
+        icon: CircleDollarSign,
+        permission: "finance:read",
+        module: "FINANCE",
+        children: [
+          { label: "Controle financeiro", href: ROUTES.FINANCE_CONTROL },
+          {
+            label: "Simulador de crédito",
+            href: ROUTES.FINANCE_CREDIT_SIMULATOR,
+            module: "CREDIT_SIMULATOR",
+          },
+          { label: "Taxas do cartão", href: ROUTES.FINANCE_CARD_FEES, module: "CARD_FEES" },
+        ],
+      },
+      // Produtos e serviços são os mesmos itens do catálogo, em abas.
       {
         label: "Catálogo",
         href: ROUTES.CATALOG,
@@ -381,6 +326,13 @@ export const NAVIGATION: NavGroup[] = [
         module: "INVENTORY",
       },
       { label: "Arquivos", href: ROUTES.STORAGE, icon: HardDrive, module: "STORAGE" },
+      {
+        label: "Auditoria",
+        href: ROUTES.AUDIT,
+        icon: ClipboardList,
+        permission: "audit:page:view",
+        module: "AUDIT",
+      },
     ],
   },
   {
@@ -405,18 +357,33 @@ export const NAVIGATION: NavGroup[] = [
         permission: "security:page:view",
         module: "ROLES",
       },
-      {
-        label: "Auditoria",
-        href: ROUTES.AUDIT,
-        icon: ClipboardList,
-        permission: "audit:page:view",
-        module: "AUDIT",
-      },
       // Ferramenta de desenvolvimento: fora do menu em produção.
       ...(process.env.NODE_ENV === "production"
         ? []
         : [{ label: "Design System", href: ROUTES.DESIGN_SYSTEM, icon: Palette }]),
     ],
+  },
+];
+
+/**
+ * Páginas fora do menu: WhatsApp por QR (aberto pelo modal de Canais) e Telegram do Leo
+ * (cartão em Integrações). Ficam aqui para o bloqueio por módulo (acesso direto pela URL)
+ * e a busca "Ir para" continuarem valendo.
+ */
+export const APP_PAGES: NavItem[] = [
+  {
+    label: "WhatsApp por QR code",
+    href: ROUTES.SETTINGS_WHATSAPP,
+    icon: Smartphone,
+    permission: "omnichannel:update",
+    module: "WHATSAPP",
+  },
+  {
+    label: "Telegram (Leo)",
+    href: ROUTES.SETTINGS_TELEGRAM,
+    icon: Send,
+    permission: "company:update",
+    module: "TELEGRAM",
   },
 ];
 

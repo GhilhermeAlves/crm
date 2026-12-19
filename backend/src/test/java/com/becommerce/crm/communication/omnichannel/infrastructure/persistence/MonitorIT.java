@@ -75,16 +75,35 @@ class MonitorIT {
                 """, company, conversation, number, openedAt, respondedAt, closedAt, firstCriticalAt);
     }
 
+    private void message(UUID conversation, String direction, String origin, LocalDateTime at) {
+        RealSchemaDatabase.admin().update("""
+                INSERT INTO omnichannel_messages (id, company_id, conversation_id, channel_id, direction, body,
+                    status, client_message_id, created_at, origin)
+                VALUES (gen_random_uuid(), ?, ?, ?, ?, 'Oi', 'SENT', gen_random_uuid(), ?, ?)
+                """, company, conversation, channel, direction, Timestamp.valueOf(at), origin);
+    }
+
     @Test
     void indicadoresBatemComAsAbas() {
         UUID queued = conversation("HUMAN", null, now.minusMinutes(20));
         UUID waiting = conversation("HUMAN", ana, now.minusMinutes(5));
         UUID answered = conversation("HUMAN", ana, null);
-        conversation("AUTOMATIC", null, now.minusHours(3));
+        UUID withAi = conversation("AUTOMATIC", null, now.minusHours(3));
         ticket(queued, 1, now.minusMinutes(20), null, null, now.minusMinutes(1));
         ticket(waiting, 2, now.minusMinutes(30), now.minusMinutes(20), null, now.minusMinutes(1));
         ticket(answered, 3, now.minusHours(2), now.minusMinutes(90), now.minusHours(1), null);
         ticket(answered, 4, now.minusDays(1), null, now.minusDays(1).plusHours(1), null);
+        // A IA respondeu em 2 minutos: conta na espera média, sem mexer no prazo.
+        ticket(withAi, 5, now.minusMinutes(40), null, null, null);
+        message(withAi, "OUTBOUND", "AI", now.minusMinutes(38));
+        // Contato ignorado: não entra em nenhum indicador nem nas chegadas.
+        UUID ignored = conversation("HUMAN", null, null);
+        ticket(ignored, 6, now.minusMinutes(50), now.minusMinutes(49), now.minusMinutes(10), null);
+        message(ignored, "INBOUND", "CONTACT", now.minusMinutes(15));
+        RealSchemaDatabase.admin().update(
+                "UPDATE omnichannel_conversations SET external_phone = '+55 (34) 99999-0000' WHERE id = ?", ignored);
+        RealSchemaDatabase.admin().update(
+                "INSERT INTO omnichannel_ignored_contacts (company_id, phone) VALUES (?, '5534999990000')", company);
         RealSchemaDatabase.admin().update("""
                 INSERT INTO omnichannel_messages (id, company_id, conversation_id, channel_id, direction, body,
                     status, client_message_id, created_at)
@@ -102,14 +121,14 @@ class MonitorIT {
         assertEquals(1, summary.customerWaiting());
         assertEquals(now.minusMinutes(20), summary.longestWaitSince());
         assertEquals(1, summary.resolvedToday());
-        // Respostas de hoje: 10 e 30 minutos.
-        assertEquals(20 * 60L, summary.averageWaitSeconds());
+        // Respostas de hoje: 10 e 30 minutos de pessoas, 2 da IA.
+        assertEquals(14 * 60L, summary.averageWaitSeconds());
         assertEquals(60 * 60L, summary.averageHandleSeconds());
         assertEquals(0, summary.messagesLastHour());
 
         assertEquals(List.of(queued, waiting, answered), monitor.activeConversations(company, now, 10).stream()
                 .map(c -> c.id()).toList());
-        assertEquals(List.of(1L, 2L, 3L), monitor.arrivals(company, now, 10).stream().map(a -> a.number()).toList());
+        assertEquals(List.of(1L, 2L, 5L, 3L), monitor.arrivals(company, now, 10).stream().map(a -> a.number()).toList());
     }
 
     @Test

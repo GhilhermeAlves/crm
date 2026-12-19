@@ -1,6 +1,7 @@
 package com.becommerce.crm.masterdata.company.mail;
 
 import com.becommerce.crm.communication.notification.application.InvitationEmailTemplate;
+import com.becommerce.crm.communication.omnichannel.application.port.output.SystemMailAccount;
 import com.becommerce.crm.communication.notification.application.InvitationEmailTemplate.Custom;
 import com.becommerce.crm.masterdata.company.mail.CompanyMailDtos.InvitePreview;
 import com.becommerce.crm.masterdata.company.mail.CompanyMailDtos.InviteTemplate;
@@ -35,7 +36,7 @@ import java.util.function.Supplier;
  * provedores comuns; nos demais a clínica informa.
  */
 @Service
-public class CompanyMailService {
+public class CompanyMailService implements SystemMailAccount {
 
     record Server(String host, int port) {
     }
@@ -96,8 +97,9 @@ public class CompanyMailService {
                 .map(s -> new MailSettingsResponse(true, s.getEmail(), s.getSenderName(), s.getHost(),
                         s.getPort(), s.getPasswordCipher() != null, s.getUpdatedAt(),
                         new InviteTemplate(s.isInviteEnabled(), s.getInviteLogo(), s.getInviteColor(),
-                                s.getInviteTitle(), s.getInviteMessage(), s.getInviteFooter())))
-                .orElse(new MailSettingsResponse(false, null, null, null, null, false, null, null)));
+                                s.getInviteTitle(), s.getInviteMessage(), s.getInviteFooter()),
+                        s.getSourceChannelId()))
+                .orElse(new MailSettingsResponse(false, null, null, null, null, false, null, null, null)));
     }
 
     /** Salva o modelo do convite; exige a conta de envio já configurada. */
@@ -140,9 +142,44 @@ public class CompanyMailService {
         }
     }
 
+    @Override
     @Transactional(readOnly = true)
     public boolean isConfigured(UUID companyId) {
         return inTenant(companyId, () -> repository.existsById(companyId));
+    }
+
+    @Override
+    @Transactional(readOnly = true)
+    public Optional<UUID> sourceChannel(UUID companyId) {
+        return inTenant(companyId, () -> repository.findById(companyId)
+                .map(CompanyMailSettingsJpaEntity::getSourceChannelId));
+    }
+
+    /** O canal já testou o SMTP ao salvar; aqui só grava a conta, com a senha cifrada. */
+    @Override
+    @Transactional
+    public void useChannel(UUID companyId, UUID channelId, String address, String smtpHost, int smtpPort,
+                           String password) {
+        inTenant(companyId, () -> {
+            CompanyMailSettingsJpaEntity settings = repository.findById(companyId)
+                    .orElseGet(() -> new CompanyMailSettingsJpaEntity(companyId));
+            settings.useChannel(channelId, address, smtpHost, smtpPort, cipher.encrypt(password));
+            return repository.save(settings);
+        });
+    }
+
+    @Override
+    @Transactional
+    public void detachChannel(UUID companyId, UUID channelId) {
+        inTenant(companyId, () -> {
+            repository.findById(companyId)
+                    .filter(s -> channelId.equals(s.getSourceChannelId()))
+                    .ifPresent(s -> {
+                        s.detachChannel();
+                        repository.save(s);
+                    });
+            return null;
+        });
     }
 
     @Transactional

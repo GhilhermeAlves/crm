@@ -1,4 +1,5 @@
 import { ROUTES } from "@/lib/constants";
+import type { CompanyModuleName } from "@/features/identity/modules/types/modules.types";
 
 /** Catálogo da Central de Apps. `dependency` liga o app às IAs prontas que dependem dele. */
 export type AppItem = {
@@ -9,6 +10,10 @@ export type AppItem = {
   status: "DISPONIVEL" | "EM_BREVE";
   href: string;
   dependency?: string;
+  /** Quem pode abrir o app; sem permissão o cartão some. */
+  permission?: string;
+  /** Módulo da empresa exigido; desligado, o cartão some. */
+  module?: CompanyModuleName;
 };
 
 export const APP_GROUPS = [
@@ -44,6 +49,7 @@ export const APP_CATALOG: AppItem[] = [
     description: "Ligue o servidor MCP e use o CRM dentro do Claude.",
     status: "DISPONIVEL",
     href: ROUTES.INTEGRATIONS_MCP,
+    permission: "company:update",
   },
   {
     code: "chatgpt",
@@ -52,6 +58,7 @@ export const APP_CATALOG: AppItem[] = [
     description: "Conecte o CRM ao ChatGPT como conector MCP.",
     status: "DISPONIVEL",
     href: ROUTES.INTEGRATIONS_MCP,
+    permission: "company:update",
   },
   {
     code: "gemini",
@@ -60,6 +67,7 @@ export const APP_CATALOG: AppItem[] = [
     description: "Use o CRM no Gemini por meio de um servidor MCP.",
     status: "DISPONIVEL",
     href: ROUTES.INTEGRATIONS_MCP,
+    permission: "company:update",
   },
   {
     code: "conexa",
@@ -79,6 +87,8 @@ export const APP_CATALOG: AppItem[] = [
     status: "DISPONIVEL",
     href: ROUTES.PIPELINE,
     dependency: "PIPELINE",
+    permission: "pipeline:page:view",
+    module: "CRM",
   },
   soon("rdstation", "RD Station CRM", "CRM", "Sincronize negócios e contatos."),
   {
@@ -89,6 +99,7 @@ export const APP_CATALOG: AppItem[] = [
     status: "DISPONIVEL",
     href: ROUTES.SETTINGS_BILLING,
     dependency: "ASAAS",
+    permission: "company:update",
   },
   {
     code: "catalog",
@@ -96,8 +107,10 @@ export const APP_CATALOG: AppItem[] = [
     group: "Pagamentos e vendas",
     description: "Produtos e preços que a IA pode consultar.",
     status: "DISPONIVEL",
-    href: ROUTES.CATALOG,
+    href: `${ROUTES.CATALOG}?tab=produtos`,
     dependency: "CATALOG",
+    permission: "catalog:read",
+    module: "CATALOG",
   },
   {
     code: "shopify",
@@ -124,8 +137,10 @@ export const APP_CATALOG: AppItem[] = [
     group: "Telefonia",
     description: "Números conectados que os agentes atendem.",
     status: "DISPONIVEL",
-    href: ROUTES.SETTINGS_WHATSAPP,
+    href: ROUTES.CHANNELS,
     dependency: "WHATSAPP",
+    permission: "omnichannel:page:view",
+    module: "INBOX",
   },
   soon("voip", "Telefonia VoIP", "Telefonia", "Ligações atendidas pelo agente de IA."),
   {
@@ -136,6 +151,8 @@ export const APP_CATALOG: AppItem[] = [
     status: "DISPONIVEL",
     href: ROUTES.SETTINGS_AGENDA,
     dependency: "AGENDA",
+    permission: "scheduling:configure",
+    module: "AGENDA_SETTINGS",
   },
   soon("google-calendar", "Google Agenda", "Agenda", "Sincronize compromissos com o Google."),
   soon("memed", "Memed", "Saúde e beleza", "Prescrição digital."),
@@ -158,6 +175,7 @@ export const APP_CATALOG: AppItem[] = [
     description: "Avisos assinados para o seu sistema e chaves de API dx_live_.",
     status: "DISPONIVEL",
     href: ROUTES.INTEGRATIONS_WEBHOOKS,
+    permission: "company:update",
   },
 ];
 

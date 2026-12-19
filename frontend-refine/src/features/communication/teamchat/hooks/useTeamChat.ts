@@ -125,3 +125,17 @@ export function useChangeGroup(chatId: string) {
     onError: showError,
   });
 }
+
+/** Apaga a conversa para todos os participantes. */
+export function useDeleteTeamChat(chatId: string) {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: () => TeamChatService.remove(chatId),
+    onSuccess: () => {
+      toast.success(t("team.deleted"));
+      queryClient.removeQueries({ queryKey: messagesKey(chatId) });
+      return queryClient.invalidateQueries({ queryKey: LIST_KEY });
+    },
+    onError: showError,
+  });
+}

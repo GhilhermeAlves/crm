@@ -1,17 +1,24 @@
 "use client";
 
 import { Fragment, useEffect, useRef, useState, type FormEvent } from "react";
-import { ArrowLeft, Send, UserPlus } from "lucide-react";
+import { ArrowLeft, Send, Trash2, UserPlus } from "lucide-react";
 import { t } from "@/i18n";
 import { cn } from "@/lib/utils";
 import { Button } from "@/components/ui/button";
 import { Textarea } from "@/components/ui/textarea";
+import { ConfirmDialog } from "@/components/common/ConfirmDialog";
+import { useAuthorization } from "@/features/identity/auth/hooks/useAuthorization";
 import {
   formatDaySeparator,
   formatMessageTime,
   messageDayKey,
 } from "@/features/communication/omnichannel/utils/messageDates";
-import { useMarkTeamChatRead, useSendTeamMessage, useTeamMessages } from "../hooks/useTeamChat";
+import {
+  useDeleteTeamChat,
+  useMarkTeamChatRead,
+  useSendTeamMessage,
+  useTeamMessages,
+} from "../hooks/useTeamChat";
 import type { TeamChat } from "../types/teamChat.types";
 import { GroupDialog } from "./GroupDialog";
 
@@ -36,6 +43,10 @@ export function TeamChatThread({ chat, userId, connected, onBack }: Props) {
   const { mutate: markRead } = useMarkTeamChatRead(chat.id);
   const [body, setBody] = useState("");
   const [editing, setEditing] = useState(false);
+  const [deleting, setDeleting] = useState(false);
+  const { can } = useAuthorization();
+  const canDelete = can("team-chat:delete");
+  const remove = useDeleteTeamChat(chat.id);
   const endRef = useRef<HTMLDivElement>(null);
   const lastSeq = messages?.at(-1)?.seq;
 
@@ -88,6 +99,19 @@ export function TeamChatThread({ chat, userId, connected, onBack }: Props) {
           <Button type="button" variant="outline" size="sm" onClick={() => setEditing(true)}>
             <UserPlus className="h-4 w-4" />
             {t("team.group")}
+          </Button>
+        )}
+        {canDelete && (
+          <Button
+            type="button"
+            variant="outline"
+            size="icon"
+            className="text-destructive"
+            aria-label={t("team.delete")}
+            title={t("team.delete")}
+            onClick={() => setDeleting(true)}
+          >
+            <Trash2 className="h-4 w-4" />
           </Button>
         )}
       </header>
@@ -170,6 +194,16 @@ export function TeamChatThread({ chat, userId, connected, onBack }: Props) {
           <Send className="h-4 w-4" />
         </Button>
       </form>
+      <ConfirmDialog
+        open={deleting}
+        onOpenChange={setDeleting}
+        title={t("team.delete")}
+        description={t("team.deleteConfirm", { name: chat.name })}
+        confirmLabel={t("team.delete")}
+        variant="destructive"
+        isLoading={remove.isPending}
+        onConfirm={() => remove.mutate(undefined, { onSuccess: onBack })}
+      />
       {editing && (
         <GroupDialog
           chat={chat}

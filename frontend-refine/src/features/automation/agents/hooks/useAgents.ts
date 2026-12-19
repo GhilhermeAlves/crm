@@ -23,8 +23,12 @@ export function useAgentsOverview(enabled = true) {
   return useQuery({ queryKey: KEYS.overview, queryFn: () => AgentsService.overview(), enabled });
 }
 
-export function useAgentTemplates() {
-  return useQuery({ queryKey: KEYS.templates, queryFn: () => AgentsService.templates() });
+export function useAgentTemplates(enabled = true) {
+  return useQuery({
+    queryKey: KEYS.templates,
+    queryFn: () => AgentsService.templates(),
+    enabled,
+  });
 }
 
 export function useKnowledgeDocuments() {
