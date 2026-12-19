@@ -22,7 +22,7 @@ export function DashboardLayout({ children }: DashboardLayoutProps) {
   // Conversas ocupa a tela toda: os painéis rolam por dentro, não a página.
   const pathname = usePathname();
   const fullScreen = pathname === ROUTES.INBOX;
-  // O Assistente da conta também rola por dentro, mas mantém o topo e as margens.
+  // O Léo (assistente da conta) também rola por dentro, mas mantém o topo e as margens.
   const innerScroll = !!pathname?.startsWith(ROUTES.ASSISTANT);
   return (
     <div className="flex h-dvh overflow-hidden">

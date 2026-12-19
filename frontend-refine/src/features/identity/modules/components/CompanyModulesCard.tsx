@@ -31,6 +31,7 @@ import {
   type CompanySegment,
   moduleGroupsFor,
   modulesForSegment,
+  withBundled,
 } from "../types/modules.types";
 
 /** Especialidade e módulos da empresa — exclusivo do SUPER_ADMIN (dono da plataforma). */
@@ -50,14 +51,20 @@ export function CompanyModulesCard({ companyId }: { companyId: string }) {
     }
   }, [data]);
 
-  const toggle = (module: CompanyModuleName, checked: boolean) => {
+  /** Liga ou desliga os módulos, junto com os que vêm dentro deles (MODULE_BUNDLES). */
+  const setEnabled = (targets: CompanyModuleName[], checked: boolean) => {
     if (!isPlatformAdmin) return;
+    const all = targets.flatMap(withBundled);
     setModules((current) =>
       checked
-        ? [...current.filter((m) => m !== module), module]
-        : current.filter((m) => m !== module),
+        ? [...current.filter((m) => !all.includes(m)), ...all]
+        : current.filter((m) => !all.includes(m)),
     );
   };
+  const toggle = (module: CompanyModuleName, checked: boolean) => setEnabled([module], checked);
+  /** Liga ou desliga todos os módulos do grupo de uma vez. */
+  const toggleGroup = (groupModules: CompanyModuleName[], checked: boolean) =>
+    setEnabled(groupModules, checked);
 
   const handleSegmentChange = (value: CompanySegment) => {
     if (!isPlatformAdmin) return;
@@ -107,34 +114,58 @@ export function CompanyModulesCard({ companyId }: { companyId: string }) {
               </Select>
             </div>
 
-            <fieldset className="space-y-4">
-              <legend className="text-sm font-medium">Módulos habilitados</legend>
-              {moduleGroupsFor(segment).map((group) => (
-                <div key={group.title} className="space-y-3">
-                  <p className="text-xs font-semibold uppercase tracking-wider text-muted-foreground">
-                    {group.title}
-                  </p>
-                  {group.options.map((option) => {
-                    const checked = modules.includes(option.value);
-                    return (
-                      <div key={option.value} className="flex items-start gap-3">
+            <fieldset>
+              <legend className="mb-4 text-sm font-medium">Módulos habilitados</legend>
+              {/* Duas colunas para a lista não ficar comprida; o grupo não quebra entre elas. */}
+              <div className="gap-x-10 md:columns-2">
+                {moduleGroupsFor(segment).map((group) => {
+                  const groupModules = group.options.map((option) => option.value);
+                  const on = groupModules.filter((m) => modules.includes(m)).length;
+                  const groupId = `module-group-${group.title}`;
+                  return (
+                    <div key={group.title} className="mb-6 break-inside-avoid space-y-3">
+                      <div className="flex items-center gap-2 border-b pb-2">
                         <Checkbox
-                          id={`module-${option.value}`}
-                          checked={checked}
+                          id={groupId}
+                          aria-label={`Todos os módulos de ${group.title}`}
+                          checked={
+                            on === groupModules.length ? true : on === 0 ? false : "indeterminate"
+                          }
                           disabled={!isPlatformAdmin}
                           onCheckedChange={(checkedState) =>
-                            toggle(option.value, checkedState === true)
+                            toggleGroup(groupModules, checkedState === true)
                           }
                         />
-                        <div className="grid gap-0.5">
-                          <Label htmlFor={`module-${option.value}`}>{option.label}</Label>
-                          <p className="text-xs text-muted-foreground">{option.description}</p>
-                        </div>
+                        <Label
+                          htmlFor={groupId}
+                          className="text-base font-semibold text-foreground"
+                        >
+                          {group.title}
+                        </Label>
                       </div>
-                    );
-                  })}
-                </div>
-              ))}
+                      {group.options.map((option) => {
+                        const checked = modules.includes(option.value);
+                        return (
+                          <div key={option.value} className="flex items-start gap-3 pl-1">
+                            <Checkbox
+                              id={`module-${option.value}`}
+                              checked={checked}
+                              disabled={!isPlatformAdmin}
+                              onCheckedChange={(checkedState) =>
+                                toggle(option.value, checkedState === true)
+                              }
+                            />
+                            <div className="grid gap-0.5">
+                              <Label htmlFor={`module-${option.value}`}>{option.label}</Label>
+                              <p className="text-xs text-muted-foreground">{option.description}</p>
+                            </div>
+                          </div>
+                        );
+                      })}
+                    </div>
+                  );
+                })}
+              </div>
             </fieldset>
 
             {isPlatformAdmin && (

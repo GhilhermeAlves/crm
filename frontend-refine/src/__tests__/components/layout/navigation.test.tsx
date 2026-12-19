@@ -88,9 +88,18 @@ describe("Menu Atendimento", () => {
     }
   });
 
-  it("Relatórios e Configurações ficam fixos no rodapé", () => {
+  it("só Configurações fica fixo no rodapé; Relatórios vai para Gestão", () => {
     const pinned = NAVIGATION.filter((g) => g.pinned).flatMap((g) => g.items.map((i) => i.href));
-    expect(pinned).toEqual(["/reports", "/settings"]);
+    expect(pinned).toEqual(["/settings"]);
+    const gestao = NAVIGATION.find((g) => g.title === "Gestão")!.items.map((i) => i.href);
+    expect(gestao).toContain("/reports");
+  });
+
+  it("Léo fica em Atendimento e Canais tem módulo próprio", () => {
+    const atendimento = NAVIGATION.find((g) => g.title === "Atendimento")!.items;
+    expect(atendimento.find((i) => i.label === "Léo")?.module).toBe("ASSISTANT");
+    const conexoes = NAVIGATION.find((g) => g.title === "Conexões")!.items;
+    expect(conexoes.find((i) => i.label === "Canais")?.module).toBe("CHANNELS");
   });
 
   it("abrir uma página de outro grupo abre o grupo dela", () => {

@@ -88,7 +88,7 @@ export const APP_CATALOG: AppItem[] = [
     href: ROUTES.PIPELINE,
     dependency: "PIPELINE",
     permission: "pipeline:page:view",
-    module: "CRM",
+    module: "SALES",
   },
   soon("rdstation", "RD Station CRM", "CRM", "Sincronize negócios e contatos."),
   {
@@ -140,7 +140,7 @@ export const APP_CATALOG: AppItem[] = [
     href: ROUTES.CHANNELS,
     dependency: "WHATSAPP",
     permission: "omnichannel:page:view",
-    module: "INBOX",
+    module: "CHANNELS",
   },
   soon("voip", "Telefonia VoIP", "Telefonia", "Ligações atendidas pelo agente de IA."),
   {

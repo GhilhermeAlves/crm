@@ -2,7 +2,9 @@ package com.becommerce.crm.automation.ai.application.dto;
 
 import com.becommerce.crm.automation.ai.domain.AgentSettings;
 import com.fasterxml.jackson.annotation.JsonInclude;
+import jakarta.validation.Valid;
 import jakarta.validation.constraints.NotBlank;
+import jakarta.validation.constraints.NotNull;
 import jakarta.validation.constraints.Size;
 
 import java.math.BigDecimal;
@@ -40,7 +42,12 @@ public final class AgentSuiteDtos {
     public record SandboxRequest(@Size(min = 1, max = 40) List<SandboxMessage> messages) {
     }
 
-    public record SandboxResponse(String reply, Instant testedAt) {
+    /** Trecho da base de conhecimento que foi para o prompt da resposta (título › seção e o texto). */
+    public record KnowledgeSourceView(String title, String content) {
+    }
+
+    /** {@code sources}: trechos da base consultados para esta resposta; vazio quando a base não tinha nada. */
+    public record SandboxResponse(String reply, Instant testedAt, List<KnowledgeSourceView> sources) {
     }
 
     public record VersionView(UUID id, int versionNumber, UUID createdBy, Instant createdAt,
@@ -54,7 +61,8 @@ public final class AgentSuiteDtos {
     public record SuiteAddRequest(List<UUID> conversationIds) {
     }
 
-    public record SuiteMessageResult(String customerText, String previousReply, String newReply) {
+    public record SuiteMessageResult(String customerText, String previousReply, String newReply,
+                                     List<KnowledgeSourceView> sources) {
     }
 
     public record SuiteConversationResult(UUID conversationId, List<SuiteMessageResult> messages, String error) {
@@ -76,6 +84,20 @@ public final class AgentSuiteDtos {
     /** Site ou vídeo do YouTube: guardado como fonte, aguardando processamento. */
     public record SourceUrlRequest(@NotBlank @Size(max = 2000) String url, @Size(max = 200) String title,
                                    UUID agentProfileId, UUID topicId) {
+    }
+
+    /** Pergunta e resposta sugeridas pela IA a partir de um documento da base (ainda não gravadas). */
+    public record FaqSuggestion(String question, String answer) {
+    }
+
+    /** {@code partial}: o documento é maior do que o lido para gerar as sugestões. */
+    public record FaqSuggestionsResponse(List<FaqSuggestion> items, boolean partial) {
+    }
+
+    public record FaqItem(@NotBlank @Size(max = 200) String question, @NotBlank @Size(max = 2000) String answer) {
+    }
+
+    public record FaqSaveRequest(@NotNull @Size(min = 1, max = 30) List<@Valid FaqItem> items) {
     }
 
     public record AppCategoryView(String code, String label, String description, List<String> neverDo) {

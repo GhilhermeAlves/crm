@@ -29,6 +29,9 @@ import java.util.function.Supplier;
 @Service
 public class KnowledgeService {
 
+    /** Arquivos longos agora são divididos em trechos (V216), então cabem bem mais que os 20 mil de antes. */
+    static final int MAX_FILE_CHARS = 200_000;
+
     private static final Logger log = LoggerFactory.getLogger(KnowledgeService.class);
     private static final Set<String> QUESTION_STATUSES = Set.of("OPEN", "ANSWERED", "IGNORED");
     static final int QUESTION_MAX = 1000;
@@ -88,7 +91,7 @@ public class KnowledgeService {
             throw new AiAgentValidationException("Não encontramos texto neste arquivo.");
         }
         String title = fileName == null || fileName.isBlank() ? "Arquivo" : fileName.strip();
-        String body = content.length() > 20000 ? content.substring(0, 20000) : content;
+        String body = content.length() > MAX_FILE_CHARS ? content.substring(0, MAX_FILE_CHARS) : content;
         return inTenant(companyId, () -> KnowledgeDocumentResponse.from(knowledge.saveDocument(
                 new KnowledgeDocument(UUID.randomUUID(), companyId, agent(companyId, agentProfileId),
                         cut(title, 200), body.strip(), "FILE", true, null, topicId, null, "READY"))));
@@ -117,6 +120,11 @@ public class KnowledgeService {
     }
 
     /** Perguntas sem resposta do agente nos últimos 90 dias. */
+    /** Divide em trechos um documento gravado antes da V216 (job de reprocessamento). */
+    public boolean rechunk(UUID companyId, UUID documentId) {
+        return inTenant(companyId, () -> knowledge.rechunk(companyId, documentId));
+    }
+
     public List<UnansweredQuestionResponse> agentQuestions(UUID companyId, UUID agentProfileId) {
         return inTenant(companyId, () -> knowledge.recentQuestions(companyId, agentProfileId, 90).stream()
                 .map(UnansweredQuestionResponse::from).toList());

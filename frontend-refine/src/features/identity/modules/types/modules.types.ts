@@ -1,11 +1,13 @@
 export type CompanyModuleName =
   | "CRM"
+  | "SALES"
   | "PATIENTS"
   | "AGENDA"
   | "FINANCE"
   | "TASKS"
   | "ASSISTANT"
   | "INBOX"
+  | "CHANNELS"
   | "FOLLOW_UPS"
   | "CAMPAIGNS"
   | "WORKFLOWS"
@@ -50,17 +52,35 @@ export type UpdateCompanyModulesRequest = {
 };
 
 export const MODULE_OPTIONS: { value: CompanyModuleName; label: string; description: string }[] = [
-  { value: "CRM", label: "Comercial (CRM)", description: "Contatos, funil, oportunidades e leads" },
+  { value: "CRM", label: "Comercial", description: "Leads e histórico de interações" },
+  { value: "SALES", label: "Vendas", description: "Pipeline, central de vendas e pedidos" },
   {
     value: "PATIENTS",
     label: "Pacientes",
     description: "Lista e ficha de pacientes (área da saúde)",
   },
   { value: "AGENDA", label: "Agenda", description: "Agenda, cadeiras, bloqueios e retornos" },
-  { value: "FINANCE", label: "Financeiro", description: "Lançamentos e contas a receber/pagar" },
+  {
+    value: "FINANCE",
+    label: "Financeiro",
+    description: "Lançamentos, contas a receber/pagar, simulador de crédito e taxas do cartão",
+  },
   { value: "TASKS", label: "Tarefas", description: "Tarefas e atividades" },
-  { value: "ASSISTANT", label: "Léo · Assistente IA", description: "Assistente de IA" },
-  { value: "INBOX", label: "Inbox e Canais", description: "Atendimento omnichannel" },
+  {
+    value: "ASSISTANT",
+    label: "Léo",
+    description: "Assistente de IA da conta: conversa, sinais do dia e relatório",
+  },
+  {
+    value: "INBOX",
+    label: "Conversas",
+    description: "Conversas, chat interno e painel ao vivo",
+  },
+  {
+    value: "CHANNELS",
+    label: "Canais",
+    description: "Canais do atendimento, WhatsApp por QR code e Telegram do Léo",
+  },
   { value: "FOLLOW_UPS", label: "Follow-ups", description: "Sequências de follow-up" },
   { value: "CAMPAIGNS", label: "Campanhas", description: "Campanhas de mensagens" },
   { value: "WORKFLOWS", label: "Automações", description: "Workflows e automações" },
@@ -73,7 +93,6 @@ export const MODULE_OPTIONS: { value: CompanyModuleName; label: string; descript
     label: "Configurações da agenda",
     description: "Ajustes, disponibilidade, cadeiras, feriados e notificações",
   },
-  { value: "EMAIL_SETTINGS", label: "E-mail", description: "Conta de e-mail da clínica" },
   {
     value: "AI_AGENT",
     label: "Agente de IA",
@@ -93,17 +112,20 @@ export const MODULE_OPTIONS: { value: CompanyModuleName; label: string; descript
   { value: "AUDIT", label: "Auditoria", description: "Histórico de ações no sistema" },
   {
     value: "CREDIT_SIMULATOR",
-    label: "Simulador de crédito",
-    description: "Simulação de parcelamento para o paciente",
+    label: "Simulador e taxas do cartão",
+    description: "Simulação de parcelamento e taxas da maquininha de 1x a 12x",
   },
-  { value: "CARD_FEES", label: "Taxas do cartão", description: "Taxas por bandeira e parcelas" },
   {
     value: "PATIENT_BILLING",
     label: "Cobrança de pacientes",
     description: "Boleto e Pix pelo Asaas a partir de lançamentos e orçamentos",
   },
-  { value: "WHATSAPP", label: "WhatsApp", description: "Conexão do WhatsApp da clínica" },
-  { value: "TELEGRAM", label: "Telegram (Léo)", description: "Assistente Léo pelo Telegram" },
+  { value: "WHATSAPP", label: "WhatsApp", description: "Conexão do WhatsApp por QR code" },
+  {
+    value: "TELEGRAM",
+    label: "Telegram (Léo)",
+    description: "Assistente Léo pelo Telegram (em Integrações)",
+  },
   {
     value: "PEOPLE",
     label: "Pessoas e Clientes",
@@ -144,14 +166,15 @@ export const SEGMENT_DEFAULT_MODULES: Record<CompanySegment, CompanyModuleName[]
     "EMPLOYEES",
     "LOCATIONS",
     "CRM",
+    "SALES",
     "AGENDA",
     "FINANCE",
     "CREDIT_SIMULATOR",
-    "CARD_FEES",
     "PATIENT_BILLING",
     "TASKS",
     "ASSISTANT",
     "INBOX",
+    "CHANNELS",
     "WHATSAPP",
     "FOLLOW_UPS",
     "CAMPAIGNS",
@@ -161,7 +184,6 @@ export const SEGMENT_DEFAULT_MODULES: Record<CompanySegment, CompanyModuleName[]
     "REPORTS",
     "STORAGE",
     "AGENDA_SETTINGS",
-    "EMAIL_SETTINGS",
     "AI_AGENT",
     "TELEGRAM",
     "DOCUMENTS",
@@ -178,17 +200,16 @@ export const SEGMENT_DEFAULT_MODULES: Record<CompanySegment, CompanyModuleName[]
     "AGENDA",
     "FINANCE",
     "CREDIT_SIMULATOR",
-    "CARD_FEES",
     "PATIENT_BILLING",
     "TASKS",
     "ASSISTANT",
     "INBOX",
+    "CHANNELS",
     "WHATSAPP",
     "CATALOG",
     "REPORTS",
     "STORAGE",
     "AGENDA_SETTINGS",
-    "EMAIL_SETTINGS",
     "AI_AGENT",
     "TELEGRAM",
     "DOCUMENTS",
@@ -206,17 +227,16 @@ export const SEGMENT_DEFAULT_MODULES: Record<CompanySegment, CompanyModuleName[]
     "AGENDA",
     "FINANCE",
     "CREDIT_SIMULATOR",
-    "CARD_FEES",
     "PATIENT_BILLING",
     "TASKS",
     "ASSISTANT",
     "INBOX",
+    "CHANNELS",
     "WHATSAPP",
     "CATALOG",
     "REPORTS",
     "STORAGE",
     "AGENDA_SETTINGS",
-    "EMAIL_SETTINGS",
     "AI_AGENT",
     "TELEGRAM",
     "DOCUMENTS",
@@ -232,14 +252,12 @@ export const SEGMENT_DEFAULT_MODULES: Record<CompanySegment, CompanyModuleName[]
     "AGENDA",
     "FINANCE",
     "CREDIT_SIMULATOR",
-    "CARD_FEES",
     "PATIENT_BILLING",
     "TASKS",
     "CATALOG",
     "REPORTS",
     "STORAGE",
     "AGENDA_SETTINGS",
-    "EMAIL_SETTINGS",
     "DOCUMENTS",
     "DATA_MIGRATION",
     "ROLES",
@@ -268,31 +286,41 @@ export const ALL_COMPANY_MODULES: CompanyModuleName[] = MODULE_OPTIONS.map(
 
 /** Módulos agrupados como no menu lateral (navigation.ts). */
 export const MODULE_GROUPS: { title: string; modules: CompanyModuleName[] }[] = [
+  // No menu, Pessoas fica dentro de Principal.
   {
     title: "Principal",
-    modules: ["AGENDA", "FINANCE", "TASKS", "ASSISTANT"],
+    modules: ["AGENDA", "TASKS", "PATIENTS", "PEOPLE", "SUPPLIERS", "EMPLOYEES", "LOCATIONS"],
   },
-  { title: "Pessoas", modules: ["PATIENTS", "PEOPLE", "SUPPLIERS", "EMPLOYEES", "LOCATIONS"] },
-  { title: "Financeiro", modules: ["CREDIT_SIMULATOR", "CARD_FEES", "PATIENT_BILLING"] },
   { title: "Comercial", modules: ["CRM"] },
-  { title: "Atendimento", modules: ["INBOX", "FOLLOW_UPS", "CAMPAIGNS", "WORKFLOWS"] },
-  { title: "Operação", modules: ["CATALOG", "INVENTORY"] },
-  { title: "Análise", modules: ["REPORTS", "STORAGE"] },
+  { title: "Vendas", modules: ["SALES"] },
+  { title: "Atendimento", modules: ["INBOX", "ASSISTANT"] },
+  { title: "Campanhas", modules: ["FOLLOW_UPS", "CAMPAIGNS", "WORKFLOWS"] },
+  { title: "Conexões", modules: ["CHANNELS"] },
+  {
+    title: "Gestão",
+    modules: ["FINANCE", "PATIENT_BILLING", "CATALOG", "INVENTORY", "STORAGE", "AUDIT", "REPORTS"],
+  },
   {
     title: "Configurações",
-    modules: [
-      "AGENDA_SETTINGS",
-      "EMAIL_SETTINGS",
-      "WHATSAPP",
-      "AI_AGENT",
-      "TELEGRAM",
-      "DOCUMENTS",
-      "DATA_MIGRATION",
-      "ROLES",
-    ],
+    modules: ["AGENDA_SETTINGS", "AI_AGENT", "DOCUMENTS", "DATA_MIGRATION"],
   },
-  { title: "Sistema", modules: ["AUDIT"] },
+  { title: "Sistema", modules: ["ROLES"] },
 ];
+
+/**
+ * Módulos que vêm junto com outro e não têm checkbox próprio: ligar ou desligar o módulo
+ * principal liga ou desliga também estes (WhatsApp e Telegram ficam dentro de Canais; o
+ * simulador e as taxas do cartão, dentro do Financeiro).
+ */
+export const MODULE_BUNDLES: Partial<Record<CompanyModuleName, CompanyModuleName[]>> = {
+  CHANNELS: ["WHATSAPP", "TELEGRAM"],
+  FINANCE: ["CREDIT_SIMULATOR"],
+};
+
+/** O módulo e os que vêm junto com ele. */
+export function withBundled(module: CompanyModuleName): CompanyModuleName[] {
+  return [module, ...(MODULE_BUNDLES[module] ?? [])];
+}
 
 /**
  * Grupos e nomes dos módulos para a especialidade. Pacientes só existe em Odontologia e
@@ -323,8 +351,8 @@ export function moduleGroupsFor(segment: CompanySegment | string | null | undefi
  */
 export const PERMISSION_RESOURCE_MODULES: Record<string, CompanyModuleName> = {
   lead: "CRM",
-  opportunity: "CRM",
-  pipeline: "CRM",
+  opportunity: "SALES",
+  pipeline: "SALES",
   activity: "CRM",
   patient: "PATIENTS",
   appointment: "AGENDA",

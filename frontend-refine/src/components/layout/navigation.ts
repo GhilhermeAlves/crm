@@ -19,7 +19,6 @@ import {
   Boxes,
   HardDrive,
   Workflow as WorkflowIcon,
-  Sparkles,
   Home,
   Palette,
   Shield,
@@ -125,13 +124,6 @@ export const NAVIGATION: NavGroup[] = [
         permission: "task:page:view",
         module: "TASKS",
       },
-      {
-        label: "Assistente da conta",
-        href: ROUTES.ASSISTANT,
-        icon: Sparkles,
-        permission: "ai:chat",
-        module: "ASSISTANT",
-      },
     ],
   },
   {
@@ -163,21 +155,21 @@ export const NAVIGATION: NavGroup[] = [
         href: ROUTES.PIPELINE,
         icon: GitBranch,
         permission: "pipeline:page:view",
-        module: "CRM",
+        module: "SALES",
       },
       {
         label: "Central de vendas",
         href: ROUTES.SALES_CENTER,
         icon: BookOpenCheck,
         permission: "pipeline:page:view",
-        module: "CRM",
+        module: "SALES",
       },
       {
         label: "Pedidos",
         href: ROUTES.ORDERS,
         icon: ReceiptText,
         permission: "opportunity:read",
-        module: "CRM",
+        module: "SALES",
       },
     ],
   },
@@ -205,6 +197,13 @@ export const NAVIGATION: NavGroup[] = [
         icon: Activity,
         permission: "omnichannel:monitor",
         module: "INBOX",
+      },
+      {
+        label: "Léo",
+        href: ROUTES.ASSISTANT,
+        icon: LionIcon,
+        permission: "ai:chat",
+        module: "ASSISTANT",
       },
       // Os fluxos de atendimento ficam em Configurações › Atendimento.
     ],
@@ -252,7 +251,7 @@ export const NAVIGATION: NavGroup[] = [
         href: ROUTES.CHANNELS,
         icon: Smartphone,
         permission: "omnichannel:page:view",
-        module: "INBOX",
+        module: "CHANNELS",
       },
       // Cada app da Central confere a própria permissão e o próprio módulo.
       { label: "Central de Apps", href: ROUTES.APPS, icon: LayoutGrid },
@@ -302,12 +301,12 @@ export const NAVIGATION: NavGroup[] = [
         module: "FINANCE",
         children: [
           { label: "Controle financeiro", href: ROUTES.FINANCE_CONTROL },
+          // Simulador e taxas na mesma tela, em abas: o simulador usa as taxas.
           {
-            label: "Simulador de crédito",
+            label: "Simulador e taxas",
             href: ROUTES.FINANCE_CREDIT_SIMULATOR,
             module: "CREDIT_SIMULATOR",
           },
-          { label: "Taxas do cartão", href: ROUTES.FINANCE_CARD_FEES, module: "CARD_FEES" },
         ],
       },
       // Produtos e serviços são os mesmos itens do catálogo, em abas.
@@ -333,13 +332,13 @@ export const NAVIGATION: NavGroup[] = [
         permission: "audit:page:view",
         module: "AUDIT",
       },
+      // O painel de relatórios já lista todos os relatórios disponíveis.
+      { label: "Relatórios", href: ROUTES.REPORTS, icon: BarChart3, module: "REPORTS" },
     ],
   },
   {
     pinned: true,
     items: [
-      // O painel de relatórios já lista todos os relatórios disponíveis.
-      { label: "Relatórios", href: ROUTES.REPORTS, icon: BarChart3, module: "REPORTS" },
       // As seções ficam na página de Configurações (SETTINGS_SECTIONS), não no menu.
       { label: "Configurações", href: ROUTES.SETTINGS, icon: Settings },
     ],
@@ -474,7 +473,7 @@ export const SETTINGS_SECTIONS: SettingsSection[] = [
     module: "AI_AGENT",
     tabs: [
       { label: "Agentes de IA", href: ROUTES.SETTINGS_AGENTS },
-      { label: "Configuração geral", href: ROUTES.SETTINGS_AGENT_CONFIG },
+      { label: "Ajustes da empresa", href: ROUTES.SETTINGS_AGENT_CONFIG },
     ],
   },
   {

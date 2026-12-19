@@ -326,7 +326,13 @@ export function ProductDialog({
                   ? `${details?.variants.length} variações cadastradas.`
                   : "Para vender o mesmo produto em tamanhos ou cores, cada um com estoque e preço próprios."}
               </p>
-              <Button type="button" variant="outline" size="sm" onClick={() => submit(true)()}>
+              <Button
+                type="button"
+                variant="outline"
+                size="sm"
+                disabled={saving}
+                onClick={() => submit(true)()}
+              >
                 <Layers className="mr-1.5 h-3.5 w-3.5" />
                 {item
                   ? hasVariants

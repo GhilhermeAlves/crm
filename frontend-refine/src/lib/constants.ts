@@ -87,7 +87,8 @@ export const ROUTES = {
   FINANCE: "/finance",
   FINANCE_CONTROL: "/finance/control",
   FINANCE_CREDIT_SIMULATOR: "/finance/credit-simulator",
-  FINANCE_CARD_FEES: "/finance/card-fees",
+  /** Aba Taxas do cartão da tela Simulador e taxas. */
+  FINANCE_CARD_FEES: "/finance/credit-simulator?aba=taxas",
   CARD_FEE_PRESETS: "/card-fee-presets",
   REPORTS_ANALYTICS: "/reports/analytics",
   REPORTS_OVERVIEW: "/reports/overview",

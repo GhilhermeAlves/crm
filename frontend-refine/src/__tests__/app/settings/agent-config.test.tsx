@@ -86,31 +86,26 @@ describe("Configuração do agente — nova arquitetura", () => {
     expect(screen.queryByRole("alert")).toBeNull();
   });
 
-  it("mostra as seções da arquitetura do agente", () => {
+  it("mostra só os ajustes da empresa e leva a persona para a lista de agentes", () => {
     render(<AgentConfigPage />);
-    for (const title of ["Identidade", "Comportamento", "Ferramentas", "Modelo", "Conversação"]) {
+    for (const title of ["Quem o agente é", "Ferramentas", "Modelo", "Conversação"]) {
       expect(screen.getAllByText(title).length).toBeGreaterThan(0);
     }
-    expect(screen.getByText("Prompt legado")).toBeTruthy();
+    expect(screen.queryByText("Identidade")).toBeNull();
+    expect(screen.queryByText("Prompt legado")).toBeNull();
+    expect(screen.getByRole("link", { name: "Abrir os agentes de IA" }).getAttribute("href")).toBe(
+      "/settings/agents",
+    );
   });
 
-  it("migra o prompt legado para a persona e envia regras como lista", () => {
+  it("salva os ajustes sem apagar a persona antiga", () => {
     render(<AgentConfigPage />);
 
-    fireEvent.click(screen.getByRole("button", { name: /Copiar para a Persona/ }));
-    fireEvent.change(screen.getByLabelText("Regras (uma por linha)"), {
-      target: { value: "- Não inventar informações.\n\n• Confirmar antes de agendar." },
-    });
     fireEvent.click(screen.getByLabelText("Memória"));
     fireEvent.click(screen.getByRole("button", { name: /Salvar configuração/ }));
 
     expect(mutateMock).toHaveBeenCalledTimes(1);
     const request = mutateMock.mock.calls[0][0];
-    expect(request.identity.persona).toBe("Você é a recepcionista da clínica.");
-    expect(request.behavior.rules).toEqual([
-      "Não inventar informações.",
-      "Confirmar antes de agendar.",
-    ]);
     expect(request.memoryEnabled).toBe(true);
     expect(request.systemPrompt).toBe("Você é a recepcionista da clínica.");
   });

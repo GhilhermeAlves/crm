@@ -1,6 +1,7 @@
 package com.becommerce.crm.automation.ai.application.service;
 
 import com.becommerce.crm.automation.ai.application.agent.AgentContextBuilder;
+import com.becommerce.crm.automation.ai.application.agent.context.KnowledgeContext;
 import com.becommerce.crm.automation.ai.application.port.output.AgentConfigRepository;
 import com.becommerce.crm.automation.ai.application.port.output.AgentLabRepository;
 import com.becommerce.crm.automation.ai.application.port.output.AgentLabRepository.TranscriptLine;
@@ -42,6 +43,19 @@ class AgentLabServiceTest {
                 in("obrigado"));
 
         assertThat(AgentLabService.customerTurns(lines)).containsExactly(1, 3, 5);
+    }
+
+    @Test
+    void testShowsTheKnowledgeExcerptsThatWentIntoThePrompt() {
+        KnowledgeContext knowledge = new KnowledgeContext(List.of(
+                new KnowledgeContext.Snippet("Tabela de preços › Pagamento", "Aceitamos Pix e cartão.")));
+
+        assertThat(AgentLabService.sources(knowledge)).singleElement().satisfies(s -> {
+            assertThat(s.title()).isEqualTo("Tabela de preços › Pagamento");
+            assertThat(s.content()).isEqualTo("Aceitamos Pix e cartão.");
+        });
+        assertThat(AgentLabService.sources(KnowledgeContext.EMPTY)).isEmpty();
+        assertThat(AgentLabService.sources(null)).isEmpty();
     }
 
     @Test
