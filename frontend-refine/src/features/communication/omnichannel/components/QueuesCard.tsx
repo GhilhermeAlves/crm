@@ -69,6 +69,7 @@ export function QueuesCard({ canEdit }: { canEdit: boolean }) {
                       size="icon"
                       className="h-8 w-8"
                       aria-label={t("common.save")}
+                      disabled={renameQueue.isPending}
                     >
                       <Check className="h-4 w-4" />
                     </Button>

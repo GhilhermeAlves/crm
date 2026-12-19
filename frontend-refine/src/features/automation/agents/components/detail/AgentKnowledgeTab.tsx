@@ -1,7 +1,7 @@
 "use client";
 
 import { useRef, useState } from "react";
-import { FileUp, Globe, Loader2, Plus, Trash2, Youtube } from "lucide-react";
+import { FileUp, Globe, Loader2, Plus, Sparkles, Trash2, Youtube } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -18,7 +18,8 @@ import {
   useSaveKnowledge,
   useUploadKnowledge,
 } from "../../hooks/useAgents";
-import type { AgentProfile } from "../../types/agents.types";
+import type { AgentProfile, KnowledgeDocument } from "../../types/agents.types";
+import { FaqGeneratorDialog, canGenerateFaqs } from "./FaqGeneratorDialog";
 import { Section } from "./Section";
 
 const ACCEPT = ".pdf,.docx,.txt,image/*,video/*";
@@ -47,6 +48,7 @@ export function AgentKnowledgeTab({ agent }: { agent: AgentProfile }) {
   const [url, setUrl] = useState("");
   const [topicName, setTopicName] = useState("");
   const [answers, setAnswers] = useState<Record<string, string>>({});
+  const [faqSource, setFaqSource] = useState<KnowledgeDocument | null>(null);
 
   const mine = (docs.data ?? []).filter(
     (d) => d.agentProfileId === agent.id || d.agentProfileId == null,
@@ -215,6 +217,18 @@ export function AgentKnowledgeTab({ agent }: { agent: AgentProfile }) {
                 <Badge variant={d.processingStatus === "ERROR" ? "destructive" : "secondary"}>
                   {STATUS_LABEL[d.processingStatus] ?? d.processingStatus}
                 </Badge>
+                {canGenerateFaqs(d) && (
+                  <Button
+                    type="button"
+                    variant="ghost"
+                    size="sm"
+                    aria-label={`Gerar perguntas de ${d.title}`}
+                    onClick={() => setFaqSource(d)}
+                  >
+                    <Sparkles className="mr-1 h-4 w-4" />
+                    Gerar perguntas
+                  </Button>
+                )}
                 {d.agentProfileId === agent.id && (
                   <Button
                     type="button"
@@ -260,6 +274,12 @@ export function AgentKnowledgeTab({ agent }: { agent: AgentProfile }) {
           ))
         )}
       </Section>
+
+      <FaqGeneratorDialog
+        document={faqSource}
+        open={faqSource != null}
+        onOpenChange={(v) => !v && setFaqSource(null)}
+      />
     </div>
   );
 }

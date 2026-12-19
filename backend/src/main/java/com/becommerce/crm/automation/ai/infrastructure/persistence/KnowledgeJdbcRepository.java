@@ -1,5 +1,6 @@
 package com.becommerce.crm.automation.ai.infrastructure.persistence;
 
+import com.becommerce.crm.automation.ai.application.agent.knowledge.KnowledgeChunker;
 import com.becommerce.crm.automation.ai.application.port.output.KnowledgeRepository;
 import com.becommerce.crm.automation.ai.domain.KnowledgeDocument;
 import com.becommerce.crm.automation.ai.domain.UnansweredQuestion;
@@ -7,6 +8,7 @@ import org.springframework.jdbc.core.RowMapper;
 import org.springframework.jdbc.core.namedparam.MapSqlParameterSource;
 import org.springframework.jdbc.core.namedparam.NamedParameterJdbcTemplate;
 import org.springframework.stereotype.Repository;
+import org.springframework.transaction.annotation.Transactional;
 
 import java.util.List;
 import java.util.Optional;
@@ -29,6 +31,28 @@ public class KnowledgeJdbcRepository implements KnowledgeRepository {
     private static final String OR_QUERY =
             "to_tsquery('portuguese', replace(plainto_tsquery('portuguese', :q)::text, '&', '|'))";
 
+    private static final String SEARCH_SCOPE = "d.company_id = :c AND d.is_active AND d.processing_status = 'READY' "
+            + "AND (d.agent_profile_id IS NULL OR d.agent_profile_id = :agent) ";
+    private static final String SEARCH_COLUMNS = "d.id, d.company_id, d.agent_profile_id, d.source_type, "
+            + "d.is_active, d.created_at, d.topic_id, d.source_url, d.processing_status, ";
+
+    /** Trechos (V216) e, sem trechos ainda, o documento inteiro; o título do trecho leva o da seção. */
+    private static final String SEARCH_SQL = "SELECT * FROM ("
+            + "SELECT " + SEARCH_COLUMNS + "CASE WHEN ch.heading IS NULL OR ch.heading = d.title THEN d.title "
+            + "ELSE left(d.title || ' › ' || ch.heading, 200) END AS title, ch.content, ch.position, "
+            + "ts_rank(ch.search_vector, " + OR_QUERY + ") AS rank "
+            + "FROM ai_knowledge_chunks ch JOIN ai_knowledge_documents d ON d.id = ch.document_id "
+            + "WHERE ch.company_id = :c AND " + SEARCH_SCOPE
+            + "AND ch.search_vector @@ " + OR_QUERY
+            + " UNION ALL "
+            + "SELECT " + SEARCH_COLUMNS + "d.title, d.content, 0 AS position, "
+            + "ts_rank(d.search_vector, " + OR_QUERY + ") AS rank "
+            + "FROM ai_knowledge_documents d WHERE " + SEARCH_SCOPE
+            + "AND NOT EXISTS (SELECT 1 FROM ai_knowledge_chunks x WHERE x.document_id = d.id) "
+            + "AND d.search_vector @@ " + OR_QUERY
+            + ") found WHERE numnode(plainto_tsquery('portuguese', :q)) > 0 "
+            + "ORDER BY rank DESC, created_at DESC, position LIMIT :limit";
+
     private final NamedParameterJdbcTemplate jdbc;
 
     public KnowledgeJdbcRepository(NamedParameterJdbcTemplate jdbc) {
@@ -48,6 +72,7 @@ public class KnowledgeJdbcRepository implements KnowledgeRepository {
     }
 
     @Override
+    @Transactional
     public KnowledgeDocument saveDocument(KnowledgeDocument d) {
         jdbc.update("""
                 INSERT INTO ai_knowledge_documents (id, company_id, agent_profile_id, title, content, source_type,
@@ -65,7 +90,40 @@ public class KnowledgeJdbcRepository implements KnowledgeRepository {
                 .addValue("source", d.sourceType()).addValue("active", d.active())
                 .addValue("topic", d.topicId()).addValue("url", d.sourceUrl())
                 .addValue("processing", d.processingStatus() == null ? "READY" : d.processingStatus()));
-        return findDocument(d.companyId(), d.id()).orElseThrow();
+        KnowledgeDocument saved = findDocument(d.companyId(), d.id()).orElseThrow();
+        writeChunks(saved);
+        return saved;
+    }
+
+    @Override
+    @Transactional
+    public boolean rechunk(UUID companyId, UUID documentId) {
+        return findDocument(companyId, documentId).map(d -> {
+            writeChunks(d);
+            return true;
+        }).orElse(false);
+    }
+
+    /**
+     * Refaz os trechos do documento (V216). Só documentos prontos têm trechos; um texto que não rende trecho
+     * nenhum vira um trecho com o título, para o reprocessamento não voltar a ele.
+     */
+    void writeChunks(KnowledgeDocument d) {
+        MapSqlParameterSource doc = new MapSqlParameterSource("c", d.companyId()).addValue("doc", d.id());
+        jdbc.update("DELETE FROM ai_knowledge_chunks WHERE company_id = :c AND document_id = :doc", doc);
+        if (!"READY".equals(d.processingStatus())) {
+            return;
+        }
+        List<KnowledgeChunker.Chunk> chunks = KnowledgeChunker.split(d.content());
+        if (chunks.isEmpty()) {
+            chunks = List.of(new KnowledgeChunker.Chunk(0, null, d.title()));
+        }
+        MapSqlParameterSource[] rows = chunks.stream().map(ch -> new MapSqlParameterSource("c", d.companyId())
+                .addValue("doc", d.id()).addValue("pos", ch.position())
+                .addValue("heading", ch.heading()).addValue("content", ch.content()))
+                .toArray(MapSqlParameterSource[]::new);
+        jdbc.batchUpdate("INSERT INTO ai_knowledge_chunks (company_id, document_id, position, heading, content) "
+                + "VALUES (:c, :doc, :pos, :heading, :content)", rows);
     }
 
     @Override
@@ -81,19 +139,17 @@ public class KnowledgeJdbcRepository implements KnowledgeRepository {
         return n == null ? 0L : n;
     }
 
+    /**
+     * Busca nos trechos dos documentos (V216); o título do documento e o da seção voltam como título do
+     * trecho. Documento ainda sem trechos (antes do reprocessamento) entra inteiro, como antes.
+     */
     @Override
     public List<KnowledgeDocument> search(UUID companyId, UUID agentProfileId, String query, int limit) {
         String q = sanitize(query);
         if (q.isEmpty()) {
             return List.of();
         }
-        return jdbc.query("SELECT " + DOC_COLUMNS + ", ts_rank(search_vector, " + OR_QUERY + ") AS rank "
-                + "FROM ai_knowledge_documents "
-                + "WHERE company_id = :c AND is_active AND processing_status = 'READY' "
-                + "AND (agent_profile_id IS NULL OR agent_profile_id = :agent) "
-                + "AND numnode(plainto_tsquery('portuguese', :q)) > 0 "
-                + "AND search_vector @@ " + OR_QUERY + " "
-                + "ORDER BY rank DESC, created_at DESC LIMIT :limit",
+        return jdbc.query(SEARCH_SQL,
                 new MapSqlParameterSource("c", companyId).addValue("agent", agentProfileId)
                         .addValue("q", q).addValue("limit", limit), DOC_MAPPER);
     }

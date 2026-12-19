@@ -21,6 +21,7 @@ describe("tenantPlanModules (espelho do backend)", () => {
       const prev = tenantPlanModules[order[i - 1]];
       expect(tenantPlanModules[order[i]]).toEqual(expect.arrayContaining(prev));
     }
-    expect(new Set(tenantPlanModules.enterprise).size).toBe(21);
+    // 21 + Canais (CHANNELS), que saiu de Atendimento para o grupo Conexões.
+    expect(new Set(tenantPlanModules.enterprise).size).toBe(22);
   });
 });

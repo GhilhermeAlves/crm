@@ -57,7 +57,7 @@ describe("HomePage", () => {
     localStorage.clear();
   });
 
-  it("sem o módulo Comercial não mostra os cards de vendas", () => {
+  it("sem o módulo Vendas não mostra os cards de vendas", () => {
     modulesState.value = ["AGENDA", "PATIENTS", "PEOPLE", "TASKS", "FINANCE"];
 
     render(<HomePage />);
@@ -95,8 +95,8 @@ describe("HomePage", () => {
     expect(screen.getByText("CA")).toBeTruthy();
   });
 
-  it("com o módulo Comercial mostra o painel de vendas", () => {
-    modulesState.value = ["CRM"];
+  it("com o módulo Vendas mostra o painel de vendas", () => {
+    modulesState.value = ["SALES"];
 
     render(<HomePage />);
 

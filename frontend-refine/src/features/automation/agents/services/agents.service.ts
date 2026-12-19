@@ -9,6 +9,9 @@ import type {
   KnowledgeTopic,
   Readiness,
   SandboxMessage,
+  FaqSuggestion,
+  FaqSuggestions,
+  SandboxReply,
   SenderAgentFile,
   ShadowLog,
   SuiteConversation,
@@ -71,9 +74,8 @@ export const AgentsService = {
       })
     ).data;
   },
-  async sandbox(id: string, messages: SandboxMessage[]): Promise<{ reply: string }> {
-    return (await api.post<{ reply: string }>(`/ai/agent-profiles/${id}/sandbox`, { messages }))
-      .data;
+  async sandbox(id: string, messages: SandboxMessage[]): Promise<SandboxReply> {
+    return (await api.post<SandboxReply>(`/ai/agent-profiles/${id}/sandbox`, { messages })).data;
   },
   async suite(id: string): Promise<SuiteConversation[]> {
     return (await api.get<SuiteConversation[]>(`/ai/agent-profiles/${id}/test-suite`)).data;
@@ -148,6 +150,13 @@ export const AgentsService = {
   },
   async templates(): Promise<AgentTemplate[]> {
     return (await api.get<AgentTemplate[]>("/ai/templates")).data;
+  },
+  async suggestFaqs(documentId: string): Promise<FaqSuggestions> {
+    return (await api.post<FaqSuggestions>(`/ai/knowledge/${documentId}/faq-suggestions`)).data;
+  },
+  async saveFaqs(documentId: string, items: FaqSuggestion[]): Promise<KnowledgeDocument[]> {
+    return (await api.post<KnowledgeDocument[]>(`/ai/knowledge/${documentId}/faqs`, { items }))
+      .data;
   },
   async knowledge(): Promise<KnowledgeDocument[]> {
     return (await api.get<KnowledgeDocument[]>("/ai/knowledge")).data;

@@ -2,7 +2,8 @@
 
 import { useEffect, useMemo, useState, type ReactNode } from "react";
 import Link from "next/link";
-import { Save, Loader2, ArrowDownToLine, AlertTriangle } from "lucide-react";
+import { Save, Loader2, AlertTriangle } from "lucide-react";
+import { ROUTES } from "@/lib/constants";
 import { useAuth } from "@/features/identity/auth/hooks/useAuth";
 import { useAppointmentTypes } from "@/features/sales/scheduling/hooks/useScheduling";
 import {
@@ -21,7 +22,6 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Switch } from "@/components/ui/switch";
-import { Textarea } from "@/components/ui/textarea";
 import { Skeleton } from "@/components/ui/skeleton";
 import { AiGovernanceCard } from "@/features/automation/ai/components/AiGovernanceCard";
 import { AiWalletCard } from "@/features/automation/ai/components/AiWalletCard";
@@ -118,18 +118,6 @@ function toRequest(draft: Draft): AgentConfigRequest {
   };
 }
 
-function hasStructuredProfile(draft: Draft) {
-  return [
-    draft.name,
-    draft.description,
-    draft.persona,
-    draft.objective,
-    draft.tone,
-    draft.rules,
-    draft.instructions,
-  ].some((value) => value.trim() !== "");
-}
-
 function Section({
   title,
   description,
@@ -197,7 +185,7 @@ export default function AgentConfigPage() {
   if (!canManageAgentConfig) {
     return (
       <div className="space-y-6">
-        <PageTitle>Agente de IA</PageTitle>
+        <PageTitle>Ajustes da empresa</PageTitle>
         <Skeleton className="h-64 w-full" />
         <p className="text-sm text-muted-foreground">
           Você não tem permissão para configurar o agente de IA desta empresa.
@@ -209,22 +197,15 @@ export default function AgentConfigPage() {
   if (configQuery.isLoading || !draft || !initial) {
     return (
       <div className="space-y-6">
-        <PageTitle>Agente de IA</PageTitle>
+        <PageTitle>Ajustes da empresa</PageTitle>
         <Skeleton className="h-64 w-full" />
       </div>
     );
   }
 
   const hasChanges = JSON.stringify(draft) !== JSON.stringify(initial);
-  const structured = hasStructuredProfile(draft);
   const set = <K extends keyof Draft>(key: K, value: Draft[K]) =>
     setDraft((d) => (d ? { ...d, [key]: value } : d));
-
-  function copyLegacyToPersona() {
-    setDraft((d) =>
-      d ? { ...d, persona: d.persona.trim() === "" ? d.systemPrompt : d.persona } : d,
-    );
-  }
 
   function handleSave() {
     if (draft) {
@@ -235,10 +216,10 @@ export default function AgentConfigPage() {
   return (
     <div className="space-y-6">
       <div>
-        <PageTitle>Agente de IA</PageTitle>
+        <PageTitle>Ajustes da empresa</PageTitle>
         <p className="text-sm text-muted-foreground">
-          Defina quem o agente é e como ele se comporta. Dados da clínica, do paciente, agenda e
-          histórico são buscados no CRM a cada resposta — não precisam ser escritos aqui.
+          Ajustes que valem para todos os agentes da empresa. Dados da clínica, do paciente, agenda
+          e histórico são buscados no CRM a cada resposta: não precisam ser escritos aqui.
         </p>
       </div>
 
@@ -262,117 +243,18 @@ export default function AgentConfigPage() {
         />
       </Section>
 
-      <Section title="Identidade" description="Quem o agente é.">
-        <div className="grid gap-4 sm:grid-cols-2">
-          <div className="space-y-2">
-            <Label htmlFor="name">Nome</Label>
-            <Input
-              id="name"
-              maxLength={120}
-              value={draft.name}
-              onChange={(e) => set("name", e.target.value)}
-              placeholder="Ex.: Ana Laura"
-            />
-          </div>
-          <div className="space-y-2">
-            <Label htmlFor="description">Descrição</Label>
-            <Input
-              id="description"
-              maxLength={500}
-              value={draft.description}
-              onChange={(e) => set("description", e.target.value)}
-              placeholder="Ex.: Assistente virtual da clínica odontológica"
-            />
-          </div>
-        </div>
-        <div className="space-y-2">
-          <Label htmlFor="persona">Persona</Label>
-          <Textarea
-            id="persona"
-            rows={4}
-            maxLength={6000}
-            value={draft.persona}
-            onChange={(e) => set("persona", e.target.value)}
-            placeholder="Ex.: Você é Ana Laura, assistente virtual da clínica. Fala de forma simpática e próxima."
-          />
-        </div>
-      </Section>
-
       <Section
-        title="Comportamento"
-        description="Como o agente age: objetivo, tom, regras e instruções."
+        title="Quem o agente é"
+        description="Nome, persona, objetivo, tom e regras ficam em cada agente da lista."
       >
-        <div className="space-y-2">
-          <Label htmlFor="objective">Objetivo</Label>
-          <Textarea
-            id="objective"
-            rows={2}
-            maxLength={2000}
-            value={draft.objective}
-            onChange={(e) => set("objective", e.target.value)}
-            placeholder="Ex.: Atender pacientes e auxiliar no agendamento."
-          />
-        </div>
-        <div className="space-y-2">
-          <Label htmlFor="tone">Tom de voz</Label>
-          <Input
-            id="tone"
-            maxLength={500}
-            value={draft.tone}
-            onChange={(e) => set("tone", e.target.value)}
-            placeholder="Ex.: Profissional, acolhedor e objetivo"
-          />
-        </div>
-        <div className="grid gap-4 sm:grid-cols-2">
-          <div className="space-y-2">
-            <Label htmlFor="rules">Regras (uma por linha)</Label>
-            <Textarea
-              id="rules"
-              rows={5}
-              value={draft.rules}
-              onChange={(e) => set("rules", e.target.value)}
-              placeholder={"Não inventar informações.\nTransferir para humano quando necessário."}
-            />
-          </div>
-          <div className="space-y-2">
-            <Label htmlFor="instructions">Instruções (uma por linha)</Label>
-            <Textarea
-              id="instructions"
-              rows={5}
-              value={draft.instructions}
-              onChange={(e) => set("instructions", e.target.value)}
-              placeholder={
-                "Identificar o paciente antes de agendar.\nConfirmar data e horário antes de finalizar."
-              }
-            />
-          </div>
-        </div>
+        <p className="text-sm text-muted-foreground">
+          Cada agente, inclusive o padrão, é configurado em Agentes de IA, com persona, intenções,
+          base de conhecimento e testes. Esta página guarda só o que vale para todos os agentes.
+        </p>
+        <Button asChild variant="outline">
+          <Link href={ROUTES.SETTINGS_AGENTS}>Abrir os agentes de IA</Link>
+        </Button>
       </Section>
-
-      {(draft.systemPrompt.trim() !== "" || !structured) && (
-        <Section
-          title="Prompt legado"
-          description={
-            structured
-              ? "Não está mais em uso: Identidade e Comportamento têm prioridade. Você pode apagá-lo quando quiser."
-              : "Em uso enquanto Identidade e Comportamento estiverem vazios. Para migrar, copie para a Persona e separe as regras e instruções."
-          }
-        >
-          <Textarea
-            id="systemPrompt"
-            rows={5}
-            value={draft.systemPrompt}
-            onChange={(e) => set("systemPrompt", e.target.value)}
-            placeholder="Ex.: Você responde como Léo, assistente do setor comercial."
-          />
-          {draft.systemPrompt.trim() !== "" && draft.persona.trim() === "" && (
-            <Button type="button" variant="outline" onClick={copyLegacyToPersona}>
-              <ArrowDownToLine className="h-4 w-4" />
-              Copiar para a Persona
-            </Button>
-          )}
-        </Section>
-      )}
 
       <Section
         title="Ferramentas"
@@ -399,6 +281,20 @@ export default function AgentConfigPage() {
               </p>
             </div>
           )}
+        </div>
+        <div>
+          <p className="text-base font-medium">Funil de vendas</p>
+          <p className="text-sm text-muted-foreground">
+            Abrir a negociação, mover de etapa e marcar como perdida com o motivo. Fica disponível
+            com o módulo Vendas ligado e um funil com etapas.
+          </p>
+        </div>
+        <div>
+          <p className="text-base font-medium">Catálogo e pedidos</p>
+          <p className="text-sm text-muted-foreground">
+            Consultar preço e estoque e lançar o pedido em Pedidos. Fica disponível com os módulos
+            Catálogo e Vendas ligados; o estoque só conta com o módulo Estoque.
+          </p>
         </div>
         <ToggleRow
           id="humanTransferEnabled"

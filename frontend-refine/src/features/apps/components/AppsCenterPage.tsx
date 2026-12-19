@@ -19,6 +19,8 @@ import {
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { ROUTES } from "@/lib/constants";
 import { useAgentTemplates } from "@/features/automation/agents/hooks/useAgents";
+import { useAuthorization } from "@/features/identity/auth/hooks/useAuthorization";
+import { useActiveCompanyModules } from "@/features/identity/modules/hooks/useCompanyModules";
 import { AppIcon } from "./AppIcon";
 import { APP_CATALOG, APP_GROUPS, SYSTEM_MODULES, type AppItem } from "../catalog";
 
@@ -95,7 +97,10 @@ function AppCard({ app, templatesCount }: { app: AppItem; templatesCount: number
 
 /** Central de Apps: integrações agrupadas por categoria e módulos do sistema. */
 export function AppsCenterPage() {
-  const { data: templates = [] } = useAgentTemplates();
+  const { can } = useAuthorization();
+  const { isEnabled } = useActiveCompanyModules();
+  // As IAs prontas só interessam a quem configura os agentes.
+  const { data: templates = [] } = useAgentTemplates(can("ai:agent-config"));
   const [group, setGroup] = useState<string>(ALL);
   const [search, setSearch] = useState("");
 
@@ -107,7 +112,11 @@ export function AppsCenterPage() {
     return map;
   }, [templates]);
 
-  const apps = filterApps(APP_CATALOG, group, search);
+  // Cada app aparece só para quem pode abri-lo e com o módulo ligado.
+  const allowed = APP_CATALOG.filter(
+    (a) => can(a.permission) && (!a.module || isEnabled(a.module)),
+  );
+  const apps = filterApps(allowed, group, search);
   const groups = APP_GROUPS.filter((g) => apps.some((a) => a.group === g));
 
   return (

@@ -241,6 +241,8 @@ export type EmailChannelSettings = {
   smtpHost?: string;
   smtpPort?: number;
   smtpSsl?: boolean;
+  /** true: esta conta passa a enviar convites e formulários. */
+  useForSystemMail?: boolean;
 };
 
 /** Abas do Inbox (layout ClickMassa). */

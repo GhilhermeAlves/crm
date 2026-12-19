@@ -31,7 +31,7 @@ public class CompanyRoutedEmailSender implements EmailSender, EmailService {
     private static final Logger log = LoggerFactory.getLogger(CompanyRoutedEmailSender.class);
 
     static final String MAIL_NOT_CONFIGURED =
-            "Cadastre o e-mail da empresa em Configurações > E-mail antes de enviar convites por e-mail.";
+            "Conecte o e-mail da empresa em Conexões › Canais antes de enviar convites por e-mail.";
 
     private final CompanyMailService companyMail;
     private final EmailSender fallbackSender;

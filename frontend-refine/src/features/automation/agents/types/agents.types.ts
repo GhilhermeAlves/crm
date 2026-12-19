@@ -101,6 +101,12 @@ export type KnowledgeDocument = {
   processingStatus: "PROCESSING" | "READY" | "ERROR";
 };
 
+/** Pergunta e resposta sugeridas pela IA a partir de um documento (ainda não gravadas). */
+export type FaqSuggestion = { question: string; answer: string };
+
+/** `partial`: o documento é maior que o trecho lido para gerar as sugestões. */
+export type FaqSuggestions = { items: FaqSuggestion[]; partial: boolean };
+
 export type KnowledgeDocumentRequest = {
   title: string;
   content: string;
@@ -246,10 +252,14 @@ export type SuiteConversation = {
   lastMessageAt: string | null;
 };
 
+/** Trecho da base de conhecimento que foi para o prompt da resposta do teste. */
+export type KnowledgeSource = { title: string; content: string };
+
 export type SuiteMessageResult = {
   customerText: string;
   previousReply: string | null;
   newReply: string;
+  sources?: KnowledgeSource[];
 };
 
 export type SuiteRunResult = {
@@ -280,6 +290,8 @@ export type AppCategory = {
 };
 
 export type SandboxMessage = { role: "user" | "assistant"; content: string };
+
+export type SandboxReply = { reply: string; testedAt: string; sources?: KnowledgeSource[] };
 
 /** Arquivo de exportação/importação "sender.agent" versão 1. */
 export type SenderAgentFile = {

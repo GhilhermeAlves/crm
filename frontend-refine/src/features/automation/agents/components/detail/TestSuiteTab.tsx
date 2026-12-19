@@ -20,6 +20,7 @@ import {
   useSuiteCandidates,
 } from "../../hooks/useAgents";
 import type { AgentProfile, SuiteRunResult } from "../../types/agents.types";
+import { KnowledgeSources } from "./KnowledgeSources";
 
 function PickDialog({
   agent,
@@ -174,10 +175,13 @@ export function TestSuiteTab({ agent }: { agent: AgentProfile }) {
                   <span className="block text-xs font-medium">Antes</span>
                   {m.previousReply ?? "—"}
                 </p>
-                <p className="rounded border border-primary p-2">
-                  <span className="block text-xs font-medium">Agora</span>
-                  {m.newReply}
-                </p>
+                <div className="space-y-2 rounded border border-primary p-2">
+                  <p>
+                    <span className="block text-xs font-medium">Agora</span>
+                    {m.newReply}
+                  </p>
+                  <KnowledgeSources sources={m.sources} />
+                </div>
               </div>
             ))}
           </div>

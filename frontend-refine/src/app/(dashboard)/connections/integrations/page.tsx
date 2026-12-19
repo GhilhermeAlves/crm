@@ -9,9 +9,7 @@ import {
   Download,
   Globe,
   Link2,
-  Mail,
   Send,
-  Smartphone,
   type LucideIcon,
 } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
@@ -76,22 +74,6 @@ const INTEGRATIONS: Integration[] = [
     href: ROUTES.INTEGRATIONS_MCP,
     icon: Bot,
     permission: "company:update",
-  },
-  {
-    title: "WhatsApp por QR code",
-    description: "Conecte o número da empresa lendo o QR code com o celular.",
-    href: ROUTES.SETTINGS_WHATSAPP,
-    icon: Smartphone,
-    permission: "omnichannel:update",
-    module: "WHATSAPP",
-  },
-  {
-    title: "E-mail da empresa",
-    description: "Conta que envia convites e avisos, e o modelo do convite.",
-    href: ROUTES.SETTINGS_EMAIL,
-    icon: Mail,
-    permission: "company:update",
-    module: "EMAIL_SETTINGS",
   },
   {
     title: "Telegram (Leo)",

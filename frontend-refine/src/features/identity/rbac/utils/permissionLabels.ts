@@ -92,6 +92,7 @@ export const PERMISSION_LABELS: Record<string, string> = {
   "omnichannel:takeover": "Assumir e devolver conversas do agente de IA",
   "omnichannel:monitor": "Ver o painel ao vivo do atendimento",
   "team-chat:use": "Usar o chat interno da equipe",
+  "team-chat:delete": "Apagar conversas do chat interno",
   "omnichannel:followup": "Gerenciar follow-ups de conversas",
   "omnichannel:followup:read": "Ver follow-ups de conversas",
   "omnichannel:followup:sequence": "Gerenciar sequências de follow-up",

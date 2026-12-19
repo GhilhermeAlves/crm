@@ -5,6 +5,7 @@ import type {
   AgentStatus,
   SenderAgentFile,
   AgentProfileRequest,
+  FaqSuggestion,
   KnowledgeDocumentRequest,
   UnansweredStatus,
 } from "../types/agents.types";
@@ -23,8 +24,12 @@ export function useAgentsOverview(enabled = true) {
   return useQuery({ queryKey: KEYS.overview, queryFn: () => AgentsService.overview(), enabled });
 }
 
-export function useAgentTemplates() {
-  return useQuery({ queryKey: KEYS.templates, queryFn: () => AgentsService.templates() });
+export function useAgentTemplates(enabled = true) {
+  return useQuery({
+    queryKey: KEYS.templates,
+    queryFn: () => AgentsService.templates(),
+    enabled,
+  });
 }
 
 export function useKnowledgeDocuments() {
@@ -114,6 +119,25 @@ export function useSaveKnowledge() {
     ({ id, request }: { id?: string; request: KnowledgeDocumentRequest }) =>
       id ? AgentsService.updateKnowledge(id, request) : AgentsService.createKnowledge(request),
     "Conhecimento salvo.",
+    [KEYS.knowledge, KEYS.templates],
+  );
+}
+
+/** Pede à IA perguntas e respostas a partir do documento (não grava; gasta créditos de IA). */
+export function useSuggestFaqs() {
+  return useMutation({
+    mutationFn: (documentId: string) => AgentsService.suggestFaqs(documentId),
+    onError: (e: unknown) => {
+      toast.error(agentsErrorMessage(e));
+    },
+  });
+}
+
+export function useSaveFaqs() {
+  return useAgentMutation(
+    ({ documentId, items }: { documentId: string; items: FaqSuggestion[] }) =>
+      AgentsService.saveFaqs(documentId, items),
+    "Perguntas salvas na base de conhecimento.",
     [KEYS.knowledge, KEYS.templates],
   );
 }

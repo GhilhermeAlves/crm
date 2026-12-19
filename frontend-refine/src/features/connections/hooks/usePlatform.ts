@@ -1,4 +1,5 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { toast } from "sonner";
 import { PlatformService } from "../services/platform.service";
 import type { OutboundWebhookRequest } from "../types/platform.types";
 
@@ -81,6 +82,14 @@ export function useSaveMcp() {
   return useMutation({
     mutationFn: ({ enabled, tools }: { enabled: boolean; tools: string[] }) =>
       PlatformService.saveMcp(enabled, tools),
-    onSuccess: (data) => qc.setQueryData(KEYS.mcp, data),
+    onSuccess: (data) => {
+      qc.setQueryData(KEYS.mcp, data);
+      toast.success("Servidor MCP salvo.");
+    },
+    onError: (error) =>
+      toast.error(
+        (error as { response?: { data?: { message?: string } } })?.response?.data?.message ??
+          "Não foi possível salvar o servidor MCP.",
+      ),
   });
 }

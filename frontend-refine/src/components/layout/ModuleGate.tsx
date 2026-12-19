@@ -4,7 +4,7 @@ import { type ReactNode } from "react";
 import { usePathname } from "next/navigation";
 import { useActiveCompanyModules } from "@/features/identity/modules/hooks/useCompanyModules";
 import type { CompanyModuleName } from "@/features/identity/modules/types/modules.types";
-import { childForSegment, NAVIGATION, SETTINGS_NAV_ITEMS } from "./navigation";
+import { APP_PAGES, childForSegment, NAVIGATION, SETTINGS_NAV_ITEMS } from "./navigation";
 
 const matches = (pathname: string, href: string) =>
   pathname === href || pathname.startsWith(href + "/");
@@ -15,7 +15,7 @@ export function moduleForPath(
   segment?: string | null,
 ): CompanyModuleName | undefined {
   // Submenu com módulo próprio (ex.: Migração de dados em Minha Empresa) vence o item.
-  for (const group of [...NAVIGATION, { items: SETTINGS_NAV_ITEMS }]) {
+  for (const group of [...NAVIGATION, { items: SETTINGS_NAV_ITEMS }, { items: APP_PAGES }]) {
     for (const item of group.items) {
       // O subitem que repete o endereço do item (Pessoas) não responde pelas páginas abaixo dele:
       // /people/:id é a ficha comum de pacientes, fornecedores e funcionários.
@@ -25,7 +25,7 @@ export function moduleForPath(
       if (child?.module) return child.module;
     }
   }
-  for (const group of [...NAVIGATION, { items: SETTINGS_NAV_ITEMS }]) {
+  for (const group of [...NAVIGATION, { items: SETTINGS_NAV_ITEMS }, { items: APP_PAGES }]) {
     for (const item of group.items) {
       if (!item.module) continue;
       const hrefs = [item.href, ...(item.children?.map((child) => child.href) ?? [])];

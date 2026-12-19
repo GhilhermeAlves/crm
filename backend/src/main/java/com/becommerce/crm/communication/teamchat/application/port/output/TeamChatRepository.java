@@ -39,6 +39,9 @@ public interface TeamChatRepository {
 
     void rename(UUID companyId, UUID chatId, String name);
 
+    /** Apaga a conversa com as mensagens e os participantes. */
+    void delete(UUID companyId, UUID chatId);
+
     /** As {@code limit} mais novas antes de {@code before}, em ordem de envio. */
     List<TeamMessageResponse> findMessages(UUID companyId, UUID chatId, Long before, int limit);
 

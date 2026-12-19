@@ -61,7 +61,7 @@ class CompanyRoutedEmailSenderTest {
     void invitationAsksToConfigureMailFirst() {
         assertThatThrownBy(() -> sender.sendInvitation("a@b.com", "Clínica", "AGENT", "url"))
                 .isInstanceOf(ResponseStatusException.class)
-                .hasMessageContaining("Cadastre o e-mail da empresa");
+                .hasMessageContaining("Conecte o e-mail da empresa em Conexões › Canais");
 
         verify(fallbackSender, never()).sendInvitation(anyString(), anyString(), anyString(), anyString());
     }

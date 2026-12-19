@@ -14,15 +14,19 @@ public interface KnowledgeRepository {
 
     Optional<KnowledgeDocument> findDocument(UUID companyId, UUID id);
 
+    /** Grava o documento e refaz os trechos dele (V216). */
     KnowledgeDocument saveDocument(KnowledgeDocument document);
+
+    /** Refaz os trechos de um documento já gravado; falso quando ele não existe (ou é de outra especialidade). */
+    boolean rechunk(UUID companyId, UUID documentId);
 
     void deleteDocument(UUID companyId, UUID id);
 
     long countActiveDocuments(UUID companyId);
 
     /**
-     * Busca full-text (português) nos documentos ativos globais e do agente.
-     * Devolve os mais relevantes primeiro.
+     * Busca full-text (português) nos trechos dos documentos ativos globais e do agente.
+     * Devolve os mais relevantes primeiro; cada item traz o texto de um trecho.
      */
     List<KnowledgeDocument> search(UUID companyId, UUID agentProfileId, String query, int limit);
 

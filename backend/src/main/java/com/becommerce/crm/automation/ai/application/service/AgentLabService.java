@@ -7,6 +7,8 @@ import com.becommerce.crm.automation.ai.application.agent.tool.AgentToolSession;
 import com.becommerce.crm.automation.ai.application.agent.context.AgentContext;
 import com.becommerce.crm.automation.ai.application.agent.context.AgentRuntimeInput;
 import com.becommerce.crm.automation.ai.application.agent.context.ConversationHistory;
+import com.becommerce.crm.automation.ai.application.agent.context.KnowledgeContext;
+import com.becommerce.crm.automation.ai.application.dto.AgentSuiteDtos.KnowledgeSourceView;
 import com.becommerce.crm.automation.ai.application.dto.AgentSuiteDtos.ProposeIntentsResponse;
 import com.becommerce.crm.automation.ai.application.dto.AgentSuiteDtos.SandboxMessage;
 import com.becommerce.crm.automation.ai.application.dto.AgentSuiteDtos.SandboxResponse;
@@ -138,13 +140,13 @@ public class AgentLabService {
         List<ConversationHistory.Entry> history = messages.subList(0, messages.size() - 1).stream()
                 .map(m -> new ConversationHistory.Entry("user".equals(m.role()) ? "user" : "assistant", m.content()))
                 .toList();
-        String reply = generate(config, companyId, null, messages.get(messages.size() - 1).content(), history,
+        Generated reply = generate(config, companyId, null, messages.get(messages.size() - 1).content(), history,
                 "agent.sandbox");
         AgentProfileService.inTenant(companyId, () -> {
             settings.markTested(companyId, agentId);
             return null;
         });
-        return new SandboxResponse(reply, Instant.now());
+        return new SandboxResponse(reply.text(), Instant.now(), reply.sources());
     }
 
     // ------------------------------------------------------------------ conjunto de teste
@@ -230,8 +232,8 @@ public class AgentLabService {
                 }
             }
             String customer = lines.get(index).body();
-            out.add(new SuiteMessageResult(customer, previous,
-                    generate(config, companyId, null, customer, history, "agent.test_suite")));
+            Generated generated = generate(config, companyId, null, customer, history, "agent.test_suite");
+            out.add(new SuiteMessageResult(customer, previous, generated.text(), generated.sources()));
         }
         return out;
     }
@@ -279,7 +281,16 @@ public class AgentLabService {
             + "Não marque, cancele nem remarque nada; se o paciente escolher um horário, diga que no atendimento "
             + "real a consulta seria marcada. Nunca escreva marcações entre colchetes duplos.";
 
-    private String generate(AgentConfig config, UUID companyId, UUID conversationId, String customerText,
+    /** Resposta do teste e os trechos da base que foram para o prompt dela. */
+    record Generated(String text, List<KnowledgeSourceView> sources) {
+    }
+
+    static List<KnowledgeSourceView> sources(KnowledgeContext knowledge) {
+        return knowledge == null ? List.of() : knowledge.snippets().stream()
+                .map(s -> new KnowledgeSourceView(s.source(), s.content())).toList();
+    }
+
+    private Generated generate(AgentConfig config, UUID companyId, UUID conversationId, String customerText,
                             List<ConversationHistory.Entry> history, String feature) {
         AgentRuntimeInput input = new AgentRuntimeInput(companyId, conversationId, null, null, null, null,
                 customerText, new ConversationHistory(history));
@@ -320,7 +331,7 @@ public class AgentLabService {
         if (firstTurn && config.getGreetingMessage() != null && !text.isBlank()) {
             text = config.getGreetingMessage() + "\n\n" + text;
         }
-        return text;
+        return new Generated(text, sources(context.knowledge()));
     }
 
     private AgentProfile require(UUID companyId, UUID id) {

@@ -35,7 +35,10 @@ public record ChannelRequest(
         this(name, type, provider, externalId, config, secretsRef, status, ignoreGroups, null, null, null);
     }
 
-    /** Conta de e-mail. No Gmail, servidores e portas são fixos; a senha é a "senha de app". */
+    /**
+     * Conta de e-mail. No Gmail, servidores e portas são fixos; a senha é a "senha de app".
+     * A primeira conta conectada já envia os e-mails do sistema.
+     */
     public record EmailSettings(
             @NotBlank @Size(max = 254) String address,
             @Size(max = 254) String username,
@@ -44,7 +47,9 @@ public record ChannelRequest(
             Integer imapPort,
             @Size(max = 255) String smtpHost,
             Integer smtpPort,
-            Boolean smtpSsl
+            Boolean smtpSsl,
+            /** true: esta conta passa a enviar convites e formulários. */
+            Boolean useForSystemMail
     ) {
         @Override
         public String toString() {

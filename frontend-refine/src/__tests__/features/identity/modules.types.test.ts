@@ -11,13 +11,14 @@ const group = (segment: string, title: string) =>
     .options.map((o) => o.label);
 
 describe("moduleGroupsFor", () => {
-  it("nas clínicas Pacientes fica no grupo Pessoas, separado de Pessoas", () => {
-    expect(group("DENTAL", "Pessoas").slice(0, 2)).toEqual(["Pacientes", "Pessoas"]);
-    expect(group("DENTAL", "Principal")).not.toContain("Pacientes");
+  it("nas clínicas Pacientes e Pessoas ficam no grupo Principal, separados", () => {
+    expect(group("DENTAL", "Principal")).toEqual(expect.arrayContaining(["Pacientes", "Pessoas"]));
+    expect(moduleGroupsFor("DENTAL").map((g) => g.title)).not.toContain("Pessoas");
   });
 
   it("fora da saúde não há Pacientes e o módulo inclui Clientes", () => {
-    expect(group("GENERIC", "Pessoas")[0]).toBe("Pessoas e Clientes");
+    expect(group("GENERIC", "Principal")).not.toContain("Pacientes");
+    expect(group("GENERIC", "Principal")).toContain("Pessoas e Clientes");
   });
 
   it("Tricologia é especialidade, não módulo", () => {
