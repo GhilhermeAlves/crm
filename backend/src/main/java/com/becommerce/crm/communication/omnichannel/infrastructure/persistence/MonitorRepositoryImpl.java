@@ -120,7 +120,7 @@ public class MonitorRepositoryImpl implements MonitorRepository {
                   LEFT JOIN omnichannel_queues q ON q.id = c.queue_id
                   LEFT JOIN users u ON u.id = c.assignee_id
                  WHERE t.company_id = :companyId AND t.opened_at >= :today
-                   AND """ + notIgnored("t.conversation_id") + """
+                   AND \s""" + notIgnored("t.conversation_id") + """
 
                  ORDER BY t.opened_at DESC, t.number DESC
                  LIMIT :limit

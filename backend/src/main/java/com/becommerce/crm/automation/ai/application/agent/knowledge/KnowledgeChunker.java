@@ -15,6 +15,7 @@ public final class KnowledgeChunker {
     public static final int TARGET_CHARS = 900;
     public static final int MAX_CHARS = 1200;
     static final int MAX_HEADING_CHARS = 80;
+    static final int MAX_INLINE_HEADING_CHARS = 60;
     public static final int MAX_CHUNKS = 400;
 
 
@@ -33,8 +34,10 @@ public final class KnowledgeChunker {
         String heading = null;
         StringBuilder current = new StringBuilder();
         boolean hasBody = false;
-        for (String block : blocks(content)) {
-            String title = headingOf(block);
+        for (Block section : sections(blocks(content))) {
+            String block = section.text();
+            String title = section.heading() == null ? headingOf(block)
+                    : section.heading() ? block : null;
             if (title != null) {
                 // O título também fica no texto: uma linha curta tomada por título nunca se perde.
                 if (hasBody) {
@@ -79,6 +82,63 @@ public final class KnowledgeChunker {
         }
         addBlock(out, block);
         return out;
+    }
+
+    /**
+     * Texto de PDF vem sem linha em branco entre os parágrafos: separa os títulos que aparecem no meio de um
+     * bloco ({@link #isInlineHeading}) para cada seção virar um bloco, com o título num bloco só dele.
+     */
+    static List<Block> sections(List<String> blocks) {
+        List<Block> out = new ArrayList<>();
+        for (String block : blocks) {
+            if (block.indexOf('\n') < 0) {
+                out.add(new Block(block, null));
+                continue;
+            }
+            StringBuilder body = new StringBuilder();
+            for (String line : block.split("\n")) {
+                if (isInlineHeading(line)) {
+                    addBody(out, body);
+                    out.add(new Block(line.strip(), true));
+                } else {
+                    if (body.length() > 0) {
+                        body.append('\n');
+                    }
+                    body.append(line);
+                }
+            }
+            addBody(out, body);
+        }
+        return out;
+    }
+
+    /**
+     * Bloco de texto; {@code heading}: verdadeiro para título achado no meio do texto, falso para o corpo
+     * entre títulos e nulo para um parágrafo inteiro (aí {@link #headingOf} decide).
+     */
+    record Block(String text, Boolean heading) {
+    }
+
+    private static void addBody(List<Block> out, StringBuilder body) {
+        if (body.length() > 0) {
+            out.add(new Block(body.toString(), false));
+            body.setLength(0);
+        }
+    }
+
+    /**
+     * Título dentro de um bloco: linha curta que começa com maiúscula, sem número (linhas de tabela e preço
+     * têm) e sem pontuação no fim (o fim de um parágrafo quebrado em linhas tem).
+     */
+    static boolean isInlineHeading(String line) {
+        String l = line.strip();
+        if (l.length() < 3 || l.length() > MAX_INLINE_HEADING_CHARS || !Character.isUpperCase(l.charAt(0))) {
+            return false;
+        }
+        if (".!?,;:".indexOf(l.charAt(l.length() - 1)) >= 0) {
+            return false;
+        }
+        return l.chars().noneMatch(Character::isDigit);
     }
 
     private static void addBlock(List<String> out, StringBuilder block) {

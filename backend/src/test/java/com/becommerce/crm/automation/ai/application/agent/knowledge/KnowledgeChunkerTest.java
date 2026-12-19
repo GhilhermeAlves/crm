@@ -74,6 +74,32 @@ class KnowledgeChunkerTest {
     }
 
     @Test
+    void textoDePdfSemLinhaEmBrancoAindaSeparaAsSecoes() {
+        String pdf = "Horário de atendimento\n"
+                + "Segunda a sexta, das 8h às 19h. Sábado, das 8h às 12h. Não abrimos aos domingos e\n"
+                + "feriados.\n"
+                + "Serviços e valores\n"
+                + "Avaliação tricológica com tricoscopia 60 min R$ 250,00\n"
+                + "Formas de pagamento\n"
+                + "Aceitamos Pix, dinheiro e cartão.";
+
+        List<Chunk> chunks = KnowledgeChunker.split(pdf);
+
+        assertThat(chunks).extracting(Chunk::heading)
+                .containsExactly("Horário de atendimento", "Serviços e valores", "Formas de pagamento");
+        assertThat(chunks.get(1).content()).contains("R$ 250,00");
+        assertThat(chunks.get(2).content()).contains("Aceitamos Pix");
+    }
+
+    @Test
+    void linhaDeTabelaOuContinuacaoDeFraseNaoViraTitulo() {
+        assertThat(KnowledgeChunker.isInlineHeading("Avaliação tricológica com tricoscopia 60 min R$ 250,00")).isFalse();
+        assertThat(KnowledgeChunker.isInlineHeading("feriados e pontos facultativos")).isFalse();
+        assertThat(KnowledgeChunker.isInlineHeading("respondidas no próximo horário de funcionamento.")).isFalse();
+        assertThat(KnowledgeChunker.isInlineHeading("Cuidados depois das sessões")).isTrue();
+    }
+
+    @Test
     void linhaCurtaComPrecoOuFraseNaoEhTitulo() {
         assertThat(KnowledgeChunker.headingOf("R$ 89,90")).isNull();
         assertThat(KnowledgeChunker.headingOf("Atendemos aos sábados.")).isNull();
