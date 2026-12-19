@@ -2,7 +2,7 @@ import { test, expect } from "@playwright/test";
 import { login } from "./fixtures/auth";
 
 /**
- * Catálogo de produtos/serviços (V078): cria um item pela UI, encontra pela busca
+ * Catálogo de produtos/serviços (V078): cria um serviço pela aba Serviços, encontra pela busca
  * server-side e desativa. Nome único por tentativa (idempotente em retry do CI).
  */
 test.describe("Catálogo", () => {
@@ -12,18 +12,18 @@ test.describe("Catálogo", () => {
     const name = `E2E Plano ${Date.now().toString(36)}`;
     await login(page);
 
-    await page.goto("/catalog");
+    // Catálogo único (Produtos e Serviços em abas): o serviço usa o diálogo do catálogo.
+    await page.goto("/catalog?tab=servicos");
     await expect(page.getByRole("heading", { name: "Catálogo", level: 1 })).toBeVisible();
 
-    await page.getByRole("button", { name: "Novo item" }).click();
+    await page.getByRole("button", { name: "Novo serviço" }).click();
     await page.getByLabel("Nome").fill(name);
-    await page.getByLabel("Categoria").click();
-    await page.getByRole("option", { name: "Outros" }).click();
+    await page.getByLabel("Categoria").fill("Outros");
     await page.getByLabel("Preço (R$)").fill("199,90");
     await page.getByRole("button", { name: "Salvar" }).click();
     await expect(page.getByText("Item criado")).toBeVisible();
 
-    await page.getByLabel("Buscar no catálogo").fill(name);
+    await page.getByLabel("Buscar serviços").fill(name);
     const row = page.locator("tbody tr").filter({ hasText: name });
     await expect(row).toHaveCount(1, { timeout: 15_000 });
     await expect(row).toContainText("R$ 199,90");
