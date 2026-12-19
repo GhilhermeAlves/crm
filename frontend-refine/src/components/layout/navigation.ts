@@ -64,6 +64,8 @@ export interface NavItem {
     crmAdminOnly?: boolean;
     /** Odontologia e Tricologia: o subitem vira Pacientes, com nome e módulo próprios. */
     forPatients?: { label: string; module: CompanyModuleName };
+    /** Some na especialidade Genérica: lá o cadastro único é Pessoas (evita dois cadastros iguais). */
+    hiddenInGeneric?: boolean;
   }[];
 }
 
@@ -110,6 +112,7 @@ export const NAVIGATION: NavGroup[] = [
             href: ROUTES.PEOPLE_CUSTOMERS,
             module: "PEOPLE",
             forPatients: { label: "Pacientes", module: "PATIENTS" },
+            hiddenInGeneric: true,
           },
           { label: "Pessoas", href: ROUTES.PEOPLE, module: "PEOPLE" },
           { label: "Fornecedores", href: ROUTES.PEOPLE_SUPPLIERS, module: "SUPPLIERS" },
