@@ -7,7 +7,8 @@ ALTER TABLE agent_profiles ADD CONSTRAINT chk_agent_profiles_category
 
 -- Campanha por e-mail: agente redator e objetivo no lugar do modelo de mensagem.
 ALTER TABLE campaign_channels
-    ADD COLUMN agent_profile_id UUID REFERENCES agent_profiles(id) ON DELETE RESTRICT,
+    -- NO ACTION (não RESTRICT): delete_company apaga agentes e canais no mesmo DELETE em cascata.
+    ADD COLUMN agent_profile_id UUID REFERENCES agent_profiles(id),
     ADD COLUMN objective        VARCHAR(1000),
     ADD COLUMN previewed_at     TIMESTAMP,
     ALTER COLUMN template_id DROP NOT NULL;
