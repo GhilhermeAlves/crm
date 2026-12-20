@@ -3,6 +3,8 @@
 import { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
 import { useAuth } from "@/features/identity/auth/hooks/useAuth";
+import { SessionEndedDialog } from "@/features/identity/auth/components/SessionEndedDialog";
+import { SessionIdleGuard } from "@/features/identity/auth/components/SessionIdleGuard";
 import { LoadingScreen } from "./LoadingScreen";
 import { ROUTES } from "@/lib/constants";
 
@@ -40,5 +42,11 @@ export function ProtectedRoute({ children }: ProtectedRouteProps) {
     return null;
   }
 
-  return <>{children}</>;
+  return (
+    <>
+      <SessionIdleGuard />
+      <SessionEndedDialog />
+      {children}
+    </>
+  );
 }
