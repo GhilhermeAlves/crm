@@ -210,12 +210,20 @@ function BackButton({ onClick }: { onClick: () => void }) {
   );
 }
 
-function Field({ label, hint, children }: { label: string; hint?: string; children: ReactNode }) {
+function Field({
+  label,
+  hint,
+  children,
+}: {
+  label: string;
+  hint?: ReactNode;
+  children: ReactNode;
+}) {
   return (
     <div className="space-y-1.5">
       <Label>{label}</Label>
       {children}
-      {hint && <p className="text-xs text-muted-foreground">{hint}</p>}
+      {hint && <div className="text-xs text-muted-foreground">{hint}</div>}
     </div>
   );
 }
@@ -437,11 +445,27 @@ function ChannelForm({ provider, channel, agentProfileId, onBack, onDone }: Form
           <Field
             label={provider === "EMAIL_GMAIL" ? "Senha de app" : "Senha"}
             hint={
-              provider === "EMAIL_GMAIL"
-                ? "Crie em myaccount.google.com › Segurança › Senhas de app (precisa da verificação em duas etapas)."
-                : channel
-                  ? "Deixe em branco para manter a senha atual."
-                  : undefined
+              provider === "EMAIL_GMAIL" ? (
+                <div className="space-y-1.5">
+                  <p>
+                    Não é a senha do login do Google. Gere uma senha de app (precisa da verificação
+                    em duas etapas ligada) e cole aqui os 16 caracteres.
+                  </p>
+                  <Button asChild variant="outline" size="sm" className="gap-1.5">
+                    <a
+                      href="https://myaccount.google.com/apppasswords"
+                      target="_blank"
+                      rel="noopener noreferrer"
+                    >
+                      <KeyRound className="h-3.5 w-3.5" />
+                      Gerar senha de app no Google
+                      <ExternalLink className="h-3 w-3" />
+                    </a>
+                  </Button>
+                </div>
+              ) : channel ? (
+                "Deixe em branco para manter a senha atual."
+              ) : undefined
             }
           >
             <Input
