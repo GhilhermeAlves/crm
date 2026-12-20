@@ -68,4 +68,9 @@ public class CompanyRepositoryImpl implements CompanyRepository {
     public void deleteById(UUID id) {
         repository.deleteById(id);
     }
+
+    @Override
+    public java.util.List<String> deleteWithAccounts(UUID id) {
+        return repository.deleteCompanyAndAccounts(id);
+    }
 }

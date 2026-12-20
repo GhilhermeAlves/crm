@@ -14,7 +14,9 @@ import com.becommerce.crm.identity.domain.User;
 import com.becommerce.crm.identity.domain.UserStatus;
 import com.becommerce.crm.identity.membership.domain.Membership;
 import com.becommerce.crm.identity.membership.domain.MembershipStatus;
+import com.becommerce.crm.identity.domain.event.AccountsClosedEvent;
 import com.becommerce.crm.identity.domain.event.UserCreatedEvent;
+import com.becommerce.crm.shared.tenant.context.TenantContext;
 import com.becommerce.crm.identity.domain.exception.InvalidTokenException;
 import com.becommerce.crm.identity.domain.exception.UserNotFoundException;
 import org.slf4j.Logger;
@@ -174,9 +176,11 @@ public class UserService implements UserUseCase {
     public void deleteUser(UUID id) {
         User user = userRepository.findById(id)
                 .orElseThrow(() -> new UserNotFoundException("Usuário não encontrado com ID: " + id));
-        user.softDelete();
-        userRepository.save(user);
-        log.info("Usuário excluído (soft delete): {}", user.getEmail().value());
+        UUID companyId = TenantContext.getCompanyId() != null ? TenantContext.getCompanyId() : user.getCompanyId();
+        // V219: sai desta empresa; sem outra, a conta é encerrada e o e-mail fica livre.
+        userRepository.releaseFromCompany(id, companyId).ifPresent(sub ->
+                eventPublisher.publish(new AccountsClosedEvent(java.util.List.of(sub))));
+        log.info("Usuário {} excluído da empresa {}", id, companyId);
     }
 
     @Override
