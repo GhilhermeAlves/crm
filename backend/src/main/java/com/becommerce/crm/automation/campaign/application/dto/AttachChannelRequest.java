@@ -1,14 +1,18 @@
 package com.becommerce.crm.automation.campaign.application.dto;
 
-import jakarta.validation.constraints.NotNull;
 import jakarta.validation.constraints.Size;
 
 import java.util.UUID;
 
-/** Vincula canal (Omnichannel) + template à campanha (etapa Canal/Mensagem do wizard). */
+/**
+ * Vincula o canal à campanha (etapa Canal/Mensagem do wizard). WhatsApp: canal do Omnichannel + modelo.
+ * E-mail: agente redator + objetivo (sem canal do Omnichannel nem modelo).
+ */
 public record AttachChannelRequest(
         @Size(max = 20) String channelType,
-        @NotNull UUID providerChannelId,
-        @NotNull UUID templateId
+        UUID providerChannelId,
+        UUID templateId,
+        UUID agentProfileId,
+        @Size(max = 1000) String objective
 ) {
 }

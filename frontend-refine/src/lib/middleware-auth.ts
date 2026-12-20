@@ -27,6 +27,8 @@ export const PUBLIC_PATHS = [
   "/f",
   // Verificação pública do relatório de tricologia pelo código do PDF.
   "/verificar-relatorio",
+  // Descadastro do e-mail: link do rodapé, sem sessão.
+  "/descadastro",
   // Página de apresentação (marketing) do CRM.
   "/apresentacao",
   // Imagens estáticas usadas na apresentação (public/marketing).

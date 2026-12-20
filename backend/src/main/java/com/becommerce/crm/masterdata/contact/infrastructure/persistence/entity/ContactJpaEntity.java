@@ -118,6 +118,10 @@ public class ContactJpaEntity {
     @Column(name = "deleted_at")
     private LocalDateTime deletedAt;
 
+    /** Somente leitura: quem grava é o descadastro por link e o "voltar a receber" (SQL). */
+    @Column(name = "email_opt_out_at", insertable = false, updatable = false)
+    private LocalDateTime emailOptOutAt;
+
     @Column(name = "photo_storage_id")
     private UUID photoStorageId;
 
@@ -185,6 +189,7 @@ public class ContactJpaEntity {
     public void setCreatedAt(LocalDateTime createdAt) { this.createdAt = createdAt; }
     public LocalDateTime getUpdatedAt() { return updatedAt; }
     public void setUpdatedAt(LocalDateTime updatedAt) { this.updatedAt = updatedAt; }
+    public LocalDateTime getEmailOptOutAt() { return emailOptOutAt; }
     public UUID getPhotoStorageId() { return photoStorageId; }
     public void setPhotoStorageId(UUID photoStorageId) { this.photoStorageId = photoStorageId; }
     public LocalDateTime getDeletedAt() { return deletedAt; }

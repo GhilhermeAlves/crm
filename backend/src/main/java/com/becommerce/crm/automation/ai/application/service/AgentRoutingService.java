@@ -53,6 +53,7 @@ public class AgentRoutingService {
                     .or(() -> active(companyId, channelId == null ? Optional.empty()
                             : profiles.findChannelProfileId(companyId, channelId)).filter(p -> on(companyId, p)))
                     .or(() -> profiles.findDefault(companyId).filter(AgentProfile::active)
+                            .filter(p -> !p.isEmailAgent())
                             .filter(p -> on(companyId, p)));
             if (profile.isEmpty()) {
                 return base;
@@ -115,6 +116,8 @@ public class AgentRoutingService {
     }
 
     private Optional<AgentProfile> active(UUID companyId, Optional<UUID> id) {
-        return id.flatMap(i -> profiles.findById(companyId, i)).filter(AgentProfile::active);
+        // Agente de e-mail nunca atende WhatsApp, mesmo se alguém o vincular a um número.
+        return id.flatMap(i -> profiles.findById(companyId, i)).filter(AgentProfile::active)
+                .filter(p -> !p.isEmailAgent());
     }
 }

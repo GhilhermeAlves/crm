@@ -50,6 +50,7 @@ import {
   type ConversationDetail,
   type ConversationEvent,
   type ConversationNote,
+  agentLabel,
 } from "../types/omnichannel.types";
 import { FollowUpDialog } from "./FollowUpDialog";
 import { ThreadHeader } from "./thread/ThreadHeader";
@@ -266,7 +267,7 @@ export function ChatThread({
     canTakeover &&
       !detail.isGroup &&
       humanMode && {
-        label: t("conv.status.returnBot"),
+        label: t("conv.status.returnBot", { agent: agentLabel(detail.agentName) }),
         icon: LionIcon,
         disabled: handoffPending,
         onSelect: () => release.mutate(detail.id),
@@ -275,7 +276,7 @@ export function ChatThread({
       !detail.isGroup && {
         label: t("conv.restartAi"),
         icon: RefreshCw,
-        hint: t("conv.restartAiHint"),
+        hint: t("conv.restartAiHint", { agent: agentLabel(detail.agentName) }),
         onSelect: () => setRestartOpen(true),
       },
     canSend &&
@@ -311,6 +312,7 @@ export function ChatThread({
         contactLinked={!!detail.contactId}
         isGroup={detail.isGroup}
         mode={detail.mode}
+        agentName={detail.agentName}
         firstResponseMinutes={firstResponseMinutes(detail.createdAt, detail.firstResponseAt)}
         sla={detail.sla}
         showOwner
@@ -544,8 +546,8 @@ export function ChatThread({
       <ConfirmDialog
         open={restartOpen}
         onOpenChange={setRestartOpen}
-        title={t("conv.restartAiTitle")}
-        description={t("conv.restartAiText")}
+        title={t("conv.restartAiTitle", { agent: agentLabel(detail.agentName) })}
+        description={t("conv.restartAiText", { agent: agentLabel(detail.agentName) })}
         confirmLabel={t("conv.restartAi")}
         isLoading={action.isPending}
         onConfirm={() => run({ type: "restart-ai" }, () => setRestartOpen(false))}

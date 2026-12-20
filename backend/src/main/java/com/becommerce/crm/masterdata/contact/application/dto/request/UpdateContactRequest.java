@@ -40,5 +40,22 @@ public record UpdateContactRequest(
         Boolean hasGuardian,
         @Size(max = 160) String guardianName,
         @Size(max = 14) String guardianCpf,
-        @Size(max = 20) String guardianPhone) {
+        @Size(max = 20) String guardianPhone,
+        /** {@code true} volta a permitir e-mails (limpa "não recebe e-mails"). */
+        Boolean emailOptIn) {
+
+    /** Sem o "voltar a receber e-mails" (chamadas anteriores). */
+    public UpdateContactRequest(String firstName, String lastName, String email, String phone,
+                                String mobile, String notes, LocalDate birthDate, String cpf,
+                                String rg, String rgIssuer, String gender, String maritalStatus,
+                                String professionalStatus, String zipCode, String street,
+                                String addressNumber, String addressComplement, String neighborhood,
+                                String city, String state, String healthPlan, String healthPlanNumber,
+                                String recordNumber, String referralSource, Boolean hasGuardian,
+                                String guardianName, String guardianCpf, String guardianPhone) {
+        this(firstName, lastName, email, phone, mobile, notes, birthDate, cpf, rg, rgIssuer, gender,
+                maritalStatus, professionalStatus, zipCode, street, addressNumber, addressComplement,
+                neighborhood, city, state, healthPlan, healthPlanNumber, recordNumber, referralSource,
+                hasGuardian, guardianName, guardianCpf, guardianPhone, null);
+    }
 }

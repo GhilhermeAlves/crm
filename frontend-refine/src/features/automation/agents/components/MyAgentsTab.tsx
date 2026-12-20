@@ -53,6 +53,7 @@ import type { AgentChannel, AgentProfile, AgentStatus } from "../types/agents.ty
 import { ActivationDialog } from "./ActivationDialog";
 import { AgentAvatar } from "./AgentAvatar";
 import { ChannelLinkDialog } from "./ChannelLinkDialog";
+import { DeactivationDialog } from "./DeactivationDialog";
 import { AgentStatusBadge, statusOf } from "./StatusBadge";
 
 type Props = {
@@ -89,6 +90,9 @@ export function MyAgentsTab({ agents, channels, search = "", statusFilter = "TOD
   const remove = useDeleteAgent();
   const [activating, setActivating] = useState<AgentProfile | null>(null);
   const [linking, setLinking] = useState<AgentProfile | null>(null);
+  const [deactivating, setDeactivating] = useState<AgentProfile | null>(null);
+  /** Modal que abriu o de vincular: ao fechar, volta para ele com o mesmo agente. */
+  const [returnTo, setReturnTo] = useState<"activate" | "deactivate" | null>(null);
   const [deleting, setDeleting] = useState<AgentProfile | null>(null);
   const rows = useMemo(
     () => filterAgents(agents, search, statusFilter),
@@ -202,18 +206,18 @@ export function MyAgentsTab({ agents, channels, search = "", statusFilter = "TOD
                             Usar só em fluxos
                           </DropdownMenuItem>
                         )}
-                        {status === "LIGADO" && !agent.isDefault && (
-                          <DropdownMenuItem
-                            onClick={() => setStatus.mutate({ id: agent.id, status: "PAUSADO" })}
-                          >
+                        {status === "LIGADO" && (
+                          <DropdownMenuItem onClick={() => setDeactivating(agent)}>
                             <Power className="mr-2 h-4 w-4" />
-                            Pausar
+                            Desligar
                           </DropdownMenuItem>
                         )}
-                        <DropdownMenuItem onClick={() => setLinking(agent)}>
-                          <Link2 className="mr-2 h-4 w-4" />
-                          Vincular número
-                        </DropdownMenuItem>
+                        {agent.category !== "EMAIL" && (
+                          <DropdownMenuItem onClick={() => setLinking(agent)}>
+                            <Link2 className="mr-2 h-4 w-4" />
+                            Vincular número
+                          </DropdownMenuItem>
+                        )}
                         <DropdownMenuItem onClick={() => duplicate.mutate(agent.id)}>
                           <Copy className="mr-2 h-4 w-4" />
                           Duplicar
@@ -257,13 +261,34 @@ export function MyAgentsTab({ agents, channels, search = "", statusFilter = "TOD
           const target = activating;
           setActivating(null);
           if (!target) return;
-          if (code === "NO_CHANNEL") setLinking(target);
+          if (code === "NO_CHANNEL") {
+            setReturnTo("activate");
+            setLinking(target);
+          } else if (code === "NO_MAIL") router.push(ROUTES.SETTINGS_EMAIL);
           else router.push(agentDetailHref(target.id));
+        }}
+      />
+      <DeactivationDialog
+        agent={deactivating}
+        channels={channels}
+        onOpenChange={(open) => !open && setDeactivating(null)}
+        onUnlink={() => {
+          const target = deactivating;
+          setDeactivating(null);
+          setReturnTo("deactivate");
+          setLinking(target);
         }}
       />
       <ChannelLinkDialog
         open={!!linking}
-        onOpenChange={(open) => !open && setLinking(null)}
+        onOpenChange={(open) => {
+          if (open) return;
+          const target = linking;
+          setLinking(null);
+          if (returnTo === "activate") setActivating(target);
+          if (returnTo === "deactivate") setDeactivating(target);
+          setReturnTo(null);
+        }}
         agent={linking}
         agents={agents}
         channels={channels}

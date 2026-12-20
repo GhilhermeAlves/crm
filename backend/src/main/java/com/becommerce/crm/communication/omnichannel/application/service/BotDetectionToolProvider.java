@@ -11,8 +11,8 @@ import java.util.Map;
 import java.util.Optional;
 
 /**
- * {@code deixar_com_equipe}: o agente percebe que quem escreve não é um paciente
- * (outro robô, ou uma mensagem pessoal/fora do consultório: amigos, família,
+ * {@code deixar_com_equipe}: o agente percebe que quem escreve não é um cliente
+ * (outro robô, ou uma mensagem pessoal de quem trabalha na empresa: amigos, família,
  * igreja, fornecedores) e para de responder — a conversa fica com a equipe via
  * {@link AutomatedSenderGuard#handToTeam}. O número NÃO vai para a lista de
  * ignorados: isso só acontece com sinais fortes do {@link AutomatedSenderDetector}.
@@ -47,25 +47,27 @@ public class BotDetectionToolProvider implements AgentToolProvider {
         Map<String, Object> schema = Map.of(
                 "type", "object",
                 "properties", Map.of("motivo", Map.of("type", "string",
-                        "description", "Por que não parece um paciente (robô ou assunto pessoal)")),
+                        "description", "Por que não parece um cliente (robô ou assunto pessoal)")),
                 "required", List.of("motivo"));
         return List.of(new AiProvider.ToolDefinition(HAND_TO_TEAM,
-                "Para de responder nesta conversa e deixa com a equipe do consultório (robôs e mensagens "
-                        + "que não são de pacientes). Nada é enviado e a equipe é avisada.",
+                "Para de responder nesta conversa e deixa com a equipe (robôs e mensagens pessoais que "
+                        + "não são de clientes). Nada é enviado e a equipe é avisada.",
                 schema));
     }
 
     @Override
     public Optional<String> guidance(AgentConfig agent, AgentToolSession session) {
         return Optional.of("""
-                Mensagens que não são de pacientes (deixar_com_equipe):
-                - Este WhatsApp também recebe mensagens pessoais de quem trabalha no consultório. \
-                Se a mensagem for pessoal ou não tiver relação com atendimento (amigos, família, igreja, \
-                escola, fornecedores, comprovantes ou cobranças, propaganda), NÃO responda: chame deixar_com_equipe.
+                Mensagens que não são de clientes (deixar_com_equipe):
+                - Este WhatsApp também recebe mensagens pessoais de quem trabalha na empresa. \
+                Só chame deixar_com_equipe quando estiver claro que é assunto pessoal (amigos, família, \
+                igreja, escola, lista de compras), de fornecedor, comprovante ou propaganda.
                 - Faça o mesmo se for outro robô (menu de opções, "mensagem automática", assistente virtual).
+                - É cliente (responda normalmente): quem manda o nome, telefone, e-mail, documento ou \
+                qualquer dado solto; quem pergunta preço, produto, serviço, prazo ou horário; quem só cumprimenta.
                 - Áudio, figurinha, reação ou saudação curta NÃO indicam robô: são pessoas.
                 - Depois de chamar, responda exatamente __SILENCIO__ (nada será enviado).
-                - Na dúvida se é um paciente, responda normalmente.""");
+                - Na dúvida se é um cliente, responda normalmente e pergunte como pode ajudar.""");
     }
 
     @Override

@@ -119,4 +119,19 @@ class AgentRoutingServiceTest {
         assertThat(resolved.getProfileId()).isEqualTo(flows.id());
         assertThat(resolved.getBehavior().rules().get(0)).contains("EXCLUSIVAMENTE");
     }
+
+    @Test
+    void emailAgentNeverAnswersWhatsApp() {
+        AgentProfile eva = new AgentProfile(UUID.randomUUID(), company, "Eva", null, null, null, null, "Escreva.",
+                "PESSOAS", null, "EMAIL", List.of(), List.of(), List.of(), false, null, null, true, true,
+                null, null);
+        when(repo.findConversationProfileId(company, conversation)).thenReturn(Optional.of(eva.id()));
+        when(repo.findChannelProfileId(company, channel)).thenReturn(Optional.of(eva.id()));
+        when(repo.findById(company, eva.id())).thenReturn(Optional.of(eva));
+        when(repo.findDefault(company)).thenReturn(Optional.of(eva));
+
+        AgentConfig resolved = service.resolve(base, company, channel, conversation);
+
+        assertThat(resolved.getProfileId()).isNull();
+    }
 }

@@ -29,7 +29,8 @@ export type WorkflowActionType =
   | "CREATE_ACTIVITY"
   | "SEND_NOTIFICATION"
   | "EXECUTE_CAMPAIGN"
-  | "SEND_WHATSAPP_MESSAGE";
+  | "SEND_WHATSAPP_MESSAGE"
+  | "SEND_AI_EMAIL";
 
 export type WorkflowExecutionStatus = "PROCESSING" | "SUCCESS" | "FAILED" | "SKIPPED";
 
@@ -135,7 +136,19 @@ export const WORKFLOW_ACTION_LABELS: Record<WorkflowActionType, string> = {
   SEND_NOTIFICATION: "Enviar notificação",
   EXECUTE_CAMPAIGN: "Executar campanha",
   SEND_WHATSAPP_MESSAGE: "Enviar WhatsApp ao contato",
+  SEND_AI_EMAIL: "Enviar e-mail escrito pela IA",
 };
+
+/** Gatilhos em que o backend aceita a ação de e-mail da IA (só negócio parado). */
+export const AI_EMAIL_TRIGGERS: WorkflowTrigger[] = ["OPPORTUNITY_STALLED"];
+
+export type EmailPreviewRequest = {
+  agentProfileId: string;
+  objective: string;
+  stageName?: string;
+};
+
+export type EmailPreviewResponse = { contactName: string; subject: string; body: string };
 
 export const WORKFLOW_EXECUTION_STATUS_LABELS: Record<WorkflowExecutionStatus, string> = {
   PROCESSING: "Processando",

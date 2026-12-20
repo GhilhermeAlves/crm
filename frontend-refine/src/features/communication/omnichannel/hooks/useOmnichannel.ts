@@ -18,6 +18,7 @@ import type {
   ScheduleMessageRequest,
   ResolveRequest,
 } from "../types/omnichannel.types";
+import { agentLabel } from "../types/omnichannel.types";
 
 // Canais --------------------------------------------------------------------
 
@@ -260,9 +261,9 @@ export function useTakeoverConversation() {
   const queryClient = useQueryClient();
   return useMutation({
     mutationFn: (conversationId: string) => OmnichannelService.takeover(conversationId),
-    onSuccess: (_, conversationId) => {
+    onSuccess: (conversation, conversationId) => {
       invalidateConversationScope(queryClient, conversationId);
-      toast.success(t("toast.takeover.ok"));
+      toast.success(t("toast.takeover.ok", { agent: agentLabel(conversation?.agentName) }));
     },
     onError: (error: Error) => {
       toast.error(error.message || t("toast.takeover.error"));
@@ -274,9 +275,9 @@ export function useReleaseConversation() {
   const queryClient = useQueryClient();
   return useMutation({
     mutationFn: (conversationId: string) => OmnichannelService.release(conversationId),
-    onSuccess: (_, conversationId) => {
+    onSuccess: (conversation, conversationId) => {
       invalidateConversationScope(queryClient, conversationId);
-      toast.success(t("toast.release.ok"));
+      toast.success(t("toast.release.ok", { agent: agentLabel(conversation?.agentName) }));
     },
     onError: (error: Error) => {
       toast.error(error.message || t("toast.release.error"));

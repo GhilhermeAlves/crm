@@ -19,6 +19,11 @@ public final class AgentGuardrails {
             + "responda EXCLUSIVAMENTE com base no que está cadastrado na Base de Conhecimento ou nas tools "
             + "autorizadas.";
 
+    /** A saudação configurada é colada antes da 1ª resposta: o modelo não cumprimenta de novo. */
+    public static final String GREETING_RULE = "A saudação de abertura (com o seu nome) já é enviada "
+            + "automaticamente antes da sua primeira resposta: não cumprimente nem se apresente de novo; "
+            + "responda direto ao que a pessoa escreveu.";
+
     private AgentGuardrails() {
     }
 
@@ -52,10 +57,31 @@ public final class AgentGuardrails {
         if (s.behaviorFlags().handoffOnUnknown()) {
             rules.add("Se não souber responder, diga que vai passar para a equipe.");
         }
+        if (s.greetingMessage() != null && !s.greetingMessage().isBlank()) {
+            rules.add(GREETING_RULE);
+        }
+        for (AgentSettings.AgentIntent intent : s.intents()) {
+            rules.add(intentRule(intent));
+        }
         if (!s.behaviorFlags().canSchedule()) {
             rules.add("Não marque, remarque nem cancele horários: encaminhe para a equipe.");
         }
         return rules;
+    }
+
+    /** "Intenção X — quando ... (ex.: "a", "b"): faça ...". */
+    static String intentRule(AgentSettings.AgentIntent intent) {
+        StringBuilder r = new StringBuilder("Intenção \"").append(intent.name()).append('"');
+        if (intent.description() != null && !intent.description().isBlank()) {
+            r.append(" — ").append(intent.description().strip());
+        }
+        if (!intent.examples().isEmpty()) {
+            r.append(" (ex.: ").append(String.join("; ", intent.examples().stream().limit(3).toList())).append(')');
+        }
+        if (intent.action() != null && !intent.action().isBlank()) {
+            r.append(": ").append(intent.action().strip());
+        }
+        return r.append('.').toString();
     }
 
     /** Aplica regras, modelo, criatividade e voz sobre uma configuração já roteada. */

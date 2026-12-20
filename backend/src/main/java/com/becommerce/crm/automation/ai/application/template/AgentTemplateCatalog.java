@@ -16,6 +16,15 @@ import java.util.Optional;
 public final class AgentTemplateCatalog {
 
     /** Variável da saudação trocada pelo nome da empresa no envio. */
+    /** Troca {{empresa}} pelo nome da empresa; sem nome, usa "nossa empresa". */
+    public static String fillCompany(String template, String companyName) {
+        if (template == null) {
+            return null;
+        }
+        String name = companyName == null || companyName.isBlank() ? "nossa empresa" : companyName.strip();
+        return template.replace(COMPANY_VARIABLE, name);
+    }
+
     public static final String COMPANY_VARIABLE = "{{empresa}}";
 
     /** Espera antes de responder, para juntar mensagens seguidas. */
@@ -92,7 +101,7 @@ public final class AgentTemplateCatalog {
             return new AgentSettings(status, null, d.modelName(), d.temperature(), setup.greeting(), "AMIGAVEL",
                     "EQUILIBRADAS", "SEGUIR_CANAL", MEMORY_WINDOW, setup.flags(), "QUALQUER_HORA", "AVISAR",
                     TYPING_WAIT_SECONDS, setup.forbiddenTopics(), FALLBACK_ATTEMPTS, null, false, d.voiceName(),
-                    false, d.callVoice(), d.callPace(), List.of(), setup.apps());
+                    false, d.callVoice(), d.callPace(), AgentTemplateIntents.of(code), setup.apps());
         }
     }
 
@@ -614,7 +623,38 @@ public final class AgentTemplateCatalog {
                             "Olá! Sou o Vitor, da {{empresa}}. Estou passando para falar da renovação do seu plano.",
                             flags(false, false), List.of("COBRANCA_RECORRENTE", "PAGAMENTOS", "CRM"),
                             limits("Descontos ou mudança de valor sem aprovação", "Cancelamento: só a equipe trata",
-                                    "Dados de cartão ou senhas"))));
+                                    "Dados de cartão ou senhas"))),
+            // ---------------------------------------------------------------- E-MAIL
+            template("email_campanhas", "E-mail: campanhas e follow-up", "EMAIL",
+                    "Eva escreve um e-mail por pessoa nas campanhas e no follow-up de negócios parados.",
+                    "PESSOAS", "pessoa-09",
+                    "Você é a Eva, redatora comercial de {{empresa}}. Escreve e-mails curtos, pessoais e úteis.",
+                    "Fazer a pessoa dar o próximo passo pedido no objetivo, com um único pedido de ação.",
+                    """
+                    ## Objetivo
+                    Escrever um e-mail para uma pessoa, seguindo o objetivo informado.
+
+                    ## Passo a passo
+                    1. Leia o objetivo, o negócio e as últimas mensagens da pessoa.
+                    2. Escolha um assunto específico de até 60 caracteres (sem "Re:" e sem caixa alta).
+                    3. Escreva até 150 palavras: cumprimento pelo primeiro nome, o motivo do contato ligado ao que a
+                       pessoa já conversou, um único pedido de ação e a despedida com o nome da empresa.
+
+                    ## Como responder
+                    - Responda só com JSON: {"assunto": "...", "corpo": "..."}. Corpo em texto puro, parágrafos
+                      separados por linha em branco, sem HTML e sem markdown.
+                    - Preço, prazo e condição só se estiverem no catálogo ou no objetivo.
+                    - Não prometa o que não está escrito; não invente nomes de produtos.
+
+                    ## Quando passar para a equipe
+                    Nunca: você só escreve o e-mail. Se faltar dado para o objetivo, escreva um convite para conversar.""",
+                    List.of("Escreva até 150 palavras, com um único pedido de ação.",
+                            "Assunto específico de até 60 caracteres."),
+                    List.of("Responda só com JSON: assunto e corpo, em texto puro."),
+                    example(null, "Oi, Ana! Vi que o orçamento do kit de lembrancinhas ficou parado. Posso ajustar algo?",
+                            "Quero mais cores", "Claro! Me diga as cores e te mando o orçamento novo hoje."),
+                    List.of(), null,
+                    setup("Eva · E-mail", null, flags(false, false), List.of("VENDAS", "CRM"), COMMON_LIMITS)));
 
     private AgentTemplateCatalog() {
     }

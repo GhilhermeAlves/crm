@@ -121,6 +121,14 @@ public class CampaignController {
         return ResponseEntity.ok(campaignUseCase.executeNow(companyId, campaignId, principal.userId()));
     }
 
+    @PostMapping("/{campaignId}/email-preview")
+    @PreAuthorize("hasAuthority('campaign:execute')")
+    public ResponseEntity<java.util.List<com.becommerce.crm.automation.ai.application.email.AiEmailService.Sample>> emailPreview(
+            @CurrentCompanyId("Você só pode acessar campanhas da sua própria empresa.") UUID companyId,
+            @PathVariable UUID campaignId) {
+        return ResponseEntity.ok(campaignUseCase.emailPreview(companyId, campaignId));
+    }
+
     @PostMapping("/{campaignId}/pause")
     @PreAuthorize("hasAuthority('campaign:execute')")
     public ResponseEntity<CampaignResponse> pause(

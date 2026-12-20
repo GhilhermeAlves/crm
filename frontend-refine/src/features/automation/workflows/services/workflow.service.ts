@@ -1,6 +1,8 @@
 import api from "@/lib/api";
 import type {
   CreateWorkflowRequest,
+  EmailPreviewRequest,
+  EmailPreviewResponse,
   UpdateWorkflowRequest,
   Workflow,
   WorkflowExecution,
@@ -49,6 +51,14 @@ export const WorkflowService = {
 
   async delete(companyId: string, workflowId: string): Promise<void> {
     await api.delete(`${BASE}/${companyId}/workflows/${workflowId}`);
+  },
+
+  async emailPreview(companyId: string, data: EmailPreviewRequest): Promise<EmailPreviewResponse> {
+    const response = await api.post<EmailPreviewResponse>(
+      `${BASE}/${companyId}/workflows/email-preview`,
+      data,
+    );
+    return response.data;
   },
 
   async executions(companyId: string, workflowId: string): Promise<WorkflowExecution[]> {

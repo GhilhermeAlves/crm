@@ -184,7 +184,7 @@ describe("Inbox (layout ClickMassa, servidor)", () => {
     render(<InboxPage />);
 
     expect(screen.getByTestId("inbox-summary").textContent).toBe(
-      "2 suas · 3 aguardando · 4 com o Léo",
+      "2 suas · 3 aguardando · 4 com a IA",
     );
     expect(screen.getByRole("tab", { name: /Em espera/ }).textContent).toBe("Espera0");
     expect(screen.getByText("Maria Souza")).toBeTruthy();

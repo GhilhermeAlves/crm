@@ -19,7 +19,7 @@ export const STEP_LABELS: Record<FlowStepType, string> = {
   WAIT: "Esperar",
   QUEUE: "Mudar de setor",
   ASSIGN: "Atribuir a alguém",
-  RETURN_TO_AI: "Devolver ao Léo",
+  RETURN_TO_AI: "Devolver à IA",
   RESOLVE: "Finalizar conversa",
   HTTP_REQUEST: "Consultar sistema",
 };

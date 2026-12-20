@@ -68,7 +68,17 @@ export type Conversation = {
   lastMessageStatus?: MessageStatus | null;
   /** Fixada no topo da lista de quem consulta. */
   pinned?: boolean;
+  /** Agente de IA que atende a conversa agora; null sem agente ligado. */
+  agentName?: string | null;
 } & ConversationInboxFields;
+
+/** Nome curto do agente ("Ana - Recepção" → "Ana"); sem agente, "IA". */
+export function agentLabel(name?: string | null): string {
+  const trimmed = name?.trim();
+  if (!trimmed) return "IA";
+  const cut = trimmed.split(/\s[·\-–—]\s/)[0]?.trim();
+  return cut || trimmed;
+}
 
 /** Campos do Inbox (layout ClickMassa) comuns à lista e ao detalhe. */
 export type ConversationInboxFields = {
@@ -203,6 +213,8 @@ export type MessageSearchResult = {
 
 export type ConversationDetail = {
   id: string;
+  /** Agente de IA que atende a conversa agora; null sem agente ligado. */
+  agentName?: string | null;
   channelId: string;
   contactId: string | null;
   externalPhone: string;

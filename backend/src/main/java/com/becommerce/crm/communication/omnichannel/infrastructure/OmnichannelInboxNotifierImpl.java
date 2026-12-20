@@ -3,7 +3,10 @@ package com.becommerce.crm.communication.omnichannel.infrastructure;
 import com.becommerce.crm.communication.notification.application.dto.CreateNotificationRequest;
 import com.becommerce.crm.communication.notification.application.port.input.NotificationUseCase;
 import com.becommerce.crm.communication.notification.domain.NotificationType;
+import com.becommerce.crm.communication.omnichannel.application.dto.ConversationResponse;
 import com.becommerce.crm.communication.omnichannel.application.port.output.OmnichannelInboxNotifier;
+import com.becommerce.crm.communication.omnichannel.application.port.output.OmnichannelInboxQueryRepository;
+import org.springframework.beans.factory.annotation.Autowired;
 import com.becommerce.crm.communication.omnichannel.domain.ChannelType;
 import com.becommerce.crm.identity.application.port.output.UserRepository;
 import com.becommerce.crm.identity.domain.User;
@@ -29,6 +32,41 @@ public class OmnichannelInboxNotifierImpl implements OmnichannelInboxNotifier {
 
     private final UserRepository userRepository;
     private final NotificationUseCase notificationUseCase;
+
+    private OmnichannelInboxQueryRepository inboxQuery;
+
+    @Autowired(required = false)
+    void setInboxQuery(OmnichannelInboxQueryRepository inboxQuery) {
+        this.inboxQuery = inboxQuery;
+    }
+
+    /** Nome curto do agente que atende a conversa ("Ana - Recepção" → "Ana"); sem agente, "A IA". */
+    String agentName(UUID companyId, UUID conversationId) {
+        String name = null;
+        if (inboxQuery != null && conversationId != null) {
+            try {
+                name = inboxQuery.findById(companyId, conversationId, java.time.LocalDateTime.now())
+                        .map(ConversationResponse::agentName).orElse(null);
+            } catch (RuntimeException e) {
+                log.warn("Agente da conversa indisponível para o aviso (company={}): {}", companyId, e.getMessage());
+            }
+        }
+        return shortName(name);
+    }
+
+    static String shortName(String name) {
+        if (name == null || name.isBlank()) {
+            return "A IA";
+        }
+        String s = name.strip();
+        for (String sep : new String[] {" · ", " - ", " – ", " — "}) {
+            int i = s.indexOf(sep);
+            if (i > 0) {
+                return s.substring(0, i).strip();
+            }
+        }
+        return s;
+    }
 
     public OmnichannelInboxNotifierImpl(UserRepository userRepository, NotificationUseCase notificationUseCase) {
         this.userRepository = userRepository;
@@ -88,7 +126,7 @@ public class OmnichannelInboxNotifierImpl implements OmnichannelInboxNotifier {
     @Override
     @Transactional(propagation = Propagation.REQUIRES_NEW)
     public void notifyAutomatedSenderIgnored(UUID companyId, UUID conversationId, String phone, String reason) {
-        String title = "Leo: robô detectado no WhatsApp";
+        String title = agentName(companyId, conversationId) + ": robô detectado no WhatsApp";
         String text = formatPhone(phone) + " parece ser um atendimento automático (" + reason
                 + "). O número foi colocado na lista de ignorados; remova de lá se for uma pessoa.";
         String metadata = "{\"conversationId\":\"" + conversationId + "\"}";
@@ -107,8 +145,9 @@ public class OmnichannelInboxNotifierImpl implements OmnichannelInboxNotifier {
     @Override
     public void notifyHandedToTeam(UUID companyId, UUID conversationId, String phone, String reason,
                                    long pauseDays) {
-        String title = "Leo: conversa deixada com a equipe";
-        String text = formatPhone(phone) + " não parece ser um paciente (" + reason + "). O Leo parou de "
+        String agent = agentName(companyId, conversationId);
+        String title = agent + ": conversa deixada com a equipe";
+        String text = formatPhone(phone) + " não parece ser um cliente (" + reason + "). " + agent + " parou de "
                 + "responder nesta conversa por " + pauseDays + " dias; responda pela caixa de entrada se precisar.";
         String metadata = "{\"conversationId\":\"" + conversationId + "\"}";
         for (User user : userRepository.findAllByCompanyId(companyId)) {

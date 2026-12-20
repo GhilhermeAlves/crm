@@ -151,3 +151,23 @@ describe("MyAgentsTab", () => {
     expect(screen.getAllByRole("button", { name: /Ações/i }).length).toBeGreaterThan(0);
   });
 });
+
+describe("MyAgentsTab: agente de e-mail", () => {
+  it("não oferece vincular número", async () => {
+    render(
+      <MyAgentsTab
+        channels={[]}
+        agents={[agent({ id: "e", name: "Redator", category: "EMAIL" })]}
+      />,
+    );
+    fireEvent.pointerDown(screen.getByLabelText("Ações de Redator"), { button: 0 });
+    expect(await screen.findByText("Editar")).toBeTruthy();
+    expect(screen.queryByText("Vincular número")).toBeNull();
+  });
+
+  it("agente comum ainda oferece vincular número", async () => {
+    render(<MyAgentsTab channels={[]} agents={[agent({ id: "w", name: "Zé" })]} />);
+    fireEvent.pointerDown(screen.getByLabelText("Ações de Zé"), { button: 0 });
+    expect(await screen.findByText("Vincular número")).toBeTruthy();
+  });
+});

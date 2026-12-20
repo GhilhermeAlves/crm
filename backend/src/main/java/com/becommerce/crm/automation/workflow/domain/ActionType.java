@@ -13,5 +13,7 @@ public enum ActionType {
     /** Executa uma campanha existente (config: campaignId) via CampaignUseCase — Sprint 18. */
     EXECUTE_CAMPAIGN,
     /** Envia WhatsApp ao contato pelo canal ativo (config: message, com {{contato.nome}} etc.). */
-    SEND_WHATSAPP_MESSAGE
+    SEND_WHATSAPP_MESSAGE,
+    /** E-mail escrito por um agente de IA, com follow-up até um limite (config: agentProfileId, objective, maxSends, everyHours, previewedAt). */
+    SEND_AI_EMAIL
 }

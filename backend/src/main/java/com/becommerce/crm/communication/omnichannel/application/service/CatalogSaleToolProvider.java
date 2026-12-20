@@ -92,6 +92,12 @@ public class CatalogSaleToolProvider implements AgentToolProvider {
         return "catalog_sale";
     }
 
+    /** Buscar no catálogo só lê: roda também no "Testar" do agente. */
+    @Override
+    public boolean readOnly(String toolName) {
+        return SEARCH.equals(toolName);
+    }
+
     @Override
     public boolean isAvailable(AgentConfig agent, AgentToolSession session) {
         return session.conversationId() != null

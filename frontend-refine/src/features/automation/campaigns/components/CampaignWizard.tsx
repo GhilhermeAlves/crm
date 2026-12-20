@@ -1,6 +1,7 @@
 "use client";
 
 import { useMemo, useState } from "react";
+import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { isAxiosError } from "axios";
 import { useAuth } from "@/features/identity/auth/hooks/useAuth";
@@ -9,10 +10,14 @@ import {
   useAttachChannel,
   useTemplates,
   useUpdateCampaign,
+  useCampaignEmailPreview,
 } from "@/features/automation/campaigns/hooks/useCampaigns";
+import { useAgentsOverview } from "@/features/automation/agents/hooks/useAgents";
+import { useCompanyMailStatus } from "@/features/masterdata/company/mail/useCompanyMailStatus";
 import { useChannels } from "@/features/communication/omnichannel/hooks/useOmnichannel";
 import { PageTitle } from "@/components/common/PageTitle";
 import { ContactPicker } from "./ContactPicker";
+import { EmailSamples, type EmailSample } from "./EmailSamples";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -35,8 +40,14 @@ type WizardState = {
   description: string;
   audienceType: AudienceType;
   contactIds: string[];
+  channelType: "WHATSAPP" | "EMAIL";
   providerChannelId: string;
   templateId: string;
+  agentProfileId: string;
+  objective: string;
+  samples: EmailSample[];
+  /** Amostras já vistas para o agente e o objetivo atuais (o backend exige antes de agendar). */
+  previewed: boolean;
   newTemplateName: string;
   newTemplateBody: string;
   mode: "now" | "scheduled";
@@ -48,8 +59,13 @@ const initialState: WizardState = {
   description: "",
   audienceType: "CONTACTS",
   contactIds: [],
+  channelType: "WHATSAPP",
   providerChannelId: "",
   templateId: "",
+  agentProfileId: "",
+  objective: "",
+  samples: [],
+  previewed: false,
   newTemplateName: "",
   newTemplateBody: "",
   mode: "now",
@@ -81,8 +97,12 @@ function stateFrom(campaign: Campaign): WizardState {
     audienceType: campaign.audienceType,
     contactIds:
       campaign.audienceType === "SELECTED" ? selectedIdsOf(campaign.audienceCriteria) : [],
+    channelType: campaign.channelType === "EMAIL" ? "EMAIL" : "WHATSAPP",
     providerChannelId: campaign.providerChannelId ?? "",
     templateId: campaign.templateId ?? "",
+    agentProfileId: campaign.agentProfileId ?? "",
+    objective: campaign.objective ?? "",
+    previewed: Boolean(campaign.previewedAt),
     mode: campaign.scheduledAt && campaign.status === "SCHEDULED" ? "scheduled" : "now",
     scheduledAt: campaign.scheduledAt ? toLocalInput(campaign.scheduledAt) : "",
   };
@@ -101,6 +121,12 @@ function apiErrorMessage(e: unknown): string {
   }
   return "Erro ao criar campanha. Tente novamente.";
 }
+
+const MAIL_MISSING = "Configure o e-mail da empresa em Configurações → E-mail";
+
+// O backend responde 400 "Configure o e-mail da empresa." quando falta a conta SMTP.
+const isMailMissing = (message: string | null) =>
+  !!message && message.toLowerCase().includes("configure o e-mail da empresa");
 
 type CampaignWizardProps = {
   /** Campanha existente: o assistente abre preenchido e salva as alterações. */
@@ -125,14 +151,27 @@ export function CampaignWizard({ campaign: editing }: CampaignWizardProps) {
   const attachChannelMutation = useAttachChannel(companyId);
   const { data: templatesData } = useTemplates(companyId);
   const { data: channelsData } = useChannels();
+  const previewMutation = useCampaignEmailPreview(companyId);
+  const { data: agentsData } = useAgentsOverview();
+  const { data: mailConfigured } = useCompanyMailStatus(companyId);
+  const isEmail = state.channelType === "EMAIL";
 
   const activeChannels = useMemo(
     () => (channelsData || []).filter((c) => c.status === "ACTIVE"),
     [channelsData],
   );
   const templates = templatesData?.content ?? [];
+  // Agentes de e-mail primeiro (categoria comparada solta: o tipo ainda não a lista).
+  const agents = useMemo(() => {
+    const list = (agentsData?.agents ?? []).filter((a) => a.active !== false);
+    const isMail = (a: { category: string }) => String(a.category) === "EMAIL";
+    return [...list.filter(isMail), ...list.filter((a) => !isMail(a))];
+  }, [agentsData]);
 
   const update = (partial: Partial<WizardState>) => setState((s) => ({ ...s, ...partial }));
+  // Mudou agente ou objetivo: as amostras antigas não valem mais.
+  const updateEmailBrief = (partial: { agentProfileId?: string; objective?: string }) =>
+    update({ ...partial, samples: [], previewed: false });
 
   const validateStep = (): string | null => {
     switch (step) {
@@ -148,9 +187,16 @@ export function CampaignWizard({ campaign: editing }: CampaignWizardProps) {
         }
         return null;
       case 2:
+        if (isEmail) return mailConfigured === false ? MAIL_MISSING : null;
         if (!state.providerChannelId) return "Selecione um canal ativo.";
         return null;
       case 3:
+        if (isEmail) {
+          if (!state.agentProfileId) return "Escolha o agente que escreve.";
+          if (!state.objective.trim()) return "Informe o objetivo do e-mail.";
+          if (!state.previewed) return "Veja as amostras dos e-mails antes de avançar.";
+          return null;
+        }
         if (state.templateId === "__new__") {
           if (!state.newTemplateName.trim()) return "Informe o nome do novo template.";
           if (!state.newTemplateBody.trim()) return "Informe o conteúdo da mensagem.";
@@ -171,36 +217,63 @@ export function CampaignWizard({ campaign: editing }: CampaignWizardProps) {
     }
   };
 
+  // Cria a campanha (ou atualiza a existente) com o que já foi preenchido.
+  const ensureCampaign = async (): Promise<Campaign> => {
+    const audienceCriteria =
+      state.audienceType === "SELECTED"
+        ? JSON.stringify({ contactIds: state.contactIds })
+        : undefined;
+    let campaign = createdCampaign;
+    if (!campaign) {
+      campaign = await createMutation.mutateAsync({
+        name: state.name,
+        description: state.description || undefined,
+        audienceType: state.audienceType,
+        audienceCriteria,
+      });
+      setCreatedCampaign(campaign);
+    } else {
+      await updateMutation.mutateAsync({
+        id: campaign.id,
+        data: {
+          name: state.name,
+          description: state.description,
+          audienceType: state.audienceType,
+          audienceCriteria,
+        },
+      });
+    }
+    return campaign;
+  };
+
+  const handleSamples = async () => {
+    setError(null);
+    if (!state.agentProfileId) return setError("Escolha o agente que escreve.");
+    if (!state.objective.trim()) return setError("Informe o objetivo do e-mail.");
+    try {
+      const campaign = await ensureCampaign();
+      await attachChannelMutation.mutateAsync({
+        id: campaign.id,
+        data: {
+          channelType: "EMAIL",
+          agentProfileId: state.agentProfileId,
+          objective: state.objective,
+        },
+      });
+      const samples = await previewMutation.mutateAsync(campaign.id);
+      update({ samples, previewed: samples.length > 0 });
+    } catch (e) {
+      setError(apiErrorMessage(e));
+    }
+  };
+
   const handleFinish = async () => {
     setError(null);
     try {
-      const audienceCriteria =
-        state.audienceType === "SELECTED"
-          ? JSON.stringify({ contactIds: state.contactIds })
-          : undefined;
-      let campaign = createdCampaign;
-      if (!campaign) {
-        campaign = await createMutation.mutateAsync({
-          name: state.name,
-          description: state.description || undefined,
-          audienceType: state.audienceType,
-          audienceCriteria,
-        });
-        setCreatedCampaign(campaign);
-      } else {
-        await updateMutation.mutateAsync({
-          id: campaign.id,
-          data: {
-            name: state.name,
-            description: state.description,
-            audienceType: state.audienceType,
-            audienceCriteria,
-          },
-        });
-      }
+      const campaign = await ensureCampaign();
 
       let templateId = state.templateId;
-      if (templateId === "__new__") {
+      if (!isEmail && templateId === "__new__") {
         const template =
           await import("@/features/automation/campaigns/services/campaign.service").then((m) =>
             m.TemplateService.create(companyId as string, {
@@ -212,14 +285,17 @@ export function CampaignWizard({ campaign: editing }: CampaignWizardProps) {
         templateId = template.id;
       }
 
-      await attachChannelMutation.mutateAsync({
-        id: campaign.id,
-        data: {
-          channelType: "WHATSAPP",
-          providerChannelId: state.providerChannelId,
-          templateId,
-        },
-      });
+      // E-mail já foi vinculado ao ver as amostras; vincular de novo zeraria a pré-visualização.
+      if (!isEmail) {
+        await attachChannelMutation.mutateAsync({
+          id: campaign.id,
+          data: {
+            channelType: "WHATSAPP",
+            providerChannelId: state.providerChannelId,
+            templateId,
+          },
+        });
+      }
 
       if (state.mode === "scheduled") {
         const { CampaignService } =
@@ -258,7 +334,10 @@ export function CampaignWizard({ campaign: editing }: CampaignWizardProps) {
   };
 
   const busy =
-    createMutation.isPending || updateMutation.isPending || attachChannelMutation.isPending;
+    createMutation.isPending ||
+    updateMutation.isPending ||
+    attachChannelMutation.isPending ||
+    previewMutation.isPending;
 
   return (
     <div className="mx-auto max-w-3xl space-y-6">
@@ -348,32 +427,120 @@ export function CampaignWizard({ campaign: editing }: CampaignWizardProps) {
         )}
 
         {step === 2 && (
-          <div className="space-y-2">
-            <Label>Canal WhatsApp</Label>
-            <Select
-              value={state.providerChannelId}
-              onValueChange={(v) => update({ providerChannelId: v })}
-            >
-              <SelectTrigger aria-label="Selecionar canal">
-                <SelectValue placeholder="Selecione um canal ativo" />
-              </SelectTrigger>
-              <SelectContent>
-                {activeChannels.map((channel) => (
-                  <SelectItem key={channel.id} value={channel.id}>
-                    {channel.name} ({channel.externalId ?? "sem número"})
-                  </SelectItem>
-                ))}
-              </SelectContent>
-            </Select>
-            {activeChannels.length === 0 && (
+          <div className="space-y-4">
+            <div className="space-y-2" role="radiogroup" aria-label="Tipo de canal">
+              <Label>Por onde enviar?</Label>
+              <label className="flex items-center space-x-2 text-sm">
+                <input
+                  type="radio"
+                  name="channelType"
+                  value="WHATSAPP"
+                  checked={!isEmail}
+                  onChange={() => update({ channelType: "WHATSAPP" })}
+                />
+                <span>WhatsApp</span>
+              </label>
+              <label className="flex items-center space-x-2 text-sm">
+                <input
+                  type="radio"
+                  name="channelType"
+                  value="EMAIL"
+                  checked={isEmail}
+                  onChange={() => update({ channelType: "EMAIL" })}
+                />
+                <span>E-mail</span>
+              </label>
+            </div>
+            {isEmail ? (
               <p className="text-sm text-muted-foreground">
-                Nenhum canal ativo. Cadastre um canal em Comunicação → Canais.
+                Os e-mails saem pela conta de e-mail da empresa.{" "}
+                <Link href={ROUTES.SETTINGS_EMAIL} className="font-medium underline">
+                  Ver configurações de e-mail
+                </Link>
+                .
+                {mailConfigured === false && (
+                  <span className="mt-2 block text-destructive">{MAIL_MISSING}</span>
+                )}
               </p>
+            ) : (
+              <div className="space-y-2">
+                <Label>Canal WhatsApp</Label>
+                <Select
+                  value={state.providerChannelId}
+                  onValueChange={(v) => update({ providerChannelId: v })}
+                >
+                  <SelectTrigger aria-label="Selecionar canal">
+                    <SelectValue placeholder="Selecione um canal ativo" />
+                  </SelectTrigger>
+                  <SelectContent>
+                    {activeChannels.map((channel) => (
+                      <SelectItem key={channel.id} value={channel.id}>
+                        {channel.name} ({channel.externalId ?? "sem número"})
+                      </SelectItem>
+                    ))}
+                  </SelectContent>
+                </Select>
+                {activeChannels.length === 0 && (
+                  <p className="text-sm text-muted-foreground">
+                    Nenhum canal ativo. Cadastre um canal em Comunicação → Canais.
+                  </p>
+                )}
+              </div>
             )}
           </div>
         )}
 
-        {step === 3 && (
+        {step === 3 && isEmail && (
+          <div className="space-y-4">
+            <div className="space-y-2">
+              <Label>Agente que escreve</Label>
+              <Select
+                value={state.agentProfileId}
+                onValueChange={(v) => updateEmailBrief({ agentProfileId: v })}
+              >
+                <SelectTrigger aria-label="Selecionar agente">
+                  <SelectValue placeholder="Selecione o agente" />
+                </SelectTrigger>
+                <SelectContent>
+                  {agents.map((a) => (
+                    <SelectItem key={a.id} value={a.id}>
+                      {a.name}
+                    </SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
+            </div>
+            <div className="space-y-2">
+              <Label htmlFor="email-objective">Objetivo</Label>
+              <Textarea
+                id="email-objective"
+                rows={3}
+                value={state.objective}
+                onChange={(e) => updateEmailBrief({ objective: e.target.value })}
+                placeholder="Ex.: convidar para o kit de fim de ano com 10% até 15/12"
+              />
+            </div>
+            <Button
+              type="button"
+              variant="outline"
+              onClick={handleSamples}
+              disabled={busy || !state.agentProfileId || !state.objective.trim()}
+            >
+              {previewMutation.isPending ? "Gerando..." : "Ver 3 amostras"}
+            </Button>
+            {state.samples.length > 0 ? (
+              <EmailSamples samples={state.samples} />
+            ) : (
+              state.previewed && (
+                <p className="text-sm text-muted-foreground">
+                  Amostras já vistas. Mude o agente ou o objetivo para ver outras.
+                </p>
+              )
+            )}
+          </div>
+        )}
+
+        {step === 3 && !isEmail && (
           <div className="space-y-4">
             <div className="space-y-2">
               <Label>Template</Label>
@@ -472,17 +639,34 @@ export function CampaignWizard({ campaign: editing }: CampaignWizardProps) {
             <div>
               <dt className="inline font-medium">Canal: </dt>
               <dd className="inline">
-                {activeChannels.find((c) => c.id === state.providerChannelId)?.name}
+                {isEmail
+                  ? "E-mail"
+                  : activeChannels.find((c) => c.id === state.providerChannelId)?.name}
               </dd>
             </div>
-            <div>
-              <dt className="inline font-medium">Template: </dt>
-              <dd className="inline">
-                {state.templateId === "__new__"
-                  ? state.newTemplateName
-                  : templates.find((t) => t.id === state.templateId)?.name}
-              </dd>
-            </div>
+            {isEmail ? (
+              <>
+                <div>
+                  <dt className="inline font-medium">Agente: </dt>
+                  <dd className="inline">
+                    {agents.find((a) => a.id === state.agentProfileId)?.name}
+                  </dd>
+                </div>
+                <div>
+                  <dt className="inline font-medium">Objetivo: </dt>
+                  <dd className="inline">{state.objective}</dd>
+                </div>
+              </>
+            ) : (
+              <div>
+                <dt className="inline font-medium">Template: </dt>
+                <dd className="inline">
+                  {state.templateId === "__new__"
+                    ? state.newTemplateName
+                    : templates.find((t) => t.id === state.templateId)?.name}
+                </dd>
+              </div>
+            )}
             <div>
               <dt className="inline font-medium">Execução: </dt>
               <dd className="inline">
@@ -494,7 +678,11 @@ export function CampaignWizard({ campaign: editing }: CampaignWizardProps) {
           </dl>
         )}
 
-        {error && <p className="text-sm text-destructive">{error}</p>}
+        {error && (
+          <p className="text-sm text-destructive">
+            {isMailMissing(error) && !error.includes("Configurações") ? MAIL_MISSING : error}
+          </p>
+        )}
       </div>
 
       <div className="flex justify-between">
@@ -502,7 +690,7 @@ export function CampaignWizard({ campaign: editing }: CampaignWizardProps) {
           Voltar
         </Button>
         {step < STEPS.length - 1 ? (
-          <Button onClick={next} disabled={busy}>
+          <Button onClick={next} disabled={busy || (step === 3 && isEmail && !state.previewed)}>
             {busy ? "Salvando..." : "Próximo"}
           </Button>
         ) : (

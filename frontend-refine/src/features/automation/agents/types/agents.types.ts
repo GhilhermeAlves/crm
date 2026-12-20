@@ -1,6 +1,7 @@
 /** Contratos REST dos agentes de IA, IAs prontas e base de conhecimento (Fase 3). */
 
-export type AgentCategory = "VENDAS" | "AGENDA" | "COBRANCA" | "ATENDIMENTO" | "POS_VENDA";
+export type AgentCategory =
+  "VENDAS" | "AGENDA" | "COBRANCA" | "ATENDIMENTO" | "POS_VENDA" | "EMAIL";
 export type AvatarCategory = "PESSOAS" | "ILUSTRADO" | "ROBOS" | "EMOJIS";
 
 export type AgentChannel = {
@@ -134,6 +135,7 @@ export const CATEGORY_LABELS: Record<AgentCategory, string> = {
   COBRANCA: "Cobrança",
   ATENDIMENTO: "Atendimento",
   POS_VENDA: "Pós-venda",
+  EMAIL: "E-mail",
 };
 
 // ---------------------------------------------------------------- Fase 3.1

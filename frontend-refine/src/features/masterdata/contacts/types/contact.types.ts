@@ -32,6 +32,8 @@ export type Contact = {
   createdAt: string;
   /** Módulo Pacientes (V104): contato marcado como paciente. */
   isPatient?: boolean;
+  /** Quando o contato pediu para não receber e-mails; vazio = recebe. */
+  emailOptOutAt?: string | null;
   patientSince?: string | null;
   photoStorageId?: string | null;
 };
@@ -96,6 +98,8 @@ export type UpdateContactRequest = {
   guardianName?: string;
   guardianCpf?: string;
   guardianPhone?: string;
+  /** true = volta a receber e-mails (limpa o descadastro). */
+  emailOptIn?: boolean;
 };
 
 // ---------------------------------------------------------------------------

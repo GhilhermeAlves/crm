@@ -466,7 +466,7 @@ public class OmnichannelInboxService implements OmnichannelInboxUseCase {
                 r.mode(), r.lastMessageAt(), r.lastMessage(), r.unreadCount(), r.createdAt(), r.contactName(),
                 r.contactAvatarUrl(), r.channelName(), queueId, queueName, r.assigneeId(), assigneeName,
                 r.waitingSince(), r.firstResponseAt(), r.snoozedUntil(), r.isGroup(), r.sla(), r.window(),
-                r.lastMessageDirection(), r.lastMessageStatus(), r.pinned());
+                r.lastMessageDirection(), r.lastMessageStatus(), r.pinned(), r.agentName());
     }
 
     /** Muda a conversa e grava o registro na mesma transação: não há mudança sem autor e hora. */
@@ -523,7 +523,7 @@ public class OmnichannelInboxService implements OmnichannelInboxUseCase {
                 java.util.Objects.equals(row.queueId(), c.getQueueId()) ? row.queueName() : null,
                 c.getAssigneeId(), java.util.Objects.equals(row.assigneeId(), c.getAssigneeId()) ? row.assigneeName() : null,
                 c.getWaitingSince(), c.getFirstResponseAt(), c.getSnoozedUntil(), c.isGroup(), row.sla(), row.window(),
-                row.lastMessageDirection(), row.lastMessageStatus(), row.pinned());
+                row.lastMessageDirection(), row.lastMessageStatus(), row.pinned(), row.agentName());
     }
 
     private Conversation requireOwned(UUID companyId, UUID conversationId) {

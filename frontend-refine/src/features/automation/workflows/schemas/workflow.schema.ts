@@ -1,5 +1,6 @@
 import { z } from "zod";
 import { useAuthorization } from "@/features/identity/auth/hooks/useAuthorization";
+import { AI_EMAIL_TRIGGERS } from "../types/workflow.types";
 import type {
   ConditionOperator,
   CreateWorkflowRequest,
@@ -43,6 +44,7 @@ export const WORKFLOW_ACTION_TYPES = [
   "SEND_NOTIFICATION",
   "EXECUTE_CAMPAIGN",
   "SEND_WHATSAPP_MESSAGE",
+  "SEND_AI_EMAIL",
 ] as const;
 
 export const TASK_PRIORITIES = ["LOW", "MEDIUM", "HIGH"] as const;
@@ -105,6 +107,12 @@ const actionSchema = z.object({
   /** Notificação: texto; WhatsApp: mensagem com {{contato.nome}}. */
   message: z.string().optional(),
   campaignId: z.string().optional(),
+  /** E-mail da IA: agente, objetivo, limites e quando a amostra foi gerada. */
+  agentProfileId: z.string().optional(),
+  objective: z.string().optional(),
+  maxSends: z.string().optional(),
+  everyHours: z.string().optional(),
+  previewedAt: z.string().optional(),
 });
 
 export const workflowFormSchema = z
@@ -145,6 +153,29 @@ export const workflowFormSchema = z
           message: "Escreva a mensagem",
         });
       }
+      if (a.actionType === "SEND_AI_EMAIL") {
+        if (!a.agentProfileId) {
+          ctx.addIssue({
+            code: "custom",
+            path: ["actions", i, "agentProfileId"],
+            message: "Escolha o agente",
+          });
+        }
+        if (!a.objective?.trim()) {
+          ctx.addIssue({
+            code: "custom",
+            path: ["actions", i, "objective"],
+            message: "Escreva o objetivo",
+          });
+        }
+        if (!AI_EMAIL_TRIGGERS.includes(v.trigger)) {
+          ctx.addIssue({
+            code: "custom",
+            path: ["actions", i, "actionType"],
+            message: "E-mail da IA só funciona com o gatilho de negócio parado",
+          });
+        }
+      }
     });
   });
 
@@ -178,6 +209,13 @@ export function workflowFormToPayload(
       if (a.message) config.body = a.message;
     } else if (a.actionType === "SEND_WHATSAPP_MESSAGE") {
       config.message = a.message ?? "";
+    } else if (a.actionType === "SEND_AI_EMAIL") {
+      config.agentProfileId = a.agentProfileId;
+      config.objective = a.objective?.trim();
+      config.maxSends = Math.min(5, Math.max(1, Number(a.maxSends) || 2));
+      config.everyHours = Math.min(336, Math.max(24, Number(a.everyHours) || 72));
+      // Sem isto, toda edição pediria uma nova amostra (o backend recria as ações).
+      if (a.previewedAt) config.previewedAt = a.previewedAt;
     } else if (a.actionType === "EXECUTE_CAMPAIGN") {
       if (a.campaignId) config.campaignId = a.campaignId;
     } else {
@@ -238,6 +276,11 @@ export function workflowToFormValues(workflow: Workflow): WorkflowFormValues {
         userId: ((cfg.userId ?? cfg.assigneeId ?? "") as string) || undefined,
         message: (cfg.body ?? cfg.message ?? "") as string,
         campaignId: (cfg.campaignId ?? "") as string,
+        agentProfileId: (cfg.agentProfileId ?? "") as string,
+        objective: (cfg.objective ?? "") as string,
+        maxSends: cfg.maxSends != null ? String(cfg.maxSends) : "2",
+        everyHours: cfg.everyHours != null ? String(cfg.everyHours) : "72",
+        previewedAt: (cfg.previewedAt ?? "") as string,
       };
     }),
   };

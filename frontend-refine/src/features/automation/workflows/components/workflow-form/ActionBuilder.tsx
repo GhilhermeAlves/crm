@@ -1,7 +1,12 @@
 "use client";
 
 import { Plus, Trash2 } from "lucide-react";
-import { useWatch, type Control, type FieldArrayWithId } from "react-hook-form";
+import {
+  useWatch,
+  type Control,
+  type FieldArrayWithId,
+  type UseFormSetValue,
+} from "react-hook-form";
 
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -16,7 +21,12 @@ import {
 } from "@/components/ui/select";
 import { useAuth } from "@/features/identity/auth/hooks/useAuth";
 import { useMembers } from "@/features/identity/members/hooks/useMembers";
-import { WORKFLOW_ACTION_LABELS } from "../../types/workflow.types";
+import {
+  AI_EMAIL_TRIGGERS,
+  WORKFLOW_ACTION_LABELS,
+  type WorkflowTrigger,
+} from "../../types/workflow.types";
+import { AiEmailActionFields } from "./AiEmailActionFields";
 import {
   ACTIVITY_TYPES,
   ACTIVITY_TYPE_LABELS,
@@ -29,11 +39,20 @@ import {
 type ActionBuilderProps = {
   control: Control<WorkflowFormValues>;
   fields: Array<FieldArrayWithId<WorkflowFormValues, "actions", "id">>;
+  setValue: UseFormSetValue<WorkflowFormValues>;
+  trigger: WorkflowTrigger;
   onAdd: () => void;
   onRemove: (index: number) => void;
 };
 
-export function ActionBuilder({ control, fields, onAdd, onRemove }: ActionBuilderProps) {
+export function ActionBuilder({
+  control,
+  fields,
+  setValue,
+  trigger,
+  onAdd,
+  onRemove,
+}: ActionBuilderProps) {
   return (
     <>
       <div className="flex items-center justify-between">
@@ -48,6 +67,8 @@ export function ActionBuilder({ control, fields, onAdd, onRemove }: ActionBuilde
         <ActionItem
           key={field.id}
           control={control}
+          setValue={setValue}
+          trigger={trigger}
           index={index}
           onRemove={() => onRemove(index)}
         />
@@ -58,14 +79,23 @@ export function ActionBuilder({ control, fields, onAdd, onRemove }: ActionBuilde
 
 function ActionItem({
   control,
+  setValue,
+  trigger,
   index,
   onRemove,
 }: {
   control: Control<WorkflowFormValues>;
+  setValue: UseFormSetValue<WorkflowFormValues>;
+  trigger: WorkflowTrigger;
   index: number;
   onRemove: () => void;
 }) {
   const actionType = useWatch({ control, name: `actions.${index}.actionType` });
+  const conditions = useWatch({ control, name: "conditions" });
+  const stageName = conditions?.find(
+    (c) => c.field === "opportunity.stage" && c.operator === "EQUALS" && c.value,
+  )?.value;
+  const emailAllowed = AI_EMAIL_TRIGGERS.includes(trigger);
 
   return (
     <div className="space-y-3 rounded-md border p-4">
@@ -82,7 +112,9 @@ function ActionItem({
                   </SelectTrigger>
                 </FormControl>
                 <SelectContent>
-                  {WORKFLOW_ACTION_TYPES.map((at) => (
+                  {WORKFLOW_ACTION_TYPES.filter(
+                    (at) => at !== "SEND_AI_EMAIL" || emailAllowed || actionType === at,
+                  ).map((at) => (
                     <SelectItem key={at} value={at}>
                       {WORKFLOW_ACTION_LABELS[at]}
                     </SelectItem>
@@ -98,7 +130,21 @@ function ActionItem({
         </Button>
       </div>
 
-      {actionType === "SEND_WHATSAPP_MESSAGE" ? (
+      {actionType === "SEND_AI_EMAIL" ? (
+        <>
+          {!emailAllowed && (
+            <p className="text-xs text-destructive">
+              E-mail da IA só funciona com o gatilho de negócio parado.
+            </p>
+          )}
+          <AiEmailActionFields
+            index={index}
+            control={control}
+            setValue={setValue}
+            stageName={stageName}
+          />
+        </>
+      ) : actionType === "SEND_WHATSAPP_MESSAGE" ? (
         <FormField
           control={control}
           name={`actions.${index}.message`}

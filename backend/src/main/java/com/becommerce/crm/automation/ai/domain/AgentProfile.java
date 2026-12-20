@@ -35,13 +35,18 @@ public record AgentProfile(
         Instant createdAt,
         Instant updatedAt) {
 
-    public static final Set<String> CATEGORIES = Set.of("VENDAS", "AGENDA", "COBRANCA", "ATENDIMENTO", "POS_VENDA");
+    public static final Set<String> CATEGORIES = Set.of("VENDAS", "AGENDA", "COBRANCA", "ATENDIMENTO", "POS_VENDA", "EMAIL");
     public static final Set<String> AVATAR_CATEGORIES = Set.of("PESSOAS", "ILUSTRADO", "ROBOS", "EMOJIS");
 
     public AgentProfile {
         rulesConversation = rulesConversation == null ? List.of() : List.copyOf(rulesConversation);
         rulesSystem = rulesSystem == null ? List.of() : List.copyOf(rulesSystem);
         rulesVoice = rulesVoice == null ? List.of() : List.copyOf(rulesVoice);
+    }
+
+    /** Agente de e-mail: escreve em campanhas e workflows, nunca responde conversa. */
+    public boolean isEmailAgent() {
+        return "EMAIL".equals(category);
     }
 
     /**

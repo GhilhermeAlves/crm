@@ -592,8 +592,7 @@ public class WhatsAppInboundAutoReplyProcessor {
 
     /** Troca {{empresa}} pelo nome da empresa; sem nome, usa "nossa empresa". */
     static String greeting(String template, String companyName) {
-        String name = companyName == null || companyName.isBlank() ? "nossa empresa" : companyName.strip();
-        return template.replace(AgentTemplateCatalog.COMPANY_VARIABLE, name);
+        return AgentTemplateCatalog.fillCompany(template, companyName);
     }
 
     private String companyName(UUID companyId) {

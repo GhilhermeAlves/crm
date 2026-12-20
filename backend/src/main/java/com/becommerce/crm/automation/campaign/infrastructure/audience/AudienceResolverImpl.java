@@ -35,11 +35,15 @@ public class AudienceResolverImpl implements AudienceResolver {
 
     @Override
     public List<Recipient> resolve(UUID companyId, AudienceType audienceType,
-                                   String audienceCriteriaJson) {
+                                   String audienceCriteriaJson, boolean byEmail) {
         boolean onlyWithPhone = audienceCriteriaJson == null
                 || !audienceCriteriaJson.contains("\"onlyWithPhone\": false");
         // WhatsApp usa o celular (V080); telefone fixo é fallback para cadastros antigos.
         String phoneFilter = onlyWithPhone ? "AND COALESCE(NULLIF(c.mobile, ''), NULLIF(c.phone, '')) IS NOT NULL" : "";
+        // Campanha por e-mail: exige e-mail e respeita o descadastro (o telefone não importa).
+        String filter = byEmail
+                ? "AND NULLIF(c.email, '') IS NOT NULL AND c.email_opt_out_at IS NULL"
+                : phoneFilter;
 
         return switch (audienceType) {
             case CONTACTS -> jdbc.query("""
@@ -47,7 +51,7 @@ public class AudienceResolverImpl implements AudienceResolver {
                       FROM contacts c
                      WHERE c.company_id = :companyId AND c.deleted_at IS NULL %s
                      ORDER BY c.id
-                    """.formatted(phoneFilter),
+                    """.formatted(filter),
                     new MapSqlParameterSource().addValue("companyId", companyId),
                     (rs, n) -> new Recipient(rs.getObject("id", UUID.class),
                             rs.getString("recipient_type"), rs.getString("phone")));
@@ -57,7 +61,7 @@ public class AudienceResolverImpl implements AudienceResolver {
                       JOIN contacts c ON c.id = l.contact_id
                      WHERE l.company_id = :companyId AND c.deleted_at IS NULL %s
                      ORDER BY c.id
-                    """.formatted(phoneFilter),
+                    """.formatted(filter),
                     new MapSqlParameterSource().addValue("companyId", companyId),
                     (rs, n) -> new Recipient(rs.getObject("id", UUID.class),
                             rs.getString("recipient_type"), rs.getString("phone")));
@@ -72,7 +76,7 @@ public class AudienceResolverImpl implements AudienceResolver {
                          WHERE c.company_id = :companyId AND c.deleted_at IS NULL
                            AND c.id IN (:ids) %s
                          ORDER BY c.id
-                        """.formatted(phoneFilter),
+                        """.formatted(filter),
                         new MapSqlParameterSource().addValue("companyId", companyId).addValue("ids", ids),
                         (rs, n) -> new Recipient(rs.getObject("id", UUID.class),
                                 rs.getString("recipient_type"), rs.getString("phone")));

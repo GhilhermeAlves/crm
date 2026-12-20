@@ -17,7 +17,7 @@ describe("InboxTabs", () => {
     expect(tabs.map((t) => t.textContent)).toEqual([
       "Minhas2",
       "Fila1",
-      "Léo4",
+      "IA4",
       "Espera0",
       "Fechadas7",
     ]);
@@ -25,7 +25,7 @@ describe("InboxTabs", () => {
     expect(tabs.map((t) => t.getAttribute("aria-label"))).toEqual([
       "Minhas: 2",
       "Aguardando: 1",
-      "Léo: 4",
+      "IA: 4",
       "Em espera: 0",
       "Finalizadas: 7",
     ]);
@@ -58,7 +58,7 @@ describe("InboxHeader", () => {
   it("mostra o resumo e destaca a fila", () => {
     render(<InboxHeader mine={0} queue={2} withAi={3} />);
     expect(screen.getByTestId("inbox-summary").textContent).toBe(
-      "0 suas · 2 aguardando · 3 com o Léo",
+      "0 suas · 2 aguardando · 3 com a IA",
     );
     expect(screen.getByText("2 aguardando").className).toContain("orange");
   });

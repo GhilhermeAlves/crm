@@ -148,15 +148,22 @@ public class CampaignEventRepositoryImpl implements CampaignEventRepository {
         jdbc.update("""
                 INSERT INTO campaign_channels
                     (id, company_id, campaign_id, channel_type, provider_channel_id,
-                     template_id, template_version)
+                     template_id, template_version, agent_profile_id, objective)
                 VALUES
                     (:id, :companyId, :campaignId, :channelType, :providerChannelId,
-                     :templateId, :templateVersion)
+                     :templateId, :templateVersion, :agentProfileId, :objective)
                 ON CONFLICT (campaign_id) DO UPDATE SET
+                    previewed_at = CASE
+                        WHEN campaign_channels.agent_profile_id IS DISTINCT FROM EXCLUDED.agent_profile_id
+                          OR campaign_channels.objective IS DISTINCT FROM EXCLUDED.objective
+                          OR campaign_channels.channel_type IS DISTINCT FROM EXCLUDED.channel_type
+                        THEN NULL ELSE campaign_channels.previewed_at END,
                     channel_type = EXCLUDED.channel_type,
                     provider_channel_id = EXCLUDED.provider_channel_id,
                     template_id = EXCLUDED.template_id,
-                    template_version = EXCLUDED.template_version
+                    template_version = EXCLUDED.template_version,
+                    agent_profile_id = EXCLUDED.agent_profile_id,
+                    objective = EXCLUDED.objective
                 """, new MapSqlParameterSource()
                 .addValue("id", channel.getId())
                 .addValue("companyId", channel.getCompanyId())
@@ -164,8 +171,22 @@ public class CampaignEventRepositoryImpl implements CampaignEventRepository {
                 .addValue("channelType", channel.getChannelType())
                 .addValue("providerChannelId", channel.getProviderChannelId())
                 .addValue("templateId", channel.getTemplateId())
-                .addValue("templateVersion", channel.getTemplateVersion()));
+                .addValue("templateVersion", channel.getTemplateVersion())
+                .addValue("agentProfileId", channel.getAgentProfileId())
+                .addValue("objective", channel.getObjective()));
         return channel;
+    }
+
+    @Override
+    public void markPreviewed(UUID campaignId) {
+        jdbc.update("UPDATE campaign_channels SET previewed_at = CURRENT_TIMESTAMP WHERE campaign_id = :id",
+                java.util.Map.of("id", campaignId));
+    }
+
+    @Override
+    public void saveEmailSubject(UUID eventId, String subject) {
+        jdbc.update("UPDATE campaign_message_events SET email_subject = :s WHERE id = :id",
+                java.util.Map.of("id", eventId, "s", subject == null ? "" : subject));
     }
 
     private static MapSqlParameterSource toParams(CampaignMessageEvent e) {
@@ -208,6 +229,7 @@ public class CampaignEventRepositoryImpl implements CampaignEventRepository {
     }
 
     private static CampaignChannel mapChannel(ResultSet rs) throws SQLException {
+        Timestamp previewed = rs.getTimestamp("previewed_at");
         return CampaignChannel.reconstitute(
                 rs.getObject("id", UUID.class),
                 rs.getObject("company_id", UUID.class),
@@ -216,6 +238,9 @@ public class CampaignEventRepositoryImpl implements CampaignEventRepository {
                 rs.getObject("provider_channel_id", UUID.class),
                 rs.getObject("template_id", UUID.class),
                 rs.getInt("template_version"),
-                rs.getTimestamp("created_at").toLocalDateTime());
+                rs.getTimestamp("created_at").toLocalDateTime(),
+                rs.getObject("agent_profile_id", UUID.class),
+                rs.getString("objective"),
+                previewed != null ? previewed.toLocalDateTime() : null);
     }
 }

@@ -11,6 +11,10 @@ import com.becommerce.crm.automation.campaign.application.port.output.AudienceRe
 import com.becommerce.crm.automation.campaign.application.port.output.CampaignEventRepository;
 import com.becommerce.crm.automation.campaign.application.port.output.CampaignRepository;
 import com.becommerce.crm.shared.application.dto.PageResponse;
+import com.becommerce.crm.automation.ai.application.email.AiEmailService;
+import com.becommerce.crm.automation.campaign.domain.CampaignChannel;
+import com.becommerce.crm.masterdata.company.mail.CompanyMailService;
+import org.springframework.beans.factory.annotation.Autowired;
 import com.becommerce.crm.analytics.audit.domain.AuditAction;
 import com.becommerce.crm.automation.campaign.domain.AudienceType;
 import com.becommerce.crm.automation.campaign.domain.Campaign;
@@ -39,6 +43,11 @@ public class CampaignService implements CampaignUseCase {
     private final com.becommerce.crm.communication.omnichannel.application.port.output.OmnichannelChannelRepository omnichannelChannelRepository;
     private final com.becommerce.crm.communication.template.application.port.output.TemplateRepository templateRepository;
     private final NamedParameterJdbcTemplate jdbc;
+    static final String EMAIL_AGENT_DELETED = "O agente de e-mail desta campanha foi excluído.";
+
+    // Opcionais: o e-mail depende do módulo de IA e da conta SMTP da empresa.
+    private AiEmailService aiEmailService;
+    private CompanyMailService companyMailService;
 
     public CampaignService(CampaignRepository campaignRepository,
                            CampaignEventRepository eventRepository,
@@ -56,6 +65,23 @@ public class CampaignService implements CampaignUseCase {
         this.omnichannelChannelRepository = omnichannelChannelRepository;
         this.templateRepository = templateRepository;
         this.jdbc = jdbc;
+    }
+
+    @Autowired(required = false)
+    public void setAiEmailService(AiEmailService aiEmailService) {
+        this.aiEmailService = aiEmailService;
+    }
+
+    private com.becommerce.crm.automation.ai.application.port.output.AgentProfileRepository agentProfiles;
+
+    @Autowired(required = false)
+    public void setAgentProfiles(com.becommerce.crm.automation.ai.application.port.output.AgentProfileRepository agentProfiles) {
+        this.agentProfiles = agentProfiles;
+    }
+
+    @Autowired(required = false)
+    public void setCompanyMailService(CompanyMailService companyMailService) {
+        this.companyMailService = companyMailService;
     }
 
     @Override
@@ -159,6 +185,27 @@ public class CampaignService implements CampaignUseCase {
             if (campaign.getStatus() != CampaignStatus.DRAFT && campaign.getStatus() != CampaignStatus.SCHEDULED) {
                 throw new CampaignValidationException("O canal só pode ser alterado em campanhas em rascunho ou agendadas.");
             }
+            if ("EMAIL".equalsIgnoreCase(request.channelType())) {
+                if (request.agentProfileId() == null) {
+                    throw new CampaignValidationException("Escolha o agente que escreve os e-mails.");
+                }
+                if (agentProfiles != null && agentProfiles.findById(companyId, request.agentProfileId()).isEmpty()) {
+                    throw new CampaignValidationException("Agente de e-mail não encontrado.");
+                }
+                if (request.objective() == null || request.objective().isBlank()) {
+                    throw new CampaignValidationException("Escreva o objetivo do e-mail.");
+                }
+                requireMailConfigured(companyId);
+                eventRepository.saveChannel(CampaignChannel.createEmail(companyId, campaignId,
+                        request.agentProfileId(), request.objective()));
+                CampaignAudit.record(auditor, companyId, AuditAction.UPDATE, campaignId,
+                        "Canal de e-mail vinculado à campanha", actorUserId,
+                        Map.of("channelType", "EMAIL", "agentProfileId", request.agentProfileId().toString()));
+                return withChannel(campaign);
+            }
+            if (request.providerChannelId() == null) {
+                throw new CampaignValidationException("Escolha o canal de envio.");
+            }
             var omniChannel = omnichannelChannelRepository.findById(request.providerChannelId())
                     .orElseThrow(() -> new CampaignValidationException("Canal não encontrado."));
             if (!omniChannel.getCompanyId().equals(companyId)) {
@@ -166,6 +213,9 @@ public class CampaignService implements CampaignUseCase {
             }
             if (omniChannel.getStatus() != com.becommerce.crm.communication.omnichannel.domain.ChannelStatus.ACTIVE) {
                 throw new CampaignValidationException("O canal selecionado precisa estar ativo.");
+            }
+            if (request.templateId() == null) {
+                throw new CampaignValidationException("Escolha o modelo da mensagem.");
             }
             com.becommerce.crm.communication.template.domain.MessageTemplate template =
                     templateRepository.findById(request.templateId())
@@ -200,6 +250,7 @@ public class CampaignService implements CampaignUseCase {
             TenantContext.setCompanyId(companyId);
             Campaign campaign = requireOwned(companyId, campaignId);
             requireChannelAttached(campaignId);
+            requireEmailReady(companyId, campaignId);
             requireAudienceNotEmpty(campaign);
             if (request.scheduledAt() == null || request.scheduledAt().isBefore(LocalDateTime.now())) {
                 throw new CampaignValidationException("Data de agendamento deve estar no futuro.");
@@ -230,6 +281,8 @@ public class CampaignService implements CampaignUseCase {
         try {
             TenantContext.setCompanyId(companyId);
             Campaign campaign = requireOwned(companyId, campaignId);
+            // O objetivo pode ter mudado com a campanha já agendada: confere em qualquer status.
+            requireEmailReady(companyId, campaignId);
             if (campaign.getStatus() == CampaignStatus.DRAFT) {
                 requireChannelAttached(campaignId);
                 requireAudienceNotEmpty(campaign);
@@ -331,6 +384,61 @@ public class CampaignService implements CampaignUseCase {
         }
     }
 
+    @Override
+    @Transactional
+    public List<AiEmailService.Sample> emailPreview(UUID companyId, UUID campaignId) {
+        try {
+            TenantContext.setCompanyId(companyId);
+            Campaign campaign = requireOwned(companyId, campaignId);
+            CampaignChannel ch = eventRepository.findChannelByCampaignId(campaignId)
+                    .filter(CampaignChannel::isEmail)
+                    .orElseThrow(() -> new CampaignValidationException("A campanha não usa o canal de e-mail."));
+            if (aiEmailService == null) {
+                throw new CampaignValidationException("O agente de e-mail não está disponível.");
+            }
+            requireAgent(ch);
+            List<AudienceResolver.Recipient> recipients = audienceResolver.resolve(
+                    companyId, campaign.getAudienceType(), campaign.getAudienceCriteria(), true);
+            List<AiEmailService.Sample> samples;
+            try {
+                samples = recipients.isEmpty()
+                        ? List.of(aiEmailService.sample(companyId, ch.getAgentProfileId(), ch.getObjective(), null, null))
+                        : recipients.stream().limit(3).map(r -> aiEmailService.sample(companyId,
+                                ch.getAgentProfileId(), ch.getObjective(), r.id(), null)).toList();
+            } catch (com.becommerce.crm.automation.ai.application.email.EmailDraftException e) {
+                throw new CampaignValidationException(e.getMessage());
+            }
+            eventRepository.markPreviewed(campaignId);
+            return samples;
+        } finally {
+            TenantContext.clear();
+        }
+    }
+
+    private void requireMailConfigured(UUID companyId) {
+        if (companyMailService == null || !companyMailService.isConfigured(companyId)) {
+            throw new CampaignValidationException("Configure o e-mail da empresa.");
+        }
+    }
+
+    /** Campanha por e-mail só agenda/dispara com a conta da empresa configurada e as amostras vistas. */
+    private void requireEmailReady(UUID companyId, UUID campaignId) {
+        eventRepository.findChannelByCampaignId(campaignId).filter(CampaignChannel::isEmail).ifPresent(ch -> {
+            requireAgent(ch);
+            requireMailConfigured(companyId);
+            if (ch.getPreviewedAt() == null) {
+                throw new CampaignValidationException("Veja as amostras dos e-mails antes de agendar ou disparar.");
+            }
+        });
+    }
+
+    /** O agente pode ter sido excluído depois (FK com SET NULL): sem ele, nada de amostra nem envio. */
+    private static void requireAgent(CampaignChannel ch) {
+        if (ch.getAgentProfileId() == null) {
+            throw new CampaignValidationException(EMAIL_AGENT_DELETED);
+        }
+    }
+
     private void requireChannelAttached(UUID campaignId) {
         if (eventRepository.findChannelByCampaignId(campaignId).isEmpty()) {
             throw new CampaignValidationException("Campanha precisa de canal + template antes de ser agendada/executada.");
@@ -338,10 +446,14 @@ public class CampaignService implements CampaignUseCase {
     }
 
     private void requireAudienceNotEmpty(Campaign campaign) {
+        boolean email = eventRepository.findChannelByCampaignId(campaign.getId())
+                .map(CampaignChannel::isEmail).orElse(false);
         List<AudienceResolver.Recipient> recipients = audienceResolver.resolve(
-                campaign.getCompanyId(), campaign.getAudienceType(), campaign.getAudienceCriteria());
+                campaign.getCompanyId(), campaign.getAudienceType(), campaign.getAudienceCriteria(), email);
         if (recipients.isEmpty()) {
-            throw new CampaignValidationException("Público da campanha está vazio: nenhum contato com telefone ou celular cadastrado.");
+            throw new CampaignValidationException(email
+                    ? "Público da campanha está vazio: nenhum contato com e-mail cadastrado e que aceite receber e-mails."
+                    : "Público da campanha está vazio: nenhum contato com telefone ou celular cadastrado.");
         }
         campaign.setEstimatedRecipients(recipients.size());
     }
@@ -375,6 +487,7 @@ public class CampaignService implements CampaignUseCase {
                 c.getStartedAt(), c.getCompletedAt(), c.getCreatedBy(), c.getCostCents(),
                 channel.getId(), channel.getChannelType(), channel.getProviderChannelId(),
                 channel.getTemplateId(), channel.getTemplateVersion(),
+                channel.getAgentProfileId(), channel.getObjective(), channel.getPreviewedAt(),
                 c.getCreatedAt(), c.getUpdatedAt());
     }
 
@@ -383,6 +496,6 @@ public class CampaignService implements CampaignUseCase {
                 c.getStatus(), c.getAudienceType(), c.getAudienceCriteria(),
                 c.getEstimatedRecipients(), c.getScheduledAt(), c.getTimezone(),
                 c.getStartedAt(), c.getCompletedAt(), c.getCreatedBy(), c.getCostCents(),
-                null, null, null, null, null, c.getCreatedAt(), c.getUpdatedAt());
+                null, null, null, null, null, null, null, null, c.getCreatedAt(), c.getUpdatedAt());
     }
 }
