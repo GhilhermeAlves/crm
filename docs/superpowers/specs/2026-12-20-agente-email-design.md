@@ -29,28 +29,28 @@ ver uma amostra**.
   (convite de campanha, follow-up de orçamento, pós-venda).
 - Persona: redatora comercial; escreve curto (até ~150 palavras), um assunto de até 60 caracteres, um único
   pedido de ação, sem inventar preço/prazo (vale a regra comercial inviolável), assina com o nome da empresa.
-- Agente de e-mail **não usa número de WhatsApp**: `agent_profiles.kind` (`WHATSAPP` padrão | `EMAIL`).
-  - Prontidão do tipo `EMAIL`: o bloqueador `NO_CHANNEL` é trocado por `NO_MAIL` ("Configure o e-mail da
+- Agente de e-mail **não usa número de WhatsApp**: é o agente de categoria `EMAIL` (nova em
+  `AgentProfile.CATEGORIES`; a coluna `category` não tem CHECK no banco, sem migration).
+  - Prontidão da categoria `EMAIL`: o bloqueador `NO_CHANNEL` é trocado por `NO_MAIL` ("Configure o e-mail da
     empresa", resolve em Configurações → E-mail); o agente nasce `SO_EM_FLUXOS` (só atua quando chamado por
     campanha ou workflow) e não aparece no vínculo de números.
-  - O roteamento do WhatsApp ignora agentes `EMAIL` (nunca respondem conversa).
+  - O roteamento do WhatsApp ignora agentes de categoria `EMAIL` (nunca respondem conversa).
 
 ### Migration V221 (`V221__ai_email_agent.sql`)
 
 | Tabela | Mudança |
 |---|---|
-| `agent_profiles` | `kind VARCHAR(20) NOT NULL DEFAULT 'WHATSAPP'` com CHECK (`WHATSAPP`,`EMAIL`) |
 | `campaign_channels` | `agent_profile_id UUID NULL REFERENCES agent_profiles ON DELETE SET NULL`, `objective VARCHAR(1000) NULL`, `previewed_at TIMESTAMP NULL`; `template_id` passa a NULL; CHECK: `channel_type <> 'EMAIL'` exige `template_id`, `channel_type = 'EMAIL'` exige `agent_profile_id` e `objective` |
-| `campaign_message_events` | `recipient_email VARCHAR(320) NULL`, `email_subject VARCHAR(200) NULL` |
+| `campaign_message_events` | `email_subject VARCHAR(200) NULL` (o endereço é lido do contato na hora do envio, como os dados do modelo de WhatsApp) |
 | `contacts` | `email_opt_out_at TIMESTAMP NULL` |
-| nova `ai_email_followups` | `id, company_id, workflow_id, action_id, opportunity_id, stage_id, contact_id, sends INT, max_sends INT, every_hours INT, next_at TIMESTAMP, status VARCHAR(20)` (`ATIVO`,`CONCLUIDO`,`PARADO`), `stop_reason VARCHAR(60)`, `created_at`, `updated_at`; UNIQUE (`workflow_id`,`action_id`,`opportunity_id`,`stage_id`) |
+| nova `ai_email_followups` | `id, company_id, workflow_id, opportunity_id, stage_id, contact_id, agent_profile_id, objective, sends INT, max_sends INT, every_hours INT, next_at TIMESTAMP, last_subject VARCHAR(200), failures INT, status VARCHAR(20)` (`ATIVO`,`CONCLUIDO`,`PARADO`), `stop_reason VARCHAR(60)`, `created_at`, `updated_at`; UNIQUE (`workflow_id`,`opportunity_id`,`stage_id`) — as ações do workflow são recriadas a cada salvamento, por isso a chave não usa o id da ação e o registro guarda agente e objetivo |
 
 Todas as tabelas novas/alteradas com RLS de tenant (e `segment` onde a tabela já tem), GRANT ao usuário da
 aplicação e nomes conferidos contra colisão (não há banco local: o E2E da CI é o primeiro Postgres real).
 
 ### Público por e-mail
 
-- `AudienceResolver.Recipient` ganha `email`. Com canal E-mail, o filtro padrão é `onlyWithEmail`
+- `AudienceResolver.resolve` ganha o parâmetro de canal. Com canal E-mail, o filtro padrão é `onlyWithEmail`
   (`c.email` não vazio e `c.email_opt_out_at IS NULL`); quem tem consentimento de mensagens recusado também
   sai (`MessagingConsentPolicy`).
 
@@ -73,7 +73,7 @@ aplicação e nomes conferidos contra colisão (não há banco local: o E2E da C
   regras invioláveis, assuntos proibidos, intenções, tom, tamanho).
 - Contexto: nome e empresa do contato; negócio (aberto mais recente do contato, ou `opportunityId`): pipeline,
   etapa, valor, produtos; últimas 10 mensagens do WhatsApp do contato; nome da empresa remetente; objetivo.
-- Ferramentas só de leitura (como no "Testar"): `consultar_catalogo`.
+- Catálogo: até 20 itens ativos (nome, preço, descrição curta) entram no contexto; sem ferramentas na escrita.
 - Saída exigida em JSON `{"assunto": "...", "corpo": "..."}` (corpo em texto com parágrafos); parse
   tolerante (bloco ```json, campos ausentes → erro). Assunto cortado em 120, corpo em 4000.
 - HTML montado pelo sistema: parágrafos escapados + rodapé de descadastro + assinatura (nome do remetente).
@@ -94,7 +94,7 @@ aplicação e nomes conferidos contra colisão (não há banco local: o E2E da C
   WhatsApp continua usando `to`/`body`).
 - `CampaignExecutionService`:
   - Canal `EMAIL`: não busca template; snapshot = `"email:" + objective`; eventos criados com
-    `recipient_email`.
+    o destinatário de sempre; o endereço vem de `audienceResolver.findProfile(...).email()` no envio.
   - `sendOne` escolhe o disparador pelo `channel_type` do canal da campanha (hoje está fixo em WHATSAPP —
     corrigir), gera o rascunho pelo `AiEmailWriter`, grava `email_subject` e envia.
   - Mesmo throttle, mesmos estados (`PENDING/SENT/FAILED`, retry) e contadores: métricas sem mudança.
@@ -122,9 +122,10 @@ aplicação e nomes conferidos contra colisão (não há banco local: o E2E da C
 
 ### Amostra antes de ligar
 
-- `POST /api/v1/workflows/{id}/actions/{actionId}/email-preview` (`opportunityId` opcional; sem ele, pega um
-  negócio aberto que satisfaça as condições do workflow; sem nenhum, usa um contato fictício
-  "Maria (exemplo)"). Devolve `{assunto, corpo, contato}` e grava `previewedAt` na config.
+- `POST /api/v1/companies/{cid}/workflows/email-preview` com `{agentProfileId, objective, stageName?}`
+  (sem estado: o formulário ainda pode não estar salvo). Escolhe um negócio aberto da etapa (ou o mais
+  recente); sem nenhum, usa um contato fictício "Maria (exemplo)". Devolve `{assunto, corpo, contato}`;
+  o formulário grava `previewedAt` na config da ação.
 - Ativar um workflow com `SEND_AI_EMAIL` sem `previewedAt` → 409 "Gere uma amostra do e-mail antes de ativar".
 - Mudar agente ou objetivo da ação limpa `previewedAt`.
 
@@ -137,7 +138,7 @@ aplicação e nomes conferidos contra colisão (não há banco local: o E2E da C
 - **Workflow**: ação "Enviar e-mail escrito pela IA" com agente, objetivo, máximo de envios, intervalo e
   **Gerar amostra** (card com o e-mail e o negócio usado). Na lista de execuções, os follow-ups ativos com
   envios N/M e o motivo de parada.
-- **Agentes**: a Eva aparece nas IAs prontas; agente `EMAIL` mostra "Usado em campanhas e workflows" no lugar
+- **Agentes**: a Eva aparece nas IAs prontas; agente de categoria `EMAIL` mostra "Usado em campanhas e workflows" no lugar
   de "Vincular número".
 - **Página pública** `/descadastro`: confirma ou explica link inválido.
 - **Contato**: selo "Não recebe e-mails desde DD/MM" e botão para desfazer (com permissão de editar contato).
@@ -160,8 +161,8 @@ Backend:
   retry/falha, bloqueio sem `previewed_at`.
 - `AiEmailFollowUpScannerTest`: cada parada, limite de envios, intervalo, reaproveitamento pelo UNIQUE.
 - `UnsubscribeTokenTest` e controller público: HMAC válido/inválido, idempotência.
-- `AgentProfileServiceTest`: prontidão do tipo EMAIL; `AgentRoutingService` ignora agente EMAIL.
-- `AgentTemplateCatalogTest`: Eva com kind EMAIL e intenções.
+- `AgentProfileServiceTest`: prontidão da categoria EMAIL; `AgentRoutingService` ignora agente de categoria EMAIL.
+- `AgentTemplateCatalogTest`: Eva com categoria EMAIL e intenções.
 
 Front (vitest):
 - Formulário de campanha com canal E-mail (agente, objetivo, amostras habilitando o disparo).
@@ -170,7 +171,7 @@ Front (vitest):
 
 ## Ordem de entrega
 
-1. Migration + kind EMAIL + Eva + prontidão/roteamento.
+1. Migration + categoria EMAIL + Eva + prontidão/roteamento.
 2. Redator + envio SMTP de marketing + descadastro.
 3. Campanha por e-mail (backend + tela + amostras).
 4. Ação de workflow + scanner + amostra (backend + tela).
