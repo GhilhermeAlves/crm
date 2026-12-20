@@ -9,7 +9,6 @@ import {
   Download,
   Globe,
   Link2,
-  Send,
   type LucideIcon,
 } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
@@ -74,14 +73,6 @@ const INTEGRATIONS: Integration[] = [
     href: ROUTES.INTEGRATIONS_MCP,
     icon: Bot,
     permission: "company:update",
-  },
-  {
-    title: "Telegram (Leo)",
-    description: "Converse com o Leo pelo Telegram, por texto ou áudio.",
-    href: ROUTES.SETTINGS_TELEGRAM,
-    icon: Send,
-    permission: "company:update",
-    module: "TELEGRAM",
   },
 ];
 
