@@ -1,0 +1,172 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Agente de e-mail: desenho</title>
+<meta name="claude:search" content="Desenho técnico de um agente de IA que escreve e envia e-mails personalizados em campanhas e em follow-up de negócios parados no funil de um CRM. Mostra o fluxo em diagrama, as quatro partes da solução, as regras de parada e o que fica fora. Parece um pôster de especificação com faixa azul escura.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Red+Hat+Display:wght@500;700&family=Red+Hat+Text:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#ffffff,#070f26);--ink:light-dark(#0e1530,#e8ecf7);--muted:light-dark(#4a5578,#a7b1cf);--band:#0b1f4b;--line:light-dark(#d9deec,#1f2c52);--panel:light-dark(#f4f6fb,#0d1a3d);--acc:#e0115f;--acc2:light-dark(#2b4fd6,#8aa4ff)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 "Red Hat Text",system-ui,sans-serif;overflow-x:clip}
+h1,h2,h3{font-family:"Red Hat Display",system-ui,sans-serif;line-height:1.1;margin:0}
+h1{font-size:clamp(32px,5vw,48px);font-weight:700}
+h2{font-size:clamp(22px,3vw,28px);font-weight:700;margin-bottom:14px}
+h3{font-size:18px;font-weight:700;margin-bottom:6px}
+.wrap{max-width:1240px;margin:0 auto;padding:0 clamp(16px,4vw,40px)}
+header{background:var(--band);color:#fff;padding:36px 0 28px}
+header p{color:#c9d3f0;max-width:62ch;margin:12px 0 0;font-size:17px}
+.chips{display:flex;flex-wrap:wrap;gap:8px;margin-top:18px}
+.chip{border:1px solid #3a4f86;border-radius:999px;padding:4px 12px;font-size:14px;color:#dfe6fb}
+.chip b{color:#ff5a96;font-weight:600}
+nav.scroll{display:flex;gap:18px;padding:12px 0;border-bottom:1px solid var(--line);white-space:nowrap}
+nav a{color:var(--acc2);text-decoration:none;font-weight:600;font-size:15px}
+section{padding:34px 0;border-bottom:1px solid var(--line)}
+figure{margin:0}
+svg{width:100%;height:auto;display:block;color:var(--ink)}
+figcaption{color:var(--muted);font-size:15px;margin-top:10px;max-width:80ch}
+.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,520px),1fr));gap:18px}
+.card{background:var(--panel);border-radius:12px;padding:20px 22px}
+.card .n{color:var(--acc);font-family:"Red Hat Display";font-weight:700;font-size:15px}
+.card ul{margin:8px 0 0;padding-left:18px}
+.card li{margin:5px 0}
+code{font-size:14px;background:light-dark(#e8ecf7,#16244d);padding:1px 6px;border-radius:5px;overflow-wrap:anywhere}
+.stops{display:grid;gap:8px;margin-top:4px}
+.stop{display:flex;gap:12px;align-items:baseline;padding:10px 14px;border-left:4px solid var(--acc);background:var(--panel);border-radius:0 8px 8px 0}
+.stop b{min-width:0}
+.two{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,360px),1fr));gap:18px}
+.out li{color:var(--muted)}
+.note{color:var(--muted);font-size:14px}
+</style>
+</head>
+<body>
+<header>
+  <div class="wrap">
+    <h1>A Eva escreve um e-mail para cada pessoa, nas campanhas e quando o negócio para no funil</h1>
+    <p>Desenho do agente de e-mail (caminho A): ele aproveita as Campanhas e os Workflows que já existem, usa a conta de e-mail da empresa e mostra amostras antes de enviar.</p>
+    <div class="chips">
+      <span class="chip">Texto: <b>um por pessoa</b></span>
+      <span class="chip">Gatilho: <b>negócio parado na etapa</b></span>
+      <span class="chip">Envio: <b>sozinho, depois da amostra</b></span>
+    </div>
+  </div>
+</header>
+<div class="wrap">
+<nav class="scroll">
+  <a href="#fluxo">Fluxo</a><a href="#agente">1. Agente e dados</a><a href="#envio">2. Escrita e envio</a><a href="#followup">3. Follow-up</a><a href="#telas">4. Telas e testes</a><a href="#fora">Fora desta entrega</a>
+</nav>
+
+<section id="fluxo">
+  <h2>Os dois caminhos chegam ao mesmo redator e ao mesmo envio</h2>
+  <figure>
+    <svg viewBox="0 0 1000 380" role="img" aria-label="A campanha e o workflow de negócio parado chamam o redator Eva, que escreve assunto e texto por pessoa; o disparador de e-mail confere descadastro e envia pela conta SMTP da empresa, registrando o envio nas métricas e no histórico do negócio.">
+      <defs><marker id="ar" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" fill="currentColor"/></marker></defs>
+      <g font-family="Red Hat Text, sans-serif" font-size="13" fill="currentColor">
+        <rect x="20" y="40" width="200" height="74" rx="10" fill="none" stroke="currentColor" stroke-width="1.5"/>
+        <text x="120" y="70" text-anchor="middle" font-weight="600">Campanha</text>
+        <text x="120" y="92" text-anchor="middle">canal E-mail + objetivo</text>
+        <rect x="20" y="230" width="200" height="74" rx="10" fill="none" stroke="currentColor" stroke-width="1.5"/>
+        <text x="120" y="260" text-anchor="middle" font-weight="600">Workflow</text>
+        <text x="120" y="282" text-anchor="middle">negócio parado na etapa</text>
+        <rect x="350" y="130" width="230" height="94" rx="10" fill="none" stroke="#e0115f" stroke-width="2.5"/>
+        <text x="465" y="160" text-anchor="middle" font-weight="700" fill="#e0115f">Eva · redatora (IA)</text>
+        <text x="465" y="182" text-anchor="middle">contexto da pessoa → JSON</text>
+        <text x="465" y="202" text-anchor="middle">{assunto, corpo}</text>
+        <rect x="700" y="130" width="270" height="94" rx="10" fill="none" stroke="currentColor" stroke-width="1.5"/>
+        <text x="835" y="160" text-anchor="middle" font-weight="600">Disparador de e-mail</text>
+        <text x="835" y="182" text-anchor="middle">descadastro? SMTP ok?</text>
+        <text x="835" y="202" text-anchor="middle">rodapé "não quero receber"</text>
+        <rect x="700" y="290" width="270" height="60" rx="10" fill="none" stroke="currentColor" stroke-width="1.5" stroke-dasharray="5 4"/>
+        <text x="835" y="316" text-anchor="middle" font-weight="600">SMTP da empresa</text>
+        <text x="835" y="336" text-anchor="middle">respostas vão para a caixa dela</text>
+        <rect x="700" y="20" width="270" height="60" rx="10" fill="none" stroke="currentColor" stroke-width="1.5" stroke-dasharray="5 4"/>
+        <text x="835" y="46" text-anchor="middle" font-weight="600">Registro</text>
+        <text x="835" y="66" text-anchor="middle">métricas + atividade no negócio</text>
+        <path d="M220 77 C 290 77, 290 160, 348 165" fill="none" stroke="currentColor" stroke-width="1.5" marker-end="url(#ar)"/>
+        <text x="262" y="104">por destinatário</text>
+        <path d="M220 267 C 290 267, 290 195, 348 190" fill="none" stroke="currentColor" stroke-width="1.5" marker-end="url(#ar)"/>
+        <text x="250" y="250">por negócio</text>
+        <line x1="580" y1="177" x2="698" y2="177" stroke="currentColor" stroke-width="1.5" marker-end="url(#ar)"/>
+        <text x="600" y="168">envia</text>
+        <line x1="835" y1="224" x2="835" y2="288" stroke="currentColor" stroke-width="1.5" marker-end="url(#ar)"/>
+        <line x1="835" y1="130" x2="835" y2="82" stroke="currentColor" stroke-width="1.5" marker-end="url(#ar)"/>
+        <text x="845" y="110">enviado / falhou</text>
+        <path d="M465 224 C 465 300, 300 330, 222 300" fill="none" stroke="#e0115f" stroke-width="1.5" stroke-dasharray="4 4" marker-end="url(#ar)"/>
+        <text x="330" y="338" fill="#e0115f">amostra antes de ligar</text>
+      </g>
+    </svg>
+    <figcaption>Novos são só o redator (em rosa), o disparador de e-mail e a ação do workflow. Público, agendamento, métricas, condições e histórico já existem.</figcaption>
+  </figure>
+</section>
+
+<section id="agente">
+  <h2>1. Agente e dados</h2>
+  <div class="grid">
+    <div class="card"><span class="n">Agente</span><h3>IA pronta "Eva · E-mail"</h3>
+      <ul><li>Persona de redatora comercial, com as mesmas regras invioláveis dos outros agentes: assuntos proibidos, preço só do cadastro, intenções.</li>
+      <li>Consulta o Catálogo para citar preço e produto cadastrados.</li></ul></div>
+    <div class="card"><span class="n">Dados</span><h3>Migration V221</h3>
+      <ul><li><code>campaign_channels</code> aceita <code>channel_type = 'EMAIL'</code>, com <code>agent_profile_id</code> e <code>objective</code>; o modelo de mensagem fica opcional no canal E-mail.</li>
+      <li><code>contacts.email_opt_out_at</code>: o link de descadastro bloqueia <b>só o e-mail</b> (o WhatsApp continua liberado).</li>
+      <li>Público "só com e-mail" no resolvedor, padrão no canal E-mail; quem recusou mensagens no cadastro também não recebe.</li></ul></div>
+  </div>
+</section>
+
+<section id="envio">
+  <h2>2. Escrita e envio</h2>
+  <div class="grid">
+    <div class="card"><span class="n">Redator</span><h3>Um texto por pessoa</h3>
+      <ul><li>Contexto: nome, empresa, negócio aberto (etapa, valor, itens) e as últimas 10 mensagens do WhatsApp.</li>
+      <li>A IA devolve <code>{assunto, corpo}</code> em JSON; cobrança na carteira de IA como agente/e-mail.</li></ul></div>
+    <div class="card"><span class="n">Disparador</span><h3>Conta SMTP da empresa</h3>
+      <ul><li>Rodapé "não quero mais receber" e "responder para" o e-mail da empresa.</li>
+      <li>Mesmo intervalo entre envios e o mesmo registro por destinatário das campanhas de WhatsApp: as métricas funcionam sem mudança.</li>
+      <li>Sem SMTP configurado: a campanha não sai e avisa "Configure o e-mail da empresa".</li></ul></div>
+  </div>
+</section>
+
+<section id="followup">
+  <h2>3. Follow-up: para sozinho, nunca insiste além do limite</h2>
+  <div class="two">
+    <div class="card"><span class="n">Workflow</span><h3>Ação "Enviar e-mail escrito pela IA"</h3>
+      <ul><li><code>SEND_AI_EMAIL</code>: agente, objetivo e máximo de envios por negócio (padrão 2).</li>
+      <li>Com o gatilho que já existe, "negócio parado na etapa", mais a condição de etapa (ex.: Orçamento enviado).</li>
+      <li>Cada envio vira atividade "E-mail" no negócio, com o texto enviado.</li>
+      <li>Só pode ser ativado depois de gerar uma amostra para um negócio real daquela etapa.</li></ul></div>
+    <div><h3>Quando para</h3>
+      <div class="stops">
+        <div class="stop"><b>O negócio mudou de etapa</b></div>
+        <div class="stop"><b>O negócio foi ganho ou perdido</b></div>
+        <div class="stop"><b>Chegou ao máximo de envios</b></div>
+        <div class="stop"><b>O contato se descadastrou ou não tem e-mail</b></div>
+      </div></div>
+  </div>
+</section>
+
+<section id="telas">
+  <h2>4. Telas e testes</h2>
+  <div class="grid">
+    <div class="card"><span class="n">Telas</span>
+      <ul><li>Campanha: canal E-mail, escolha do agente e do objetivo, botão "Ver 3 amostras" antes de "Disparar".</li>
+      <li>Workflow: ação nova com "Gerar amostra".</li>
+      <li>Página pública simples que confirma o descadastro.</li></ul></div>
+    <div class="card"><span class="n">Testes</span>
+      <ul><li>Backend: redator (JSON, regras, contexto), disparador (sem SMTP, descadastro, rodapé), ação do workflow (limites e paradas), público por e-mail, descadastro.</li>
+      <li>Front: formulário da campanha e da ação, amostras.</li></ul></div>
+  </div>
+</section>
+
+<section id="fora">
+  <h2>Fora desta entrega</h2>
+  <ul class="out">
+    <li>Ler as respostas por e-mail: elas chegam na caixa da empresa (o sistema ainda não recebe e-mail).</li>
+    <li>Abertura e clique: exigiriam um pixel de rastreio, uma decisão de LGPD à parte.</li>
+  </ul>
+  <p class="note">Desenho para aprovação em 20/12/2026. Depois dele vêm a especificação e o plano de implementação.</p>
+</section>
+</div>
+</body>
+</html>
