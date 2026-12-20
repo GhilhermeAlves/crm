@@ -33,6 +33,8 @@ import java.util.UUID;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
+import static org.mockito.ArgumentMatchers.anyInt;
+import static org.mockito.ArgumentMatchers.anyBoolean;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.mock;
@@ -105,6 +107,27 @@ class CatalogSaleToolProviderTest {
         assertTrue(result.contains("id=" + camiseta.id()));
         assertTrue(result.contains("R$ 89,90"));
         assertTrue(result.contains("estoque: 3"));
+    }
+
+    @Test
+    void semResultadoMostraOCatalogoParaOAgenteEscolher() {
+        when(catalog.list(companyId, "dinossauro", null, true, 0, CatalogSaleToolProvider.SEARCH_LIMIT))
+                .thenReturn(PageResponse.of(List.of(), 0, 10, 0));
+        when(catalog.list(companyId, null, null, true, 0, CatalogSaleToolProvider.SEARCH_LIMIT))
+                .thenReturn(PageResponse.of(List.of(camiseta), 0, 10, 1));
+
+        String result = run(CatalogSaleToolProvider.SEARCH, Map.of("busca", "dinossauro"));
+
+        assertTrue(result.contains("Nada com \"dinossauro\""));
+        assertTrue(result.contains("id=" + camiseta.id()));
+    }
+
+    @Test
+    void catalogoVazioAvisa() {
+        when(catalog.list(any(), any(), any(), anyBoolean(), anyInt(), anyInt()))
+                .thenReturn(PageResponse.of(List.of(), 0, 10, 0));
+
+        assertTrue(run(CatalogSaleToolProvider.SEARCH, Map.of("busca", "x")).contains("vazio"));
     }
 
     @Test

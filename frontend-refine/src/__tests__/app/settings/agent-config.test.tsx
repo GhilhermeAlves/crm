@@ -110,6 +110,19 @@ describe("Configuração do agente — nova arquitetura", () => {
     expect(request.systemPrompt).toBe("Você é a recepcionista da clínica.");
   });
 
+  it("o modelo é escolhido numa lista; sem modelo, mostra o padrão do provedor", () => {
+    render(<AgentConfigPage />);
+    expect(screen.getByRole("combobox", { name: "Modelo" }).textContent).toContain(
+      "Padrão do provedor",
+    );
+  });
+
+  it("um modelo fora da lista continua aparecendo no combobox", () => {
+    state.config = { ...(state.config as AgentConfig), model: "gpt-3.5-turbo" };
+    render(<AgentConfigPage />);
+    expect(screen.getByRole("combobox", { name: "Modelo" }).textContent).toContain("gpt-3.5-turbo");
+  });
+
   it("sem alterações, o botão salvar fica desabilitado", () => {
     render(<AgentConfigPage />);
     expect(

@@ -11,7 +11,7 @@ import java.util.UUID;
  * pelo {@code WhatsAppInboundAutoReplyProcessor}. Quando o registro ainda não
  * existe (safe default), {@code id} e {@code updatedAt} são {@code null} e os
  * parâmetros retornam os defaults de fábrica ({@code aiEnabled=false},
- * {@code allowAutoReply=false}, {@code cooldownMinutes=60}, {@code maxChars=1000}).
+ * {@code allowAutoReply=false}, {@code cooldownMinutes=0}, {@code maxChars=1000}).
  *
  * <p>V088 — além dos campos planos (compatibilidade), expõe a arquitetura do
  * agente em blocos: {@code identity}, {@code behavior}, {@code model},

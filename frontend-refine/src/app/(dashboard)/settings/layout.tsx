@@ -32,7 +32,10 @@ export default function SettingsLayout({ children }: { children: React.ReactNode
           <span className="font-medium text-foreground">{section.label}</span>
         </Link>
         {section.tabs.length > 1 && (
-          <nav aria-label={`Abas de ${section.label}`} className="overflow-x-auto border-b">
+          <nav
+            aria-label={`Abas de ${section.label}`}
+            className="overflow-x-auto overflow-y-hidden border-b"
+          >
             <div className="flex min-w-max gap-1">
               {section.tabs.map((tab) => (
                 <Link
