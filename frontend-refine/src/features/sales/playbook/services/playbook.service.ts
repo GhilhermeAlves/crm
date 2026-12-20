@@ -1,14 +1,30 @@
 import api from "@/lib/api";
-import type { Playbook, SalesGuide } from "../types/playbook.types";
+import type { Playbook, PlaybookItem, SalesGuide } from "../types/playbook.types";
 
 const BASE = "/companies";
+
+/** A API omite campos nulos; a tela compara com null (ex.: itens sem etapa). */
+const normalizeItem = (item: PlaybookItem): PlaybookItem => ({
+  ...item,
+  id: item.id ?? null,
+  stageId: item.stageId ?? null,
+  title: item.title ?? null,
+  required: item.required ?? false,
+  startsOn: item.startsOn ?? null,
+  endsOn: item.endsOn ?? null,
+});
+
+const normalize = (playbook: Playbook): Playbook => ({
+  ...playbook,
+  items: (playbook.items ?? []).map(normalizeItem),
+});
 
 export const PlaybookService = {
   async find(companyId: string, pipelineId: string): Promise<Playbook> {
     const response = await api.get<Playbook>(
       `${BASE}/${companyId}/pipelines/${pipelineId}/playbook`,
     );
-    return response.data;
+    return normalize(response.data);
   },
 
   async save(companyId: string, pipelineId: string, playbook: Playbook): Promise<Playbook> {
@@ -16,7 +32,7 @@ export const PlaybookService = {
       `${BASE}/${companyId}/pipelines/${pipelineId}/playbook`,
       playbook,
     );
-    return response.data;
+    return normalize(response.data);
   },
 
   /** Sugestão da IA para uma etapa; não grava nada. */
@@ -36,7 +52,7 @@ export const PlaybookService = {
     const response = await api.get<SalesGuide>(
       `${BASE}/${companyId}/opportunities/${opportunityId}/playbook`,
     );
-    return response.data;
+    return { ...response.data, items: (response.data.items ?? []).map(normalizeItem) };
   },
 
   async check(
