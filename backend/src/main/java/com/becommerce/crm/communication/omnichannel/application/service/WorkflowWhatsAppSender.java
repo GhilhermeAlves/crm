@@ -66,28 +66,60 @@ public class WorkflowWhatsAppSender {
                     workflowName, companyId, contactId);
             return "Não enviado: contato sem telefone.";
         }
-        Optional<Channel> channel = channels.findByCompanyId(companyId).stream()
-                .filter(c -> c.getType() == ChannelType.WHATSAPP && c.getStatus() == ChannelStatus.ACTIVE)
-                .min(Comparator.comparing(c -> String.valueOf(c.getId())));
+        Optional<Channel> channel = activeChannel(companyId);
         if (channel.isEmpty()) {
             log.warn("Workflow '{}': empresa sem canal de WhatsApp ativo (company={})", workflowName, companyId);
             return "Não enviado: nenhum canal de WhatsApp ativo.";
         }
-        Channel ch = channel.get();
+        UUID id = enqueue(companyId, channel.get(), contactId, phone, interpolate(template, contact.get()),
+                "Workflow: " + workflowName);
+        return "WhatsApp enfileirado: " + id;
+    }
+
+    /** {@code true} quando a empresa tem um canal de WhatsApp ativo para enviar. */
+    public boolean hasActiveChannel(UUID companyId) {
+        TenantContext.setCompanyId(companyId);
+        return activeChannel(companyId).isPresent();
+    }
+
+    /**
+     * Envia um texto avulso para um telefone (sem contato cadastrado) pelo canal de WhatsApp ativo
+     * da empresa; a conversa fica no Atendimento. Devolve {@code false} sem telefone ou sem canal.
+     */
+    public boolean sendToPhone(UUID companyId, String phone, String body, String origin) {
+        TenantContext.setCompanyId(companyId);
+        if (phone == null || phone.isBlank() || body == null || body.isBlank()) {
+            return false;
+        }
+        Optional<Channel> channel = activeChannel(companyId);
+        if (channel.isEmpty()) {
+            log.warn("{}: empresa sem canal de WhatsApp ativo (company={})", origin, companyId);
+            return false;
+        }
+        enqueue(companyId, channel.get(), null, phone, body, origin);
+        return true;
+    }
+
+    private Optional<Channel> activeChannel(UUID companyId) {
+        return channels.findByCompanyId(companyId).stream()
+                .filter(c -> c.getType() == ChannelType.WHATSAPP && c.getStatus() == ChannelStatus.ACTIVE)
+                .min(Comparator.comparing(c -> String.valueOf(c.getId())));
+    }
+
+    private UUID enqueue(UUID companyId, Channel ch, UUID contactId, String phone, String body, String origin) {
         String normalized = IgnoredContact.normalizePhone(phone);
         Conversation conversation = IgnoredContact.phoneVariants(normalized).stream()
                 .map(p -> conversations.findByCompanyAndChannelAndPhone(companyId, ch.getId(), p))
                 .flatMap(Optional::stream).findFirst()
                 .orElseGet(() -> conversations.save(Conversation.create(companyId, ch.getId(), contactId, normalized)));
-        String body = interpolate(template, contact.get());
         Message message = Message.createOutbound(companyId, conversation.getId(), ch.getId(), ch.getExternalId(),
                 conversation.getExternalPhone(), body, UUID.randomUUID());
         message.markSentBy(MessageAuthor.HUMAN);
-        message.markOrigin(MessageOrigin.SYSTEM, "Workflow: " + workflowName);
+        message.markOrigin(MessageOrigin.SYSTEM, origin);
         Message persisted = persister.persistPending(message);
         TenantContext.setCompanyId(companyId);
         SendQueue.enqueue(publisher, persisted);
-        return "WhatsApp enfileirado: " + persisted.getId();
+        return persisted.getId();
     }
 
     static String interpolate(String template, Contact c) {

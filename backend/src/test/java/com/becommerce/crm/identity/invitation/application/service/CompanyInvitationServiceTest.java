@@ -2,6 +2,7 @@ package com.becommerce.crm.identity.invitation.application.service;
 
 import com.becommerce.crm.analytics.audit.application.service.TenantAuditRecorder;
 import com.becommerce.crm.communication.notification.application.EmailSender;
+import com.becommerce.crm.communication.omnichannel.application.service.WorkflowWhatsAppSender;
 import com.becommerce.crm.identity.application.port.output.UserRepository;
 import com.becommerce.crm.identity.application.service.AuthService;
 import com.becommerce.crm.identity.domain.User;
@@ -146,6 +147,34 @@ class CompanyInvitationServiceTest {
         service.create(adminCompanyId, request("DENTAL", "STARTER", false), crmAdminId);
 
         verify(emailSender, never()).sendInvitation(anyString(), anyString(), anyString(), anyString());
+    }
+
+    @Test
+    void sendsTheLinkByTheConnectedWhatsAppWhenAPhoneIsGiven() {
+        WorkflowWhatsAppSender whatsApp = org.mockito.Mockito.mock(WorkflowWhatsAppSender.class);
+        when(whatsApp.sendToPhone(eq(adminCompanyId), eq("34999998888"), anyString(), anyString()))
+                .thenReturn(true);
+        service.setWhatsAppSender(whatsApp);
+        CreateRequest withPhone = new CreateRequest("Dono@Clinica.com", "Dono", "DENTAL", List.of("CRM", "AGENDA"),
+                "STARTER", 3, false, null, "34999998888");
+
+        LinkResponse response = service.create(adminCompanyId, withPhone, crmAdminId);
+
+        assertEquals(Boolean.TRUE, response.whatsAppSent());
+        org.mockito.ArgumentCaptor<String> body = org.mockito.ArgumentCaptor.forClass(String.class);
+        verify(whatsApp).sendToPhone(eq(adminCompanyId), eq("34999998888"), body.capture(), anyString());
+        assertTrue(body.getValue().contains(response.url()));
+    }
+
+    @Test
+    void withoutPhoneTheWhatsAppIsNotTouched() {
+        WorkflowWhatsAppSender whatsApp = org.mockito.Mockito.mock(WorkflowWhatsAppSender.class);
+        service.setWhatsAppSender(whatsApp);
+
+        LinkResponse response = service.create(adminCompanyId, request("DENTAL", "STARTER", false), crmAdminId);
+
+        assertEquals(null, response.whatsAppSent());
+        verify(whatsApp, never()).sendToPhone(any(), any(), any(), any());
     }
 
     @Test

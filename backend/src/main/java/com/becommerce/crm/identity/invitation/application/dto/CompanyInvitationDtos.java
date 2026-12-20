@@ -31,8 +31,20 @@ public final class CompanyInvitationDtos {
             @NotNull @Min(1) Integer maxUsers,
             Boolean sendEmail,
             /** Dados da empresa adiantados pelo SUPER_ADMIN (opcional). */
-            @Valid CompanyPrefill company
+            @Valid CompanyPrefill company,
+            /** WhatsApp do convidado: se preenchido, o link vai pelo WhatsApp conectado da empresa. */
+            @Size(max = 30) String whatsappPhone
     ) {
+        /** Sem o WhatsApp do convidado (chamadas anteriores ao campo). */
+        public CreateRequest(String email, String name, String segment, List<String> enabledModules, String plan,
+                             Integer maxUsers, Boolean sendEmail, CompanyPrefill company) {
+            this(email, name, segment, enabledModules, plan, maxUsers, sendEmail, company, null);
+        }
+
+        public boolean shouldSendWhatsApp() {
+            return whatsappPhone != null && !whatsappPhone.isBlank();
+        }
+
         public boolean shouldSendEmail() {
             return sendEmail == null || sendEmail;
         }
@@ -54,8 +66,15 @@ public final class CompanyInvitationDtos {
             CompanyPrefill company
     ) {}
 
-    /** Convite com link recém-gerado. O link anterior deixa de valer. */
-    public record LinkResponse(Response invitation, String url) {}
+    /**
+     * Convite com link recém-gerado. O link anterior deixa de valer. {@code whatsAppSent}: nulo
+     * quando não foi pedido; {@code false} quando a empresa não tem WhatsApp conectado.
+     */
+    public record LinkResponse(Response invitation, String url, Boolean whatsAppSent) {
+        public LinkResponse(Response invitation, String url) {
+            this(invitation, url, null);
+        }
+    }
 
     /**
      * Prévia pública em /convite-empresa/{token}. Plano, especialidade, limite e módulos são só para
