@@ -117,7 +117,9 @@ class SecurityAnnotationArchTest {
             "PublicTrichologyController#verify",
             // rota pública /api/v1/public/flow-webhooks/{token}: só o SHA-256 do token no banco
             // (função SECURITY DEFINER), corpo limitado a 256 KB e access_log desligado no nginx
-            "PublicFlowWebhookController#receive"
+            "PublicFlowWebhookController#receive",
+            // rota pública /api/v1/public/email/unsubscribe: token HMAC assinado no link do e-mail
+            "PublicEmailUnsubscribeController#unsubscribe"
     );
 
     private static final Set<String> CONTROLLERS_COM_IS_AUTHENTICATED = Set.of(

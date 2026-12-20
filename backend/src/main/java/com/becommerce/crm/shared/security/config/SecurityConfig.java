@@ -89,6 +89,7 @@ public class SecurityConfig {
                 .requestMatchers("/api/v1/public/registration/**").permitAll()
                 .requestMatchers("/api/v1/public/forms/**").permitAll()
                 .requestMatchers("/api/v1/public/trichology/**").permitAll()
+                .requestMatchers(HttpMethod.POST, "/api/v1/public/email/unsubscribe").permitAll()
                 .requestMatchers("/api/v1/omnichannel/whatsapp/webhook").permitAll()
                 .requestMatchers("/api/v1/omnichannel/instagram/webhook").permitAll()
                 .requestMatchers(HttpMethod.POST, "/api/v1/telegram/webhook/**").permitAll()
