@@ -6,6 +6,7 @@ import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
 import org.springframework.stereotype.Repository;
+import org.springframework.transaction.annotation.Transactional;
 
 import java.util.List;
 import java.util.Optional;
@@ -20,6 +21,11 @@ public interface SpringDataUserRepository extends JpaRepository<UserJpaEntity, U
     boolean existsByEmailAndIdNot(String email, UUID id);
     Optional<UserJpaEntity> findByInviteToken(String token);
     Optional<UserJpaEntity> findByKeycloakSub(String keycloakSub);
+
+    /** V219: tira da empresa e, sem outra empresa, encerra a conta (libera o e-mail). */
+    @Transactional
+    @Query(value = "SELECT app.release_user(:userId, :companyId)", nativeQuery = true)
+    String releaseUser(@Param("userId") UUID userId, @Param("companyId") UUID companyId);
 
     @Query("SELECT u FROM UserJpaEntity u WHERE u.companyId = :companyId AND u.deletedAt IS NULL " +
             "AND (:search IS NULL OR :search = '' OR " +

@@ -51,7 +51,6 @@ export const ROUTES = {
   SETTINGS_WHATSAPP: "/connections/integrations/whatsapp",
   SETTINGS_EMAIL: "/connections/integrations/email",
   SETTINGS_IMPORT: "/settings/import",
-  SETTINGS_TELEGRAM: "/connections/integrations/telegram",
   SETTINGS_COMPANY: "/settings/company",
   SETTINGS_COMPANY_PREFERENCES: "/settings/company/preferences",
   SETTINGS_COMPANY_USERS_NEW: "/settings/company/users/new",

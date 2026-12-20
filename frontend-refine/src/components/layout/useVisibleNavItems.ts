@@ -35,6 +35,7 @@ export function useVisibleNavItems() {
                 .filter(
                   (child) =>
                     (!child.crmAdminOnly || isPlatformAdmin) &&
+                    !(child.hiddenInGeneric && segment === "GENERIC") &&
                     hasPermission(child.permission) &&
                     (!child.module || isModuleEnabled(child.module)),
                 ),

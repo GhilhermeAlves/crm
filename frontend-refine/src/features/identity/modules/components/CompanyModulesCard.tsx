@@ -34,12 +34,17 @@ import {
   withBundled,
 } from "../types/modules.types";
 
-/** Especialidade e módulos da empresa — exclusivo do SUPER_ADMIN (dono da plataforma). */
+/**
+ * Especialidade e módulos da empresa — exclusivo do SUPER_ADMIN (dono da plataforma). A especialidade
+ * é escolhida no cadastro e nunca muda (outra especialidade = outra empresa); só a empresa da
+ * plataforma (segmentLocked = false) ainda pode trocar.
+ */
 export function CompanyModulesCard({ companyId }: { companyId: string }) {
   const { data, isLoading, isError } = useCompanyModules(companyId);
   const update = useUpdateCompanyModules(companyId);
   const { roles } = useAuth();
   const isPlatformAdmin = roles.includes("SUPER_ADMIN");
+  const segmentLocked = data?.segmentLocked ?? true;
   const [segment, setSegment] = useState<CompanySegment>("GENERIC");
   const [modules, setModules] = useState<CompanyModuleName[]>([]);
   const [confirming, setConfirming] = useState(false);
@@ -67,7 +72,7 @@ export function CompanyModulesCard({ companyId }: { companyId: string }) {
     setEnabled(groupModules, checked);
 
   const handleSegmentChange = (value: CompanySegment) => {
-    if (!isPlatformAdmin) return;
+    if (!isPlatformAdmin || segmentLocked) return;
     setSegment(value);
     setModules((current) => modulesForSegment(current, segment, value));
   };
@@ -94,25 +99,38 @@ export function CompanyModulesCard({ companyId }: { companyId: string }) {
           <p className="text-sm text-destructive">Não foi possível carregar os módulos.</p>
         ) : (
           <>
-            <div className="space-y-2">
-              <Label htmlFor="company-segment">Especialidade</Label>
-              <Select
-                value={segment}
-                onValueChange={(v) => handleSegmentChange(v as CompanySegment)}
-                disabled={!isPlatformAdmin}
-              >
-                <SelectTrigger id="company-segment" className="max-w-sm">
-                  <SelectValue />
-                </SelectTrigger>
-                <SelectContent>
-                  {SEGMENT_OPTIONS.map((option) => (
-                    <SelectItem key={option.value} value={option.value}>
-                      {option.label}
-                    </SelectItem>
-                  ))}
-                </SelectContent>
-              </Select>
-            </div>
+            {segmentLocked ? (
+              <div className="space-y-1">
+                <p className="text-sm font-medium">Especialidade</p>
+                <p className="text-base font-semibold" data-testid="company-segment">
+                  {segmentLabel(segment)}
+                </p>
+                <p className="text-xs text-muted-foreground">
+                  Escolhida no cadastro e não muda. Para atender outra especialidade, cadastre outra
+                  empresa.
+                </p>
+              </div>
+            ) : (
+              <div className="space-y-2">
+                <Label htmlFor="company-segment">Especialidade</Label>
+                <Select
+                  value={segment}
+                  onValueChange={(v) => handleSegmentChange(v as CompanySegment)}
+                  disabled={!isPlatformAdmin}
+                >
+                  <SelectTrigger id="company-segment" className="max-w-sm">
+                    <SelectValue />
+                  </SelectTrigger>
+                  <SelectContent>
+                    {SEGMENT_OPTIONS.map((option) => (
+                      <SelectItem key={option.value} value={option.value}>
+                        {option.label}
+                      </SelectItem>
+                    ))}
+                  </SelectContent>
+                </Select>
+              </div>
+            )}
 
             <fieldset>
               <legend className="mb-4 text-sm font-medium">Módulos habilitados</legend>
@@ -180,7 +198,7 @@ export function CompanyModulesCard({ companyId }: { companyId: string }) {
             )}
             {!isPlatformAdmin && (
               <p className="text-xs text-muted-foreground">
-                Somente o dono do CRM pode alterar especialidade e módulos.
+                Somente o dono do CRM pode alterar os módulos.
               </p>
             )}
           </>

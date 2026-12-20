@@ -24,6 +24,9 @@ public class CompanyRepositoryImpl implements CompanyRepository {
         CompanyJpaEntity entity = mapper.toJpaEntity(company);
         if (company.getId() == null || !repository.existsById(company.getId())) {
             entity.setId(null);
+            // Empresa nova vai já para o banco: a especialidade é gravada logo depois, por SQL, na mesma
+            // transação (V217 só aceita definir a especialidade na transação que criou a empresa).
+            return mapper.toDomainEntity(repository.saveAndFlush(entity));
         }
         CompanyJpaEntity saved = repository.save(entity);
         return mapper.toDomainEntity(saved);
@@ -64,5 +67,10 @@ public class CompanyRepositoryImpl implements CompanyRepository {
     @Override
     public void deleteById(UUID id) {
         repository.deleteById(id);
+    }
+
+    @Override
+    public java.util.List<String> deleteWithAccounts(UUID id) {
+        return repository.deleteCompanyAndAccounts(id);
     }
 }

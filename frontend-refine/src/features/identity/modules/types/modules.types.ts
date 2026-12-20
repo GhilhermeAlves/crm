@@ -44,6 +44,8 @@ export type CompanyModules = {
   companyId: string;
   segment: CompanySegment;
   enabledModules: CompanyModuleName[];
+  /** Especialidade fixa desde o cadastro (V217); só a empresa da plataforma vem `false`. */
+  segmentLocked: boolean;
 };
 
 export type UpdateCompanyModulesRequest = {

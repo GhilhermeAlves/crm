@@ -580,6 +580,22 @@ public class AuthService implements AuthUseCase {
         return "Kc!" + UUID.randomUUID() + "Aa1";
     }
 
+    /**
+     * Define a senha nova de quem aceitou um convite de empresa com uma conta que já existia
+     * (V218). Quem chama já conferiu o login e o e-mail do convite. Mesma regra da redefinição:
+     * conta do Keycloak troca lá; conta local antiga troca aqui.
+     */
+    public void replaceInvitedAccountPassword(User user, String newPassword) {
+        Password password = new Password(newPassword);
+        if (user.getKeycloakSub() != null && !user.getKeycloakSub().isBlank()) {
+            authServiceClient.resetPassword(user.getKeycloakSub(), user.getEmail().value(), newPassword);
+        } else {
+            user.updatePassword(password);
+            userRepository.save(user);
+        }
+        eventPublisher.publish(PasswordChangedEvent.create(user.getId(), user.getCompanyId()));
+    }
+
     @Override
     public void changePassword(UUID userId, String oldPassword, String newPassword) {
         User user = userRepository.findById(userId)

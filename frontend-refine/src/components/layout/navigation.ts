@@ -36,7 +36,6 @@ import {
   Cable,
   LayoutGrid,
   Plug,
-  Send,
   CreditCard,
 } from "lucide-react";
 import { ROUTES } from "@/lib/constants";
@@ -64,6 +63,8 @@ export interface NavItem {
     crmAdminOnly?: boolean;
     /** Odontologia e Tricologia: o subitem vira Pacientes, com nome e módulo próprios. */
     forPatients?: { label: string; module: CompanyModuleName };
+    /** Some na especialidade Genérica: lá o cadastro único é Pessoas (evita dois cadastros iguais). */
+    hiddenInGeneric?: boolean;
   }[];
 }
 
@@ -110,6 +111,7 @@ export const NAVIGATION: NavGroup[] = [
             href: ROUTES.PEOPLE_CUSTOMERS,
             module: "PEOPLE",
             forPatients: { label: "Pacientes", module: "PATIENTS" },
+            hiddenInGeneric: true,
           },
           { label: "Pessoas", href: ROUTES.PEOPLE, module: "PEOPLE" },
           { label: "Fornecedores", href: ROUTES.PEOPLE_SUPPLIERS, module: "SUPPLIERS" },
@@ -365,8 +367,7 @@ export const NAVIGATION: NavGroup[] = [
 ];
 
 /**
- * Páginas fora do menu: WhatsApp por QR (aberto pelo modal de Canais) e Telegram do Leo
- * (cartão em Integrações). Ficam aqui para o bloqueio por módulo (acesso direto pela URL)
+ * Páginas fora do menu: WhatsApp por QR (aberto pelo modal de Canais). Ficam aqui para o bloqueio por módulo (acesso direto pela URL)
  * e a busca "Ir para" continuarem valendo.
  */
 export const APP_PAGES: NavItem[] = [
@@ -376,13 +377,6 @@ export const APP_PAGES: NavItem[] = [
     icon: Smartphone,
     permission: "omnichannel:update",
     module: "WHATSAPP",
-  },
-  {
-    label: "Telegram (Leo)",
-    href: ROUTES.SETTINGS_TELEGRAM,
-    icon: Send,
-    permission: "company:update",
-    module: "TELEGRAM",
   },
 ];
 

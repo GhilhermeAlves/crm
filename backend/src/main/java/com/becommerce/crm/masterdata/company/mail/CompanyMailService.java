@@ -30,6 +30,9 @@ import java.util.regex.Pattern;
 import java.util.UUID;
 import java.util.function.Supplier;
 
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
+
 /**
  * E-mail da própria clínica: a clínica informa e-mail e senha (no Gmail, senha
  * de app) e os formulários saem dessa conta. Servidor e porta são deduzidos dos
@@ -37,6 +40,8 @@ import java.util.function.Supplier;
  */
 @Service
 public class CompanyMailService implements SystemMailAccount {
+
+    private static final Logger log = LoggerFactory.getLogger(CompanyMailService.class);
 
     record Server(String host, int port) {
     }
@@ -257,6 +262,24 @@ public class CompanyMailService implements SystemMailAccount {
         InviteMail mail = buildInvite(settings.get(), companyName, role, url);
         send(settings.get(), to, mail.subject(), mail.html(), settings.get().getSenderName(), mail.logo());
         return true;
+    }
+
+    /**
+     * Aviso simples (HTML já escapado por quem chama) pela conta de e-mail da empresa; false quando
+     * não há configuração ou o envio falha (o pedido não pode derrubar a transação de quem chama).
+     */
+    public boolean sendNotice(UUID companyId, String to, String subject, String html) {
+        Optional<CompanyMailSettingsJpaEntity> settings = find(companyId);
+        if (settings.isEmpty()) {
+            return false;
+        }
+        try {
+            send(settings.get(), to, subject, html, settings.get().getSenderName());
+            return true;
+        } catch (RuntimeException e) {
+            log.warn("Falha ao enviar aviso para {} (empresa={}): {}", to, companyId, e.getMessage());
+            return false;
+        }
     }
 
     /** Redefinição de senha pela conta de e-mail da empresa; false quando não há configuração. */

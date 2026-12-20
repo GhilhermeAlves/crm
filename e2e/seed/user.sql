@@ -83,3 +83,7 @@ VALUES ('22222222-2222-2222-2222-222222222222',
         'ADMIN',
         'ACTIVE')
 ON CONFLICT DO NOTHING;
+-- Tour de boas-vindas (V218): os usuários do E2E já o viram; senão o balão cobre a tela nos testes.
+INSERT INTO user_onboarding_tours (user_id, skipped)
+SELECT id, true FROM users
+ON CONFLICT (user_id) DO NOTHING;

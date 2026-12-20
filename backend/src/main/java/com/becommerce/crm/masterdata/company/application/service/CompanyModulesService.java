@@ -54,8 +54,15 @@ public class CompanyModulesService {
         }
         CompanyModules modules = repository.findByCompanyId(companyId)
                 .orElseThrow(() -> new CompanyNotFoundException(companyId));
-        return toResponse(companyId, modules);
+        return toResponse(companyId, modules, repository.isSegmentLocked(companyId));
     }
+
+    /**
+     * Regra (2026-12-19): a especialidade é do cadastro e nunca muda; outra especialidade = outra empresa.
+     * Exceção única: a empresa da plataforma (PG AUTOMAÇÃO, segment_locked = false).
+     */
+    static final String SEGMENT_LOCKED = "A especialidade da empresa não pode ser alterada. "
+            + "Para atender outra especialidade, cadastre outra empresa.";
 
     @Transactional
     public CompanyModulesResponse update(UUID companyId, UpdateCompanyModulesRequest request) {
@@ -69,13 +76,17 @@ public class CompanyModulesService {
         CompanySegment previous = repository.findByCompanyId(companyId)
                 .map(CompanyModules::segment)
                 .orElse(null);
+        boolean locked = repository.isSegmentLocked(companyId);
+        if (locked && previous != null && previous != segment) {
+            throw new InvalidCompanyModulesException(SEGMENT_LOCKED);
+        }
         if (!repository.update(companyId, modules)) {
             throw new CompanyNotFoundException(companyId);
         }
         if (catalogTemplateSeeder != null) {
             seedInTenant(companyId, segment, segment != previous);
         }
-        return toResponse(companyId, modules);
+        return toResponse(companyId, modules, locked);
     }
 
     /**
@@ -118,8 +129,8 @@ public class CompanyModulesService {
         return repository.findByCompanyId(companyId).map(CompanyModules::segment).orElse(CompanySegment.GENERIC);
     }
 
-    private static CompanyModulesResponse toResponse(UUID companyId, CompanyModules modules) {
+    private static CompanyModulesResponse toResponse(UUID companyId, CompanyModules modules, boolean locked) {
         return new CompanyModulesResponse(companyId.toString(), modules.segment().name(),
-                modules.orderedModules().stream().map(Enum::name).toList());
+                modules.orderedModules().stream().map(Enum::name).toList(), locked);
     }
 }

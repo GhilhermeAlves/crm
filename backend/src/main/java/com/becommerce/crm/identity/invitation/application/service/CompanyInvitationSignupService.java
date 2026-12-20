@@ -1,5 +1,9 @@
 package com.becommerce.crm.identity.invitation.application.service;
 
+import com.becommerce.crm.identity.invitation.application.dto.CompanyInvitationDtos.ModuleRequest;
+import com.becommerce.crm.identity.invitation.application.dto.CompanyInvitationDtos.ModuleRequestResponse;
+import com.becommerce.crm.masterdata.storage.application.dto.StorageDownload;
+import java.util.UUID;
 import com.becommerce.crm.identity.application.port.output.PasswordEncoder;
 import com.becommerce.crm.identity.application.service.KeycloakSignupSaga;
 import com.becommerce.crm.identity.domain.valueobject.Password;
@@ -37,6 +41,18 @@ public class CompanyInvitationSignupService {
     public PreviewResponse preview(String token, String clientKey) {
         checkRate(clientKey);
         return invitationService.preview(token);
+    }
+
+    /** Público: o convidado pede um módulo não assinado (e-mail para quem convidou). */
+    public ModuleRequestResponse requestModule(ModuleRequest request, String clientKey) {
+        checkRate(clientKey);
+        return invitationService.requestModule(request.token(), request.module());
+    }
+
+    /** Público: documento adiantado no convite. */
+    public StorageDownload downloadDocument(String token, UUID documentId, String clientKey) {
+        checkRate(clientKey);
+        return invitationService.downloadDocument(token, documentId);
     }
 
     public Response register(RegisterRequest request, String clientKey) {

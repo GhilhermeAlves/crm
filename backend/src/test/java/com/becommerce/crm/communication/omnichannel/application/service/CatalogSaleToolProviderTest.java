@@ -108,6 +108,29 @@ class CatalogSaleToolProviderTest {
     }
 
     @Test
+    void buscaMostraADescricaoParaOAgenteExplicarOItem() {
+        CatalogItemResponse modulo = new CatalogItemResponse(UUID.randomUUID(), companyId,
+                CatalogItemType.PRODUCT, "Módulo Financeiro", "Contas a pagar e receber,\n fluxo de caixa.",
+                "Módulos", new BigDecimal("99.90"), "BRL", "MODULO-FINANCE", null, 0, 0, true, null, null);
+
+        String line = CatalogSaleToolProvider.line(modulo, false);
+
+        assertTrue(line.contains("Contas a pagar e receber, fluxo de caixa."));
+        assertTrue(line.contains("R$ 99,90"));
+    }
+
+    @Test
+    void descricaoLongaEhCortadaNaBusca() {
+        CatalogItemResponse longo = new CatalogItemResponse(UUID.randomUUID(), companyId,
+                CatalogItemType.PRODUCT, "Item", "x".repeat(500), null, new BigDecimal("1.00"), "BRL",
+                null, null, 0, 0, true, null, null);
+
+        String line = CatalogSaleToolProvider.line(longo, false);
+
+        assertTrue(line.endsWith("x".repeat(CatalogSaleToolProvider.DESCRIPTION_LIMIT) + "…"));
+    }
+
+    @Test
     void semModuloEstoqueNaoMostraNemBarraPeloSaldo() {
         when(modules.isEnabled(companyId, CompanyModule.INVENTORY)).thenReturn(false);
         when(orders.create(eq(companyId), any(), any())).thenReturn(view());

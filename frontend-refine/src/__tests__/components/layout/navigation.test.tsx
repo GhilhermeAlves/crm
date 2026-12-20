@@ -184,10 +184,17 @@ describe("Menu Pessoas", () => {
     expect(children()).not.toContain("Pacientes");
   });
 
-  it("fora da saúde continua Clientes, no módulo Pessoas", () => {
+  it("na Genérica o cadastro único é Pessoas (sem Clientes)", () => {
     state.segment = "GENERIC";
     people();
-    expect(children()).toEqual(expect.arrayContaining(["Clientes", "Pessoas"]));
+    expect(children()).toContain("Pessoas");
+    expect(children()).not.toContain("Clientes");
     expect(children()).not.toContain("Pacientes");
+  });
+
+  it("em outra especialidade sem pacientes continua Clientes", () => {
+    state.segment = "OCCUPATIONAL_SAFETY";
+    people();
+    expect(children()).toEqual(expect.arrayContaining(["Clientes", "Pessoas"]));
   });
 });

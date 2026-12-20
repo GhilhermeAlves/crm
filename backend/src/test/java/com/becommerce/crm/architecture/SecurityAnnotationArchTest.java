@@ -80,6 +80,10 @@ class SecurityAnnotationArchTest {
             "CompanyInvitationController#preview",
             // TODO revisar: cadastro público a partir de convite de empresa por token
             "CompanyInvitationController#register",
+            // convite de empresa: documento por token no corpo (hash na policy RLS) e rate limit por IP
+            "CompanyInvitationController#downloadDocument",
+            // convite de empresa: pedido de módulo por token; só manda e-mail a quem convidou, rate limit por IP
+            "CompanyInvitationController#requestModule",
             // TODO revisar: prévia pública do convite por token
             "InvitationController#preview",
             // TODO revisar: cadastro público a partir de convite por token
@@ -136,6 +140,8 @@ class SecurityAnnotationArchTest {
             "CompanyInvitationController",
             // me: dados da conta do próprio usuário
             "MeController",
+            // tour de boas-vindas do próprio usuário (V218)
+            "OnboardingTourController",
             // membership: associação do próprio usuário à empresa
             "MembershipController",
             // onboarding: conclusão do onboarding da própria conta

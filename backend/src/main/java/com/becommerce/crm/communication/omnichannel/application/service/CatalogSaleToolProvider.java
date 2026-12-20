@@ -52,6 +52,7 @@ public class CatalogSaleToolProvider implements AgentToolProvider {
     static final String SEARCH = "consultar_catalogo";
     static final String ORDER = "registrar_pedido";
     static final int SEARCH_LIMIT = 10;
+    static final int DESCRIPTION_LIMIT = 200;
     static final int MAX_ITEMS = 30;
 
     private static final String STRING = "string";
@@ -171,6 +172,12 @@ public class CatalogSaleToolProvider implements AgentToolProvider {
         }
         if (i.category() != null) {
             sb.append(" | ").append(i.category());
+        }
+        // A descrição deixa o agente explicar o item (ex.: os módulos MODULO-* da vitrine do convite).
+        if (i.description() != null && !i.description().isBlank()) {
+            String text = i.description().strip().replaceAll("\\s+", " ");
+            sb.append(" | ").append(text.length() > DESCRIPTION_LIMIT
+                    ? text.substring(0, DESCRIPTION_LIMIT) + "…" : text);
         }
         return sb.toString();
     }

@@ -19,9 +19,11 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
+import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.argThat;
 import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
@@ -58,6 +60,47 @@ class CompanyModulesServiceTest {
 
         assertEquals(List.of("CRM", "AGENDA"), response.enabledModules());
         verify(repository).update(eq(companyId), argThat(m -> "CRM,AGENDA".equals(m.toCsv())));
+    }
+
+    @Test
+    void especialidadeNuncaMudaDepoisDoCadastro() {
+        when(repository.findByCompanyId(companyId)).thenReturn(Optional.of(new CompanyModules(
+                CompanySegment.DENTAL, EnumSet.of(CompanyModule.CRM))));
+        when(repository.isSegmentLocked(companyId)).thenReturn(true);
+
+        InvalidCompanyModulesException e = assertThrows(InvalidCompanyModulesException.class, () -> service.update(
+                companyId, new UpdateCompanyModulesRequest("TRICHOLOGY", List.of("CRM"))));
+
+        assertEquals(CompanyModulesService.SEGMENT_LOCKED, e.getMessage());
+        verify(repository, never()).update(any(), any());
+    }
+
+    @Test
+    void empresaDaPlataformaPodeTrocarDeEspecialidade() {
+        when(repository.findByCompanyId(companyId)).thenReturn(Optional.of(new CompanyModules(
+                CompanySegment.GENERIC, EnumSet.of(CompanyModule.CRM))));
+        when(repository.isSegmentLocked(companyId)).thenReturn(false);
+        when(repository.update(eq(companyId), any())).thenReturn(true);
+
+        CompanyModulesResponse response = service.update(companyId,
+                new UpdateCompanyModulesRequest("DENTAL", List.of("CRM")));
+
+        assertEquals("DENTAL", response.segment());
+        assertFalse(response.segmentLocked());
+    }
+
+    @Test
+    void mesmaEspecialidadeSalvaOsModulos() {
+        when(repository.findByCompanyId(companyId)).thenReturn(Optional.of(new CompanyModules(
+                CompanySegment.DENTAL, EnumSet.of(CompanyModule.CRM))));
+        when(repository.isSegmentLocked(companyId)).thenReturn(true);
+        when(repository.update(eq(companyId), any())).thenReturn(true);
+
+        CompanyModulesResponse response = service.update(companyId,
+                new UpdateCompanyModulesRequest("DENTAL", List.of("CRM", "AGENDA")));
+
+        assertEquals("DENTAL", response.segment());
+        assertEquals(List.of("CRM", "AGENDA"), response.enabledModules());
     }
 
     @Test

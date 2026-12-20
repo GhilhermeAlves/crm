@@ -12,4 +12,7 @@ public interface CompanyModulesRepository {
 
     /** Atualiza segmento/módulos; retorna {@code false} se a empresa não existir. */
     boolean update(UUID companyId, CompanyModules modules);
+
+    /** True quando a especialidade da empresa é fixa (V217): todas, menos a empresa da plataforma. */
+    boolean isSegmentLocked(UUID companyId);
 }

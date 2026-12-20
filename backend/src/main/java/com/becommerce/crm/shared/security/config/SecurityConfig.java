@@ -84,6 +84,8 @@ public class SecurityConfig {
                 .requestMatchers(HttpMethod.POST, "/api/v1/invitations/register").permitAll()
                 .requestMatchers(HttpMethod.GET, "/api/v1/company-invitations/preview").permitAll()
                 .requestMatchers(HttpMethod.POST, "/api/v1/company-invitations/register").permitAll()
+                .requestMatchers(HttpMethod.POST, "/api/v1/company-invitations/module-request").permitAll()
+                .requestMatchers(HttpMethod.POST, "/api/v1/company-invitations/documents/*/download").permitAll()
                 .requestMatchers("/api/v1/public/registration/**").permitAll()
                 .requestMatchers("/api/v1/public/forms/**").permitAll()
                 .requestMatchers("/api/v1/public/trichology/**").permitAll()

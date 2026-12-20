@@ -1,5 +1,15 @@
 package com.becommerce.crm.identity.invitation.web;
 
+import com.becommerce.crm.identity.invitation.application.dto.CompanyInvitationDtos.DocumentDownloadRequest;
+import com.becommerce.crm.identity.invitation.application.dto.CompanyInvitationDtos.DocumentView;
+import com.becommerce.crm.identity.invitation.application.dto.CompanyInvitationDtos.ModuleRequest;
+import com.becommerce.crm.identity.invitation.application.dto.CompanyInvitationDtos.ModuleRequestResponse;
+import com.becommerce.crm.identity.invitation.application.dto.CompanyInvitationDtos.PasswordUpdateRequest;
+import com.becommerce.crm.identity.invitation.application.service.CompanyInvitationDocumentService;
+import com.becommerce.crm.masterdata.storage.application.dto.StorageDownload;
+import org.springframework.http.ContentDisposition;
+import org.springframework.http.HttpHeaders;
+import java.nio.charset.StandardCharsets;
 import com.becommerce.crm.identity.invitation.application.dto.CompanyInvitationDtos.AcceptRequest;
 import com.becommerce.crm.identity.invitation.application.dto.CompanyInvitationDtos.CreateRequest;
 import com.becommerce.crm.identity.invitation.application.dto.CompanyInvitationDtos.DocumentReadResponse;
@@ -45,13 +55,16 @@ public class CompanyInvitationController {
     private final CompanyInvitationService invitationService;
     private final CompanyInvitationSignupService signupService;
     private final CompanyDocumentReader documentReader;
+    private final CompanyInvitationDocumentService documentService;
 
     public CompanyInvitationController(CompanyInvitationService invitationService,
                                        CompanyInvitationSignupService signupService,
-                                       CompanyDocumentReader documentReader) {
+                                       CompanyDocumentReader documentReader,
+                                       CompanyInvitationDocumentService documentService) {
         this.invitationService = invitationService;
         this.signupService = signupService;
         this.documentReader = documentReader;
+        this.documentService = documentService;
     }
 
     @PostMapping
@@ -103,6 +116,63 @@ public class CompanyInvitationController {
                                                    @RequestParam(defaultValue = "false") boolean send,
                                                    @AuthenticationPrincipal CurrentUser principal) {
         return ResponseEntity.ok(invitationService.regenerate(principal.companyId(), invitationId, send));
+    }
+
+    /** Documentos adiantados no convite (PDF, JPG ou PNG até 10 MB); o convidado confere no aceite. */
+    @PostMapping(value = "/{invitationId}/documents", consumes = MediaType.MULTIPART_FORM_DATA_VALUE)
+    @PreAuthorize("hasRole('SUPER_ADMIN')")
+    public ResponseEntity<DocumentView> uploadDocument(@PathVariable UUID invitationId,
+                                                       @RequestPart("file") MultipartFile file,
+                                                       @AuthenticationPrincipal CurrentUser principal)
+            throws IOException {
+        return ResponseEntity.status(HttpStatus.CREATED).body(documentService.upload(principal.companyId(),
+                invitationId, file.getOriginalFilename(), file.getBytes(), principal.userId()));
+    }
+
+    @GetMapping("/{invitationId}/documents")
+    @PreAuthorize("hasRole('SUPER_ADMIN')")
+    public ResponseEntity<List<DocumentView>> listDocuments(@PathVariable UUID invitationId,
+                                                            @AuthenticationPrincipal CurrentUser principal) {
+        return ResponseEntity.ok(documentService.list(principal.companyId(), invitationId));
+    }
+
+    @DeleteMapping("/{invitationId}/documents/{documentId}")
+    @PreAuthorize("hasRole('SUPER_ADMIN')")
+    public ResponseEntity<Void> deleteDocument(@PathVariable UUID invitationId, @PathVariable UUID documentId,
+                                               @AuthenticationPrincipal CurrentUser principal) {
+        documentService.delete(principal.companyId(), invitationId, documentId);
+        return ResponseEntity.noContent().build();
+    }
+
+    /** Público: o convidado baixa um documento do convite. O token vai no corpo, não na URL. */
+    @PostMapping("/documents/{documentId}/download")
+    public ResponseEntity<byte[]> downloadDocument(
+            @PathVariable UUID documentId,
+            @Valid @RequestBody DocumentDownloadRequest request,
+            @RequestHeader(value = "X-Real-IP", required = false) String realIp) {
+        StorageDownload file = signupService.downloadDocument(request.token(), documentId, clientKey(realIp));
+        return ResponseEntity.ok()
+                .header(HttpHeaders.CONTENT_DISPOSITION, ContentDisposition.attachment()
+                        .filename(file.fileName(), StandardCharsets.UTF_8).build().toString())
+                .contentType(MediaType.parseMediaType(file.contentType()))
+                .body(file.data());
+    }
+
+    /** Público: o convidado pede um módulo não assinado; nada é ativado (e-mail a quem convidou). */
+    @PostMapping("/module-request")
+    public ResponseEntity<ModuleRequestResponse> requestModule(
+            @Valid @RequestBody ModuleRequest request,
+            @RequestHeader(value = "X-Real-IP", required = false) String realIp) {
+        return ResponseEntity.ok(signupService.requestModule(request, clientKey(realIp)));
+    }
+
+    /** Conta que já existia: senha nova obrigatória, logado com o e-mail do convite. */
+    @PostMapping("/password")
+    @PreAuthorize("isAuthenticated()")
+    public ResponseEntity<Void> updatePassword(@Valid @RequestBody PasswordUpdateRequest request,
+                                               @AuthenticationPrincipal CurrentUser principal) {
+        invitationService.updatePassword(request.token(), request.newPassword(), principal.userId());
+        return ResponseEntity.noContent().build();
     }
 
     /** Público: prévia em /convite-empresa/{token}. */
