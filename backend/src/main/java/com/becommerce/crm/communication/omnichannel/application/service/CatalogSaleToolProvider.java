@@ -152,10 +152,22 @@ public class CatalogSaleToolProvider implements AgentToolProvider {
         String query = text(args.get("busca"));
         List<CatalogItemResponse> found = inTenant(session.companyId(),
                 () -> catalog.list(session.companyId(), query, null, true, 0, SEARCH_LIMIT)).content();
-        if (found.isEmpty()) {
-            return query == null ? "O catálogo está vazio." : "Nada encontrado para \"" + query + "\".";
-        }
         boolean stock = tracksStock(session.companyId());
+        if (found.isEmpty() && query != null) {
+            // A pessoa descreve o que quer ("lembrancinha de dinossauro"), não o nome do item: sem
+            // resultado, o agente vê o catálogo e decide se algum item (inclusive personalizado) serve.
+            List<CatalogItemResponse> all = inTenant(session.companyId(),
+                    () -> catalog.list(session.companyId(), null, null, true, 0, SEARCH_LIMIT)).content();
+            if (all.isEmpty()) {
+                return "O catálogo está vazio.";
+            }
+            return "Nada com \"" + query + "\" no nome. Itens do catálogo; veja pela descrição se algum atende"
+                    + " ao pedido (itens personalizados aceitam o tema da pessoa):\n"
+                    + all.stream().map(i -> line(i, stock)).collect(Collectors.joining("\n"));
+        }
+        if (found.isEmpty()) {
+            return "O catálogo está vazio.";
+        }
         return found.stream().map(i -> line(i, stock)).collect(Collectors.joining("\n"));
     }
 
