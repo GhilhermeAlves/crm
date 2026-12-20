@@ -110,11 +110,16 @@ describe("CompanyInvitationLanding (etapas)", () => {
     await passAccess();
     fillRegistration();
     next();
-    expect(await screen.findByText("Seu plano")).toBeTruthy();
+    expect(await screen.findByText("Módulos incluídos no seu plano")).toBeTruthy();
+    next();
+    expect(screen.getByText("Seu plano")).toBeTruthy();
     expect(screen.getByText(/R\$\s?199,00\/mês/)).toBeTruthy();
     expect(screen.getAllByRole("link", { name: "suporte@pg.com" }).length).toBeGreaterThan(0);
+    // Etapa já passada no topo volta direto para ela.
+    fireEvent.click(screen.getByRole("button", { name: /Cadastro/ }));
+    expect(screen.getByText("Dados da empresa")).toBeTruthy();
     next();
-    expect(screen.getByText("Módulos incluídos no seu plano")).toBeTruthy();
+    next();
     next();
     fillAddress();
     next();
@@ -161,8 +166,7 @@ describe("CompanyInvitationLanding (etapas)", () => {
     await passAccess();
     fillRegistration();
     next();
-    next();
-    expect(screen.getByText("Conheça outros módulos")).toBeTruthy();
+    expect(await screen.findByText("Conheça outros módulos")).toBeTruthy();
     expect(screen.getAllByText(/R\$\s?99,90\/mês/).length).toBe(1);
     expect(screen.getAllByText("Sob consulta").length).toBeGreaterThan(0);
     const button = screen.getAllByRole("button", { name: /^Solicitar / })[0];

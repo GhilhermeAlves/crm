@@ -12,6 +12,8 @@ export type CreateCompanyInvitationRequest = {
   sendEmail?: boolean;
   /** Dados da empresa adiantados pelo admin; o convidado confere ao aceitar. */
   company?: CompanyPrefill;
+  /** WhatsApp do convidado: o link vai pelo WhatsApp conectado da empresa. */
+  whatsappPhone?: string;
 };
 
 /** Dados adiantados no convite: todos opcionais (só os preenchidos são enviados). */
@@ -42,6 +44,8 @@ export type CompanyInvitation = {
 export type CompanyInvitationLink = {
   invitation: CompanyInvitation;
   url: string;
+  /** `null` quando não foi pedido; `false` quando a empresa não tem WhatsApp conectado. */
+  whatsAppSent?: boolean | null;
 };
 
 /** GET /company-invitations/preview (público). */

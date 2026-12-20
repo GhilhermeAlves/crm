@@ -1,5 +1,8 @@
 import { describe, it, expect } from "vitest";
-import { tenantPlanModules } from "@/features/identity/tenants/schemas/tenant.schema";
+import {
+  planCoveringModules,
+  tenantPlanModules,
+} from "@/features/identity/tenants/schemas/tenant.schema";
 
 describe("tenantPlanModules (espelho do backend)", () => {
   it("Essencial é a parte clínica básica, sem comercial", () => {
@@ -11,6 +14,11 @@ describe("tenantPlanModules (espelho do backend)", () => {
       "DOCUMENTS",
       "TASKS",
       "STORAGE",
+      "PEOPLE",
+      "SUPPLIERS",
+      "EMPLOYEES",
+      "LOCATIONS",
+      "PATIENT_BILLING",
     ]);
     expect(tenantPlanModules.essential).not.toContain("CRM");
   });
@@ -21,7 +29,22 @@ describe("tenantPlanModules (espelho do backend)", () => {
       const prev = tenantPlanModules[order[i - 1]];
       expect(tenantPlanModules[order[i]]).toEqual(expect.arrayContaining(prev));
     }
-    // 21 + Canais (CHANNELS), que saiu de Atendimento para o grupo Conexões.
-    expect(new Set(tenantPlanModules.enterprise).size).toBe(22);
+    // 21 + Canais + Pessoas, Fornecedores, Funcionários, Localidades, Cobrança de pacientes,
+    // Simulador de crédito, WhatsApp e Telegram (espelho do backend).
+    expect(new Set(tenantPlanModules.enterprise).size).toBe(30);
+  });
+});
+
+describe("planCoveringModules", () => {
+  it("escolhe o menor plano que tem todos os módulos marcados", () => {
+    expect(planCoveringModules(["AGENDA", "PEOPLE", "PATIENT_BILLING"])).toBe("essential");
+    expect(planCoveringModules(["AGENDA", "FINANCE"])).toBe("starter");
+    expect(planCoveringModules(["AGENDA", "INBOX"])).toBe("professional");
+    expect(planCoveringModules(["AGENDA", "AI_AGENT"])).toBe("business");
+  });
+
+  it("módulos fora de todos os planos não sobem o plano", () => {
+    expect(planCoveringModules(["AGENDA", "TRICHOLOGY", "CARD_FEES"])).toBe("essential");
+    expect(planCoveringModules([])).toBe("essential");
   });
 });

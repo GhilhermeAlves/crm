@@ -3,15 +3,22 @@ import { fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { CompanyInvitationDialog } from "@/features/identity/company-invitations/components/CompanyInvitationDialog";
 
-const { readDocument, fetchCep, create, uploadDocument } = vi.hoisted(() => ({
+const { readDocument, fetchCep, create, uploadDocument, whatsAppAvailable } = vi.hoisted(() => ({
   readDocument: vi.fn(),
   fetchCep: vi.fn(),
   create: vi.fn(),
   uploadDocument: vi.fn(),
+  whatsAppAvailable: vi.fn(),
 }));
 
 vi.mock("@/features/identity/company-invitations/service", () => ({
-  CompanyInvitationService: { readDocument, create, uploadDocument, list: vi.fn() },
+  CompanyInvitationService: {
+    readDocument,
+    create,
+    uploadDocument,
+    whatsAppAvailable,
+    list: vi.fn(),
+  },
 }));
 vi.mock("@/features/identity/tenants/services/cep.service", () => ({
   fetchAddressByCep: fetchCep,
@@ -36,7 +43,7 @@ function openDialog() {
 
 const next = () => fireEvent.click(screen.getByRole("button", { name: "Continuar" }));
 
-/** Responsável → Plano → Módulos → Documentos. */
+/** Responsável → Módulos → Plano → Documentos. */
 function goToDocuments() {
   fireEvent.change(screen.getByLabelText("E-mail do convidado"), {
     target: { value: "dono@empresa.com" },
@@ -126,6 +133,54 @@ describe("CompanyInvitationDialog — etapas", () => {
   beforeEach(() => {
     create.mockReset();
     uploadDocument.mockReset();
+    whatsAppAvailable.mockReset();
+    whatsAppAvailable.mockResolvedValue(false);
+  });
+
+  it("módulos vêm antes do plano e o plano segue os módulos marcados", () => {
+    openDialog();
+    fireEvent.change(screen.getByLabelText("E-mail do convidado"), {
+      target: { value: "dono@empresa.com" },
+    });
+    next();
+    expect(screen.getByText("Módulos habilitados")).toBeTruthy();
+    fireEvent.click(screen.getByLabelText("Agente de IA"));
+    next();
+
+    expect(screen.getByTestId("company-invite-plan").textContent).toBe("Business");
+    expect(valueOf("Usuários")).toBe("15");
+  });
+
+  it("as etapas já passadas no topo voltam direto para elas", () => {
+    openDialog();
+    fireEvent.change(screen.getByLabelText("E-mail do convidado"), {
+      target: { value: "dono@empresa.com" },
+    });
+    next();
+    next();
+    fireEvent.click(screen.getByRole("button", { name: "1. Responsável" }));
+
+    expect(valueOf("E-mail do convidado")).toBe("dono@empresa.com");
+  });
+
+  it("com WhatsApp conectado, manda o link pelo número do convidado", async () => {
+    whatsAppAvailable.mockResolvedValue(true);
+    create.mockResolvedValue({
+      invitation: { id: "inv-2", email: "dono@empresa.com" },
+      url: "https://crm/convite/tok",
+      whatsAppSent: true,
+    });
+    openDialog();
+    goToDocuments();
+    next();
+    fireEvent.click(await screen.findByLabelText("Enviar convite pelo WhatsApp da empresa"));
+    fireEvent.change(screen.getByLabelText("WhatsApp do convidado"), {
+      target: { value: "34999998888" },
+    });
+    fireEvent.click(screen.getByRole("button", { name: "Enviar convite" }));
+
+    await waitFor(() => expect(create).toHaveBeenCalled());
+    expect(create.mock.calls[0][0].whatsappPhone).toBe("34999998888");
   });
 
   it("não sai da primeira etapa sem e-mail válido", () => {

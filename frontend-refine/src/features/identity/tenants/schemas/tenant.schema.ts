@@ -111,6 +111,11 @@ const ESSENTIAL_MODULES: CompanyModuleName[] = [
   "DOCUMENTS",
   "TASKS",
   "STORAGE",
+  "PEOPLE",
+  "SUPPLIERS",
+  "EMPLOYEES",
+  "LOCATIONS",
+  "PATIENT_BILLING",
 ];
 const STARTER_MODULES: CompanyModuleName[] = [
   ...ESSENTIAL_MODULES,
@@ -120,6 +125,7 @@ const STARTER_MODULES: CompanyModuleName[] = [
   "REPORTS",
   "INVENTORY",
   "DATA_MIGRATION",
+  "CREDIT_SIMULATOR",
 ];
 const PROFESSIONAL_MODULES: CompanyModuleName[] = [
   ...STARTER_MODULES,
@@ -129,6 +135,9 @@ const PROFESSIONAL_MODULES: CompanyModuleName[] = [
   "CAMPAIGNS",
   "ROLES",
   "AUDIT",
+  // WhatsApp e Telegram vêm dentro de Canais (V214).
+  "WHATSAPP",
+  "TELEGRAM",
 ];
 const BUSINESS_MODULES: CompanyModuleName[] = [
   ...PROFESSIONAL_MODULES,
@@ -145,3 +154,18 @@ export const tenantPlanModules: Record<TenantPlanName, CompanyModuleName[]> = {
   business: BUSINESS_MODULES,
   enterprise: [...BUSINESS_MODULES],
 };
+
+const PLAN_ORDER: TenantPlanName[] = ["essential", "starter", "professional", "business"];
+
+/**
+ * Menor plano que cobre os módulos marcados. Módulos fora de todos os planos (ex.: Tricologia,
+ * Taxas do cartão) não sobem o plano: ficam como extras do convite.
+ */
+export function planCoveringModules(modules: readonly CompanyModuleName[]): TenantPlanName {
+  const inSomePlan = new Set<CompanyModuleName>(BUSINESS_MODULES);
+  const relevant = modules.filter((m) => inSomePlan.has(m));
+  return (
+    PLAN_ORDER.find((plan) => relevant.every((m) => tenantPlanModules[plan].includes(m))) ??
+    "business"
+  );
+}

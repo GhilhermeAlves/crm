@@ -40,13 +40,14 @@ public enum CompanyPlan {
                 CompanyModule.CATALOG, CompanyModule.DOCUMENTS,
                 CompanyModule.TASKS, CompanyModule.STORAGE,
                 CompanyModule.PEOPLE, CompanyModule.SUPPLIERS, CompanyModule.EMPLOYEES, CompanyModule.LOCATIONS,
+                CompanyModule.PATIENT_BILLING,
                 // Removido para empresas fora do segmento TRICHOLOGY (CompanyService.applyPlanModules).
                 CompanyModule.TRICHOLOGY);
         if (this == ESSENTIAL) return modules;
         modules.addAll(EnumSet.of(
                 CompanyModule.FINANCE, CompanyModule.CRM, CompanyModule.SALES, CompanyModule.REPORTS,
                 CompanyModule.INVENTORY, CompanyModule.DATA_MIGRATION,
-                CompanyModule.CREDIT_SIMULATOR, CompanyModule.PATIENT_BILLING));
+                CompanyModule.CREDIT_SIMULATOR));
         if (this == STARTER) return modules;
         modules.addAll(EnumSet.of(
                 CompanyModule.INBOX, CompanyModule.CHANNELS, CompanyModule.FOLLOW_UPS, CompanyModule.CAMPAIGNS,
