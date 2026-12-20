@@ -152,9 +152,26 @@ jobs:
             IdentityFile ~/.ssh/deploy_key
             IdentitiesOnly yes
             StrictHostKeyChecking yes
+            ConnectTimeout 20
+            ConnectionAttempts 3
+            ServerAliveInterval 30
+            ServerAliveCountMax 6
           EOF
           chmod 600 ~/.ssh/config
-          ssh -o BatchMode=yes crm-vps true
+          # A rede da Hostinger às vezes descarta conexões vindas do GitHub (Azure) sem chegar à VPS:
+          # tenta algumas vezes com espera crescente antes de desistir.
+          for wait in 0 15 30 60 90; do
+            if [ "$wait" -gt 0 ]; then
+              echo "SSH sem resposta; nova tentativa em ${wait}s."
+              sleep "$wait"
+            fi
+            if ssh -o BatchMode=yes crm-vps true; then
+              echo "SSH ok."
+              exit 0
+            fi
+          done
+          echo "::error::A VPS não respondeu ao SSH após 5 tentativas (falha de rede entre o GitHub e a Hostinger). O merge já foi feito: rode este workflow de novo (Re-run failed jobs) ou faça o deploy manual com CI_VERIFIED=\"PR #${{ needs.merge.outputs.number }}\"."
+          exit 1
 
       - name: Deploy
         if: steps.services.outputs.list != ''
