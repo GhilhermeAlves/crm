@@ -130,6 +130,16 @@ public final class AgentTemplateIntents {
                             List.of("Quero trocar", "Veio errado", "Quero devolver"),
                             "Pede o número do pedido e o motivo e passa para a equipe"),
                     FALAR_COM_PESSOA)),
+            Map.entry("email_campanhas", List.of(
+                    intent("Convite de campanha", "Quando o objetivo é divulgar uma oferta, novidade ou data",
+                            List.of("Kit de fim de ano com 10% até 15/12", "Novos temas de lembrancinhas"),
+                            "Liga a oferta ao que a pessoa já comprou ou perguntou e pede uma resposta simples"),
+                    intent("Follow-up de orçamento", "Quando o negócio está parado em orçamento ou negociação",
+                            List.of("Retomar orçamento enviado", "Cliente sumiu depois da proposta"),
+                            "Lembra o que foi orçado, pergunta se ficou alguma dúvida e oferece ajustar"),
+                    intent("Pós-venda", "Quando o objetivo é agradecer, pedir avaliação ou indicar",
+                            List.of("Pedir avaliação no Google", "Agradecer a compra"),
+                            "Agradece pelo nome do produto e faz um único pedido"))),
             Map.entry("pos_venda_csat", List.of(
                     intent("Elogio", "Quando o cliente gostou do atendimento ou do produto",
                             List.of("Ficou lindo!", "Amei", "Gostei muito"),

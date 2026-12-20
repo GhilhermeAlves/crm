@@ -103,4 +103,49 @@ class AgentProfileServiceTest {
 
         assertThat(service.create(company, request(null)).isDefault()).isTrue();
     }
+
+    @Test
+    void emailAgentNeedsTheCompanyMailNotAWhatsAppNumber() {
+        com.becommerce.crm.masterdata.company.mail.CompanyMailService mail =
+                mock(com.becommerce.crm.masterdata.company.mail.CompanyMailService.class);
+        when(mail.isConfigured(company)).thenReturn(false);
+        service.setMail(mail);
+        AgentProfile eva = new AgentProfile(UUID.randomUUID(), company, "Eva", null, null, null, null, "Escreva.",
+                "PESSOAS", null, "EMAIL", List.of(), List.of(), List.of(), false, null, null, true, false,
+                null, null);
+        when(repo.findById(company, eva.id())).thenReturn(Optional.of(eva));
+        when(repo.findChannels(company)).thenReturn(List.of());
+
+        var r = service.readiness(company, eva.id());
+
+        assertThat(r.blockers()).extracting(i -> i.code()).contains("NO_MAIL").doesNotContain("NO_CHANNEL");
+        assertThat(r.blockers()).filteredOn(b -> b.code().equals("NO_MAIL")).allMatch(b -> !b.ok());
+        assertThat(r.recommendations()).extracting(i -> i.code()).contains("NO_INTENTS");
+        assertThat(r.recommendations()).filteredOn(b -> b.code().equals("NO_GREETING")).allMatch(b -> b.ok());
+    }
+
+    @Test
+    void emailTemplateIsBornOnlyInFlowsAndNeverDefault() {
+        com.becommerce.crm.automation.ai.application.port.output.AgentSettingsRepository settings =
+                mock(com.becommerce.crm.automation.ai.application.port.output.AgentSettingsRepository.class);
+        AgentProfileService full = new AgentProfileService(repo, settings,
+                mock(com.becommerce.crm.automation.ai.application.port.output.AgentLabRepository.class),
+                mock(com.becommerce.crm.automation.ai.application.port.output.KnowledgeRepository.class),
+                mock(com.becommerce.crm.automation.ai.application.port.output.AgentConfigRepository.class),
+                new com.fasterxml.jackson.databind.ObjectMapper().findAndRegisterModules());
+        when(repo.findAll(company)).thenReturn(List.of());
+        when(repo.findDefault(company)).thenReturn(Optional.empty());
+        when(repo.findChannels(company)).thenReturn(List.of());
+        when(repo.save(any())).thenAnswer(inv -> inv.getArgument(0));
+
+        full.cloneTemplate(company, "email_campanhas");
+
+        org.mockito.ArgumentCaptor<AgentProfile> profile = org.mockito.ArgumentCaptor.forClass(AgentProfile.class);
+        verify(repo).save(profile.capture());
+        assertThat(profile.getValue().isDefault()).isFalse();
+        org.mockito.ArgumentCaptor<com.becommerce.crm.automation.ai.domain.AgentSettings> saved =
+                org.mockito.ArgumentCaptor.forClass(com.becommerce.crm.automation.ai.domain.AgentSettings.class);
+        verify(settings).save(org.mockito.ArgumentMatchers.eq(company), any(), saved.capture());
+        assertThat(saved.getValue().status()).isEqualTo("SO_EM_FLUXOS");
+    }
 }

@@ -18,14 +18,16 @@ import static org.assertj.core.api.Assertions.assertThat;
 class AgentTemplateCatalogTest {
 
     @Test
-    void hasFifteenTemplatesWithUniqueCodesAndValidCategories() {
+    void hasSixteenTemplatesWithUniqueCodesAndValidCategories() {
         List<AgentTemplateCatalog.AgentTemplate> all = AgentTemplateCatalog.all();
-        assertThat(all).hasSize(15);
-        assertThat(new HashSet<>(all.stream().map(AgentTemplateCatalog.AgentTemplate::code).toList())).hasSize(15);
+        assertThat(all).hasSize(16);
+        assertThat(new HashSet<>(all.stream().map(AgentTemplateCatalog.AgentTemplate::code).toList())).hasSize(16);
         assertThat(all).allSatisfy(t -> {
             assertThat(AgentProfile.CATEGORIES).contains(t.category());
             assertThat(AgentProfile.AVATAR_CATEGORIES).contains(t.avatarCategory());
-            assertThat(t.dependencies()).contains(Dependency.WHATSAPP);
+            if (!"EMAIL".equals(t.category())) {
+                assertThat(t.dependencies()).contains(Dependency.WHATSAPP);
+            }
             assertThat(t.exampleConversation()).isNotEmpty();
             assertThat(t.rulesConversation()).isNotEmpty();
             assertThat(t.rulesSystem()).isNotEmpty();
@@ -49,14 +51,16 @@ class AgentTemplateCatalogTest {
     @Test
     void everyTemplateComesConfiguredForItsOwnRole() {
         List<AgentTemplateCatalog.AgentTemplate> all = AgentTemplateCatalog.all();
-        assertThat(new HashSet<>(all.stream().map(t -> t.setup().agentName()).toList())).hasSize(15);
-        assertThat(new HashSet<>(all.stream().map(t -> t.avatarId()).toList())).hasSize(15);
+        assertThat(new HashSet<>(all.stream().map(t -> t.setup().agentName()).toList())).hasSize(16);
+        assertThat(new HashSet<>(all.stream().map(t -> t.avatarId()).toList())).hasSize(16);
         assertThat(all).allSatisfy(t -> {
             AgentSettings s = t.settings(AgentSettings.RASCUNHO);
             assertThat(t.setup().agentName()).contains(" · ").hasSizeLessThanOrEqualTo(120);
             assertThat(t.description()).hasSizeLessThanOrEqualTo(500);
             assertThat(t.instructions()).contains("## Objetivo").contains("## Quando passar para a equipe");
-            assertThat(s.greetingMessage()).contains(AgentTemplateCatalog.COMPANY_VARIABLE);
+            if (!"EMAIL".equals(t.category())) {
+                assertThat(s.greetingMessage()).contains(AgentTemplateCatalog.COMPANY_VARIABLE);
+            }
             assertThat(s.toneOfVoice()).isEqualTo("AMIGAVEL");
             assertThat(s.responseLength()).isEqualTo("EQUILIBRADAS");
             assertThat(s.languageMode()).isEqualTo("SEGUIR_CANAL");
@@ -72,6 +76,16 @@ class AgentTemplateCatalogTest {
             assertThat(s.behaviorFlags().canSchedule()).isEqualTo(s.connectedAppCategories().contains("AGENDA"));
             assertThat(s.behaviorFlags().replyWithAudio()).isFalse();
         });
+    }
+
+    @Test
+    void evaIsTheEmailWriter() {
+        AgentTemplateCatalog.AgentTemplate eva = AgentTemplateCatalog.find("email_campanhas").orElseThrow();
+        assertThat(eva.category()).isEqualTo("EMAIL");
+        assertThat(eva.setup().agentName()).isEqualTo("Eva · E-mail");
+        assertThat(eva.settings("SO_EM_FLUXOS").intents()).hasSizeGreaterThanOrEqualTo(3);
+        assertThat(eva.setup().greeting()).isNull();
+        assertThat(eva.setup().flags().canSchedule()).isFalse();
     }
 
     @Test

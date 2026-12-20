@@ -66,6 +66,14 @@ public class AgentProfileService {
 
     private com.becommerce.crm.masterdata.catalog.application.service.CatalogService catalog;
 
+    private com.becommerce.crm.masterdata.company.mail.CompanyMailService mail;
+
+    /** E-mail da empresa: a prontidão do agente de e-mail depende dele, não de um número de WhatsApp. */
+    @org.springframework.beans.factory.annotation.Autowired(required = false)
+    public void setMail(com.becommerce.crm.masterdata.company.mail.CompanyMailService mail) {
+        this.mail = mail;
+    }
+
     /** Catálogo da empresa: para quem vende, ele já é a base de conhecimento dos produtos. */
     @org.springframework.beans.factory.annotation.Autowired(required = false)
     public void setCatalog(com.becommerce.crm.masterdata.catalog.application.service.CatalogService catalog) {
@@ -269,7 +277,9 @@ public class AgentProfileService {
             UUID next = t.nextTemplateCode() == null ? null : existing.stream()
                     .filter(p -> t.nextTemplateCode().equals(p.templateCode()))
                     .map(AgentProfile::id).findFirst().orElse(null);
-            boolean first = profiles.findDefault(companyId).isEmpty();
+            boolean email = "EMAIL".equals(t.category());
+            // Agente de e-mail nunca é o padrão: o padrão atende o WhatsApp.
+            boolean first = !email && profiles.findDefault(companyId).isEmpty();
             AgentProfile profile = new AgentProfile(UUID.randomUUID(), companyId, t.setup().agentName(),
                     t.description(), t.persona(), t.objective(), t.tone(), t.instructions(), t.avatarCategory(),
                     t.avatarId(), t.category(), t.rulesConversation(), t.rulesSystem(), t.rulesVoice(), false, next,
@@ -278,7 +288,8 @@ public class AgentProfileService {
             // Nasce configurado para o papel: saudação, comportamento, apps, limites, espera e memória.
             if (settings != null) {
                 settings.save(companyId, saved.id(),
-                        t.settings(first ? AgentSettings.LIGADO : AgentSettings.RASCUNHO));
+                        t.settings(email ? AgentSettings.SO_EM_FLUXOS
+                                : first ? AgentSettings.LIGADO : AgentSettings.RASCUNHO));
             }
             return toResponse(companyId, saved, profiles.findChannels(companyId), null);
         });
@@ -304,8 +315,12 @@ public class AgentProfileService {
         boolean hasKnowledge = knowledge == null || knowledge.countActiveDocuments(companyId) > 0
                 || catalogAnswers(companyId, s);
 
+        boolean emailAgent = p.isEmailAgent();
+        boolean hasMail = mail == null || mail.isConfigured(companyId);
         List<ReadinessItem> blockers = List.of(
-                new ReadinessItem("NO_CHANNEL", "Vincule um número de WhatsApp a este agente", hasChannel),
+                emailAgent
+                        ? new ReadinessItem("NO_MAIL", "Configure o e-mail da empresa (Configurações → E-mail)", hasMail)
+                        : new ReadinessItem("NO_CHANNEL", "Vincule um número de WhatsApp a este agente", hasChannel),
                 new ReadinessItem("EMPTY_INSTRUCTIONS", "Escreva as instruções do agente", hasInstructions),
                 new ReadinessItem("AI_DISABLED",
                         "Ligue a IA e a auto-resposta na configuração geral do agente", aiEnabled));
@@ -314,7 +329,7 @@ public class AgentProfileService {
                         !s.intents().isEmpty()),
                 new ReadinessItem("NOT_TESTED", "Teste o agente antes de ligar", s.lastTestedAt() != null),
                 new ReadinessItem("NO_KNOWLEDGE", "Preencha a base de conhecimento", hasKnowledge),
-                new ReadinessItem("NO_GREETING", "Defina uma saudação de abertura", notBlank(s.greetingMessage())));
+                new ReadinessItem("NO_GREETING", "Defina uma saudação de abertura", emailAgent || notBlank(s.greetingMessage())));
         long ok = blockers.stream().filter(ReadinessItem::ok).count()
                 + recommendations.stream().filter(ReadinessItem::ok).count();
         int total = blockers.size() + recommendations.size();
