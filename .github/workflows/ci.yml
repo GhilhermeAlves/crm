@@ -1,10 +1,11 @@
 name: CI Pipeline
 
 on:
-  # O CI roda nos PRs para a branch de deploy e no push dela (depois do merge).
+  # O CI roda só nos PRs para a branch de deploy. Verde → o workflow
+  # "Merge e Deploy" (deploy.yml) faz o merge e o deploy, sem rodar o CI de
+  # novo: a proteção da branch exige o PR atualizado com a base, então o
+  # commit de merge tem o mesmo código que foi testado aqui.
   # Branch sem PR: rodar à mão pelo botão "Run workflow" (workflow_dispatch).
-  push:
-    branches: [crm-improvements-deploy-phase]
   pull_request:
     branches: [crm-improvements-deploy-phase]
   workflow_dispatch:

@@ -1,6 +1,8 @@
 #!/usr/bin/env bash
 # =============================================================================
-# Deploy manual do CRM na VPS (produção) — roda no SEU PC (Git Bash).
+# Deploy do CRM na VPS (produção). Roda sozinho na esteira (workflow
+# "Merge e Deploy", depois do CI verde do PR) ou no SEU PC (Git Bash) para
+# deploy manual e rollback.
 #
 #   scripts/deploy.sh                       # deploy de backend, auth-service e frontend
 #   scripts/deploy.sh backend               # só os serviços informados
@@ -12,7 +14,9 @@
 # health; se falhar, mostra os logs e o comando de rollback.
 #
 # Variáveis: VPS_HOST (default crm-vps), DEPLOY_BRANCH, ALLOW_RED_CI=1 (pula a
-# checagem de CI — só em emergência).
+# checagem de CI — só em emergência), CI_VERIFIED="PR #N" (a esteira já
+# conferiu o CI verde do PR), AUTO_ROLLBACK=1 (health falhou → volta sozinho
+# para a imagem anterior).
 # =============================================================================
 set -euo pipefail
 
@@ -21,6 +25,8 @@ DEPLOY_BRANCH=${DEPLOY_BRANCH:-crm-improvements-deploy-phase}
 REGISTRY=ghcr.io/ghilhermealves/crm
 REMOTE_ROOT=/opt/crm
 ALL_SERVICES="backend auth-service frontend"
+# Keepalive: o build do frontend demora e a conexão caía ("Connection reset").
+SSH_OPTS="-o BatchMode=yes -o ServerAliveInterval=30 -o ServerAliveCountMax=10"
 
 log()  { printf '\n\033[1;34m==> %s\033[0m\n' "$*"; }
 fail() { printf '\n\033[1;31mERRO: %s\033[0m\n' "$*" >&2; exit 1; }
@@ -37,7 +43,7 @@ done
 # se não tiver healthcheck). Sai 1 e mostra logs se algum falhar.
 # ---------------------------------------------------------------------------
 remote_wait_health() {
-  ssh -o BatchMode=yes "$VPS_HOST" "bash -s" -- $SERVICES <<'EOS'
+  ssh $SSH_OPTS "$VPS_HOST" "bash -s" -- $SERVICES <<'EOS'
 set -u
 deadline=$(( $(date +%s) + 300 ))
 for svc in "$@"; do
@@ -59,9 +65,8 @@ EOS
 # ---------------------------------------------------------------------------
 # Rollback: :previous → :latest e recria os containers.
 # ---------------------------------------------------------------------------
-if [ "$MODE" = rollback ]; then
-  log "Rollback de: $SERVICES"
-  ssh -o BatchMode=yes "$VPS_HOST" "bash -s" -- "$REGISTRY" "$REMOTE_ROOT" $SERVICES <<'EOS'
+remote_rollback() {
+  ssh $SSH_OPTS "$VPS_HOST" "bash -s" -- "$REGISTRY" "$REMOTE_ROOT" $SERVICES <<'EOS'
 set -euo pipefail
 REGISTRY=$1; ROOT=$2; shift 2
 COMPOSE="docker compose -f $ROOT/docker/docker-compose.yml"
@@ -72,6 +77,11 @@ for svc in "$@"; do
 done
 $COMPOSE up -d --no-deps --pull never "$@"
 EOS
+}
+
+if [ "$MODE" = rollback ]; then
+  log "Rollback de: $SERVICES"
+  remote_rollback
   remote_wait_health || fail "rollback subiu mas o health falhou — veja os logs acima"
   log "Rollback concluído. Obs.: migrations de banco NÃO são desfeitas (restaure o backup se preciso)."
   exit 0
@@ -92,7 +102,9 @@ SHA=$(git rev-parse HEAD)
 SHORT=${SHA:0:7}
 echo "  commit: $SHORT  $(git log -1 --format=%s)"
 
-if [ "${ALLOW_RED_CI:-0}" = 1 ]; then
+if [ -n "${CI_VERIFIED:-}" ]; then
+  echo "  ✅ CI verde no $CI_VERIFIED (conferido pela esteira)"
+elif [ "${ALLOW_RED_CI:-0}" = 1 ]; then
   echo "  ⚠️  ALLOW_RED_CI=1 — pulando checagem de CI"
 else
   command -v gh >/dev/null || fail "gh (GitHub CLI) não encontrado"
@@ -109,20 +121,20 @@ fi
 # 2) Backup do banco
 # ---------------------------------------------------------------------------
 log "2/6 Backup do banco na VPS"
-ssh -o BatchMode=yes "$VPS_HOST" "$REMOTE_ROOT/scripts/backup-db.sh"
+ssh $SSH_OPTS "$VPS_HOST" "$REMOTE_ROOT/scripts/backup-db.sh"
 
 # ---------------------------------------------------------------------------
 # 3) Envia o código do commit
 # ---------------------------------------------------------------------------
 REL=$REMOTE_ROOT/releases/$SHORT
 log "3/6 Enviando $SHORT para $REL"
-git archive --format=tar "$SHA" | ssh -o BatchMode=yes "$VPS_HOST" "rm -rf '$REL' && mkdir -p '$REL' && tar -x -C '$REL'"
+git archive --format=tar "$SHA" | ssh $SSH_OPTS "$VPS_HOST" "rm -rf '$REL' && mkdir -p '$REL' && tar -x -C '$REL'"
 
 # ---------------------------------------------------------------------------
 # 4) Build na VPS (guarda a imagem atual como :previous para rollback)
 # ---------------------------------------------------------------------------
 log "4/6 Build das imagens: $SERVICES"
-ssh -o BatchMode=yes "$VPS_HOST" "bash -s" -- "$REGISTRY" "$REL" "$SHA" $SERVICES <<'EOS'
+ssh $SSH_OPTS "$VPS_HOST" "bash -s" -- "$REGISTRY" "$REL" "$SHA" $SERVICES <<'EOS'
 set -euo pipefail
 REGISTRY=$1; REL=$2; SHA=$3; shift 3
 for svc in "$@"; do
@@ -142,7 +154,7 @@ EOS
 # 5) Sobe os containers com as imagens novas
 # ---------------------------------------------------------------------------
 log "5/6 Subindo containers"
-ssh -o BatchMode=yes "$VPS_HOST" "bash -s" -- "$REL" "$REMOTE_ROOT" $SERVICES <<'EOS'
+ssh $SSH_OPTS "$VPS_HOST" "bash -s" -- "$REL" "$REMOTE_ROOT" $SERVICES <<'EOS'
 set -euo pipefail
 REL=$1; ROOT=$2; shift 2
 COMPOSE="docker compose -f $ROOT/docker/docker-compose.yml"
@@ -157,10 +169,16 @@ EOS
 # ---------------------------------------------------------------------------
 log "6/6 Conferindo health (até 5 min)"
 if ! remote_wait_health; then
+  if [ "${AUTO_ROLLBACK:-0}" = 1 ]; then
+    log "Health falhou — rollback automático de: $SERVICES"
+    remote_rollback && remote_wait_health \
+      || fail "deploy de $SHORT falhou e o rollback automático também — veja os logs acima"
+    fail "deploy de $SHORT falhou no health; produção voltou para a versão anterior (migrations não são desfeitas)"
+  fi
   fail "deploy de $SHORT com health falhando. Para voltar: scripts/deploy.sh --rollback $SERVICES"
 fi
 
 # Mantém só as 5 releases mais recentes.
-ssh -o BatchMode=yes "$VPS_HOST" "cd $REMOTE_ROOT/releases && ls -1t | tail -n +6 | xargs -r rm -rf"
+ssh $SSH_OPTS "$VPS_HOST" "cd $REMOTE_ROOT/releases && ls -1t | tail -n +6 | xargs -r rm -rf"
 
 log "✅ Deploy de $SHORT concluído ($SERVICES)"

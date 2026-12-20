@@ -1,0 +1,173 @@
+name: Merge e Deploy
+
+# Esteira: CI verde no PR → merge → deploy na VPS (produção).
+#
+# Roda quando o "CI Pipeline" de um PR termina. Este arquivo vale sempre na
+# versão da branch padrão (deploy-phase): um PR não consegue alterar a esteira
+# nem ler os secrets antes de passar por ela.
+#
+# Não roda o CI de novo depois do merge: a proteção da deploy-phase exige o PR
+# atualizado com a base e com o CI verde, então o commit de merge tem o mesmo
+# código testado no PR.
+#
+# Para NÃO fazer merge/deploy automático (ex.: PR com passo manual no
+# Keycloak, nginx ou .env), coloque a etiqueta "deploy-manual" no PR.
+on:
+  workflow_run:
+    workflows: ["CI Pipeline"]
+    types: [completed]
+
+# Um deploy por vez; um novo espera o anterior terminar (nunca cancela no meio).
+concurrency:
+  group: deploy-production
+  cancel-in-progress: false
+
+permissions:
+  contents: write
+  pull-requests: write
+
+env:
+  BASE_BRANCH: crm-improvements-deploy-phase
+
+jobs:
+  merge:
+    name: Merge do PR
+    # Só PRs do próprio repositório (fork nunca dispara merge/deploy) com CI verde.
+    if: >-
+      github.event.workflow_run.event == 'pull_request' &&
+      github.event.workflow_run.conclusion == 'success' &&
+      github.event.workflow_run.head_repository.full_name == github.repository
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    outputs:
+      number: ${{ steps.pr.outputs.number }}
+      merge_sha: ${{ steps.merge.outputs.sha }}
+    env:
+      GH_TOKEN: ${{ github.token }}
+      HEAD_BRANCH: ${{ github.event.workflow_run.head_branch }}
+      HEAD_SHA: ${{ github.event.workflow_run.head_sha }}
+    steps:
+      - name: Localiza o PR
+        id: pr
+        run: |
+          pr=$(gh pr list --repo "$GITHUB_REPOSITORY" --head "$HEAD_BRANCH" \
+                 --base "$BASE_BRANCH" --state open \
+                 --json number,headRefOid,isDraft,labels --jq '.[0] // empty')
+          if [ -z "$pr" ]; then
+            echo "::notice::Nenhum PR aberto de $HEAD_BRANCH para $BASE_BRANCH — nada a fazer."
+            exit 0
+          fi
+          number=$(jq -r .number <<<"$pr")
+          if [ "$(jq -r .headRefOid <<<"$pr")" != "$HEAD_SHA" ]; then
+            echo "::notice::PR #$number recebeu commit novo depois deste CI — a esteira roda no próximo CI verde."
+            exit 0
+          fi
+          if [ "$(jq -r .isDraft <<<"$pr")" = true ]; then
+            echo "::notice::PR #$number é rascunho — sem merge automático."
+            exit 0
+          fi
+          if jq -e '.labels[] | select(.name == "deploy-manual")' <<<"$pr" >/dev/null; then
+            echo "::notice::PR #$number tem a etiqueta deploy-manual — merge e deploy ficam com você."
+            exit 0
+          fi
+          echo "number=$number" >> "$GITHUB_OUTPUT"
+
+      - name: Merge
+        id: merge
+        if: steps.pr.outputs.number != ''
+        env:
+          NUMBER: ${{ steps.pr.outputs.number }}
+        run: |
+          if ! gh pr merge "$NUMBER" --repo "$GITHUB_REPOSITORY" --merge \
+                 --match-head-commit "$HEAD_SHA"; then
+            echo "::error::Merge do PR #$NUMBER recusado. Se a branch está desatualizada, rode: gh pr update-branch $NUMBER (o CI roda de novo e a esteira continua)."
+            exit 1
+          fi
+          sha=$(gh pr view "$NUMBER" --repo "$GITHUB_REPOSITORY" --json mergeCommit --jq .mergeCommit.oid)
+          [ -n "$sha" ] || { echo "::error::Não achei o commit de merge do PR #$NUMBER."; exit 1; }
+          echo "sha=$sha" >> "$GITHUB_OUTPUT"
+          echo "### ✅ PR #$NUMBER mergeado (${sha:0:7})" >> "$GITHUB_STEP_SUMMARY"
+
+  deploy:
+    name: Deploy na VPS
+    needs: merge
+    if: needs.merge.outputs.merge_sha != ''
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    environment: production
+    env:
+      NUMBER: ${{ needs.merge.outputs.number }}
+      MERGE_SHA: ${{ needs.merge.outputs.merge_sha }}
+    steps:
+      - name: Checkout da deploy-phase
+        uses: actions/checkout@v7
+        with:
+          ref: ${{ env.BASE_BRANCH }}
+          fetch-depth: 2
+
+      - name: Confere o commit de merge
+        run: |
+          head=$(git rev-parse HEAD)
+          if [ "$head" != "$MERGE_SHA" ]; then
+            echo "::error::A deploy-phase está em ${head:0:7}, não no merge do PR #$NUMBER (${MERGE_SHA:0:7}). Deploy cancelado; faça o deploy manual se precisar."
+            exit 1
+          fi
+
+      - name: Serviços alterados
+        id: services
+        run: |
+          changed=$(git diff --name-only HEAD^1 HEAD)
+          services=""
+          if grep -q '^docker/docker-compose\.yml$' <<<"$changed"; then
+            services="backend auth-service frontend"
+          else
+            if grep -q '^backend/' <<<"$changed"; then services="$services backend"; fi
+            if grep -q '^auth-service/' <<<"$changed"; then services="$services auth-service"; fi
+            if grep -q '^frontend-refine/' <<<"$changed"; then services="$services frontend"; fi
+          fi
+          services=$(xargs <<<"$services")
+          echo "list=$services" >> "$GITHUB_OUTPUT"
+          if [ -z "$services" ]; then
+            echo "### ℹ️ PR #$NUMBER sem mudança em backend, auth-service ou frontend — nada a publicar" >> "$GITHUB_STEP_SUMMARY"
+          fi
+          if grep -qE '^(infrastructure/|docker/nginx/)' <<<"$changed"; then
+            echo "::warning::O PR #$NUMBER mexe em infrastructure/ ou docker/nginx/ — o deploy não aplica isso (tema do Keycloak, nginx). Aplique à mão na VPS."
+          fi
+
+      - name: Acesso SSH à VPS
+        if: steps.services.outputs.list != ''
+        env:
+          VPS_SSH_KEY: ${{ secrets.VPS_SSH_KEY }}
+          VPS_KNOWN_HOSTS: ${{ secrets.VPS_KNOWN_HOSTS }}
+          VPS_HOSTNAME: ${{ secrets.VPS_HOSTNAME }}
+        run: |
+          install -m 700 -d ~/.ssh
+          printf '%s\n' "$VPS_SSH_KEY" > ~/.ssh/deploy_key
+          chmod 600 ~/.ssh/deploy_key
+          printf '%s\n' "$VPS_KNOWN_HOSTS" > ~/.ssh/known_hosts
+          cat > ~/.ssh/config <<EOF
+          Host crm-vps
+            HostName $VPS_HOSTNAME
+            User root
+            IdentityFile ~/.ssh/deploy_key
+            IdentitiesOnly yes
+            StrictHostKeyChecking yes
+          EOF
+          chmod 600 ~/.ssh/config
+          ssh -o BatchMode=yes crm-vps true
+
+      - name: Deploy
+        if: steps.services.outputs.list != ''
+        env:
+          CI_VERIFIED: "PR #${{ needs.merge.outputs.number }}"
+          AUTO_ROLLBACK: "1"
+        run: bash scripts/deploy.sh ${{ steps.services.outputs.list }}
+
+      - name: Resumo
+        if: steps.services.outputs.list != ''
+        run: |
+          echo "### 🚀 Deploy de ${MERGE_SHA:0:7} (PR #$NUMBER): ${{ steps.services.outputs.list }}" >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Limpa a chave
+        if: always()
+        run: rm -f ~/.ssh/deploy_key
