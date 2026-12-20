@@ -40,7 +40,7 @@ public class AgentConfigAdminService implements AgentConfigUseCase {
 
     private static final Logger log = LoggerFactory.getLogger(AgentConfigAdminService.class);
 
-    static final int DEFAULT_COOLDOWN_MINUTES = 60;
+    static final int DEFAULT_COOLDOWN_MINUTES = 0;
     static final int DEFAULT_MAX_CHARS = 1000;
 
     private final AgentConfigRepository agentConfigRepository;

@@ -62,7 +62,7 @@ class AgentConfigAdminServiceTest {
         assertFalse(response.aiEnabled());
         assertFalse(response.allowAutoReply());
         assertNull(response.systemPrompt());
-        assertEquals(60, response.cooldownMinutes());
+        assertEquals(0, response.cooldownMinutes());
         assertEquals(1000, response.maxChars());
     }
 

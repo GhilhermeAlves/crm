@@ -46,7 +46,7 @@ export function PatientTabs({ contactId }: { contactId: string }) {
   });
 
   return (
-    <nav aria-label="Seções do paciente" className="overflow-x-auto border-b">
+    <nav aria-label="Seções do paciente" className="overflow-x-auto overflow-y-hidden border-b">
       <div className="flex min-w-max gap-1">
         {visibleTabs.map((tab) => {
           const href = tab.segment ? `${base}/${tab.segment}` : base;

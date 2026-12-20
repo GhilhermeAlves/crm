@@ -22,10 +22,27 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Switch } from "@/components/ui/switch";
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from "@/components/ui/select";
+import { MODELS } from "@/features/automation/agents/types/agents.types";
 import { Skeleton } from "@/components/ui/skeleton";
 import { AiGovernanceCard } from "@/features/automation/ai/components/AiGovernanceCard";
 import { AiWalletCard } from "@/features/automation/ai/components/AiWalletCard";
 import { AiCredentialsCard } from "@/features/automation/ai/components/AiCredentialsCard";
+
+/** Select não aceita valor vazio: este marca "usar o padrão do provedor". */
+const PROVIDER_DEFAULT = "__provider_default__";
+
+/** Modelos OpenAI (a chave da empresa); um valor antigo fora da lista continua visível. */
+function modelOptions(current: string): string[] {
+  const list: string[] = [...MODELS];
+  return current && !list.includes(current) ? [current, ...list] : list;
+}
 
 /**
  * Configuração do Agente de IA, organizada pela arquitetura do agente:
@@ -312,12 +329,22 @@ export default function AgentConfigPage() {
         <div className="grid gap-4 sm:grid-cols-3">
           <div className="space-y-2">
             <Label htmlFor="model">Modelo</Label>
-            <Input
-              id="model"
-              value={draft.model}
-              onChange={(e) => set("model", e.target.value)}
-              placeholder="Ex.: gpt-4o"
-            />
+            <Select
+              value={draft.model || PROVIDER_DEFAULT}
+              onValueChange={(v) => set("model", v === PROVIDER_DEFAULT ? "" : v)}
+            >
+              <SelectTrigger id="model" aria-label="Modelo">
+                <SelectValue />
+              </SelectTrigger>
+              <SelectContent>
+                <SelectItem value={PROVIDER_DEFAULT}>Padrão do provedor</SelectItem>
+                {modelOptions(draft.model).map((m) => (
+                  <SelectItem key={m} value={m}>
+                    {m}
+                  </SelectItem>
+                ))}
+              </SelectContent>
+            </Select>
           </div>
           <div className="space-y-2">
             <Label htmlFor="temperature">Temperatura</Label>
