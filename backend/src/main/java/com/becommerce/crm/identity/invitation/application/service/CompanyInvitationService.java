@@ -12,6 +12,8 @@ import com.becommerce.crm.identity.domain.exception.UserNotFoundException;
 import com.becommerce.crm.identity.invitation.application.dto.CompanyInvitationDtos.CompanyDetails;
 import com.becommerce.crm.identity.invitation.application.dto.CompanyInvitationDtos.CompanyPrefill;
 import com.becommerce.crm.identity.invitation.application.dto.CompanyInvitationDtos.CreateRequest;
+import com.becommerce.crm.identity.invitation.application.dto.CompanyInvitationDtos.DocumentView;
+import com.becommerce.crm.identity.invitation.application.dto.CompanyInvitationDtos.ModuleRequestResponse;
 import com.becommerce.crm.identity.invitation.application.dto.CompanyInvitationDtos.LinkResponse;
 import com.becommerce.crm.identity.invitation.application.dto.CompanyInvitationDtos.PreviewResponse;
 import com.becommerce.crm.identity.invitation.application.dto.CompanyInvitationDtos.Response;
@@ -31,11 +33,16 @@ import com.becommerce.crm.masterdata.company.domain.CompanyModule;
 import com.becommerce.crm.masterdata.company.domain.CompanyModules;
 import com.becommerce.crm.masterdata.company.domain.CompanyPlan;
 import com.becommerce.crm.masterdata.company.domain.CompanySegment;
+import com.becommerce.crm.masterdata.company.application.service.ModulePriceService;
+import com.becommerce.crm.masterdata.company.mail.CompanyMailService;
+import com.becommerce.crm.masterdata.storage.application.dto.StorageDownload;
 import com.becommerce.crm.shared.tenant.context.TenantContext;
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
+import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
@@ -66,6 +73,11 @@ public class CompanyInvitationService {
     private final TenantAuditRecorder auditor;
     private final String invitationBaseUrl;
 
+    // Etapas do convite (V218): opcionais para não quebrar quem monta o serviço à mão (testes).
+    private CompanyInvitationDocumentService documentService;
+    private ModulePriceService modulePriceService;
+    private CompanyMailService companyMail;
+
     public CompanyInvitationService(CompanyInvitationRepository repository,
                                     CompanyUseCase companyUseCase,
                                     UserRepository userRepository,
@@ -84,6 +96,21 @@ public class CompanyInvitationService {
         this.rateLimiter = rateLimiter;
         this.auditor = auditor;
         this.invitationBaseUrl = invitationBaseUrl;
+    }
+
+    @Autowired(required = false)
+    public void setDocumentService(CompanyInvitationDocumentService documentService) {
+        this.documentService = documentService;
+    }
+
+    @Autowired(required = false)
+    public void setModulePriceService(ModulePriceService modulePriceService) {
+        this.modulePriceService = modulePriceService;
+    }
+
+    @Autowired(required = false)
+    public void setCompanyMail(CompanyMailService companyMail) {
+        this.companyMail = companyMail;
     }
 
     @Transactional
@@ -106,9 +133,13 @@ public class CompanyInvitationService {
 
         String token = InvitationTokenService.generateToken();
         Map<String, String> prefill = request.company() == null ? null : request.company().toMap();
-        CompanyInvitation invitation = repository.save(CompanyInvitation.create(inviterCompanyId, email,
+        CompanyInvitation created = CompanyInvitation.create(inviterCompanyId, email,
                 blankToNull(request.name()), segment, modules, plan, request.maxUsers(), prefill,
-                InvitationTokenService.hash(token), invitedBy));
+                InvitationTokenService.hash(token), invitedBy);
+        // O e-mail de quem enviou é o suporte que o convidado vê (V218).
+        created.setInviterEmail(invitedBy == null ? null : userRepository.findById(invitedBy)
+                .map(u -> u.getEmail() == null ? null : u.getEmail().value()).orElse(null));
+        CompanyInvitation invitation = repository.save(created);
 
         String url = buildTokenUrl(token);
         if (request.shouldSendEmail()) {
@@ -173,11 +204,21 @@ public class CompanyInvitationService {
             CompanyInvitation i = repository.findByTokenHash(InvitationTokenService.hash(token))
                     .orElseThrow(CompanyInvitationService::notFound);
             InvitationStatus status = i.effectiveStatus();
-            boolean hasAccount = status == InvitationStatus.PENDING && accountExists(i.getEmail());
-            // Sem a lista de módulos: o convidado não vê nem escolhe módulos (decisão do dono do CRM).
+            boolean pending = status == InvitationStatus.PENDING;
+            boolean hasAccount = pending && accountExists(i.getEmail());
+            // Decisão de 2026-12-19: o convidado vê os módulos habilitados e a vitrine dos demais
+            // (só leitura; pedir um módulo manda e-mail a quem convidou, nada é ativado aqui).
+            List<DocumentView> documents = pending && documentService != null
+                    ? documentService.visible(i.getId()) : List.of();
+            // Valores: produtos MODULO-*/PLANO-* do Catálogo de quem convidou (os agentes também leem).
+            ModulePriceService.CatalogPrices prices = pending && modulePriceService != null
+                    ? modulePriceService.pricesOf(i.getInviterCompanyId()) : null;
             return new PreviewResponse(i.getEmail(), i.getInviteeName(), i.getSegment(),
                     i.getPlan(), i.getMaxUsers(), status, i.getExpiresAt(), hasAccount,
-                    status == InvitationStatus.PENDING ? CompanyPrefill.fromMap(i.getCompanyPrefill()) : null);
+                    pending ? CompanyPrefill.fromMap(i.getCompanyPrefill()) : null,
+                    pending ? modules(i) : List.of(), modulePrices(prices),
+                    planPrice(prices, i.getPlan()), i.getInviterEmail(), i.getPasswordUpdatedAt() != null,
+                    documents);
         });
     }
 
@@ -195,7 +236,75 @@ public class CompanyInvitationService {
                 throw new InvitationRuleViolationException(
                         "Este convite é destinado ao e-mail " + invitation.getEmail() + ".");
             }
+            if (invitation.getPasswordUpdatedAt() == null) {
+                throw new InvitationRuleViolationException("Defina sua nova senha antes de concluir o convite.");
+            }
             return createCompanyFor(invitation, details, user);
+        });
+    }
+
+    /**
+     * Conta que já existia: depois de entrar, a pessoa define uma senha nova antes de concluir o
+     * convite (decisão de 2026-12-19). Só a própria conta do e-mail do convite, logada.
+     */
+    @Transactional
+    public void updatePassword(String token, String newPassword, UUID userId) {
+        if (!rateLimiter.tryAccept("password:" + userId)) {
+            throw new InvitationConflictException("Muitas tentativas. Tente novamente mais tarde.");
+        }
+        withToken(token, () -> {
+            CompanyInvitation invitation = lockUsable(token);
+            User user = userRepository.findById(userId).orElseThrow(UserNotFoundException::new);
+            String userEmail = user.getEmail() == null ? "" : user.getEmail().value();
+            if (!invitation.getEmail().equalsIgnoreCase(userEmail)) {
+                throw new InvitationRuleViolationException(
+                        "Este convite é destinado ao e-mail " + invitation.getEmail() + ".");
+            }
+            authService.replaceInvitedAccountPassword(user, newPassword);
+            invitation.markPasswordUpdated();
+            repository.save(invitation);
+            return null;
+        });
+    }
+
+    /**
+     * O convidado pede um módulo que não veio no convite. Nada é ativado: vai um e-mail para quem
+     * enviou o convite, que decide. {@code sent=false} quando o e-mail não pôde sair.
+     */
+    @Transactional
+    public ModuleRequestResponse requestModule(String token, String moduleName) {
+        return withToken(token, () -> {
+            CompanyInvitation invitation = repository.findByTokenHash(InvitationTokenService.hash(token))
+                    .orElseThrow(CompanyInvitationService::notFound);
+            assertUsable(invitation);
+            CompanyModule module = parseModules(List.of(moduleName)).stream().findFirst()
+                    .orElseThrow(() -> new InvitationRuleViolationException("Módulo inválido: " + moduleName));
+            if (CompanyModules.parseCsv(invitation.getEnabledModules()).contains(module)) {
+                throw new InvitationRuleViolationException("Este módulo já está incluído no seu convite.");
+            }
+            String support = invitation.getInviterEmail();
+            boolean sent = support != null && companyMail != null && companyMail.sendNotice(
+                    invitation.getInviterCompanyId(), support, "Pedido de módulo: " + module.name(),
+                    moduleRequestHtml(invitation, module));
+            auditor.record(invitation.getInviterCompanyId(), AuditAction.UPDATE, AuditModule.INVITATIONS,
+                    "CompanyInvitation", invitation.getId().toString(),
+                    "Convidado pediu o módulo " + module.name(), null,
+                    Map.of("email", invitation.getEmail(), "module", module.name(), "sent", String.valueOf(sent)));
+            return new ModuleRequestResponse(sent, support);
+        });
+    }
+
+    /** Público: documento adiantado no convite, conferido pelo token. */
+    @Transactional(readOnly = true)
+    public StorageDownload downloadDocument(String token, UUID documentId) {
+        if (documentService == null) {
+            throw notFound();
+        }
+        return withToken(token, () -> {
+            CompanyInvitation invitation = repository.findByTokenHash(InvitationTokenService.hash(token))
+                    .orElseThrow(CompanyInvitationService::notFound);
+            assertUsable(invitation);
+            return documentService.read(invitation, documentId);
         });
     }
 
@@ -278,6 +387,15 @@ public class CompanyInvitationService {
         auditor.record(companyId, AuditAction.CREATE, AuditModule.INVITATIONS, "CompanyInvitation",
                 invitation.getId().toString(), "Empresa criada por convite de " + invitation.getEmail(),
                 user.getId(), Map.of("email", invitation.getEmail()));
+        if (documentService != null) {
+            documentService.copyToCompany(invitation.getId(), invitation, companyId, user.getId());
+            // O armazenamento limpa o TenantContext: volta a identidade de quem aceitou.
+            TenantContext.setCompanyId(companyId);
+            if (keycloakSub != null) {
+                TenantContext.setKeycloakSub(keycloakSub);
+            }
+            TenantContext.setIdentityEmail(identityEmail);
+        }
         return response;
     }
 
@@ -353,6 +471,43 @@ public class CompanyInvitationService {
 
     private static List<String> modules(CompanyInvitation i) {
         return CompanyModules.parseCsv(i.getEnabledModules()).stream().map(Enum::name).sorted().toList();
+    }
+
+    private static Map<String, Integer> modulePrices(ModulePriceService.CatalogPrices prices) {
+        if (prices == null) {
+            return Map.of();
+        }
+        Map<String, Integer> result = new LinkedHashMap<>();
+        prices.modules().forEach((module, cents) -> result.put(module.name(), cents));
+        return result;
+    }
+
+    private static Integer planPrice(ModulePriceService.CatalogPrices prices, String plan) {
+        if (prices != null && prices.hasPlan(plan)) {
+            return prices.plan(plan);
+        }
+        try {
+            return CompanyPlan.valueOf(plan).defaultMonthlyPriceCents();
+        } catch (IllegalArgumentException | NullPointerException e) {
+            return null;
+        }
+    }
+
+    private static String moduleRequestHtml(CompanyInvitation invitation, CompanyModule module) {
+        return """
+                <p>Olá!</p>
+                <p><strong>%s</strong> (%s), convidado(a) para criar uma empresa no CRM, pediu a inclusão do
+                módulo <strong>%s</strong>.</p>
+                <p>Plano do convite: %s · até %d usuários.</p>
+                <p>Responda este e-mail ou fale com a pessoa para combinar a contratação. Nada foi ativado
+                automaticamente.</p>
+                """.formatted(escape(invitation.getInviteeName() == null ? invitation.getEmail()
+                        : invitation.getInviteeName()), escape(invitation.getEmail()), module.name(),
+                escape(invitation.getPlan()), invitation.getMaxUsers());
+    }
+
+    private static String escape(String value) {
+        return value == null ? "" : value.replace("&", "&amp;").replace("<", "&lt;").replace(">", "&gt;");
     }
 
     private static InvitationNotFoundException notFound() {

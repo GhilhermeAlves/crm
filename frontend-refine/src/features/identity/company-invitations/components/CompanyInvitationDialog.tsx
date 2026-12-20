@@ -1,7 +1,8 @@
 "use client";
 
 import { useState } from "react";
-import { MailPlus } from "lucide-react";
+import { MailPlus, Trash2 } from "lucide-react";
+import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
 import {
@@ -36,6 +37,7 @@ import {
 } from "@/features/identity/tenants/schemas/tenant.schema";
 import { InvitationLinkPanel } from "@/features/identity/invitations/components/InvitationLinkPanel";
 import { useCreateCompanyInvitation } from "../hooks";
+import { CompanyInvitationService } from "../service";
 import { useAuth } from "@/features/identity/auth/hooks/useAuth";
 import {
   MailNotConfiguredNotice,
@@ -51,6 +53,10 @@ import { CompanyCepInput, withCepAddress } from "./CompanyCepInput";
 import { CompanyDocumentButton } from "./CompanyDocumentButton";
 
 const EMAIL_PATTERN = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+
+const INVITE_STEPS = ["Responsável", "Plano", "Módulos", "Documentos", "Enviar"] as const;
+const MAX_FILE_BYTES = 10 * 1024 * 1024;
+const MAX_FILES = 10;
 
 /** Campos que o admin pode adiantar; o convidado confere e completa ao aceitar. */
 const PREFILL_FIELDS: { key: keyof InvitedCompanyDetails; label: string }[] = [
@@ -82,6 +88,7 @@ function filledPrefill(prefill: CompanyPrefill): CompanyPrefill | undefined {
  * e os dados da empresa.
  */
 export function CompanyInvitationDialog() {
+  const create = useCreateCompanyInvitation();
   const [open, setOpen] = useState(false);
   const [email, setEmail] = useState("");
   const [name, setName] = useState("");
@@ -94,7 +101,10 @@ export function CompanyInvitationDialog() {
   const [prefillOpen, setPrefillOpen] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [created, setCreated] = useState<CompanyInvitationLink | null>(null);
-  const create = useCreateCompanyInvitation();
+  const [step, setStep] = useState(0);
+  const [files, setFiles] = useState<File[]>([]);
+  const [uploading, setUploading] = useState(false);
+  const sending = create.isPending || uploading;
   const { user } = useAuth();
   // O convite sai do e-mail da empresa de quem convida.
   const mailStatus = useCompanyMailStatus(open ? user?.companyId : null);
@@ -112,6 +122,25 @@ export function CompanyInvitationDialog() {
     setPrefillOpen(false);
     setError(null);
     setCreated(null);
+    setStep(0);
+    setFiles([]);
+  }
+
+  /** Confere a etapa atual antes de avançar. */
+  function stepError(current: number): string | null {
+    if (current === 0 && !EMAIL_PATTERN.test(email.trim())) return "Informe um e-mail válido.";
+    if (current === 1) {
+      const users = Number(maxUsers);
+      if (!Number.isInteger(users) || users < 1) return "Limite de usuários inválido.";
+    }
+    if (current === 2 && modules.length === 0) return "Selecione ao menos um módulo.";
+    return null;
+  }
+
+  function next() {
+    const problem = stepError(step);
+    setError(problem);
+    if (!problem) setStep((s) => Math.min(s + 1, INVITE_STEPS.length - 1));
   }
 
   function changeSegment(value: CompanySegment) {
@@ -134,10 +163,9 @@ export function CompanyInvitationDialog() {
   }
 
   function submit() {
+    const problem = stepError(0) ?? stepError(1) ?? stepError(2);
+    if (problem) return setError(problem);
     const users = Number(maxUsers);
-    if (!EMAIL_PATTERN.test(email.trim())) return setError("Informe um e-mail válido.");
-    if (modules.length === 0) return setError("Selecione ao menos um módulo.");
-    if (!Number.isInteger(users) || users < 1) return setError("Limite de usuários inválido.");
     setError(null);
     create.mutate(
       {
@@ -150,8 +178,28 @@ export function CompanyInvitationDialog() {
         sendEmail,
         company: filledPrefill(prefill),
       },
-      { onSuccess: setCreated },
+      { onSuccess: (link) => void attachAndFinish(link) },
     );
+  }
+
+  /** O convite já existe: anexa os documentos (falha em um não desfaz o convite). */
+  async function attachAndFinish(link: CompanyInvitationLink) {
+    if (files.length > 0) {
+      setUploading(true);
+      const failed: string[] = [];
+      for (const file of files) {
+        try {
+          await CompanyInvitationService.uploadDocument(link.invitation.id, file);
+        } catch {
+          failed.push(file.name);
+        }
+      }
+      setUploading(false);
+      if (failed.length > 0) {
+        toast.warning(`Convite criado, mas não foi possível anexar: ${failed.join(", ")}`);
+      }
+    }
+    setCreated(link);
   }
 
   return (
@@ -186,157 +234,188 @@ export function CompanyInvitationDialog() {
           />
         ) : (
           <div className="space-y-5">
-            <div className="grid gap-4 sm:grid-cols-2">
-              <div className="space-y-2">
-                <Label htmlFor="company-invite-email">E-mail do convidado</Label>
-                <Input
-                  id="company-invite-email"
-                  type="email"
-                  value={email}
-                  onChange={(e) => setEmail(e.target.value)}
-                  placeholder="dono@empresa.com"
-                />
-              </div>
-              <div className="space-y-2">
-                <Label htmlFor="company-invite-name">Nome (opcional)</Label>
-                <Input
-                  id="company-invite-name"
-                  value={name}
-                  onChange={(e) => setName(e.target.value)}
-                />
-              </div>
-              <div className="space-y-2">
-                <Label htmlFor="company-invite-segment">Especialidade</Label>
-                <Select value={segment} onValueChange={(v) => changeSegment(v as CompanySegment)}>
-                  <SelectTrigger id="company-invite-segment">
-                    <SelectValue />
-                  </SelectTrigger>
-                  <SelectContent>
-                    {SEGMENT_OPTIONS.map((option) => (
-                      <SelectItem key={option.value} value={option.value}>
-                        {option.label}
-                      </SelectItem>
-                    ))}
-                  </SelectContent>
-                </Select>
-                <p className="text-xs text-muted-foreground">
-                  Não muda depois: outra especialidade exige outra empresa.
-                </p>
-              </div>
-              <div className="grid grid-cols-2 gap-4">
+            <InviteStepper current={step} />
+
+            {step === 0 && (
+              <div className="grid gap-4 sm:grid-cols-2">
                 <div className="space-y-2">
-                  <Label htmlFor="company-invite-plan">Plano</Label>
-                  <Select
-                    value={plan}
-                    onValueChange={(value) => {
-                      const next = value as TenantFormData["plan"];
-                      setPlan(next);
-                      setMaxUsers(String(tenantPlanDefaults[next].maxUsers));
-                      setModules([...tenantPlanModules[next]]);
-                    }}
-                  >
-                    <SelectTrigger id="company-invite-plan">
+                  <Label htmlFor="company-invite-email">E-mail do convidado</Label>
+                  <Input
+                    id="company-invite-email"
+                    type="email"
+                    value={email}
+                    onChange={(e) => setEmail(e.target.value)}
+                    placeholder="dono@empresa.com"
+                  />
+                </div>
+                <div className="space-y-2">
+                  <Label htmlFor="company-invite-name">Nome (opcional)</Label>
+                  <Input
+                    id="company-invite-name"
+                    value={name}
+                    onChange={(e) => setName(e.target.value)}
+                  />
+                </div>
+              </div>
+            )}
+
+            {step === 1 && (
+              <div className="grid gap-4 sm:grid-cols-2">
+                <div className="space-y-2">
+                  <Label htmlFor="company-invite-segment">Especialidade</Label>
+                  <Select value={segment} onValueChange={(v) => changeSegment(v as CompanySegment)}>
+                    <SelectTrigger id="company-invite-segment">
                       <SelectValue />
                     </SelectTrigger>
                     <SelectContent>
-                      {Object.entries(tenantPlanLabels).map(([value, label]) => (
-                        <SelectItem key={value} value={value}>
-                          {label}
+                      {SEGMENT_OPTIONS.map((option) => (
+                        <SelectItem key={option.value} value={option.value}>
+                          {option.label}
                         </SelectItem>
                       ))}
                     </SelectContent>
                   </Select>
-                  <p className="text-xs text-muted-foreground">{tenantPlanDefaults[plan].price}</p>
+                  <p className="text-xs text-muted-foreground">
+                    Não muda depois: outra especialidade exige outra empresa.
+                  </p>
                 </div>
-                <div className="space-y-2">
-                  <Label htmlFor="company-invite-max-users">Usuários</Label>
-                  <Input
-                    id="company-invite-max-users"
-                    type="number"
-                    min={1}
-                    value={maxUsers}
-                    onChange={(e) => setMaxUsers(e.target.value)}
-                  />
+                <div className="grid grid-cols-2 gap-4">
+                  <div className="space-y-2">
+                    <Label htmlFor="company-invite-plan">Plano</Label>
+                    <Select
+                      value={plan}
+                      onValueChange={(value) => {
+                        const next = value as TenantFormData["plan"];
+                        setPlan(next);
+                        setMaxUsers(String(tenantPlanDefaults[next].maxUsers));
+                        setModules([...tenantPlanModules[next]]);
+                      }}
+                    >
+                      <SelectTrigger id="company-invite-plan">
+                        <SelectValue />
+                      </SelectTrigger>
+                      <SelectContent>
+                        {Object.entries(tenantPlanLabels).map(([value, label]) => (
+                          <SelectItem key={value} value={value}>
+                            {label}
+                          </SelectItem>
+                        ))}
+                      </SelectContent>
+                    </Select>
+                    <p className="text-xs text-muted-foreground">
+                      {tenantPlanDefaults[plan].price}
+                    </p>
+                  </div>
+                  <div className="space-y-2">
+                    <Label htmlFor="company-invite-max-users">Usuários</Label>
+                    <Input
+                      id="company-invite-max-users"
+                      type="number"
+                      min={1}
+                      value={maxUsers}
+                      onChange={(e) => setMaxUsers(e.target.value)}
+                    />
+                  </div>
                 </div>
               </div>
-            </div>
+            )}
 
-            <fieldset className="space-y-3">
-              <legend className="text-sm font-medium">Módulos habilitados</legend>
-              {moduleGroupsFor(segment).map((group) => (
-                <div key={group.title} className="space-y-2">
-                  <p className="text-xs font-semibold uppercase tracking-wider text-muted-foreground">
-                    {group.title}
+            {step === 2 && (
+              <fieldset className="space-y-3">
+                <legend className="text-sm font-medium">Módulos habilitados</legend>
+                {moduleGroupsFor(segment).map((group) => (
+                  <div key={group.title} className="space-y-2">
+                    <p className="text-xs font-semibold uppercase tracking-wider text-muted-foreground">
+                      {group.title}
+                    </p>
+                    <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
+                      {group.options.map(({ value: module, label }) => (
+                        <div key={module} className="flex items-center gap-2">
+                          <Checkbox
+                            id={`company-invite-module-${module}`}
+                            checked={modules.includes(module)}
+                            onCheckedChange={(checked) => toggle(module, checked === true)}
+                          />
+                          <Label htmlFor={`company-invite-module-${module}`}>{label}</Label>
+                        </div>
+                      ))}
+                    </div>
+                  </div>
+                ))}
+              </fieldset>
+            )}
+
+            {step === 3 && (
+              <div className="space-y-4">
+                <CompanyDocumentButton onRead={applyDocument} />
+
+                <details
+                  className="rounded-md border border-border p-3"
+                  open={prefillOpen}
+                  onToggle={(e) => setPrefillOpen(e.currentTarget.open)}
+                >
+                  <summary className="cursor-pointer text-sm font-medium">
+                    Adiantar dados da empresa (opcional)
+                  </summary>
+                  <p className="mt-2 text-xs text-muted-foreground">
+                    O convidado recebe estes campos já preenchidos e só confere. O documento pode
+                    ser CNPJ ou CPF, e também pode ficar em branco.
                   </p>
-                  <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
-                    {group.options.map(({ value: module, label }) => (
-                      <div key={module} className="flex items-center gap-2">
-                        <Checkbox
-                          id={`company-invite-module-${module}`}
-                          checked={modules.includes(module)}
-                          onCheckedChange={(checked) => toggle(module, checked === true)}
-                        />
-                        <Label htmlFor={`company-invite-module-${module}`}>{label}</Label>
+                  <div className="mt-3 grid gap-3 sm:grid-cols-2">
+                    {PREFILL_FIELDS.map((field) => (
+                      <div key={field.key} className="space-y-1">
+                        <Label htmlFor={`company-invite-prefill-${field.key}`}>{field.label}</Label>
+                        {field.key === "addressZipCode" ? (
+                          <CompanyCepInput
+                            id={`company-invite-prefill-${field.key}`}
+                            value={prefill.addressZipCode ?? ""}
+                            onChange={(zip) =>
+                              setPrefill((current) => ({ ...current, addressZipCode: zip }))
+                            }
+                            onAddress={(address) =>
+                              setPrefill((current) => withCepAddress(current, address))
+                            }
+                          />
+                        ) : (
+                          <Input
+                            id={`company-invite-prefill-${field.key}`}
+                            value={prefill[field.key] ?? ""}
+                            onChange={(e) =>
+                              setPrefill((current) => ({ ...current, [field.key]: e.target.value }))
+                            }
+                          />
+                        )}
                       </div>
                     ))}
                   </div>
-                </div>
-              ))}
-            </fieldset>
+                </details>
 
-            <CompanyDocumentButton onRead={applyDocument} />
-
-            <details
-              className="rounded-md border border-border p-3"
-              open={prefillOpen}
-              onToggle={(e) => setPrefillOpen(e.currentTarget.open)}
-            >
-              <summary className="cursor-pointer text-sm font-medium">
-                Adiantar dados da empresa (opcional)
-              </summary>
-              <p className="mt-2 text-xs text-muted-foreground">
-                O convidado recebe estes campos já preenchidos e só confere. O documento pode ser
-                CNPJ ou CPF, e também pode ficar em branco.
-              </p>
-              <div className="mt-3 grid gap-3 sm:grid-cols-2">
-                {PREFILL_FIELDS.map((field) => (
-                  <div key={field.key} className="space-y-1">
-                    <Label htmlFor={`company-invite-prefill-${field.key}`}>{field.label}</Label>
-                    {field.key === "addressZipCode" ? (
-                      <CompanyCepInput
-                        id={`company-invite-prefill-${field.key}`}
-                        value={prefill.addressZipCode ?? ""}
-                        onChange={(zip) =>
-                          setPrefill((current) => ({ ...current, addressZipCode: zip }))
-                        }
-                        onAddress={(address) =>
-                          setPrefill((current) => withCepAddress(current, address))
-                        }
-                      />
-                    ) : (
-                      <Input
-                        id={`company-invite-prefill-${field.key}`}
-                        value={prefill[field.key] ?? ""}
-                        onChange={(e) =>
-                          setPrefill((current) => ({ ...current, [field.key]: e.target.value }))
-                        }
-                      />
-                    )}
-                  </div>
-                ))}
+                <InviteAttachments files={files} onChange={setFiles} />
               </div>
-            </details>
+            )}
 
-            <div className="flex items-center gap-2">
-              <Checkbox
-                id="company-invite-send-email"
-                checked={sendEmail}
-                onCheckedChange={(checked) => setSendEmail(checked === true)}
-              />
-              <Label htmlFor="company-invite-send-email">Enviar convite por e-mail</Label>
-            </div>
+            {step === 4 && (
+              <div className="space-y-4">
+                <InviteSummary
+                  email={email}
+                  segment={segment}
+                  plan={plan}
+                  maxUsers={maxUsers}
+                  modules={modules.length}
+                  files={files.length}
+                />
+                <div className="flex items-center gap-2">
+                  <Checkbox
+                    id="company-invite-send-email"
+                    checked={sendEmail}
+                    onCheckedChange={(checked) => setSendEmail(checked === true)}
+                  />
+                  <Label htmlFor="company-invite-send-email">Enviar convite por e-mail</Label>
+                </div>
 
-            {mailMissing && <MailNotConfiguredNotice />}
+                {mailMissing && <MailNotConfiguredNotice />}
+              </div>
+            )}
 
             {error && (
               <p role="alert" className="text-sm text-destructive">
@@ -345,16 +424,165 @@ export function CompanyInvitationDialog() {
             )}
 
             <div className="flex justify-end gap-2">
-              <Button type="button" variant="ghost" onClick={() => setOpen(false)}>
-                Cancelar
-              </Button>
-              <Button type="button" onClick={submit} disabled={create.isPending || mailMissing}>
-                {create.isPending ? "Criando..." : "Criar convite"}
-              </Button>
+              {step === 0 ? (
+                <Button type="button" variant="ghost" onClick={() => setOpen(false)}>
+                  Cancelar
+                </Button>
+              ) : (
+                <Button
+                  type="button"
+                  variant="outline"
+                  onClick={() => {
+                    setError(null);
+                    setStep((s) => s - 1);
+                  }}
+                  disabled={sending}
+                >
+                  Voltar
+                </Button>
+              )}
+              {step < INVITE_STEPS.length - 1 ? (
+                <Button type="button" onClick={next}>
+                  Continuar
+                </Button>
+              ) : (
+                <Button type="button" onClick={submit} disabled={sending || mailMissing}>
+                  {sending ? "Enviando..." : "Enviar convite"}
+                </Button>
+              )}
             </div>
           </div>
         )}
       </DialogContent>
     </Dialog>
+  );
+}
+
+function InviteStepper({ current }: { current: number }) {
+  return (
+    <ol className="flex flex-wrap gap-x-4 gap-y-1 text-xs" aria-label="Etapas do convite">
+      {INVITE_STEPS.map((label, index) => (
+        <li
+          key={label}
+          aria-current={index === current ? "step" : undefined}
+          className={index === current ? "font-semibold text-primary" : "text-muted-foreground"}
+        >
+          {index + 1}. {label}
+        </li>
+      ))}
+    </ol>
+  );
+}
+
+/** Documentos que o cliente já mandou: vão com o convite e o convidado confere no aceite. */
+function InviteAttachments({
+  files,
+  onChange,
+}: {
+  files: File[];
+  onChange: (files: File[]) => void;
+}) {
+  const [problem, setProblem] = useState<string | null>(null);
+
+  function add(list: FileList | null) {
+    if (!list) return;
+    const picked = Array.from(list);
+    const tooBig = picked.find((file) => file.size > MAX_FILE_BYTES);
+    if (tooBig) return setProblem(`${tooBig.name} passa de 10 MB.`);
+    const next = [...files, ...picked].slice(0, MAX_FILES);
+    setProblem(files.length + picked.length > MAX_FILES ? `Até ${MAX_FILES} documentos.` : null);
+    onChange(next);
+  }
+
+  return (
+    <div className="space-y-2 rounded-md border border-border p-3">
+      <Label htmlFor="company-invite-files" className="text-sm font-medium">
+        Anexar documentos da empresa (opcional)
+      </Label>
+      <p className="text-xs text-muted-foreground">
+        PDF, JPG ou PNG até 10 MB. O convidado vê estes arquivos ao aceitar e eles vão para os
+        arquivos da empresa criada.
+      </p>
+      <Input
+        id="company-invite-files"
+        type="file"
+        multiple
+        accept="application/pdf,image/jpeg,image/png"
+        onChange={(e) => {
+          add(e.target.files);
+          e.target.value = "";
+        }}
+      />
+      {problem && <p className="text-xs text-destructive">{problem}</p>}
+      {files.length > 0 && (
+        <ul className="space-y-1">
+          {files.map((file, index) => (
+            <li
+              key={`${file.name}-${index}`}
+              className="flex items-center justify-between gap-2 text-sm"
+            >
+              <span className="truncate">{file.name}</span>
+              <Button
+                type="button"
+                variant="ghost"
+                size="sm"
+                aria-label={`Remover ${file.name}`}
+                onClick={() => onChange(files.filter((_, i) => i !== index))}
+              >
+                <Trash2 className="h-4 w-4" />
+              </Button>
+            </li>
+          ))}
+        </ul>
+      )}
+    </div>
+  );
+}
+
+function InviteSummary({
+  email,
+  segment,
+  plan,
+  maxUsers,
+  modules,
+  files,
+}: {
+  email: string;
+  segment: CompanySegment;
+  plan: TenantFormData["plan"];
+  maxUsers: string;
+  modules: number;
+  files: number;
+}) {
+  const segmentLabel = SEGMENT_OPTIONS.find((o) => o.value === segment)?.label ?? segment;
+  return (
+    <dl className="grid grid-cols-2 gap-3 rounded-md border border-border p-3 text-sm">
+      <div className="col-span-2">
+        <dt className="text-xs text-muted-foreground">Convidado</dt>
+        <dd className="break-all font-medium">{email.trim()}</dd>
+      </div>
+      <div>
+        <dt className="text-xs text-muted-foreground">Especialidade</dt>
+        <dd className="font-medium">{segmentLabel}</dd>
+      </div>
+      <div>
+        <dt className="text-xs text-muted-foreground">Plano</dt>
+        <dd className="font-medium">
+          {tenantPlanLabels[plan]} · até {maxUsers} usuários
+        </dd>
+      </div>
+      <div>
+        <dt className="text-xs text-muted-foreground">Módulos</dt>
+        <dd className="font-medium">{modules}</dd>
+      </div>
+      <div>
+        <dt className="text-xs text-muted-foreground">Documentos</dt>
+        <dd className="font-medium">{files}</dd>
+      </div>
+      <p className="col-span-2 text-xs text-muted-foreground">
+        O convidado não pode mudar especialidade, plano, usuários nem módulos. Seu e-mail aparece
+        para ele como contato de suporte.
+      </p>
+    </dl>
   );
 }

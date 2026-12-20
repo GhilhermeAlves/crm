@@ -57,7 +57,11 @@ public final class CompanyInvitationDtos {
     /** Convite com link recém-gerado. O link anterior deixa de valer. */
     public record LinkResponse(Response invitation, String url) {}
 
-    /** Prévia pública em /convite-empresa/{token}. */
+    /**
+     * Prévia pública em /convite-empresa/{token}. Plano, especialidade, limite e módulos são só para
+     * leitura: o convidado não altera nada disso (V218). {@code modulePrices}: centavos por módulo,
+     * nulo = sob consulta; módulo ausente = sem valor cadastrado.
+     */
     public record PreviewResponse(
             String email,
             String inviteeName,
@@ -67,8 +71,39 @@ public final class CompanyInvitationDtos {
             InvitationStatus status,
             LocalDateTime expiresAt,
             boolean hasAccount,
-            CompanyPrefill company
+            CompanyPrefill company,
+            List<String> enabledModules,
+            Map<String, Integer> modulePrices,
+            Integer planMonthlyPriceCents,
+            String supportEmail,
+            boolean passwordUpdated,
+            List<DocumentView> documents
     ) {}
+
+    /** Documento adiantado no convite (V218). */
+    public record DocumentView(UUID id, String fileName, String contentType, long sizeBytes,
+                               LocalDateTime createdAt) {}
+
+    /** Público: o convidado pede um módulo não assinado; vai por e-mail a quem convidou. */
+    public record ModuleRequest(@NotBlank String token, @NotBlank @Size(max = 40) String module) {}
+
+    /** {@code sent=false}: o e-mail não saiu; a tela mostra o contato para o convidado escrever. */
+    public record ModuleRequestResponse(boolean sent, String supportEmail) {}
+
+    /** Público: baixar um documento do convite. O token vai no corpo, nunca na URL. */
+    public record DocumentDownloadRequest(@NotBlank String token) {}
+
+    /** Conta que já existia: senha nova obrigatória antes de concluir o convite. */
+    public record PasswordUpdateRequest(
+            @NotBlank String token,
+            @NotBlank @Size(min = 8, max = 72, message = "A senha deve ter entre 8 e 72 caracteres")
+            String newPassword
+    ) {
+        @Override
+        public String toString() {
+            return "PasswordUpdateRequest[]";
+        }
+    }
 
     /** Dados da empresa preenchidos pelo convidado. */
     public record CompanyDetails(
