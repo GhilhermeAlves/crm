@@ -336,6 +336,40 @@ class ContactServiceTest {
         verify(contactRepository).save(any(Contact.class));
     }
 
+    private static UpdateContactRequest updateWithEmailOptIn(Boolean optIn) {
+        return new UpdateContactRequest(null, null, null, null, null, null, null, null, null, null,
+                null, null, null, null, null, null, null, null, null, null, null, null, null, null,
+                null, null, null, null, optIn);
+    }
+
+    @Test
+    void emailOptInClearsTheOptOut() {
+        Contact contact = existingContact();
+        contact.restoreEmailOptOut(java.time.LocalDateTime.of(2026, 12, 1, 10, 0));
+        when(contactRepository.findById(contact.getId())).thenReturn(java.util.Optional.of(contact));
+        when(contactRepository.save(any(Contact.class))).thenAnswer(inv -> inv.getArgument(0));
+
+        var response = contactService.update(companyId, contact.getId(), updateWithEmailOptIn(true));
+
+        verify(contactRepository).clearEmailOptOut(companyId, contact.getId());
+        assertNull(response.emailOptOutAt());
+    }
+
+    @Test
+    void updateWithoutEmailOptInKeepsTheOptOut() {
+        Contact contact = existingContact();
+        var when0 = java.time.LocalDateTime.of(2026, 12, 1, 10, 0);
+        contact.restoreEmailOptOut(when0);
+        when(contactRepository.findById(contact.getId())).thenReturn(java.util.Optional.of(contact));
+        when(contactRepository.save(any(Contact.class))).thenAnswer(inv -> inv.getArgument(0));
+
+        var response = contactService.update(companyId, contact.getId(),
+                updateWithFirstNameAndNotes("Ana Maria", "obs"));
+
+        verify(contactRepository, never()).clearEmailOptOut(any(), any());
+        assertEquals(when0, response.emailOptOutAt());
+    }
+
     // ===== busca da lista de pacientes (nome, CPF, celular, prontuario) =====
 
     @Test

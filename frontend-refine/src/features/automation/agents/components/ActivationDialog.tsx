@@ -49,7 +49,8 @@ export function ActivationDialog({ agent, onOpenChange, onResolve }: Props) {
   const setStatus = useSetAgentStatus();
   const data = readiness.data;
   const pendingBlockers = data?.blockers.filter((b) => !b.ok) ?? [];
-  const hasChannel = !!data && !pendingBlockers.some((b) => b.code === "NO_CHANNEL");
+  const hasChannel =
+    !!data && !pendingBlockers.some((b) => b.code === "NO_CHANNEL" || b.code === "NO_MAIL");
 
   return (
     <Dialog open={!!agent} onOpenChange={onOpenChange}>

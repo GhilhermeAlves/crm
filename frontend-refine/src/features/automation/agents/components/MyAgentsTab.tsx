@@ -212,10 +212,12 @@ export function MyAgentsTab({ agents, channels, search = "", statusFilter = "TOD
                             Desligar
                           </DropdownMenuItem>
                         )}
-                        <DropdownMenuItem onClick={() => setLinking(agent)}>
-                          <Link2 className="mr-2 h-4 w-4" />
-                          Vincular número
-                        </DropdownMenuItem>
+                        {agent.category !== "EMAIL" && (
+                          <DropdownMenuItem onClick={() => setLinking(agent)}>
+                            <Link2 className="mr-2 h-4 w-4" />
+                            Vincular número
+                          </DropdownMenuItem>
+                        )}
                         <DropdownMenuItem onClick={() => duplicate.mutate(agent.id)}>
                           <Copy className="mr-2 h-4 w-4" />
                           Duplicar
@@ -262,7 +264,8 @@ export function MyAgentsTab({ agents, channels, search = "", statusFilter = "TOD
           if (code === "NO_CHANNEL") {
             setReturnTo("activate");
             setLinking(target);
-          } else router.push(agentDetailHref(target.id));
+          } else if (code === "NO_MAIL") router.push(ROUTES.SETTINGS_EMAIL);
+          else router.push(agentDetailHref(target.id));
         }}
       />
       <DeactivationDialog

@@ -34,6 +34,9 @@ public interface ContactRepository {
      */
     boolean existsByRecordNumber(UUID companyId, String recordNumber, UUID excludeContactId);
 
+    /** Volta a permitir e-mails ao contato ({@code email_opt_out_at = NULL}). */
+    void clearEmailOptOut(UUID companyId, UUID contactId);
+
     /** Já existe contato ativo (não excluído) com este e-mail na empresa? */
     boolean existsActiveByEmail(UUID companyId, String email, UUID excludeContactId);
 }

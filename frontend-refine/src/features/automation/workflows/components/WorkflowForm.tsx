@@ -178,6 +178,8 @@ export function WorkflowForm({ initial, isLoading, submitLabel = "Salvar", onSub
         <WorkflowFormSection>
           <ActionBuilder
             control={form.control}
+            setValue={form.setValue}
+            trigger={trigger}
             fields={actions.fields}
             onAdd={addAction}
             onRemove={actions.remove}

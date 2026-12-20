@@ -172,26 +172,32 @@ export function PersonaTab({ agent, draft, onChange, onSettings, onLinkChannel }
         title="Canais de atendimento"
         description="Números de WhatsApp em que este agente responde."
       >
-        <div className="flex flex-wrap items-center gap-2">
-          {agent.channels.length > 0 ? (
-            agent.channels.map((c) => (
-              <Badge key={c.id} variant="outline" className="font-normal">
-                {c.name}
-                {c.externalId ? ` · ${c.externalId}` : ""}
-              </Badge>
-            ))
-          ) : (
-            <span className="text-sm text-muted-foreground">
-              {agent.isDefault
-                ? "Atende os números sem agente vinculado."
-                : "Nenhum número vinculado."}
-            </span>
-          )}
-          <Button size="sm" variant="outline" onClick={onLinkChannel}>
-            <Link2 className="mr-1 h-3.5 w-3.5" />
-            Vincular número
-          </Button>
-        </div>
+        {agent.category === "EMAIL" ? (
+          <p className="text-sm text-muted-foreground">Usado em campanhas e workflows</p>
+        ) : (
+          <>
+            <div className="flex flex-wrap items-center gap-2">
+              {agent.channels.length > 0 ? (
+                agent.channels.map((c) => (
+                  <Badge key={c.id} variant="outline" className="font-normal">
+                    {c.name}
+                    {c.externalId ? ` · ${c.externalId}` : ""}
+                  </Badge>
+                ))
+              ) : (
+                <span className="text-sm text-muted-foreground">
+                  {agent.isDefault
+                    ? "Atende os números sem agente vinculado."
+                    : "Nenhum número vinculado."}
+                </span>
+              )}
+              <Button size="sm" variant="outline" onClick={onLinkChannel}>
+                <Link2 className="mr-1 h-3.5 w-3.5" />
+                Vincular número
+              </Button>
+            </div>
+          </>
+        )}
       </Section>
 
       <Section number={3} title="Modelo e criatividade">

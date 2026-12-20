@@ -1,7 +1,12 @@
 import { useQuery, useMutation } from "@tanstack/react-query";
+import { toast } from "sonner";
 import { useMutationDefaults } from "@/lib/query/mutation-utils";
 import { WorkflowService } from "../services/workflow.service";
-import type { CreateWorkflowRequest, UpdateWorkflowRequest } from "../types/workflow.types";
+import type {
+  CreateWorkflowRequest,
+  EmailPreviewRequest,
+  UpdateWorkflowRequest,
+} from "../types/workflow.types";
 
 export function useWorkflows(companyId: string | null) {
   return useQuery({
@@ -84,5 +89,14 @@ export function useDeleteWorkflow(companyId: string | null) {
       invalidateKeys: invalidateWorkflowsKeys(companyId),
     }),
     onError: onError({ errorMessage: "Erro ao excluir workflow" }),
+  });
+}
+
+/** Pede ao agente um e-mail de amostra; o formulário guarda quando foi gerado. */
+export function useWorkflowEmailPreview(companyId: string | null) {
+  return useMutation({
+    mutationFn: (data: EmailPreviewRequest) =>
+      WorkflowService.emailPreview(companyId as string, data),
+    onError: (error: Error) => toast.error(error.message || "Não foi possível gerar a amostra."),
   });
 }

@@ -52,6 +52,7 @@ public class Contact {
     private LocalDateTime deletedAt;
     private boolean patient;
     private LocalDate patientSince;
+    private LocalDateTime emailOptOutAt;
 
     private Contact(UUID id, UUID companyId, UUID photoStorageId, String firstName, String lastName, String email,
                     String phone, String mobile, String notes, LocalDate birthDate,
@@ -272,6 +273,13 @@ public class Contact {
     public void restorePatient(boolean patient, LocalDate patientSince) {
         this.patient = patient;
         this.patientSince = patientSince;
+    }
+
+    public LocalDateTime getEmailOptOutAt() { return emailOptOutAt; }
+
+    /** Restaura o "não recebe e-mails" lido do banco (gravado só por SQL, nunca pela entidade). */
+    public void restoreEmailOptOut(LocalDateTime emailOptOutAt) {
+        this.emailOptOutAt = emailOptOutAt;
     }
 
     public void setPhotoStorageId(UUID photoStorageId) { this.photoStorageId = photoStorageId; }

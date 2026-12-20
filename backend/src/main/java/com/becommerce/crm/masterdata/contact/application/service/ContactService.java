@@ -377,6 +377,12 @@ public class ContactService implements ContactUseCase {
                     request.recordNumber(), request.referralSource(), request.hasGuardian(),
                     request.guardianName(), request.guardianCpf(), request.guardianPhone());
             requireCpfIfConfigured(companyId, contact.getCpf());
+            // "Voltar a receber e-mails": só pela tela (mesma permissão de editar), nunca pelo link público.
+            boolean optIn = enforceFieldPermissions && Boolean.TRUE.equals(request.emailOptIn());
+            if (optIn) {
+                contactRepository.clearEmailOptOut(companyId, contactId);
+                contact.restoreEmailOptOut(null);
+            }
             contact.touch();
             Contact saved = contactRepository.save(contact);
 
@@ -426,7 +432,8 @@ public class ContactService implements ContactUseCase {
                 c.getNeighborhood(), c.getCity(), c.getState(), c.getHealthPlan(),
                 c.getHealthPlanNumber(), c.getRecordNumber(), c.getReferralSource(),
                 c.isHasGuardian(), c.getGuardianName(), c.getGuardianCpf(), c.getGuardianPhone(),
-                c.getCreatedAt(), c.isPatient(), c.getPatientSince(), c.getPhotoStorageId());
+                c.getCreatedAt(), c.isPatient(), c.getPatientSince(), c.getPhotoStorageId(),
+                c.getEmailOptOutAt());
     }
 
     private String firstName(Contact c) {

@@ -64,6 +64,11 @@ public class ContactRepositoryImpl implements ContactRepository {
     }
 
     @Override
+    public void clearEmailOptOut(UUID companyId, UUID contactId) {
+        jpaRepository.clearEmailOptOut(companyId, contactId);
+    }
+
+    @Override
     public boolean existsActiveByEmail(UUID companyId, String email, UUID excludeContactId) {
         if (excludeContactId == null) {
             return jpaRepository.existsByCompanyIdAndEmailAndDeletedAtIsNull(companyId, email);
@@ -124,6 +129,7 @@ public class ContactRepositoryImpl implements ContactRepository {
                 e.isHasGuardian(), e.getGuardianName(), e.getGuardianCpf(), e.getGuardianPhone(),
                 e.getCreatedAt(), e.getUpdatedAt(), e.getDeletedAt(), e.getPhotoStorageId());
         contact.restorePatient(e.isPatient(), e.getPatientSince());
+        contact.restoreEmailOptOut(e.getEmailOptOutAt());
         return contact;
     }
 }

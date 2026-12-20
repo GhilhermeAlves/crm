@@ -30,6 +30,7 @@ import { ContactDealDialog } from "@/features/sales/pipeline/components/ContactD
 import { formatCurrency } from "@/features/sales/pipeline/schemas/pipeline.schema";
 import { ContactPatientAction } from "@/features/clinical/patients/components/ContactPatientAction";
 import { ContactSummaryCard } from "@/features/masterdata/contacts/components/ContactSummaryCard";
+import { EmailOptOutNotice } from "@/features/masterdata/contacts/components/EmailOptOutNotice";
 import { NextActionCard } from "@/features/masterdata/contacts/components/NextActionCard";
 import { OpportunitiesPanel } from "@/features/masterdata/contacts/components/OpportunitiesPanel";
 import { TasksPanel } from "@/features/masterdata/contacts/components/TasksPanel";
@@ -137,6 +138,14 @@ export default function Customer360Page() {
       </div>
 
       <ContactSummaryCard contact={c360.contact} />
+
+      {contactId && (
+        <EmailOptOutNotice
+          companyId={companyId}
+          contactId={contactId}
+          emailOptOutAt={contact?.emailOptOutAt}
+        />
+      )}
 
       <NextActionCard nextAction={c360.nextAction} />
 

@@ -79,6 +79,7 @@ export function AgentDetailPage({ id }: { id: string }) {
   const resolve = (code: string) => {
     setActivating(false);
     if (code === "NOT_TESTED") setTesting(true);
+    else if (code === "NO_MAIL") router.push(ROUTES.SETTINGS_EMAIL);
     else if (code === "NO_CHANNEL") {
       setReturnTo("activate");
       setLinking(true);
