@@ -31,6 +31,9 @@ import com.becommerce.crm.automation.ai.domain.AgentSettings.AgentIntent;
 import com.becommerce.crm.automation.ai.domain.AiAgentNotFoundException;
 import com.becommerce.crm.automation.ai.domain.AiAgentValidationException;
 import com.becommerce.crm.automation.ai.domain.AiUsageSource;
+import com.becommerce.crm.automation.ai.application.template.AgentTemplateCatalog;
+import com.becommerce.crm.masterdata.company.application.port.output.CompanyRepository;
+import org.springframework.beans.factory.annotation.Autowired;
 import com.fasterxml.jackson.core.JsonProcessingException;
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
@@ -74,6 +77,12 @@ public class AgentLabService {
     private final AgentContextBuilder contextBuilder;
     private final AiChatFailover ai;
     private final ObjectMapper mapper;
+    private CompanyRepository companyRepository;
+
+    @Autowired(required = false)
+    void setCompanyRepository(CompanyRepository companyRepository) {
+        this.companyRepository = companyRepository;
+    }
 
     public AgentLabService(AgentProfileRepository profiles, AgentSettingsRepository settings, AgentLabRepository lab,
                            AgentConfigRepository agentConfigs, AgentContextBuilder contextBuilder,
@@ -277,9 +286,10 @@ public class AgentLabService {
     /** Rodadas de ferramenta no teste (só consultas, como os horários livres). */
     static final int LAB_TOOL_ROUNDS = 3;
 
-    static final String LAB_TOOLS_NOTE = "MODO TESTE: só as consultas estão ativas (ex.: horários livres). "
-            + "Não marque, cancele nem remarque nada; se o paciente escolher um horário, diga que no atendimento "
-            + "real a consulta seria marcada. Nunca escreva marcações entre colchetes duplos.";
+    static final String LAB_TOOLS_NOTE = "MODO TESTE: só as consultas estão ativas (ex.: horários livres, "
+            + "catálogo). Não marque, cancele, remarque nem registre pedido; se a pessoa escolher um horário ou "
+            + "fechar um pedido, diga que no atendimento real isso seria registrado. Nunca escreva marcações "
+            + "entre colchetes duplos.";
 
     /** Resposta do teste e os trechos da base que foram para o prompt dela. */
     record Generated(String text, List<KnowledgeSourceView> sources) {
@@ -329,9 +339,24 @@ public class AgentLabService {
         // Saudação configurada abre a primeira resposta, como no WhatsApp.
         boolean firstTurn = history.stream().noneMatch(e -> "assistant".equals(e.role()));
         if (firstTurn && config.getGreetingMessage() != null && !text.isBlank()) {
-            text = config.getGreetingMessage() + "\n\n" + text;
+            text = AgentTemplateCatalog.fillCompany(config.getGreetingMessage(), companyName(companyId)) + "\n\n" + text;
         }
         return new Generated(text, sources(context.knowledge()));
+    }
+
+    private String companyName(UUID companyId) {
+        if (companyRepository == null) {
+            return null;
+        }
+        try {
+            return AgentProfileService.inTenant(companyId, () -> companyRepository.findById(companyId)
+                    .map(c -> c.getTradingName() != null && !c.getTradingName().isBlank()
+                            ? c.getTradingName() : c.getLegalName())
+                    .orElse(null));
+        } catch (RuntimeException e) {
+            log.warn("Nome da empresa indisponível no teste (company={}): {}", companyId, e.getMessage());
+            return null;
+        }
     }
 
     private AgentProfile require(UUID companyId, UUID id) {

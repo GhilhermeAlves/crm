@@ -16,6 +16,15 @@ import java.util.Optional;
 public final class AgentTemplateCatalog {
 
     /** Variável da saudação trocada pelo nome da empresa no envio. */
+    /** Troca {{empresa}} pelo nome da empresa; sem nome, usa "nossa empresa". */
+    public static String fillCompany(String template, String companyName) {
+        if (template == null) {
+            return null;
+        }
+        String name = companyName == null || companyName.isBlank() ? "nossa empresa" : companyName.strip();
+        return template.replace(COMPANY_VARIABLE, name);
+    }
+
     public static final String COMPANY_VARIABLE = "{{empresa}}";
 
     /** Espera antes de responder, para juntar mensagens seguidas. */

@@ -91,6 +91,12 @@ class CatalogSaleToolProviderTest {
     }
 
     @Test
+    void sohABuscaRodaNoTeste() {
+        assertTrue(provider.readOnly(CatalogSaleToolProvider.SEARCH));
+        org.junit.jupiter.api.Assertions.assertFalse(provider.readOnly(CatalogSaleToolProvider.ORDER));
+    }
+
+    @Test
     void exigeCatalogoEVendas() {
         assertTrue(provider.isAvailable(mock(AgentConfig.class), session()));
         when(modules.isEnabled(companyId, CompanyModule.SALES)).thenReturn(false);

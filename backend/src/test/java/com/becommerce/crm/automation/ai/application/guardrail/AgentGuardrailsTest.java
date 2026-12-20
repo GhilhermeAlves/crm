@@ -32,6 +32,12 @@ class AgentGuardrailsTest {
     }
 
     @Test
+    void withAGreetingTheModelDoesNotGreetAgain() {
+        assertThat(AgentGuardrails.rules(settings(List.of(), List.of(), false)))
+                .contains(AgentGuardrails.GREETING_RULE);
+    }
+
+    @Test
     void applySetsModelTemperatureAndRuntimeOptions() {
         AgentConfig base = AgentConfig.create(UUID.randomUUID(), true, true, "prompt", "gpt-4o-mini", 0.5, 500, 0,
                 1000);
