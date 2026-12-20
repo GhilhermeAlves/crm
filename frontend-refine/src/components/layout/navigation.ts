@@ -36,7 +36,6 @@ import {
   Cable,
   LayoutGrid,
   Plug,
-  Send,
   CreditCard,
 } from "lucide-react";
 import { ROUTES } from "@/lib/constants";
@@ -368,8 +367,7 @@ export const NAVIGATION: NavGroup[] = [
 ];
 
 /**
- * Páginas fora do menu: WhatsApp por QR (aberto pelo modal de Canais) e Telegram do Leo
- * (cartão em Integrações). Ficam aqui para o bloqueio por módulo (acesso direto pela URL)
+ * Páginas fora do menu: WhatsApp por QR (aberto pelo modal de Canais). Ficam aqui para o bloqueio por módulo (acesso direto pela URL)
  * e a busca "Ir para" continuarem valendo.
  */
 export const APP_PAGES: NavItem[] = [
@@ -379,13 +377,6 @@ export const APP_PAGES: NavItem[] = [
     icon: Smartphone,
     permission: "omnichannel:update",
     module: "WHATSAPP",
-  },
-  {
-    label: "Telegram (Leo)",
-    href: ROUTES.SETTINGS_TELEGRAM,
-    icon: Send,
-    permission: "company:update",
-    module: "TELEGRAM",
   },
 ];
 
