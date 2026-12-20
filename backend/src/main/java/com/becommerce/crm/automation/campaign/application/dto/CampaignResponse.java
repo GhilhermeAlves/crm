@@ -26,6 +26,9 @@ public record CampaignResponse(
         UUID providerChannelId,
         UUID templateId,
         Integer templateVersion,
+        UUID agentProfileId,
+        String objective,
+        LocalDateTime previewedAt,
         LocalDateTime createdAt,
         LocalDateTime updatedAt
 ) {

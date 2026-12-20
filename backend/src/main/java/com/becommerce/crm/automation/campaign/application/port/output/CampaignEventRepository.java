@@ -40,5 +40,11 @@ public interface CampaignEventRepository {
 
     CampaignChannel saveChannel(CampaignChannel channel);
 
+    /** Marca que as amostras de e-mail foram vistas (libera agendar/disparar). */
+    void markPreviewed(UUID campaignId);
+
+    /** Guarda o assunto que a IA escreveu para o destinatário. */
+    void saveEmailSubject(UUID eventId, String subject);
+
     record PageResult(List<CampaignMessageEvent> content, long totalElements) {}
 }

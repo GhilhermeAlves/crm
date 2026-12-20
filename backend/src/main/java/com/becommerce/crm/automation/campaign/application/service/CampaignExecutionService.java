@@ -16,6 +16,7 @@ import com.becommerce.crm.automation.campaign.domain.CampaignMessageEvent;
 import com.becommerce.crm.automation.campaign.domain.CampaignMessageRenderer;
 import com.becommerce.crm.automation.campaign.domain.MessageEventStatus;
 import com.becommerce.crm.automation.campaign.domain.exception.CampaignNotFoundException;
+import com.becommerce.crm.automation.campaign.infrastructure.dispatcher.EmailCampaignDispatcher;
 import com.becommerce.crm.communication.template.domain.MessageTemplate;
 import com.becommerce.crm.shared.tenant.context.TenantContext;
 import org.slf4j.Logger;
@@ -108,19 +109,23 @@ public class CampaignExecutionService {
 
             CampaignChannel channel = eventRepository.findChannelByCampaignId(campaignId)
                     .orElseThrow(() -> new IllegalStateException("Campanha sem canal configurado."));
-            MessageTemplate template = templateRepository.findById(channel.getTemplateId())
+            // E-mail não usa modelo: a IA escreve por destinatário a partir do objetivo.
+            MessageTemplate template = channel.isEmail() ? null
+                    : templateRepository.findById(channel.getTemplateId())
                     .filter(t -> t.getCompanyId().equals(companyId))
                     .orElseThrow(() -> new IllegalStateException("Template da campanha não encontrado."));
 
             List<AudienceResolver.Recipient> recipients = audienceResolver.resolve(
-                    companyId, campaign.getAudienceType(), campaign.getAudienceCriteria());
+                    companyId, campaign.getAudienceType(), campaign.getAudienceCriteria(), channel.isEmail());
             if (recipients.isEmpty()) {
                 // libera o claim para nova tentativa após ajuste do público
                 campaignRepository.resetToScheduled(campaignId);
                 throw new IllegalStateException("Público da campanha está vazio.");
             }
 
-            String snapshot = "v" + channel.getTemplateVersion() + ":" + template.getBody();
+            String snapshot = channel.isEmail()
+                    ? "email:" + channel.getObjective()
+                    : "v" + channel.getTemplateVersion() + ":" + template.getBody();
             CampaignExecution execution = CampaignExecution.start(
                     companyId, campaignId, snapshot, recipients.size());
             CampaignExecution savedExecution = executionRepository.save(execution);
@@ -182,7 +187,7 @@ public class CampaignExecutionService {
                     if (current == null || !current.isDispatchable()) {
                         return;
                     }
-                    sendOne(companyId, channel.getProviderChannelId(), event);
+                    sendOne(companyId, channel, event);
                 }
                 // contadores sincronizados com o banco (eventos em retry não contam como processados)
                 long processed = eventRepository.countNotPendingByExecution(executionId);
@@ -209,23 +214,40 @@ public class CampaignExecutionService {
         log.info("Processamento encerrado execution={}", executionId);
     }
 
-    private void sendOne(UUID companyId, UUID providerChannelId, CampaignMessageEvent event) {
+    private void sendOne(UUID companyId, CampaignChannel channel, CampaignMessageEvent event) {
         event.recordAttempt();
-        if (event.getRecipientPhone() == null || event.getRecipientPhone().isBlank()) {
+        if (!channel.isEmail() && (event.getRecipientPhone() == null || event.getRecipientPhone().isBlank())) {
             event.markFailed("Destinatário sem telefone válido");
             persist(event);
             return;
         }
+        String emailSubject = null;
         try {
-            CampaignChannelDispatcher dispatcher = dispatchers.stream()
-                    .filter(d -> d.supports("WHATSAPP"))
-                    .findFirst()
-                    .orElseThrow(() -> new CampaignChannelDispatcher.DispatchException(
-                            "Dispatcher WhatsApp não configurado."));
-            CampaignChannelDispatcher.SendResult result = dispatcher.send(
-                    new CampaignChannelDispatcher.SendCommand(
-                            companyId, providerChannelId, event.getRecipientPhone(), renderBodyFor(event)));
-            event.markSent(result.externalMessageId());
+            if (channel.isEmail()) {
+                EmailCampaignDispatcher email = dispatchers.stream()
+                        .filter(d -> d instanceof EmailCampaignDispatcher)
+                        .map(EmailCampaignDispatcher.class::cast)
+                        .findFirst()
+                        .orElseThrow(() -> new CampaignChannelDispatcher.DispatchException(
+                                "Disparador de e-mail não configurado."));
+                EmailCampaignDispatcher.EmailResult result = email.send(
+                        new CampaignChannelDispatcher.SendCommand(companyId, null, null, null,
+                                event.getRecipientId()),
+                        channel.getAgentProfileId(), channel.getObjective());
+                event.markSent(null);
+                emailSubject = result.subject();
+            } else {
+                CampaignChannelDispatcher dispatcher = dispatchers.stream()
+                        .filter(d -> d.supports("WHATSAPP"))
+                        .findFirst()
+                        .orElseThrow(() -> new CampaignChannelDispatcher.DispatchException(
+                                "Dispatcher WhatsApp não configurado."));
+                CampaignChannelDispatcher.SendResult result = dispatcher.send(
+                        new CampaignChannelDispatcher.SendCommand(
+                                companyId, channel.getProviderChannelId(), event.getRecipientPhone(),
+                                renderBodyFor(event), event.getRecipientId()));
+                event.markSent(result.externalMessageId());
+            }
         } catch (Exception e) {
             if (event.canRetry()) {
                 event.backToPending(e.getMessage());
@@ -234,6 +256,14 @@ public class CampaignExecutionService {
             }
         }
         persist(event);
+        if (emailSubject != null) {
+            try {
+                eventRepository.saveEmailSubject(event.getId(), emailSubject);
+            } catch (RuntimeException e) {
+                // o e-mail já saiu: falhar em guardar o assunto não pode reenviar nem marcar erro
+                log.warn("Assunto do e-mail não foi guardado (evento {}): {}", event.getId(), e.getMessage());
+            }
+        }
     }
 
     private String renderBodyFor(CampaignMessageEvent event) {

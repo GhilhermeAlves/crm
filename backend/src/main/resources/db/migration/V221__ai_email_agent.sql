@@ -11,10 +11,12 @@ ALTER TABLE campaign_channels
     ADD COLUMN objective        VARCHAR(1000),
     ADD COLUMN previewed_at     TIMESTAMP,
     ALTER COLUMN template_id DROP NOT NULL;
+-- A conta SMTP da empresa não é um canal do omnichannel: o canal EMAIL fica sem provider.
+ALTER TABLE campaign_channels ALTER COLUMN provider_channel_id DROP NOT NULL;
 ALTER TABLE campaign_channels
     ADD CONSTRAINT chk_campaign_channels_email_writer CHECK (
         (channel_type = 'EMAIL' AND agent_profile_id IS NOT NULL AND objective IS NOT NULL)
-        OR (channel_type <> 'EMAIL' AND template_id IS NOT NULL));
+        OR (channel_type <> 'EMAIL' AND template_id IS NOT NULL AND provider_channel_id IS NOT NULL));
 
 ALTER TABLE campaign_message_events ADD COLUMN email_subject VARCHAR(200);
 

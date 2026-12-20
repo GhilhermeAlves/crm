@@ -39,4 +39,8 @@ public interface CampaignUseCase {
     ExecutionResponse getExecution(UUID companyId, UUID campaignId);
 
     CampaignMetricsResponse getMetrics(UUID companyId);
+
+    /** Até 3 amostras de e-mail escritas pela IA; marca a campanha como pré-visualizada. */
+    java.util.List<com.becommerce.crm.automation.ai.application.email.AiEmailService.Sample> emailPreview(
+            UUID companyId, UUID campaignId);
 }

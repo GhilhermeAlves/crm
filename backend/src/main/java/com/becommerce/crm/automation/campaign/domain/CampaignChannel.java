@@ -18,10 +18,14 @@ public class CampaignChannel {
     private final UUID templateId;
     private final int templateVersion;
     private final LocalDateTime createdAt;
+    private final UUID agentProfileId;
+    private final String objective;
+    private final LocalDateTime previewedAt;
 
     private CampaignChannel(UUID id, UUID companyId, UUID campaignId, String channelType,
                             UUID providerChannelId, UUID templateId, int templateVersion,
-                            LocalDateTime createdAt) {
+                            LocalDateTime createdAt, UUID agentProfileId, String objective,
+                            LocalDateTime previewedAt) {
         this.id = id;
         this.companyId = companyId;
         this.campaignId = campaignId;
@@ -30,6 +34,9 @@ public class CampaignChannel {
         this.templateId = templateId;
         this.templateVersion = templateVersion;
         this.createdAt = createdAt;
+        this.agentProfileId = agentProfileId;
+        this.objective = objective;
+        this.previewedAt = previewedAt;
     }
 
     public static CampaignChannel create(UUID companyId, UUID campaignId, String channelType,
@@ -42,7 +49,20 @@ public class CampaignChannel {
         }
         return new CampaignChannel(UUID.randomUUID(), companyId, campaignId,
                 channelType != null ? channelType : "WHATSAPP",
-                providerChannelId, templateId, Math.max(1, templateVersion), LocalDateTime.now());
+                providerChannelId, templateId, Math.max(1, templateVersion), LocalDateTime.now(), null, null, null);
+    }
+
+    /** Canal de e-mail: a conta SMTP da empresa não é canal do omnichannel, então não há provider nem modelo. */
+    public static CampaignChannel createEmail(UUID companyId, UUID campaignId, UUID agentProfileId,
+                                              String objective) {
+        if (agentProfileId == null) {
+            throw new IllegalArgumentException("Escolha o agente que escreve os e-mails.");
+        }
+        if (objective == null || objective.isBlank()) {
+            throw new IllegalArgumentException("Escreva o objetivo do e-mail.");
+        }
+        return new CampaignChannel(UUID.randomUUID(), companyId, campaignId, "EMAIL", null, null, 0,
+                LocalDateTime.now(), agentProfileId, objective.strip(), null);
     }
 
     public static CampaignChannel reconstitute(UUID id, UUID companyId, UUID campaignId,
@@ -50,8 +70,19 @@ public class CampaignChannel {
                                                UUID templateId, int templateVersion,
                                                LocalDateTime createdAt) {
         return new CampaignChannel(id, companyId, campaignId, channelType, providerChannelId,
-                templateId, templateVersion, createdAt);
+                templateId, templateVersion, createdAt, null, null, null);
     }
+
+    public static CampaignChannel reconstitute(UUID id, UUID companyId, UUID campaignId,
+                                               String channelType, UUID providerChannelId,
+                                               UUID templateId, int templateVersion,
+                                               LocalDateTime createdAt, UUID agentProfileId,
+                                               String objective, LocalDateTime previewedAt) {
+        return new CampaignChannel(id, companyId, campaignId, channelType, providerChannelId,
+                templateId, templateVersion, createdAt, agentProfileId, objective, previewedAt);
+    }
+
+    public boolean isEmail() { return "EMAIL".equalsIgnoreCase(channelType); }
 
     public UUID getId() { return id; }
     public UUID getCompanyId() { return companyId; }
@@ -61,4 +92,7 @@ public class CampaignChannel {
     public UUID getTemplateId() { return templateId; }
     public int getTemplateVersion() { return templateVersion; }
     public LocalDateTime getCreatedAt() { return createdAt; }
+    public UUID getAgentProfileId() { return agentProfileId; }
+    public String getObjective() { return objective; }
+    public LocalDateTime getPreviewedAt() { return previewedAt; }
 }

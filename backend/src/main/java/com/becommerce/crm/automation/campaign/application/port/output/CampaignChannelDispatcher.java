@@ -13,7 +13,12 @@ public interface CampaignChannelDispatcher {
 
     SendResult send(SendCommand command);
 
-    record SendCommand(UUID companyId, UUID providerChannelId, String to, String body) {}
+    /** {@code recipientId} identifica o contato (usado pelo e-mail, que escreve por pessoa); null no WhatsApp legado. */
+    record SendCommand(UUID companyId, UUID providerChannelId, String to, String body, UUID recipientId) {
+        public SendCommand(UUID companyId, UUID providerChannelId, String to, String body) {
+            this(companyId, providerChannelId, to, body, null);
+        }
+    }
 
     record SendResult(String externalMessageId) {}
 
