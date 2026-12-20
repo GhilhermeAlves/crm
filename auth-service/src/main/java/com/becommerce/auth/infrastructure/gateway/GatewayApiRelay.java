@@ -10,13 +10,14 @@ import org.slf4j.LoggerFactory;
 import org.springframework.http.HttpHeaders;
 import org.springframework.http.HttpMethod;
 import org.springframework.http.ResponseEntity;
-import org.springframework.http.client.SimpleClientHttpRequestFactory;
+import org.springframework.http.client.JdkClientHttpRequestFactory;
 import org.springframework.stereotype.Component;
 import org.springframework.util.StringUtils;
 import org.springframework.web.client.RestClient;
 import org.springframework.web.client.RestClientException;
 
 import java.net.URI;
+import java.net.http.HttpClient;
 import java.time.Instant;
 import java.util.ArrayList;
 import java.util.List;
@@ -81,8 +82,14 @@ public class GatewayApiRelay {
         this.properties = properties;
         this.sessionResolver = sessionResolver;
         this.gatewayOidcUseCase = gatewayOidcUseCase;
-        SimpleClientHttpRequestFactory requestFactory = new SimpleClientHttpRequestFactory();
-        requestFactory.setConnectTimeout(properties.getApiConnectTimeout());
+        // HttpClient do JDK: o HttpURLConnection (SimpleClientHttpRequestFactory) não aceita PATCH,
+        // e todo PATCH do front (ex.: ligar agente) caía em 502 UPSTREAM_UNAVAILABLE.
+        HttpClient httpClient = HttpClient.newBuilder()
+                .version(HttpClient.Version.HTTP_1_1)
+                .connectTimeout(properties.getApiConnectTimeout())
+                .followRedirects(HttpClient.Redirect.NORMAL)
+                .build();
+        JdkClientHttpRequestFactory requestFactory = new JdkClientHttpRequestFactory(httpClient);
         requestFactory.setReadTimeout(properties.getApiReadTimeout());
         this.restClient = RestClient.builder().requestFactory(requestFactory).build();
     }

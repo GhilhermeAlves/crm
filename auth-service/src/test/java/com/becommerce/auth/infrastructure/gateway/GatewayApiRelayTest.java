@@ -154,6 +154,20 @@ class GatewayApiRelayTest {
     }
 
     @Test
+    void shouldForwardPatch() {
+        store.put(session("t-patch", Instant.now().plusSeconds(600)));
+
+        ResponseEntity<byte[]> response = relay.forward(HttpMethod.PATCH, "/api/v1/ai/agent-profiles/x/status",
+                null, "t-patch", Map.of("Content-Type", "application/json"),
+                "{\"status\":\"LIGADO\"}".getBytes(StandardCharsets.UTF_8));
+
+        assertEquals(200, response.getStatusCode().value());
+        assertEquals("PATCH", lastMethod);
+        assertEquals("{\"status\":\"LIGADO\"}", lastBody);
+        assertEquals("Bearer access-1", lastAuth);
+    }
+
+    @Test
     void shouldRejectWhenNoSessionToken() {
         OidcGatewayException ex = assertThrows(OidcGatewayException.class, () ->
                 relay.forward(HttpMethod.GET, "/api/v1/users", null, null, Map.of(), new byte[0]));
