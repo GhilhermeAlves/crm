@@ -131,6 +131,36 @@ class CampaignExecutionServiceTest {
         verify(eventRepository).saveEmailSubject(event.getId(), "Assunto");
     }
 
+    private CampaignChannel withoutAgent(UUID campaignId) {
+        return CampaignChannel.reconstitute(UUID.randomUUID(), companyId, campaignId, "EMAIL", null, null, 0,
+                java.time.LocalDateTime.now(), null, "Kit", java.time.LocalDateTime.now());
+    }
+
+    @Test
+    void emailCampaignWhoseAgentWasDeletedIsCancelledBeforeRunning() {
+        Campaign campaign = Campaign.create(companyId, "Natal", null, AudienceType.CONTACTS, null, null, UUID.randomUUID());
+        campaign.transitionTo(CampaignStatus.SCHEDULED);
+        when(campaignRepository.findById(campaign.getId())).thenReturn(Optional.of(campaign));
+        org.mockito.Mockito.lenient().when(mail.isConfigured(companyId)).thenReturn(true);
+        when(eventRepository.findChannelByCampaignId(campaign.getId())).thenReturn(Optional.of(withoutAgent(campaign.getId())));
+
+        var e = org.junit.jupiter.api.Assertions.assertThrows(IllegalStateException.class,
+                () -> service.startExecution(companyId, campaign.getId(), null));
+
+        assertThat(e.getMessage()).isEqualTo("O agente de e-mail desta campanha foi excluído.");
+        assertThat(campaign.getStatus()).isEqualTo(CampaignStatus.CANCELLED);
+        verify(campaignRepository, org.mockito.Mockito.never()).claimForExecution(any());
+    }
+
+    @Test
+    void pendingEmailFailsWithoutRetryWhenTheAgentWasDeletedMidRun() {
+        CampaignMessageEvent event = runOneEvent(withoutAgent(UUID.randomUUID()), null, UUID.randomUUID());
+
+        assertThat(event.getErrorReason()).isEqualTo("O agente de e-mail desta campanha foi excluído.");
+        assertThat(event.getStatus().name()).isEqualTo("FAILED");
+        verify(emailDispatcher, org.mockito.Mockito.never()).send(any(CampaignChannelDispatcher.SendCommand.class), any(), any());
+    }
+
     @Test
     void whatsappCampaignStillUsesTheWhatsAppDispatcher() {
         UUID providerId = UUID.randomUUID();

@@ -27,7 +27,7 @@ import java.time.LocalDateTime;
 import java.util.Optional;
 import java.util.UUID;
 
-/** Follow-up por e-mail: primeiro envio na hora; os seguintes pelo scanner, até o limite ou uma parada. */
+/** Follow-up por e-mail: o gatilho só agenda; todos os envios saem pelo scanner, até o limite ou uma parada. */
 @Service
 public class AiEmailFollowUpService {
 
@@ -89,8 +89,9 @@ public class AiEmailFollowUpService {
         FollowUp fresh = new FollowUp(UUID.randomUUID(), event.companyId(), workflow.getId(), event.opportunityId(),
                 opp.get().stageId(), opp.get().contactId(), agent, objective, 0, max, every, LocalDateTime.now(),
                 null, 0, "ATIVO", null);
+        // Só agenda: o envio (IA + SMTP) fica com o scanner, fora da thread do gatilho.
         return repo.start(fresh)
-                .map(f -> describe(process(f)))
+                .map(f -> "Follow-up por e-mail agendado: o primeiro envio sai em alguns minutos.")
                 .orElse("Já existe follow-up por e-mail para este negócio nesta etapa.");
     }
 
@@ -128,6 +129,9 @@ public class AiEmailFollowUpService {
         if (blocked.isPresent()) {
             return f.stopped(NO_MAIL_REASON.equals(blocked.get()) ? NO_COMPANY_MAIL : CONTACT_BLOCKED);
         }
+        // Trava antes da IA: se algo cair depois do envio, o scanner só tenta de novo em 1h, não em 5 min.
+        repo.save(f.leased(LocalDateTime.now()));
+        tenant(f);
         EmailDraft draft;
         try {
             String objective = f.objective() + "\n\n(Este é o envio " + (f.sends() + 1) + " de " + f.maxSends() + ".)";
@@ -167,17 +171,6 @@ public class AiEmailFollowUpService {
         } finally {
             tenant(f);
         }
-    }
-
-    private static String describe(FollowUp f) {
-        return switch (f.status()) {
-            case "PARADO" -> "Follow-up por e-mail parado: " + f.stopReason();
-            case "CONCLUIDO" -> "E-mail enviado (" + f.sends() + "/" + f.maxSends() + "): " + f.lastSubject();
-            default -> f.sends() == 0
-                    ? "E-mail não enviado agora; nova tentativa em breve."
-                    : "E-mail enviado (" + f.sends() + "/" + f.maxSends() + "): " + f.lastSubject()
-                            + "; próximo em " + f.everyHours() + "h se o negócio continuar parado.";
-        };
     }
 
     private JsonNode read(String json) {

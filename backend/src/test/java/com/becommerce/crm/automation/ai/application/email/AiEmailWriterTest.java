@@ -80,5 +80,6 @@ class AiEmailWriterTest {
                 .collect(Collectors.joining("\n"));
         assertThat(all).contains("Retomar o orçamento", "Raquel", "Orçamento enviado", "quero 80 kits",
                 "Chaveiro 3D", "[INVIOLÁVEL]", "\"assunto\"", "Eva da Praia Clube", "Seja breve");
+        assertThat(req.getValue().params().maxTokens()).isEqualTo(1200);
     }
 }

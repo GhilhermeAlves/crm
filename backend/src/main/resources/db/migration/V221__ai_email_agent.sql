@@ -7,8 +7,9 @@ ALTER TABLE agent_profiles ADD CONSTRAINT chk_agent_profiles_category
 
 -- Campanha por e-mail: agente redator e objetivo no lugar do modelo de mensagem.
 ALTER TABLE campaign_channels
-    -- NO ACTION (não RESTRICT): delete_company apaga agentes e canais no mesmo DELETE em cascata.
-    ADD COLUMN agent_profile_id UUID REFERENCES agent_profiles(id),
+    -- SET NULL: excluir o agente não trava campanhas encerradas nem o delete_company em cascata;
+    -- campanha sem agente fica bloqueada para envio e amostra.
+    ADD COLUMN agent_profile_id UUID REFERENCES agent_profiles(id) ON DELETE SET NULL,
     ADD COLUMN objective        VARCHAR(1000),
     ADD COLUMN previewed_at     TIMESTAMP,
     ALTER COLUMN template_id DROP NOT NULL;
@@ -16,7 +17,7 @@ ALTER TABLE campaign_channels
 ALTER TABLE campaign_channels ALTER COLUMN provider_channel_id DROP NOT NULL;
 ALTER TABLE campaign_channels
     ADD CONSTRAINT chk_campaign_channels_email_writer CHECK (
-        (channel_type = 'EMAIL' AND agent_profile_id IS NOT NULL AND objective IS NOT NULL)
+        (channel_type = 'EMAIL' AND objective IS NOT NULL)
         OR (channel_type <> 'EMAIL' AND template_id IS NOT NULL AND provider_channel_id IS NOT NULL));
 
 ALTER TABLE campaign_message_events ADD COLUMN email_subject VARCHAR(200);

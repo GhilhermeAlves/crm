@@ -54,7 +54,7 @@ public class AiEmailWriter {
                 new AiProvider.ChatMessage("system", system(config, ctx)),
                 new AiProvider.ChatMessage("user", user(objective, ctx)));
         AiProvider.ChatResult result = ai.chat(new AiProvider.ChatRequest(companyId, null, messages, List.of())
-                .withParams(new AiProvider.GenerationParams(config.getModel(), config.getTemperature(), 900, null))
+                .withParams(new AiProvider.GenerationParams(config.getModel(), config.getTemperature(), 1200, null))
                 .withUsage(AiUsageSource.AGENT, "agent.email", agentProfileId.toString()));
         return parse(result == null ? null : result.content());
     }

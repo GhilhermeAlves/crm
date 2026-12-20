@@ -159,6 +159,40 @@ class CampaignServiceAttachChannelTest {
     }
 
     @Test
+    void emailChannelAgentMustBelongToTheCompany() {
+        var agentProfiles = mock(com.becommerce.crm.automation.ai.application.port.output.AgentProfileRepository.class);
+        service.setAgentProfiles(agentProfiles);
+        Campaign campaign = draftCampaign();
+        when(agentProfiles.findById(companyId, agentId)).thenReturn(Optional.empty());
+
+        assertThatThrownBy(() -> service.attachChannel(companyId, campaign.getId(),
+                new AttachChannelRequest("EMAIL", null, null, agentId, "Kit"), userId))
+                .isInstanceOf(CampaignValidationException.class)
+                .hasMessage("Agente de e-mail não encontrado.");
+        verify(eventRepository, never()).saveChannel(any());
+    }
+
+    @Test
+    void emailCampaignWithDeletedAgentCannotPreviewScheduleOrRun() {
+        Campaign campaign = draftCampaign();
+        CampaignChannel ch = CampaignChannel.reconstitute(UUID.randomUUID(), companyId, campaign.getId(), "EMAIL",
+                null, null, 0, LocalDateTime.now(), null, "Kit", LocalDateTime.now());
+        when(eventRepository.findChannelByCampaignId(campaign.getId())).thenReturn(Optional.of(ch));
+        org.mockito.Mockito.lenient().when(mail.isConfigured(companyId)).thenReturn(true);
+        String msg = "O agente de e-mail desta campanha foi excluído.";
+
+        assertThatThrownBy(() -> service.emailPreview(companyId, campaign.getId()))
+                .isInstanceOf(CampaignValidationException.class).hasMessage(msg);
+        assertThatThrownBy(() -> service.schedule(companyId, campaign.getId(),
+                new ScheduleCampaignRequest(LocalDateTime.now().plusDays(1), null), userId))
+                .isInstanceOf(CampaignValidationException.class).hasMessage(msg);
+        assertThatThrownBy(() -> service.executeNow(companyId, campaign.getId(), userId))
+                .isInstanceOf(CampaignValidationException.class).hasMessage(msg);
+        verifyNoInteractions(aiEmail);
+        verify(executionService, never()).startExecution(any(), any(), any());
+    }
+
+    @Test
     void emailCampaignCannotBeScheduledOrExecutedBeforeThePreview() {
         Campaign campaign = draftCampaign();
         emailChannel(campaign, null);

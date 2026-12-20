@@ -139,12 +139,8 @@ export const WORKFLOW_ACTION_LABELS: Record<WorkflowActionType, string> = {
   SEND_AI_EMAIL: "Enviar e-mail escrito pela IA",
 };
 
-/** Gatilhos em que o backend aceita a ação de e-mail da IA. */
-export const AI_EMAIL_TRIGGERS: WorkflowTrigger[] = [
-  "OPPORTUNITY_STALLED",
-  "OPPORTUNITY_STAGE_CHANGED",
-  "OPPORTUNITY_CREATED",
-];
+/** Gatilhos em que o backend aceita a ação de e-mail da IA (só negócio parado). */
+export const AI_EMAIL_TRIGGERS: WorkflowTrigger[] = ["OPPORTUNITY_STALLED"];
 
 export type EmailPreviewRequest = {
   agentProfileId: string;

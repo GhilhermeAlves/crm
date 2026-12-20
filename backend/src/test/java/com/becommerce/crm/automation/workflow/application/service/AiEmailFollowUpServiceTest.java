@@ -17,6 +17,7 @@ import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
+import org.mockito.InOrder;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 
@@ -30,8 +31,10 @@ import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.argThat;
 import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.lenient;
+import static org.mockito.Mockito.inOrder;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
+import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.when;
 
 @ExtendWith(MockitoExtension.class)
@@ -77,19 +80,33 @@ class AiEmailFollowUpServiceTest {
     }
 
     @Test
-    void startCreatesTheFollowUpAndSendsTheFirstEmailNow() {
+    void startOnlySchedulesTheFollowUpAndNeverSendsInTheTriggerThread() {
         when(repo.opportunity(companyId, oppId)).thenReturn(Optional.of(new OpportunityState(stageId, "OPEN", contactId)));
         when(repo.start(any())).thenAnswer(inv -> Optional.of(inv.getArgument(0)));
-        when(aiEmail.blockedReason(companyId, contactId)).thenReturn(Optional.empty());
-        when(aiEmail.draft(companyId, agentId, "Retomar\n\n(Este é o envio 1 de 2.)", contactId, oppId, null)).thenReturn(new EmailDraft("A1", "B1"));
 
-        service.start(workflow, "{\"agentProfileId\":\"" + agentId + "\",\"objective\":\"Retomar\",\"maxSends\":2,\"everyHours\":72}", event);
+        String result = service.start(workflow,
+                "{\"agentProfileId\":\"" + agentId + "\",\"objective\":\"Retomar\",\"maxSends\":2,\"everyHours\":72}", event);
 
-        verify(aiEmail).send(companyId, contactId, new EmailDraft("A1", "B1"));
-        verify(repo).save(argThat(f -> f.sends() == 1 && "ATIVO".equals(f.status())
-                && f.nextAt().isAfter(LocalDateTime.now().plusHours(71)) && "A1".equals(f.lastSubject())));
-        verify(activities).create(eq(companyId),
-                argThat(r -> r.type() == ActivityType.EMAIL && "A1".equals(r.subject())), any());
+        assertThat(result).isEqualTo("Follow-up por e-mail agendado: o primeiro envio sai em alguns minutos.");
+        verify(repo).start(argThat(f -> f.sends() == 0 && "ATIVO".equals(f.status()) && f.maxSends() == 2
+                && f.everyHours() == 72 && !f.nextAt().isAfter(LocalDateTime.now())));
+        verifyNoInteractions(aiEmail, activities);
+        verify(repo, never()).save(any());
+    }
+
+    @Test
+    void leaseIsSavedBeforeTheAiIsCalled() {
+        openDealAndDraft();
+        FollowUp f = followUp(0, 2, null);
+
+        service.process(f);
+
+        InOrder order = inOrder(repo, aiEmail);
+        order.verify(repo).save(argThat(l -> l.id().equals(f.id()) && l.sends() == 0
+                && l.nextAt().isAfter(LocalDateTime.now().plusMinutes(59))));
+        order.verify(aiEmail).draft(any(), any(), any(), any(), any(), any());
+        order.verify(aiEmail).send(any(), any(), any());
+        order.verify(repo).save(argThat(l -> l.sends() == 1));
     }
 
     @Test

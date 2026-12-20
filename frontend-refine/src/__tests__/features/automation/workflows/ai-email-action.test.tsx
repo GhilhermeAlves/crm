@@ -46,13 +46,29 @@ describe("ação SEND_AI_EMAIL: schema", () => {
     expect(r.success).toBe(false);
   });
 
-  it("recusa gatilho que o backend não aceita", () => {
+  it.each(["TASK_CREATED", "OPPORTUNITY_CREATED", "OPPORTUNITY_STAGE_CHANGED"] as const)(
+    "recusa o gatilho %s (só negócio parado)",
+    (trigger) => {
+      const r = workflowFormSchema.safeParse({
+        ...base,
+        trigger,
+        actions: [{ actionType: "SEND_AI_EMAIL", agentProfileId: "a1", objective: "Retomar" }],
+      });
+      expect(r.success).toBe(false);
+      if (!r.success) {
+        expect(r.error.issues.map((i) => i.message)).toContain(
+          "E-mail da IA só funciona com o gatilho de negócio parado",
+        );
+      }
+    },
+  );
+
+  it("aceita o gatilho de negócio parado", () => {
     const r = workflowFormSchema.safeParse({
       ...base,
-      trigger: "TASK_CREATED",
       actions: [{ actionType: "SEND_AI_EMAIL", agentProfileId: "a1", objective: "Retomar" }],
     });
-    expect(r.success).toBe(false);
+    expect(r.success).toBe(true);
   });
 
   it("monta a config com limites e a amostra", () => {

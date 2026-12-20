@@ -25,6 +25,12 @@ public interface AiEmailFollowUpRepository {
                     objective, sends, maxSends, everyHours, nextAt, lastSubject, failures, "PARADO", reason);
         }
 
+        /** Mesma linha com next_at em 1h: trava salva antes de chamar a IA. */
+        public FollowUp leased(LocalDateTime now) {
+            return new FollowUp(id, companyId, workflowId, opportunityId, stageId, contactId, agentProfileId,
+                    objective, sends, maxSends, everyHours, now.plusHours(1), lastSubject, failures, status, stopReason);
+        }
+
         public FollowUp failed(LocalDateTime now) {
             return new FollowUp(id, companyId, workflowId, opportunityId, stageId, contactId, agentProfileId,
                     objective, sends, maxSends, everyHours, now.plusHours(1), lastSubject, failures + 1, status, null);

@@ -172,7 +172,7 @@ export const workflowFormSchema = z
           ctx.addIssue({
             code: "custom",
             path: ["actions", i, "actionType"],
-            message: "E-mail da IA só vale para negócio parado, criado ou que mudou de etapa",
+            message: "E-mail da IA só funciona com o gatilho de negócio parado",
           });
         }
       }

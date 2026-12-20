@@ -14,6 +14,8 @@ import java.util.UUID;
 @Component
 public class EmailCampaignDispatcher implements CampaignChannelDispatcher {
 
+    public static final String AGENT_DELETED = "O agente de e-mail desta campanha foi excluído.";
+
     public record EmailResult(String subject) {
     }
 
@@ -37,6 +39,9 @@ public class EmailCampaignDispatcher implements CampaignChannelDispatcher {
     public EmailResult send(SendCommand command, UUID agentProfileId, String objective) {
         if (command.recipientId() == null) {
             throw new DispatchException("Destinatário inválido.");
+        }
+        if (agentProfileId == null) {
+            throw new DispatchException(AGENT_DELETED);
         }
         aiEmail.blockedReason(command.companyId(), command.recipientId()).ifPresent(reason -> {
             throw new DispatchException(reason);

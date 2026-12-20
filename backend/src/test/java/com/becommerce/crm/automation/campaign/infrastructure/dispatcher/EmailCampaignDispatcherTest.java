@@ -71,4 +71,12 @@ class EmailCampaignDispatcherTest {
         assertThatThrownBy(() -> dispatcher.send(noRecipient, agentId, "Kit"))
                 .isInstanceOf(CampaignChannelDispatcher.DispatchException.class);
     }
+
+    @Test
+    void deletedAgentBecomesDispatchExceptionWithoutCallingTheAi() {
+        assertThatThrownBy(() -> dispatcher.send(cmd, null, "Kit"))
+                .isInstanceOf(CampaignChannelDispatcher.DispatchException.class)
+                .hasMessage("O agente de e-mail desta campanha foi excluído.");
+        org.mockito.Mockito.verifyNoInteractions(aiEmail);
+    }
 }

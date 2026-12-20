@@ -169,6 +169,9 @@ public class CampaignExecutionService {
     }
 
     private String emailBlockReason(UUID companyId, CampaignChannel channel) {
+        if (channel.getAgentProfileId() == null) {
+            return EmailCampaignDispatcher.AGENT_DELETED;
+        }
         if (companyMailService == null || !companyMailService.isConfigured(companyId)) {
             return "Configure o e-mail da empresa.";
         }
@@ -247,6 +250,12 @@ public class CampaignExecutionService {
         event.recordAttempt();
         if (!channel.isEmail() && (event.getRecipientPhone() == null || event.getRecipientPhone().isBlank())) {
             event.markFailed("Destinatário sem telefone válido");
+            persist(event);
+            return;
+        }
+        if (channel.isEmail() && channel.getAgentProfileId() == null) {
+            // Agente excluído no meio da execução (FK SET NULL): não adianta tentar de novo.
+            event.markFailed(EmailCampaignDispatcher.AGENT_DELETED);
             persist(event);
             return;
         }

@@ -110,7 +110,12 @@ public class AgentProfileJdbcRepository implements AgentProfileRepository {
 
     @Override
     public boolean usedByEmailCampaign(UUID companyId, UUID id) {
-        return !jdbc.queryForList("SELECT 1 FROM campaign_channels WHERE company_id = :c AND agent_profile_id = :id LIMIT 1",
+        // Só campanhas que ainda vão enviar: as encerradas ficam com o agente nulo (FK SET NULL).
+        return !jdbc.queryForList("""
+                SELECT 1 FROM campaign_channels ch JOIN campaigns c ON c.id = ch.campaign_id
+                 WHERE ch.company_id = :c AND ch.agent_profile_id = :id
+                   AND c.status IN ('DRAFT', 'SCHEDULED', 'RUNNING')
+                 LIMIT 1""",
                 new MapSqlParameterSource("c", companyId).addValue("id", id)).isEmpty();
     }
 

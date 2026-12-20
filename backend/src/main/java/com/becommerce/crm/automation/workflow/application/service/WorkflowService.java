@@ -75,7 +75,15 @@ public class WorkflowService implements WorkflowUseCase {
         this.objectMapper = objectMapper;
     }
 
+    static final String AGENT_NOT_FOUND = "Agente de e-mail não encontrado.";
+
     private AiEmailService aiEmailService;
+    private com.becommerce.crm.automation.ai.application.port.output.AgentProfileRepository agentProfiles;
+
+    @org.springframework.beans.factory.annotation.Autowired(required = false)
+    public void setAgentProfiles(com.becommerce.crm.automation.ai.application.port.output.AgentProfileRepository agentProfiles) {
+        this.agentProfiles = agentProfiles;
+    }
     private org.springframework.jdbc.core.JdbcTemplate jdbc;
     private com.becommerce.crm.masterdata.company.mail.CompanyMailService companyMail;
 
@@ -100,7 +108,7 @@ public class WorkflowService implements WorkflowUseCase {
         try {
             TenantContext.setCompanyId(companyId);
             validateAtLeastOneAction(request.actions());
-            validateAiEmail(request.trigger(), request.actions());
+            validateAiEmail(companyId, request.trigger(), request.actions());
             Workflow workflow = Workflow.create(companyId, request.name(), request.description(), request.trigger());
             workflow.setStalledAfterHours(request.stalledAfterHours());
             buildChildren(workflow, request.conditions(), request.actions());
@@ -128,7 +136,7 @@ public class WorkflowService implements WorkflowUseCase {
         try {
             TenantContext.setCompanyId(companyId);
             validateAtLeastOneAction(request.actions());
-            validateAiEmail(request.trigger(), request.actions());
+            validateAiEmail(companyId, request.trigger(), request.actions());
             Workflow workflow = requireOwned(companyId, workflowId);
             workflow.update(request.name(), request.description(), request.trigger());
             workflow.setStalledAfterHours(request.stalledAfterHours());
@@ -337,22 +345,37 @@ public class WorkflowService implements WorkflowUseCase {
         }
     }
 
-    private void validateAiEmail(TriggerEvent trigger, List<WorkflowActionRequest> actions) {
+    private void validateAiEmail(UUID companyId, TriggerEvent trigger, List<WorkflowActionRequest> actions) {
         for (WorkflowActionRequest a : actions) {
             if (a.actionType() != ActionType.SEND_AI_EMAIL) {
                 continue;
             }
-            if (trigger != TriggerEvent.OPPORTUNITY_STALLED && trigger != TriggerEvent.OPPORTUNITY_STAGE_CHANGED
-                    && trigger != TriggerEvent.OPPORTUNITY_CREATED) {
-                throw new WorkflowValidationException("O e-mail da IA só funciona com gatilho de negócio.");
+            // Só negócio parado: o follow-up para quando a etapa muda, então criado/mudou de etapa não faz sentido.
+            if (trigger != TriggerEvent.OPPORTUNITY_STALLED) {
+                throw new WorkflowValidationException("O e-mail da IA só funciona com o gatilho de negócio parado.");
             }
             Map<String, Object> cfg = a.config() == null ? Map.of() : a.config();
-            if (text(cfg.get("agentProfileId")).isBlank()) {
+            String agent = text(cfg.get("agentProfileId"));
+            if (agent.isBlank()) {
                 throw new WorkflowValidationException("Escolha o agente que escreve o e-mail.");
             }
+            requireCompanyAgent(companyId, agent);
             if (text(cfg.get("objective")).isBlank()) {
                 throw new WorkflowValidationException("Escreva o objetivo do e-mail.");
             }
+        }
+    }
+
+    /** O agente precisa ser da empresa (id de outra empresa ou inválido = não encontrado). */
+    private void requireCompanyAgent(UUID companyId, String agentId) {
+        UUID id;
+        try {
+            id = UUID.fromString(agentId);
+        } catch (IllegalArgumentException e) {
+            throw new WorkflowValidationException(AGENT_NOT_FOUND);
+        }
+        if (agentProfiles != null && agentProfiles.findById(companyId, id).isEmpty()) {
+            throw new WorkflowValidationException(AGENT_NOT_FOUND);
         }
     }
 

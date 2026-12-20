@@ -261,11 +261,11 @@ class WorkflowServiceTest {
 
     private CreateWorkflowRequest aiEmailRequest(TriggerEvent trigger, Map<String, Object> config) {
         return new CreateWorkflowRequest("Retomar por e-mail", null, trigger, List.of(),
-                List.of(aiEmailAction(config)));
+                List.of(aiEmailAction(config)), trigger == TriggerEvent.OPPORTUNITY_STALLED ? 72 : null);
     }
 
     @Test
-    void aiEmailActionNeedsAgentAndObjectiveAndABusinessTrigger() {
+    void aiEmailActionNeedsAgentAndObjectiveAndTheStalledTrigger() {
         UUID agent = UUID.randomUUID();
         var noObjective = assertThrows(WorkflowValidationException.class, () -> service.create(companyId,
                 aiEmailRequest(TriggerEvent.OPPORTUNITY_STALLED, Map.of("agentProfileId", agent.toString()))));
@@ -275,13 +275,41 @@ class WorkflowServiceTest {
                 aiEmailRequest(TriggerEvent.OPPORTUNITY_STALLED, Map.of("objective", "Retomar"))));
         assertEquals("Escolha o agente que escreve o e-mail.", noAgent.getMessage());
 
-        var wrongTrigger = assertThrows(WorkflowValidationException.class, () -> service.create(companyId,
-                aiEmailRequest(TriggerEvent.CONTACT_CREATED,
-                        Map.of("agentProfileId", agent.toString(), "objective", "Retomar"))));
-        assertTrue(wrongTrigger.getMessage().contains("gatilho de negócio"));
+        for (TriggerEvent wrong : List.of(TriggerEvent.CONTACT_CREATED, TriggerEvent.OPPORTUNITY_STAGE_CHANGED,
+                TriggerEvent.OPPORTUNITY_CREATED)) {
+            var wrongTrigger = assertThrows(WorkflowValidationException.class, () -> service.create(companyId,
+                    aiEmailRequest(wrong, Map.of("agentProfileId", agent.toString(), "objective", "Retomar"))));
+            assertEquals("O e-mail da IA só funciona com o gatilho de negócio parado.", wrongTrigger.getMessage());
+        }
 
-        assertDoesNotThrow(() -> service.create(companyId, aiEmailRequest(TriggerEvent.OPPORTUNITY_STAGE_CHANGED,
+        assertDoesNotThrow(() -> service.create(companyId, aiEmailRequest(TriggerEvent.OPPORTUNITY_STALLED,
                 Map.of("agentProfileId", agent.toString(), "objective", "Retomar"))));
+    }
+
+    @Test
+    void aiEmailAgentMustBelongToTheCompany() {
+        var agentProfiles = mock(com.becommerce.crm.automation.ai.application.port.output.AgentProfileRepository.class);
+        service.setAgentProfiles(agentProfiles);
+        UUID own = UUID.randomUUID();
+        UUID foreign = UUID.randomUUID();
+        when(agentProfiles.findById(companyId, own)).thenReturn(Optional.of(
+                new com.becommerce.crm.automation.ai.domain.AgentProfile(own, companyId, "Eva", null, null, null,
+                        null, null, "ROBOS", null, "EMAIL", null, null, null, false, null, null, true, false,
+                        null, null)));
+        when(agentProfiles.findById(companyId, foreign)).thenReturn(Optional.empty());
+
+        var notFound = assertThrows(WorkflowValidationException.class, () -> service.create(companyId,
+                aiEmailRequest(TriggerEvent.OPPORTUNITY_STALLED,
+                        Map.of("agentProfileId", foreign.toString(), "objective", "Retomar"))));
+        assertEquals("Agente de e-mail não encontrado.", notFound.getMessage());
+
+        var invalid = assertThrows(WorkflowValidationException.class, () -> service.create(companyId,
+                aiEmailRequest(TriggerEvent.OPPORTUNITY_STALLED,
+                        Map.of("agentProfileId", "nao-e-uuid", "objective", "Retomar"))));
+        assertEquals("Agente de e-mail não encontrado.", invalid.getMessage());
+
+        assertDoesNotThrow(() -> service.create(companyId, aiEmailRequest(TriggerEvent.OPPORTUNITY_STALLED,
+                Map.of("agentProfileId", own.toString(), "objective", "Retomar"))));
     }
 
     @Test
@@ -304,7 +332,7 @@ class WorkflowServiceTest {
     }
 
     private Workflow aiEmailWorkflow(boolean previewed) {
-        Workflow w = Workflow.create(companyId, "Retomar", null, TriggerEvent.OPPORTUNITY_STAGE_CHANGED);
+        Workflow w = Workflow.create(companyId, "Retomar", null, TriggerEvent.OPPORTUNITY_STALLED);
         w.replaceActions(List.of(com.becommerce.crm.automation.workflow.domain.WorkflowAction.create(companyId,
                 w.getId(), ActionType.SEND_AI_EMAIL, 0, previewed
                         ? "{\"agentProfileId\":\"" + UUID.randomUUID() + "\",\"objective\":\"x\",\"previewedAt\":\"2026-12-20T10:00:00\"}"
@@ -318,8 +346,9 @@ class WorkflowServiceTest {
         w.activate();
         when(workflowRepository.findById(w.getId())).thenReturn(Optional.of(w));
         var req = new com.becommerce.crm.automation.workflow.application.dto.UpdateWorkflowRequest("Retomar", null,
-                TriggerEvent.OPPORTUNITY_STAGE_CHANGED, List.of(),
-                List.of(aiEmailAction(Map.of("agentProfileId", UUID.randomUUID().toString(), "objective", "novo"))));
+                TriggerEvent.OPPORTUNITY_STALLED, List.of(),
+                List.of(aiEmailAction(Map.of("agentProfileId", UUID.randomUUID().toString(), "objective", "novo"))),
+                72);
 
         var e = assertThrows(WorkflowValidationException.class, () -> service.update(companyId, w.getId(), req));
         assertEquals("Gere uma amostra do e-mail antes de ativar.", e.getMessage());

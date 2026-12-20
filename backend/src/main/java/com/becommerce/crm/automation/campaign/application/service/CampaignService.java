@@ -43,6 +43,8 @@ public class CampaignService implements CampaignUseCase {
     private final com.becommerce.crm.communication.omnichannel.application.port.output.OmnichannelChannelRepository omnichannelChannelRepository;
     private final com.becommerce.crm.communication.template.application.port.output.TemplateRepository templateRepository;
     private final NamedParameterJdbcTemplate jdbc;
+    static final String EMAIL_AGENT_DELETED = "O agente de e-mail desta campanha foi excluído.";
+
     // Opcionais: o e-mail depende do módulo de IA e da conta SMTP da empresa.
     private AiEmailService aiEmailService;
     private CompanyMailService companyMailService;
@@ -68,6 +70,13 @@ public class CampaignService implements CampaignUseCase {
     @Autowired(required = false)
     public void setAiEmailService(AiEmailService aiEmailService) {
         this.aiEmailService = aiEmailService;
+    }
+
+    private com.becommerce.crm.automation.ai.application.port.output.AgentProfileRepository agentProfiles;
+
+    @Autowired(required = false)
+    public void setAgentProfiles(com.becommerce.crm.automation.ai.application.port.output.AgentProfileRepository agentProfiles) {
+        this.agentProfiles = agentProfiles;
     }
 
     @Autowired(required = false)
@@ -179,6 +188,9 @@ public class CampaignService implements CampaignUseCase {
             if ("EMAIL".equalsIgnoreCase(request.channelType())) {
                 if (request.agentProfileId() == null) {
                     throw new CampaignValidationException("Escolha o agente que escreve os e-mails.");
+                }
+                if (agentProfiles != null && agentProfiles.findById(companyId, request.agentProfileId()).isEmpty()) {
+                    throw new CampaignValidationException("Agente de e-mail não encontrado.");
                 }
                 if (request.objective() == null || request.objective().isBlank()) {
                     throw new CampaignValidationException("Escreva o objetivo do e-mail.");
@@ -384,6 +396,7 @@ public class CampaignService implements CampaignUseCase {
             if (aiEmailService == null) {
                 throw new CampaignValidationException("O agente de e-mail não está disponível.");
             }
+            requireAgent(ch);
             List<AudienceResolver.Recipient> recipients = audienceResolver.resolve(
                     companyId, campaign.getAudienceType(), campaign.getAudienceCriteria(), true);
             List<AiEmailService.Sample> samples;
@@ -411,11 +424,19 @@ public class CampaignService implements CampaignUseCase {
     /** Campanha por e-mail só agenda/dispara com a conta da empresa configurada e as amostras vistas. */
     private void requireEmailReady(UUID companyId, UUID campaignId) {
         eventRepository.findChannelByCampaignId(campaignId).filter(CampaignChannel::isEmail).ifPresent(ch -> {
+            requireAgent(ch);
             requireMailConfigured(companyId);
             if (ch.getPreviewedAt() == null) {
                 throw new CampaignValidationException("Veja as amostras dos e-mails antes de agendar ou disparar.");
             }
         });
+    }
+
+    /** O agente pode ter sido excluído depois (FK com SET NULL): sem ele, nada de amostra nem envio. */
+    private static void requireAgent(CampaignChannel ch) {
+        if (ch.getAgentProfileId() == null) {
+            throw new CampaignValidationException(EMAIL_AGENT_DELETED);
+        }
     }
 
     private void requireChannelAttached(UUID campaignId) {

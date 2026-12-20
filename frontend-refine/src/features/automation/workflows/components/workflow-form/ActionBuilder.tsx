@@ -134,7 +134,7 @@ function ActionItem({
         <>
           {!emailAllowed && (
             <p className="text-xs text-destructive">
-              E-mail da IA só vale para negócio parado, criado ou que mudou de etapa.
+              E-mail da IA só funciona com o gatilho de negócio parado.
             </p>
           )}
           <AiEmailActionFields

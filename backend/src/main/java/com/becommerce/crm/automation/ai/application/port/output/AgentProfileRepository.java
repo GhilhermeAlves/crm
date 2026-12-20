@@ -19,7 +19,7 @@ public interface AgentProfileRepository {
 
     void delete(UUID companyId, UUID id);
 
-    /** True se o agente escreve os e-mails de alguma campanha (a exclusão quebraria o canal). */
+    /** True se o agente escreve os e-mails de campanha em rascunho, agendada ou em execução. */
     boolean usedByEmailCampaign(UUID companyId, UUID id);
 
     /** Números de WhatsApp da empresa com o agente vinculado. */
