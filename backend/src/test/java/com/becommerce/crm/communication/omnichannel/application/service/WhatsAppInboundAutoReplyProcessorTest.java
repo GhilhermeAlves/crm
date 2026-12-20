@@ -156,6 +156,42 @@ class WhatsAppInboundAutoReplyProcessorTest {
     }
 
     @Test
+    void repliesWithTheNumberAgentWhenTheCompanySettingsHaveNoPrompt() {
+        // Empresa nova: a configuração geral não tem prompt; as instruções estão no agente da lista.
+        config(true, true, null, 60, 1000);
+        AgentConfig base = agentConfigRepository.findByCompanyId(companyId).orElseThrow();
+        AgentConfig routed = AgentConfig.reconstitute(base.getId(), companyId, true, true, null, null, null,
+                        null, 60, 1000, LocalDateTime.now(), LocalDateTime.now())
+                .withProfile(new com.becommerce.crm.automation.ai.domain.AgentIdentity("Ana",
+                                "Recepção", "Você é a Ana."),
+                        new com.becommerce.crm.automation.ai.domain.AgentBehavior("Agendar briefing",
+                                "Amigável", List.of(), List.of("Use o catálogo.")),
+                        false, false);
+        com.becommerce.crm.automation.ai.application.service.AgentRoutingService routing =
+                mock(com.becommerce.crm.automation.ai.application.service.AgentRoutingService.class);
+        when(routing.resolve(any(), eq(companyId), eq(channelId), eq(conversationId))).thenReturn(routed);
+        processor.setAgentRouting(routing);
+
+        processor.processInbound(companyId, conversationId, inboundMessageId, from, body);
+
+        verify(aiProvider).chatWithTools(argThat(req -> req.messages().get(0).content().contains("Nome: Ana")));
+    }
+
+    @Test
+    void shouldNotReplyWhenTheRoutedAgentHasNoInstructions() {
+        config(true, true, null, 60, 1000);
+        com.becommerce.crm.automation.ai.application.service.AgentRoutingService routing =
+                mock(com.becommerce.crm.automation.ai.application.service.AgentRoutingService.class);
+        when(routing.resolve(any(), any(), any(), any())).thenAnswer(inv -> inv.getArgument(0));
+        processor.setAgentRouting(routing);
+
+        processor.processInbound(companyId, conversationId, inboundMessageId, from, body);
+
+        verify(aiProvider, never()).chatWithTools(any());
+        verify(messagePersister, never()).persistPending(any());
+    }
+
+    @Test
     void shouldNotReplyWhenConversationInHumanMode() {
         conversation.takeover();
         config(true, true, "Você responde como Léo.", 60, 1000);

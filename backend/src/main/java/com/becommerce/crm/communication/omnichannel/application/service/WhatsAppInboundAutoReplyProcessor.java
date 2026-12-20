@@ -255,7 +255,7 @@ public class WhatsAppInboundAutoReplyProcessor {
                 log.debug("Sem AgentConfig (company={}); nenhuma auto-resposta", companyId);
                 return;
             }
-            if (!agentConfig.canAutoReply() || !agentConfig.hasUsablePrompt()) {
+            if (!agentConfig.canAutoReply()) {
                 log.debug("Agente desabilitado (company={}); nenhuma auto-resposta", companyId);
                 return;
             }
@@ -279,6 +279,13 @@ public class WhatsAppInboundAutoReplyProcessor {
             // Fase 3: o agente vem do número (ou do handoff da conversa); sem perfil, vale o legado.
             if (agentRouting != null) {
                 agentConfig = agentRouting.resolve(agentConfig, companyId, channel.getId(), conversationId);
+            }
+            // As instruções contam depois do roteamento: empresa nova não tem prompt na configuração
+            // geral, só nos agentes da lista (perfil do número, do handoff ou o padrão).
+            if (!agentConfig.hasUsablePrompt()) {
+                log.info("Agente sem instruções (company={}, conversation={}); nenhuma auto-resposta",
+                        companyId, conversationId);
+                return;
             }
 
             // Fase 3.1: fora do horário comercial da conta, o agente avisa, deixa com a equipe ou ignora.
