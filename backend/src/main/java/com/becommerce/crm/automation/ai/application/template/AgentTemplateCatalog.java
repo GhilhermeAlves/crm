@@ -101,7 +101,7 @@ public final class AgentTemplateCatalog {
             return new AgentSettings(status, null, d.modelName(), d.temperature(), setup.greeting(), "AMIGAVEL",
                     "EQUILIBRADAS", "SEGUIR_CANAL", MEMORY_WINDOW, setup.flags(), "QUALQUER_HORA", "AVISAR",
                     TYPING_WAIT_SECONDS, setup.forbiddenTopics(), FALLBACK_ATTEMPTS, null, false, d.voiceName(),
-                    false, d.callVoice(), d.callPace(), List.of(), setup.apps());
+                    false, d.callVoice(), d.callPace(), AgentTemplateIntents.of(code), setup.apps());
         }
     }
 

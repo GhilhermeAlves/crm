@@ -60,10 +60,28 @@ public final class AgentGuardrails {
         if (s.greetingMessage() != null && !s.greetingMessage().isBlank()) {
             rules.add(GREETING_RULE);
         }
+        for (AgentSettings.AgentIntent intent : s.intents()) {
+            rules.add(intentRule(intent));
+        }
         if (!s.behaviorFlags().canSchedule()) {
             rules.add("Não marque, remarque nem cancele horários: encaminhe para a equipe.");
         }
         return rules;
+    }
+
+    /** "Intenção X — quando ... (ex.: "a", "b"): faça ...". */
+    static String intentRule(AgentSettings.AgentIntent intent) {
+        StringBuilder r = new StringBuilder("Intenção \"").append(intent.name()).append('"');
+        if (intent.description() != null && !intent.description().isBlank()) {
+            r.append(" — ").append(intent.description().strip());
+        }
+        if (!intent.examples().isEmpty()) {
+            r.append(" (ex.: ").append(String.join("; ", intent.examples().stream().limit(3).toList())).append(')');
+        }
+        if (intent.action() != null && !intent.action().isBlank()) {
+            r.append(": ").append(intent.action().strip());
+        }
+        return r.append('.').toString();
     }
 
     /** Aplica regras, modelo, criatividade e voz sobre uma configuração já roteada. */

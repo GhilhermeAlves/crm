@@ -37,6 +37,16 @@ class AgentTemplateCatalogTest {
     }
 
     @Test
+    void everyTemplateComesWithTheIntentsOfItsRole() {
+        for (AgentTemplateCatalog.AgentTemplate t : AgentTemplateCatalog.all()) {
+            var intents = t.settings("RASCUNHO").intents();
+            org.assertj.core.api.Assertions.assertThat(intents).as(t.code()).hasSizeGreaterThanOrEqualTo(3);
+            org.assertj.core.api.Assertions.assertThat(intents).as(t.code())
+                    .allMatch(i -> !i.examples().isEmpty() && i.action() != null);
+        }
+    }
+
+    @Test
     void everyTemplateComesConfiguredForItsOwnRole() {
         List<AgentTemplateCatalog.AgentTemplate> all = AgentTemplateCatalog.all();
         assertThat(new HashSet<>(all.stream().map(t -> t.setup().agentName()).toList())).hasSize(15);

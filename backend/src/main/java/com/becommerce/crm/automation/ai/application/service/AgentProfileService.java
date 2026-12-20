@@ -64,6 +64,26 @@ public class AgentProfileService {
     private AgentConfigRepository agentConfigs;
     private ObjectMapper mapper = new ObjectMapper().findAndRegisterModules();
 
+    private com.becommerce.crm.masterdata.catalog.application.service.CatalogService catalog;
+
+    /** Catálogo da empresa: para quem vende, ele já é a base de conhecimento dos produtos. */
+    @org.springframework.beans.factory.annotation.Autowired(required = false)
+    public void setCatalog(com.becommerce.crm.masterdata.catalog.application.service.CatalogService catalog) {
+        this.catalog = catalog;
+    }
+
+    /** Agente com Vendas/ERP e catálogo com item ativo: o catálogo responde preço e produto. */
+    private boolean catalogAnswers(UUID companyId, AgentSettings s) {
+        if (catalog == null || s.connectedAppCategories().stream().noneMatch(a -> "VENDAS".equals(a) || "ERP".equals(a))) {
+            return false;
+        }
+        try {
+            return catalog.list(companyId, null, null, true, 0, 1).totalElements() > 0;
+        } catch (RuntimeException e) {
+            return false;
+        }
+    }
+
     /** Construtor mínimo (testes da Fase 3): sem configuração completa nem versões. */
     public AgentProfileService(AgentProfileRepository profiles) {
         this.profiles = profiles;
@@ -281,7 +301,8 @@ public class AgentProfileService {
                 || !p.rulesConversation().isEmpty();
         boolean aiEnabled = agentConfigs == null || agentConfigs.findByCompanyId(companyId)
                 .map(AgentConfig::canAutoReply).orElse(false);
-        boolean hasKnowledge = knowledge == null || knowledge.countActiveDocuments(companyId) > 0;
+        boolean hasKnowledge = knowledge == null || knowledge.countActiveDocuments(companyId) > 0
+                || catalogAnswers(companyId, s);
 
         List<ReadinessItem> blockers = List.of(
                 new ReadinessItem("NO_CHANNEL", "Vincule um número de WhatsApp a este agente", hasChannel),
