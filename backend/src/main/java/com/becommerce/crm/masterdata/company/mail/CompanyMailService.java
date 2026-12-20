@@ -298,6 +298,13 @@ public class CompanyMailService implements SystemMailAccount {
         return true;
     }
 
+    /** E-mail de campanha/follow-up pela conta da empresa, com List-Unsubscribe. */
+    public void sendMarketing(UUID companyId, String to, String subject, String html, String unsubscribeUrl) {
+        CompanyMailSettingsJpaEntity settings = find(companyId).orElseThrow(MailNotConfiguredException::new);
+        send(settings, to, subject, html, settings.getSenderName(), null,
+                Map.of("List-Unsubscribe", "<" + unsubscribeUrl + ">"));
+    }
+
     private Optional<CompanyMailSettingsJpaEntity> find(UUID companyId) {
         return companyId == null ? Optional.empty() : inTenant(companyId, () -> repository.findById(companyId));
     }
@@ -314,6 +321,11 @@ public class CompanyMailService implements SystemMailAccount {
 
     private void send(CompanyMailSettingsJpaEntity settings, String to, String subject, String html,
                       String fromName, InlineImage inline) {
+        send(settings, to, subject, html, fromName, inline, Map.of());
+    }
+
+    private void send(CompanyMailSettingsJpaEntity settings, String to, String subject, String html,
+                      String fromName, InlineImage inline, Map<String, String> headers) {
         JavaMailSenderImpl sender = new JavaMailSenderImpl();
         sender.setHost(settings.getHost());
         sender.setPort(settings.getPort());
@@ -345,6 +357,9 @@ public class CompanyMailService implements SystemMailAccount {
             if (inline != null) {
                 // Depois do setText: o anexo inline é referenciado no HTML por cid:.
                 helper.addInline(inline.contentId(), new ByteArrayResource(inline.bytes()), inline.contentType());
+            }
+            for (Map.Entry<String, String> h : headers.entrySet()) {
+                message.addHeader(h.getKey(), h.getValue());
             }
             sender.send(message);
         } catch (MessagingException | UnsupportedEncodingException e) {
