@@ -125,11 +125,13 @@ type Props = {
 /** Modal "Adicionar canal": escolhe o tipo e configura credenciais, fluxo e agente. */
 export function AddChannelDialog({ open, onOpenChange, channel, agentProfileId }: Props) {
   const editing = !!channel;
+  const queryClient = useQueryClient();
   const [provider, setProvider] = useState<ChannelProvider | null>(channel?.provider ?? null);
 
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent className="max-h-[90vh] overflow-y-auto sm:max-w-2xl">
+      {/* Largura acompanha o conteúdo (escolha do tipo, QR ou formulário) e a altura cresce até 92% da tela. */}
+      <DialogContent className="max-h-[92vh] w-[95vw] max-w-3xl overflow-y-auto sm:w-fit sm:min-w-[40rem]">
         <DialogHeader>
           <DialogTitle>{editing ? `Configurar ${channel?.name}` : "Adicionar canal"}</DialogTitle>
         </DialogHeader>
@@ -150,7 +152,12 @@ export function AddChannelDialog({ open, onOpenChange, channel, agentProfileId }
         ) : provider === "EVOLUTION" && !editing ? (
           <div className="space-y-3">
             <BackButton onClick={() => setProvider(null)} />
-            <WhatsAppConnectionCard />
+            <WhatsAppConnectionCard
+              onConnected={() => {
+                void queryClient.invalidateQueries({ queryKey: ["omnichannel", "channels"] });
+                onOpenChange(false);
+              }}
+            />
           </div>
         ) : (
           <div className="space-y-6">

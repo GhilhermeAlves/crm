@@ -36,7 +36,12 @@ function errorMessage(error: unknown, fallback: string) {
 }
 
 /** Conecta o WhatsApp da empresa lendo o QR code com o celular (Evolution). */
-export function WhatsAppConnectionCard() {
+type Props = {
+  /** Chamado quando o número fica conectado (ex.: o modal de canais fecha sozinho). */
+  onConnected?: () => void;
+};
+
+export function WhatsAppConnectionCard({ onConnected }: Props = {}) {
   const queryClient = useQueryClient();
   const [qr, setQr] = useState<ConnectionQr | null>(null);
 
@@ -53,6 +58,7 @@ export function WhatsAppConnectionCard() {
       if (result.state === "CONNECTED") {
         setQr(null);
         toast.success("WhatsApp já está conectado.");
+        onConnected?.();
       } else {
         setQr(result);
       }
@@ -78,8 +84,9 @@ export function WhatsAppConnectionCard() {
     if (qr && status?.state === "CONNECTED") {
       setQr(null);
       toast.success("WhatsApp conectado!");
+      onConnected?.();
     }
-  }, [qr, status?.state]);
+  }, [qr, status?.state, onConnected]);
 
   const state = status?.state;
 
@@ -89,10 +96,10 @@ export function WhatsAppConnectionCard() {
         <div className="flex flex-wrap items-center justify-between gap-2">
           <div className="space-y-1">
             <CardTitle className="flex items-center gap-2 text-base">
-              <Smartphone className="h-4 w-4" /> WhatsApp da clínica
+              <Smartphone className="h-4 w-4" /> WhatsApp da empresa
             </CardTitle>
             <CardDescription>
-              Conecte o número da clínica para enviar formulários, lembretes e atender no Inbox.
+              Conecte o número da empresa para enviar formulários, lembretes e atender no Inbox.
             </CardDescription>
           </div>
           {state && (

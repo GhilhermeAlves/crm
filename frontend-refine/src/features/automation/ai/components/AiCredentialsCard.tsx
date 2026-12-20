@@ -5,6 +5,7 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { ExternalLink, KeyRound, Loader2, Trash2 } from "lucide-react";
 import { toast } from "sonner";
 import api from "@/lib/api";
+import { AI_MODELS_KEY } from "@/features/automation/ai/hooks/useAiModels";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
@@ -65,7 +66,11 @@ export function AiCredentialsCard() {
   });
   const [apiKey, setApiKey] = useState("");
 
-  const onDone = (status: AiCredentialStatus) => queryClient.setQueryData(KEY, status);
+  const onDone = (status: AiCredentialStatus) => {
+    queryClient.setQueryData(KEY, status);
+    // Chave nova ou removida: a lista de modelos do combobox muda junto.
+    void queryClient.invalidateQueries({ queryKey: AI_MODELS_KEY });
+  };
   const onError = (e: unknown) => {
     toast.error(errorMessage(e));
   };

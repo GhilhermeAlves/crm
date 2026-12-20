@@ -19,7 +19,6 @@ import { cn } from "@/lib/utils";
 import {
   CATEGORY_LABELS,
   MAX_FORBIDDEN_TOPICS,
-  MODELS,
   type AgentCategory,
   type AvatarCategory,
   type BehaviorFlags,
@@ -29,6 +28,7 @@ import {
   type ResponseLength,
   type ToneOfVoice,
 } from "../../types/agents.types";
+import { modelChoices, useAiModels } from "@/features/automation/ai/hooks/useAiModels";
 import { AVATARS, AVATAR_CATEGORY_LABELS } from "../avatars";
 import type { DraftProps } from "./draft";
 import { FieldRow, Section } from "./Section";
@@ -67,6 +67,7 @@ type Props = DraftProps & { onLinkChannel: () => void };
 /** Aba Persona: os 9 blocos de configuração do agente. */
 export function PersonaTab({ agent, draft, onChange, onSettings, onLinkChannel }: Props) {
   const s = draft.settings;
+  const aiModels = useAiModels();
   const [topic, setTopic] = useState("");
   const avatarCategory = (draft.avatarCategory ?? "ROBOS") as AvatarCategory;
   const addTopic = () => {
@@ -202,7 +203,7 @@ export function PersonaTab({ agent, draft, onChange, onSettings, onLinkChannel }
                 <SelectValue />
               </SelectTrigger>
               <SelectContent>
-                {MODELS.map((m) => (
+                {modelChoices(aiModels.data?.models, s.modelName).map((m) => (
                   <SelectItem key={m} value={m}>
                     {m}
                   </SelectItem>

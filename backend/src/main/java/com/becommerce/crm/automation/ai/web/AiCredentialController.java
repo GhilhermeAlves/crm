@@ -2,6 +2,7 @@ package com.becommerce.crm.automation.ai.web;
 
 import com.becommerce.crm.automation.ai.application.dto.AiCredentialDtos.AiCredentialSaveRequest;
 import com.becommerce.crm.automation.ai.application.dto.AiCredentialDtos.AiCredentialStatus;
+import com.becommerce.crm.automation.ai.application.dto.AiCredentialDtos.AiModelOptions;
 import com.becommerce.crm.automation.ai.application.dto.AiCredentialDtos.AiPlatformAccessRequest;
 import com.becommerce.crm.automation.ai.application.service.AiCredentialService;
 import com.becommerce.crm.identity.domain.exception.CrmAccessDeniedException;
@@ -38,6 +39,13 @@ public class AiCredentialController {
     public ResponseEntity<AiCredentialStatus> get(@AuthenticationPrincipal CurrentUser principal) {
         requireActiveCompany(principal);
         return ResponseEntity.ok(service.status(principal.companyId(), isOwner(principal)));
+    }
+
+    @GetMapping("/api/v1/ai/credentials/models")
+    @PreAuthorize("hasAuthority('ai:agent-config')")
+    public ResponseEntity<AiModelOptions> models(@AuthenticationPrincipal CurrentUser principal) {
+        requireActiveCompany(principal);
+        return ResponseEntity.ok(service.models(principal.companyId()));
     }
 
     @PutMapping("/api/v1/ai/credentials")

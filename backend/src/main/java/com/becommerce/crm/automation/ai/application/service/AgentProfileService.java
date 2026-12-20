@@ -250,11 +250,17 @@ public class AgentProfileService {
                     .filter(p -> t.nextTemplateCode().equals(p.templateCode()))
                     .map(AgentProfile::id).findFirst().orElse(null);
             boolean first = profiles.findDefault(companyId).isEmpty();
-            AgentProfile profile = new AgentProfile(UUID.randomUUID(), companyId, t.name(), t.description(),
-                    t.persona(), t.objective(), t.tone(), t.instructions(), t.avatarCategory(), t.avatarId(),
-                    t.category(), t.rulesConversation(), t.rulesSystem(), t.rulesVoice(), false, next, t.code(),
-                    first, first, null, null);
-            return toResponse(companyId, profiles.save(profile), profiles.findChannels(companyId), null);
+            AgentProfile profile = new AgentProfile(UUID.randomUUID(), companyId, t.setup().agentName(),
+                    t.description(), t.persona(), t.objective(), t.tone(), t.instructions(), t.avatarCategory(),
+                    t.avatarId(), t.category(), t.rulesConversation(), t.rulesSystem(), t.rulesVoice(), false, next,
+                    t.code(), first, first, null, null);
+            AgentProfile saved = profiles.save(profile);
+            // Nasce configurado para o papel: saudação, comportamento, apps, limites, espera e memória.
+            if (settings != null) {
+                settings.save(companyId, saved.id(),
+                        t.settings(first ? AgentSettings.LIGADO : AgentSettings.RASCUNHO));
+            }
+            return toResponse(companyId, saved, profiles.findChannels(companyId), null);
         });
     }
 

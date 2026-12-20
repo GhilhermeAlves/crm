@@ -83,4 +83,27 @@ class AiCredentialServiceTest {
         verify(repo).setPlatformKeyAllowed(COMPANY, true, USER);
         verify(resolver).evict(COMPANY);
     }
+
+    @Test
+    void modelsAreTheSupportedOnesTheKeyCanUse() {
+        when(resolver.resolve(COMPANY)).thenReturn(KEY);
+        when(validator.availableModels(KEY)).thenReturn(java.util.Optional.of(
+                java.util.Set.of("gpt-4o-mini", "gpt-4o", "whisper-1", "dall-e-3")));
+
+        var options = service.models(COMPANY);
+
+        org.assertj.core.api.Assertions.assertThat(options.models()).containsExactly("gpt-4o-mini", "gpt-4o");
+        org.assertj.core.api.Assertions.assertThat(options.fromKey()).isTrue();
+    }
+
+    @Test
+    void withoutKeyTheSupportedListIsShown() {
+        when(resolver.resolve(COMPANY)).thenThrow(new RuntimeException("sem chave"));
+
+        var options = service.models(COMPANY);
+
+        org.assertj.core.api.Assertions.assertThat(options.models())
+                .containsExactly("gpt-4o-mini", "gpt-4.1-mini", "gpt-4o", "gpt-4.1");
+        org.assertj.core.api.Assertions.assertThat(options.fromKey()).isFalse();
+    }
 }

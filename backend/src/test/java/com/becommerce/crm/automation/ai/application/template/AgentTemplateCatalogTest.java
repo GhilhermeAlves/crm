@@ -3,7 +3,9 @@ package com.becommerce.crm.automation.ai.application.template;
 import com.becommerce.crm.automation.ai.application.dto.AgentDtos.TemplateView;
 import com.becommerce.crm.automation.ai.application.service.AgentTemplateService;
 import com.becommerce.crm.automation.ai.application.template.AgentTemplateCatalog.Dependency;
+import com.becommerce.crm.automation.ai.application.guardrail.AgentAppCategories;
 import com.becommerce.crm.automation.ai.domain.AgentProfile;
+import com.becommerce.crm.automation.ai.domain.AgentSettings;
 import org.junit.jupiter.api.Test;
 
 import java.util.EnumSet;
@@ -32,6 +34,48 @@ class AgentTemplateCatalogTest {
                 assertThat(AgentTemplateCatalog.find(t.nextTemplateCode())).isPresent();
             }
         });
+    }
+
+    @Test
+    void everyTemplateComesConfiguredForItsOwnRole() {
+        List<AgentTemplateCatalog.AgentTemplate> all = AgentTemplateCatalog.all();
+        assertThat(new HashSet<>(all.stream().map(t -> t.setup().agentName()).toList())).hasSize(15);
+        assertThat(new HashSet<>(all.stream().map(t -> t.avatarId()).toList())).hasSize(15);
+        assertThat(all).allSatisfy(t -> {
+            AgentSettings s = t.settings(AgentSettings.RASCUNHO);
+            assertThat(t.setup().agentName()).contains(" · ").hasSizeLessThanOrEqualTo(120);
+            assertThat(t.description()).hasSizeLessThanOrEqualTo(500);
+            assertThat(t.instructions()).contains("## Objetivo").contains("## Quando passar para a equipe");
+            assertThat(s.greetingMessage()).contains(AgentTemplateCatalog.COMPANY_VARIABLE);
+            assertThat(s.toneOfVoice()).isEqualTo("AMIGAVEL");
+            assertThat(s.responseLength()).isEqualTo("EQUILIBRADAS");
+            assertThat(s.languageMode()).isEqualTo("SEGUIR_CANAL");
+            assertThat(s.memoryWindow()).isEqualTo(20);
+            assertThat(s.typingWaitSeconds()).isEqualTo(10);
+            assertThat(s.maxFallbackAttempts()).isEqualTo(1);
+            assertThat(s.businessHoursMode()).isEqualTo("QUALQUER_HORA");
+            assertThat(s.forbiddenTopics()).isNotEmpty().hasSizeLessThanOrEqualTo(AgentSettings.MAX_FORBIDDEN_TOPICS)
+                    .allSatisfy(f -> assertThat(f).hasSizeLessThanOrEqualTo(200));
+            assertThat(s.connectedAppCategories()).isNotEmpty()
+                    .allSatisfy(a -> assertThat(AgentAppCategories.find(a)).isPresent());
+            // Só marca na agenda quem tem a Agenda conectada.
+            assertThat(s.behaviorFlags().canSchedule()).isEqualTo(s.connectedAppCategories().contains("AGENDA"));
+            assertThat(s.behaviorFlags().replyWithAudio()).isFalse();
+        });
+    }
+
+    @Test
+    void schedulersCanScheduleAndSellersDoNot() {
+        assertThat(flags("agenda_clinica").canSchedule()).isTrue();
+        assertThat(flags("vendas_agendamento").canSchedule()).isTrue();
+        assertThat(flags("vendas_sdr").canSchedule()).isFalse();
+        assertThat(flags("cobranca_regua_asaas").canSchedule()).isFalse();
+        assertThat(AgentTemplateCatalog.find("vendas_catalogo_loja").orElseThrow().setup().apps())
+                .contains("VENDAS");
+    }
+
+    private static AgentSettings.BehaviorFlags flags(String code) {
+        return AgentTemplateCatalog.find(code).orElseThrow().setup().flags();
     }
 
     @Test

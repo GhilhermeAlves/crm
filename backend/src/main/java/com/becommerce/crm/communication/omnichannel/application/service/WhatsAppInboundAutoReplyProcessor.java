@@ -22,6 +22,8 @@ import com.becommerce.crm.automation.ai.domain.AgentConfig;
 import com.becommerce.crm.automation.ai.application.agent.AgentMarkers;
 import com.becommerce.crm.automation.ai.application.port.output.AgentLabRepository;
 import com.becommerce.crm.automation.ai.application.service.AgentRoutingService;
+import com.becommerce.crm.automation.ai.application.template.AgentTemplateCatalog;
+import com.becommerce.crm.masterdata.company.application.port.output.CompanyRepository;
 import com.becommerce.crm.automation.ai.application.service.KnowledgeService;
 import com.becommerce.crm.automation.ai.domain.AiProviderException;
 import com.becommerce.crm.automation.ai.domain.AiUsageSource;
@@ -111,6 +113,7 @@ public class WhatsAppInboundAutoReplyProcessor {
     private final AgentConfigRepository agentConfigRepository;
     /** Fase 3 (opcionais, por setter, para não mudar os construtores usados em testes). */
     private AgentRoutingService agentRouting;
+    private CompanyRepository companyRepository;
     private KnowledgeService knowledgeService;
     private AgentLabRepository agentLab;
 
@@ -217,6 +220,11 @@ public class WhatsAppInboundAutoReplyProcessor {
         this.aiChatFailover = aiChatFailover;
         this.messagePersister = messagePersister;
         this.eventPublisher = eventPublisher;
+    }
+
+    @Autowired(required = false)
+    void setCompanyRepository(CompanyRepository companyRepository) {
+        this.companyRepository = companyRepository;
     }
 
     @Autowired(required = false)
@@ -394,7 +402,7 @@ public class WhatsAppInboundAutoReplyProcessor {
                 boolean answeredBefore = messageRepository.findRecentByConversation(conversationId, BOT_CHECK_WINDOW)
                         .stream().anyMatch(m -> m.getDirection() == MessageDirection.OUTBOUND);
                 if (!answeredBefore) {
-                    text = agentConfig.getGreetingMessage() + "\n\n" + text;
+                    text = greeting(agentConfig.getGreetingMessage(), companyName(companyId)) + "\n\n" + text;
                 }
             }
             String capped = capLength(text, agentConfig.getMaxChars());
@@ -580,6 +588,29 @@ public class WhatsAppInboundAutoReplyProcessor {
             usedChars += estimated;
         }
         return new ConversationHistory(kept, humanHandled);
+    }
+
+    /** Troca {{empresa}} pelo nome da empresa; sem nome, usa "nossa empresa". */
+    static String greeting(String template, String companyName) {
+        String name = companyName == null || companyName.isBlank() ? "nossa empresa" : companyName.strip();
+        return template.replace(AgentTemplateCatalog.COMPANY_VARIABLE, name);
+    }
+
+    private String companyName(UUID companyId) {
+        if (companyRepository == null) {
+            return null;
+        }
+        try {
+            return companyRepository.findById(companyId)
+                    .map(c -> c.getTradingName() != null && !c.getTradingName().isBlank()
+                            ? c.getTradingName() : c.getLegalName())
+                    .orElse(null);
+        } catch (RuntimeException e) {
+            log.warn("Nome da empresa indisponível para a saudação (company={}): {}", companyId, e.getMessage());
+            return null;
+        } finally {
+            TenantContext.setCompanyId(companyId);
+        }
     }
 
     private boolean isWithinCooldown(AgentConfig agentConfig, UUID companyId, UUID conversationId) {

@@ -8,7 +8,12 @@ import org.springframework.stereotype.Component;
 import org.springframework.web.reactive.function.client.WebClient;
 import org.springframework.web.reactive.function.client.WebClientResponseException;
 
+import com.fasterxml.jackson.databind.JsonNode;
+
 import java.time.Duration;
+import java.util.HashSet;
+import java.util.Optional;
+import java.util.Set;
 
 /** Testa a chave com GET /v1/models: não gasta tokens e confirma que a chave vale. */
 @Component
@@ -45,6 +50,27 @@ public class OpenAiHttpKeyValidator implements OpenAiKeyValidator {
         } catch (RuntimeException e) {
             log.warn("Falha ao testar chave da OpenAI: {}", e.getClass().getSimpleName());
             return "Não foi possível falar com a OpenAI agora. Tente de novo em instantes.";
+        }
+    }
+
+    @Override
+    public Optional<Set<String>> availableModels(String apiKey) {
+        try {
+            JsonNode body = webClient.get().uri("/v1/models")
+                    .header("Authorization", "Bearer " + apiKey)
+                    .retrieve()
+                    .bodyToMono(JsonNode.class)
+                    .timeout(Duration.ofSeconds(15))
+                    .block();
+            if (body == null || !body.path("data").isArray()) {
+                return Optional.empty();
+            }
+            Set<String> ids = new HashSet<>();
+            body.path("data").forEach(m -> ids.add(m.path("id").asText()));
+            return Optional.of(Set.copyOf(ids));
+        } catch (RuntimeException e) {
+            log.warn("Falha ao listar modelos da OpenAI: {}", e.getClass().getSimpleName());
+            return Optional.empty();
         }
     }
 }

@@ -29,7 +29,7 @@ import {
   SelectTrigger,
   SelectValue,
 } from "@/components/ui/select";
-import { MODELS } from "@/features/automation/agents/types/agents.types";
+import { modelChoices, useAiModels } from "@/features/automation/ai/hooks/useAiModels";
 import { Skeleton } from "@/components/ui/skeleton";
 import { AiGovernanceCard } from "@/features/automation/ai/components/AiGovernanceCard";
 import { AiWalletCard } from "@/features/automation/ai/components/AiWalletCard";
@@ -37,12 +37,6 @@ import { AiCredentialsCard } from "@/features/automation/ai/components/AiCredent
 
 /** Select não aceita valor vazio: este marca "usar o padrão do provedor". */
 const PROVIDER_DEFAULT = "__provider_default__";
-
-/** Modelos OpenAI (a chave da empresa); um valor antigo fora da lista continua visível. */
-function modelOptions(current: string): string[] {
-  const list: string[] = [...MODELS];
-  return current && !list.includes(current) ? [current, ...list] : list;
-}
 
 /**
  * Configuração do Agente de IA, organizada pela arquitetura do agente:
@@ -185,6 +179,7 @@ export default function AgentConfigPage() {
   const { canManageAgentConfig } = useAiPermissions();
   const configQuery = useAgentConfig(canManageAgentConfig);
   const updateConfig = useUpdateAgentConfig();
+  const aiModels = useAiModels();
   const { user } = useAuth();
   const typesQuery = useAppointmentTypes(user?.companyId ?? null);
   const agendaReady = (typesQuery.data ?? []).some((t) => t.active && t.hostIds.length > 0);
@@ -338,7 +333,7 @@ export default function AgentConfigPage() {
               </SelectTrigger>
               <SelectContent>
                 <SelectItem value={PROVIDER_DEFAULT}>Padrão do provedor</SelectItem>
-                {modelOptions(draft.model).map((m) => (
+                {modelChoices(aiModels.data?.models, draft.model).map((m) => (
                   <SelectItem key={m} value={m}>
                     {m}
                   </SelectItem>
