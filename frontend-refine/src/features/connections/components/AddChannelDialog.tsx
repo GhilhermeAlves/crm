@@ -82,7 +82,7 @@ const OPTIONS: Option[] = [
   {
     provider: "EMAIL_GMAIL",
     title: "Gmail",
-    description: "Conta Google com senha de app.",
+    description: "Conta do Gmail, com passo a passo.",
     logo: <GmailLogo className="h-10 w-10" />,
   },
   {
@@ -228,6 +228,99 @@ function Field({
   );
 }
 
+type GmailStep = {
+  title: string;
+  details: string[];
+  link?: { href: string; label: string };
+  tip?: string;
+};
+
+const GMAIL_STEPS: GmailStep[] = [
+  {
+    title: "Ligue a verificação em duas etapas",
+    details: [
+      "Clique no botão abaixo. Vai abrir uma página do Google em outra aba.",
+      "Se aparecer “A verificação em duas etapas está ativada”, já está pronto: pule para o passo 2.",
+      "Se não estiver, clique em “Ativar” e siga o que o Google pedir (ele manda um código para o seu celular).",
+    ],
+    link: {
+      href: "https://myaccount.google.com/signinoptions/twosv",
+      label: "Abrir verificação em duas etapas",
+    },
+  },
+  {
+    title: "Crie a senha de app",
+    details: [
+      "Clique no botão abaixo. Se o Google pedir, entre de novo com a sua senha normal.",
+      "No campo “Nome do app”, escreva CRM.",
+      "Clique no botão azul “Criar”.",
+    ],
+    link: { href: "https://myaccount.google.com/apppasswords", label: "Criar senha de app" },
+    tip: "Se aparecer “A configuração que você procura não está disponível”, volte ao passo 1: a verificação em duas etapas ainda está desligada.",
+  },
+  {
+    title: "Copie as 16 letras",
+    details: [
+      "O Google mostra uma caixa amarela com 16 letras, assim: abcd efgh ijkl mnop.",
+      "Selecione as letras e copie (Ctrl+C). Os espaços não atrapalham: o sistema tira sozinho.",
+    ],
+    tip: "Essa caixa só aparece uma vez. Se fechar sem copiar, é só criar outra senha de app.",
+  },
+  {
+    title: "Cole aqui e salve",
+    details: [
+      "Volte para esta tela.",
+      "Em “E-mail”, escreva o endereço do Gmail (o mesmo da conta onde criou a senha).",
+      "Em “Senha de app”, cole as 16 letras (Ctrl+V) e clique em Salvar.",
+    ],
+  },
+];
+
+/** Passo a passo do Gmail: a senha do login não funciona, só a senha de app. */
+function GmailSteps() {
+  return (
+    <div className="space-y-3 rounded-md border border-sky-200 bg-sky-50 p-3 text-sm dark:border-sky-900 dark:bg-sky-950/30">
+      <div>
+        <p className="font-medium">Como conectar o Gmail em 4 passos</p>
+        <p className="text-xs text-muted-foreground">
+          Por segurança, o Google não deixa usar a senha que você usa para entrar no Gmail. Ele cria
+          uma senha especial só para o CRM, chamada “senha de app”. Leva uns 2 minutos.
+        </p>
+      </div>
+      <ol className="space-y-3">
+        {GMAIL_STEPS.map((step, index) => (
+          <li key={step.title} className="flex gap-2.5">
+            <span className="flex h-6 w-6 shrink-0 items-center justify-center rounded-full bg-sky-600 text-xs font-semibold text-white">
+              {index + 1}
+            </span>
+            <div className="min-w-0 space-y-1.5">
+              <p className="font-medium">{step.title}</p>
+              <ul className="list-disc space-y-0.5 pl-4 text-xs text-muted-foreground">
+                {step.details.map((detail) => (
+                  <li key={detail}>{detail}</li>
+                ))}
+              </ul>
+              {step.link && (
+                <Button asChild variant="outline" size="sm" className="h-7 gap-1.5">
+                  <a href={step.link.href} target="_blank" rel="noopener noreferrer">
+                    {step.link.label}
+                    <ExternalLink className="h-3 w-3" />
+                  </a>
+                </Button>
+              )}
+              {step.tip && (
+                <p className="rounded bg-amber-50 px-2 py-1 text-xs text-amber-900 dark:bg-amber-950/30 dark:text-amber-200">
+                  Dica: {step.tip}
+                </p>
+              )}
+            </div>
+          </li>
+        ))}
+      </ol>
+    </div>
+  );
+}
+
 type FormProps = {
   provider: ChannelProvider;
   channel: Channel | null;
@@ -316,7 +409,8 @@ function ChannelForm({ provider, channel, agentProfileId, onBack, onDone }: Form
         ? {
             address: address.trim(),
             username: username.trim() || undefined,
-            password: password || undefined,
+            password:
+              (provider === "EMAIL_GMAIL" ? password.replace(/\s+/g, "") : password) || undefined,
             imapHost: provider === "EMAIL_IMAP" ? imapHost.trim() : undefined,
             imapPort: provider === "EMAIL_IMAP" ? Number(imapPort) || undefined : undefined,
             smtpHost: provider === "EMAIL_IMAP" ? smtpHost.trim() : undefined,
@@ -429,6 +523,7 @@ function ChannelForm({ provider, channel, agentProfileId, onBack, onDone }: Form
 
       {email && (
         <div className="space-y-4">
+          {provider === "EMAIL_GMAIL" && !channel && <GmailSteps />}
           <Field label="E-mail">
             <Input
               type="email"
@@ -445,27 +540,11 @@ function ChannelForm({ provider, channel, agentProfileId, onBack, onDone }: Form
           <Field
             label={provider === "EMAIL_GMAIL" ? "Senha de app" : "Senha"}
             hint={
-              provider === "EMAIL_GMAIL" ? (
-                <div className="space-y-1.5">
-                  <p>
-                    Não é a senha do login do Google. Gere uma senha de app (precisa da verificação
-                    em duas etapas ligada) e cole aqui os 16 caracteres.
-                  </p>
-                  <Button asChild variant="outline" size="sm" className="gap-1.5">
-                    <a
-                      href="https://myaccount.google.com/apppasswords"
-                      target="_blank"
-                      rel="noopener noreferrer"
-                    >
-                      <KeyRound className="h-3.5 w-3.5" />
-                      Gerar senha de app no Google
-                      <ExternalLink className="h-3 w-3" />
-                    </a>
-                  </Button>
-                </div>
-              ) : channel ? (
-                "Deixe em branco para manter a senha atual."
-              ) : undefined
+              provider === "EMAIL_GMAIL"
+                ? "Cole as 16 letras do passo 3. Não é a senha que você usa para entrar no Gmail."
+                : channel
+                  ? "Deixe em branco para manter a senha atual."
+                  : undefined
             }
           >
             <Input
