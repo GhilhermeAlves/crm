@@ -43,6 +43,8 @@ class CampaignExecutionServiceTest {
     private final UUID companyId = UUID.randomUUID();
     private final UUID agentId = UUID.randomUUID();
     private CampaignExecutionService service;
+    private final com.becommerce.crm.masterdata.company.mail.CompanyMailService mail =
+            mock(com.becommerce.crm.masterdata.company.mail.CompanyMailService.class);
 
     @BeforeEach
     void setUp() {
@@ -51,10 +53,33 @@ class CampaignExecutionServiceTest {
         service = new CampaignExecutionService(campaignRepository, executionRepository, eventRepository,
                 audienceResolver, templateRepository, List.of(whatsappDispatcher, emailDispatcher),
                 mock(TenantAuditRecorder.class), mock(EventPublisher.class), 0L);
+        service.setCompanyMailService(mail);
     }
 
     private CampaignChannel emailChannel(UUID campaignId) {
         return CampaignChannel.createEmail(companyId, campaignId, agentId, "Kit");
+    }
+
+    private CampaignChannel previewed(UUID campaignId) {
+        return CampaignChannel.reconstitute(UUID.randomUUID(), companyId, campaignId, "EMAIL", null, null, 0,
+                java.time.LocalDateTime.now(), agentId, "Kit", java.time.LocalDateTime.now());
+    }
+
+    @Test
+    void schedulerDoesNotDispatchEmailCampaignWithoutPreview() {
+        Campaign campaign = Campaign.create(companyId, "Natal", null, AudienceType.CONTACTS, null, null, UUID.randomUUID());
+        campaign.transitionTo(CampaignStatus.SCHEDULED);
+        when(campaignRepository.findById(campaign.getId())).thenReturn(Optional.of(campaign));
+        when(mail.isConfigured(companyId)).thenReturn(true);
+        when(eventRepository.findChannelByCampaignId(campaign.getId())).thenReturn(Optional.of(emailChannel(campaign.getId())));
+
+        org.junit.jupiter.api.Assertions.assertThrows(IllegalStateException.class,
+                () -> service.startExecution(companyId, campaign.getId(), null));
+
+        assertThat(campaign.getStatus()).isEqualTo(CampaignStatus.CANCELLED);
+        verify(campaignRepository, org.mockito.Mockito.never()).claimForExecution(any());
+        verify(executionRepository, org.mockito.Mockito.never()).save(any());
+        verify(eventRepository, org.mockito.Mockito.never()).insertAllIgnoringConflicts(any());
     }
 
     @Test
@@ -63,7 +88,8 @@ class CampaignExecutionServiceTest {
         campaign.transitionTo(CampaignStatus.SCHEDULED);
         when(campaignRepository.findById(campaign.getId())).thenReturn(Optional.of(campaign));
         when(campaignRepository.claimForExecution(campaign.getId())).thenReturn(true);
-        when(eventRepository.findChannelByCampaignId(campaign.getId())).thenReturn(Optional.of(emailChannel(campaign.getId())));
+        when(mail.isConfigured(companyId)).thenReturn(true);
+        when(eventRepository.findChannelByCampaignId(campaign.getId())).thenReturn(Optional.of(previewed(campaign.getId())));
         when(audienceResolver.resolve(companyId, AudienceType.CONTACTS, null, true))
                 .thenReturn(List.of(new AudienceResolver.Recipient(UUID.randomUUID(), "CONTACT", null)));
         when(executionRepository.save(any())).thenAnswer(i -> i.getArgument(0));

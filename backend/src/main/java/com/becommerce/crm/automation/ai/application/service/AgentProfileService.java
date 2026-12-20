@@ -246,6 +246,10 @@ public class AgentProfileService {
                 throw new AiAgentValidationException(
                         "O agente padrão não pode ser excluído. Defina outro como padrão antes.");
             }
+            if (profiles.usedByEmailCampaign(companyId, id)) {
+                throw new AiAgentValidationException(
+                        "Este agente escreve os e-mails de uma campanha. Troque o agente da campanha antes de excluir.");
+            }
             profiles.delete(companyId, id);
             return null;
         });

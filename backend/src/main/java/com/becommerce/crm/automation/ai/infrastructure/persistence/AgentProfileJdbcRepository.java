@@ -109,6 +109,12 @@ public class AgentProfileJdbcRepository implements AgentProfileRepository {
     }
 
     @Override
+    public boolean usedByEmailCampaign(UUID companyId, UUID id) {
+        return !jdbc.queryForList("SELECT 1 FROM campaign_channels WHERE company_id = :c AND agent_profile_id = :id LIMIT 1",
+                new MapSqlParameterSource("c", companyId).addValue("id", id)).isEmpty();
+    }
+
+    @Override
     public void delete(UUID companyId, UUID id) {
         jdbc.update("DELETE FROM agent_profiles WHERE company_id = :c AND id = :id",
                 new MapSqlParameterSource("c", companyId).addValue("id", id));

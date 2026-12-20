@@ -36,6 +36,18 @@ class AgentProfileServiceTest {
     }
 
     @Test
+    void agentUsedByAnEmailCampaignCannotBeDeleted() {
+        AgentProfile p = profile(false, null);
+        UUID id = p.id();
+        when(repo.findById(company, id)).thenReturn(java.util.Optional.of(p));
+        when(repo.usedByEmailCampaign(company, id)).thenReturn(true);
+
+        assertThatThrownBy(() -> service.delete(company, id)).isInstanceOf(AiAgentValidationException.class)
+                .hasMessageContaining("campanha");
+        verify(repo, never()).delete(any(), any());
+    }
+
+    @Test
     void defaultAgentCannotBeDeletedOrDeactivated() {
         AgentProfile def = profile(true, null);
         when(repo.findById(company, def.id())).thenReturn(Optional.of(def));

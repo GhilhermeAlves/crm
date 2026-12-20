@@ -269,9 +269,10 @@ public class CampaignService implements CampaignUseCase {
         try {
             TenantContext.setCompanyId(companyId);
             Campaign campaign = requireOwned(companyId, campaignId);
+            // O objetivo pode ter mudado com a campanha já agendada: confere em qualquer status.
+            requireEmailReady(companyId, campaignId);
             if (campaign.getStatus() == CampaignStatus.DRAFT) {
                 requireChannelAttached(campaignId);
-                requireEmailReady(companyId, campaignId);
                 requireAudienceNotEmpty(campaign);
                 campaign.transitionTo(CampaignStatus.SCHEDULED);
                 campaign.setScheduledAt(LocalDateTime.now());
@@ -385,10 +386,15 @@ public class CampaignService implements CampaignUseCase {
             }
             List<AudienceResolver.Recipient> recipients = audienceResolver.resolve(
                     companyId, campaign.getAudienceType(), campaign.getAudienceCriteria(), true);
-            List<AiEmailService.Sample> samples = recipients.isEmpty()
-                    ? List.of(aiEmailService.sample(companyId, ch.getAgentProfileId(), ch.getObjective(), null, null))
-                    : recipients.stream().limit(3).map(r -> aiEmailService.sample(companyId,
-                            ch.getAgentProfileId(), ch.getObjective(), r.id(), null)).toList();
+            List<AiEmailService.Sample> samples;
+            try {
+                samples = recipients.isEmpty()
+                        ? List.of(aiEmailService.sample(companyId, ch.getAgentProfileId(), ch.getObjective(), null, null))
+                        : recipients.stream().limit(3).map(r -> aiEmailService.sample(companyId,
+                                ch.getAgentProfileId(), ch.getObjective(), r.id(), null)).toList();
+            } catch (com.becommerce.crm.automation.ai.application.email.EmailDraftException e) {
+                throw new CampaignValidationException(e.getMessage());
+            }
             eventRepository.markPreviewed(campaignId);
             return samples;
         } finally {

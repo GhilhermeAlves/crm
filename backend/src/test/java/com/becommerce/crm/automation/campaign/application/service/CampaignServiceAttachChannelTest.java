@@ -173,6 +173,30 @@ class CampaignServiceAttachChannelTest {
     }
 
     @Test
+    void scheduledCampaignWithChangedObjectiveCannotRunNow() {
+        Campaign campaign = draftCampaign();
+        campaign.transitionTo(com.becommerce.crm.automation.campaign.domain.CampaignStatus.SCHEDULED);
+        emailChannel(campaign, null); // objetivo mudou: previewed_at voltou a NULL
+        when(mail.isConfigured(companyId)).thenReturn(true);
+
+        assertThatThrownBy(() -> service.executeNow(companyId, campaign.getId(), userId))
+                .isInstanceOf(CampaignValidationException.class).hasMessageContaining("amostras");
+        verify(executionService, never()).startExecution(any(), any(), any());
+    }
+
+    @Test
+    void previewWriterFailureBecomesValidationError() {
+        Campaign campaign = draftCampaign();
+        emailChannel(campaign, null);
+        when(audienceResolver.resolve(companyId, AudienceType.CONTACTS, null, true)).thenReturn(List.of());
+        when(aiEmail.sample(companyId, agentId, "Kit", null, null))
+                .thenThrow(new com.becommerce.crm.automation.ai.application.email.EmailDraftException("A IA falhou."));
+        assertThatThrownBy(() -> service.emailPreview(companyId, campaign.getId()))
+                .isInstanceOf(CampaignValidationException.class).hasMessage("A IA falhou.");
+        verify(eventRepository, never()).markPreviewed(any());
+    }
+
+    @Test
     void previewMarksTheChannelAndReturnsUpToThreeSamples() {
         Campaign campaign = draftCampaign();
         emailChannel(campaign, null);

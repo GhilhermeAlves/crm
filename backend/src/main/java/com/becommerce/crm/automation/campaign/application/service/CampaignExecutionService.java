@@ -18,6 +18,7 @@ import com.becommerce.crm.automation.campaign.domain.MessageEventStatus;
 import com.becommerce.crm.automation.campaign.domain.exception.CampaignNotFoundException;
 import com.becommerce.crm.automation.campaign.infrastructure.dispatcher.EmailCampaignDispatcher;
 import com.becommerce.crm.communication.template.domain.MessageTemplate;
+import com.becommerce.crm.masterdata.company.mail.CompanyMailService;
 import com.becommerce.crm.shared.tenant.context.TenantContext;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -59,6 +60,7 @@ public class CampaignExecutionService {
     private final com.becommerce.crm.identity.application.port.output.EventPublisher eventPublisher;
     private final long throttleMs;
     private final ExecutorService dispatchExecutor;
+    private CompanyMailService companyMailService;
 
     public CampaignExecutionService(CampaignRepository campaignRepository,
                                     CampaignExecutionRepository executionRepository,
@@ -103,12 +105,24 @@ public class CampaignExecutionService {
                         "Somente campanhas SCHEDULED podem ser executadas (status atual: "
                                 + campaign.getStatus() + ").");
             }
+            CampaignChannel channel = eventRepository.findChannelByCampaignId(campaignId)
+                    .orElseThrow(() -> new IllegalStateException("Campanha sem canal configurado."));
+            if (channel.isEmail()) {
+                // Defesa para o agendador: o objetivo pode ter mudado depois do agendamento (zera as amostras).
+                String blocked = emailBlockReason(companyId, channel);
+                if (blocked != null) {
+                    campaign.transitionTo(com.becommerce.crm.automation.campaign.domain.CampaignStatus.CANCELLED);
+                    campaignRepository.save(campaign);
+                    auditor.record(companyId, AuditAction.CUSTOM,
+                            com.becommerce.crm.analytics.audit.domain.AuditModule.CAMPAIGNS, "Campaign",
+                            campaignId.toString(), "Campanha cancelada sem enviar: " + blocked, actorUserId, Map.of());
+                    throw new IllegalStateException(blocked);
+                }
+            }
             if (!campaignRepository.claimForExecution(campaignId)) {
                 throw new IllegalStateException("Campanha já está sendo executada.");
             }
 
-            CampaignChannel channel = eventRepository.findChannelByCampaignId(campaignId)
-                    .orElseThrow(() -> new IllegalStateException("Campanha sem canal configurado."));
             // E-mail não usa modelo: a IA escreve por destinatário a partir do objetivo.
             MessageTemplate template = channel.isEmail() ? null
                     : templateRepository.findById(channel.getTemplateId())
@@ -147,6 +161,21 @@ public class CampaignExecutionService {
         } finally {
             TenantContext.clear();
         }
+    }
+
+    @org.springframework.beans.factory.annotation.Autowired(required = false)
+    public void setCompanyMailService(CompanyMailService companyMailService) {
+        this.companyMailService = companyMailService;
+    }
+
+    private String emailBlockReason(UUID companyId, CampaignChannel channel) {
+        if (companyMailService == null || !companyMailService.isConfigured(companyId)) {
+            return "Configure o e-mail da empresa.";
+        }
+        if (channel.getPreviewedAt() == null) {
+            return "Veja as amostras dos e-mails antes de agendar ou disparar.";
+        }
+        return null;
     }
 
     /** Processa lotes PENDING até esgotar, pausar ou cancelar. Roda fora da thread HTTP. */
