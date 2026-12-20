@@ -302,4 +302,42 @@ class WorkflowServiceTest {
                 "{\"agentProfileId\":\"" + agent + "\",\"objective\":\"Retomar\",\"previewedAt\":\"2026-12-20T10:00:00\"}")));
         assertTrue(service.activate(companyId, w.getId()).active());
     }
+
+    private Workflow aiEmailWorkflow(boolean previewed) {
+        Workflow w = Workflow.create(companyId, "Retomar", null, TriggerEvent.OPPORTUNITY_STAGE_CHANGED);
+        w.replaceActions(List.of(com.becommerce.crm.automation.workflow.domain.WorkflowAction.create(companyId,
+                w.getId(), ActionType.SEND_AI_EMAIL, 0, previewed
+                        ? "{\"agentProfileId\":\"" + UUID.randomUUID() + "\",\"objective\":\"x\",\"previewedAt\":\"2026-12-20T10:00:00\"}"
+                        : "{\"agentProfileId\":\"" + UUID.randomUUID() + "\",\"objective\":\"x\"}")));
+        return w;
+    }
+
+    @Test
+    void updatingAnActiveWorkflowCannotBypassThePreview() {
+        Workflow w = aiEmailWorkflow(true);
+        w.activate();
+        when(workflowRepository.findById(w.getId())).thenReturn(Optional.of(w));
+        var req = new com.becommerce.crm.automation.workflow.application.dto.UpdateWorkflowRequest("Retomar", null,
+                TriggerEvent.OPPORTUNITY_STAGE_CHANGED, List.of(),
+                List.of(aiEmailAction(Map.of("agentProfileId", UUID.randomUUID().toString(), "objective", "novo"))));
+
+        var e = assertThrows(WorkflowValidationException.class, () -> service.update(companyId, w.getId(), req));
+        assertEquals("Gere uma amostra do e-mail antes de ativar.", e.getMessage());
+    }
+
+    @Test
+    void cannotActivateWithoutCompanyMail() {
+        Workflow w = aiEmailWorkflow(true);
+        when(workflowRepository.findById(w.getId())).thenReturn(Optional.of(w));
+        var mail = mock(com.becommerce.crm.masterdata.company.mail.CompanyMailService.class);
+        when(mail.isConfigured(companyId)).thenReturn(false);
+        service.setCompanyMail(mail);
+
+        var e = assertThrows(WorkflowValidationException.class, () -> service.activate(companyId, w.getId()));
+        assertEquals("Configure o e-mail da empresa.", e.getMessage());
+        assertFalse(w.isActive());
+
+        when(mail.isConfigured(companyId)).thenReturn(true);
+        assertTrue(service.activate(companyId, w.getId()).active());
+    }
 }

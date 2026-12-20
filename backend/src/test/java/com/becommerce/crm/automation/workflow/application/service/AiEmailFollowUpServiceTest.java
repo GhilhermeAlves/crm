@@ -12,6 +12,8 @@ import com.becommerce.crm.automation.workflow.domain.event.WorkflowTriggerEvent;
 import com.becommerce.crm.sales.activity.application.port.in.ActivityUseCase;
 import com.becommerce.crm.sales.activity.domain.ActivityType;
 import com.fasterxml.jackson.databind.ObjectMapper;
+import com.becommerce.crm.shared.tenant.context.TenantContext;
+import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
@@ -58,6 +60,11 @@ class AiEmailFollowUpServiceTest {
         lenient().when(repo.workflowActive(any(), any())).thenReturn(true);
     }
 
+    @AfterEach
+    void clearTenant() {
+        TenantContext.clear();
+    }
+
     private FollowUp followUp(int sends, int max, String lastSubject) {
         return new FollowUp(UUID.randomUUID(), companyId, workflow.getId(), oppId, stageId, contactId, agentId,
                 "Retomar", sends, max, 72, LocalDateTime.now().minusMinutes(1), lastSubject, 0, "ATIVO", null);
@@ -74,7 +81,7 @@ class AiEmailFollowUpServiceTest {
         when(repo.opportunity(companyId, oppId)).thenReturn(Optional.of(new OpportunityState(stageId, "OPEN", contactId)));
         when(repo.start(any())).thenAnswer(inv -> Optional.of(inv.getArgument(0)));
         when(aiEmail.blockedReason(companyId, contactId)).thenReturn(Optional.empty());
-        when(aiEmail.draft(companyId, agentId, "Retomar", contactId, oppId, null)).thenReturn(new EmailDraft("A1", "B1"));
+        when(aiEmail.draft(companyId, agentId, "Retomar\n\n(Este é o envio 1 de 2.)", contactId, oppId, null)).thenReturn(new EmailDraft("A1", "B1"));
 
         service.start(workflow, "{\"agentProfileId\":\"" + agentId + "\",\"objective\":\"Retomar\",\"maxSends\":2,\"everyHours\":72}", event);
 
@@ -101,7 +108,7 @@ class AiEmailFollowUpServiceTest {
     void secondSendTellsTheAiThePreviousSubjectAndFinishes() {
         FollowUp f = followUp(1, 2, "A1");
         when(repo.opportunity(companyId, oppId)).thenReturn(Optional.of(new OpportunityState(stageId, "OPEN", contactId)));
-        when(aiEmail.draft(companyId, agentId, "Retomar", contactId, oppId, "A1")).thenReturn(new EmailDraft("A2", "B2"));
+        when(aiEmail.draft(companyId, agentId, "Retomar\n\n(Este é o envio 2 de 2.)", contactId, oppId, "A1")).thenReturn(new EmailDraft("A2", "B2"));
 
         FollowUp after = service.process(f);
 
@@ -155,5 +162,42 @@ class AiEmailFollowUpServiceTest {
         assertThat(once.nextAt()).isBefore(LocalDateTime.now().plusMinutes(61));
         FollowUp third = service.process(withFailures(followUp(1, 2, "A1"), 2));
         assertThat(third.stopReason()).isEqualTo("FALHA_IA");
+    }
+
+    private void openDealAndDraft() {
+        when(repo.opportunity(companyId, oppId)).thenReturn(Optional.of(new OpportunityState(stageId, "OPEN", contactId)));
+        when(aiEmail.draft(any(), any(), any(), any(), any(), any())).thenReturn(new EmailDraft("A2", "B2"));
+    }
+
+    @Test
+    void tenantIsReassertedAfterCollaboratorsClearItAndBeforeSaving() {
+        openDealAndDraft();
+        when(activities.create(any(), any(), any())).thenAnswer(inv -> {
+            TenantContext.clear();
+            return null;
+        });
+        UUID[] tenantAtSave = new UUID[1];
+        org.mockito.Mockito.doAnswer(inv -> {
+            tenantAtSave[0] = TenantContext.getCompanyId();
+            return null;
+        }).when(repo).save(any());
+
+        service.process(followUp(1, 2, "A1"));
+
+        assertThat(tenantAtSave[0]).isEqualTo(companyId);
+    }
+
+    @Test
+    void activityFailureAfterTheSendNeverTurnsIntoARetry() {
+        openDealAndDraft();
+        when(activities.create(any(), any(), any())).thenThrow(new IllegalStateException("boom"));
+
+        FollowUp after = service.process(followUp(0, 3, null));
+
+        assertThat(after.sends()).isEqualTo(1);
+        assertThat(after.failures()).isZero();
+        assertThat(after.status()).isEqualTo("ATIVO");
+        verify(aiEmail, org.mockito.Mockito.times(1)).send(any(), any(), any());
+        verify(repo).save(argThat(f -> f.sends() == 1 && "A2".equals(f.lastSubject())));
     }
 }

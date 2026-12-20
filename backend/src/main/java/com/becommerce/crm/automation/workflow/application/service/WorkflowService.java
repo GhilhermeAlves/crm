@@ -77,6 +77,12 @@ public class WorkflowService implements WorkflowUseCase {
 
     private AiEmailService aiEmailService;
     private org.springframework.jdbc.core.JdbcTemplate jdbc;
+    private com.becommerce.crm.masterdata.company.mail.CompanyMailService companyMail;
+
+    @org.springframework.beans.factory.annotation.Autowired(required = false)
+    public void setCompanyMail(com.becommerce.crm.masterdata.company.mail.CompanyMailService companyMail) {
+        this.companyMail = companyMail;
+    }
 
     @org.springframework.beans.factory.annotation.Autowired(required = false)
     public void setAiEmailService(AiEmailService aiEmailService) {
@@ -127,6 +133,9 @@ public class WorkflowService implements WorkflowUseCase {
             workflow.update(request.name(), request.description(), request.trigger());
             workflow.setStalledAfterHours(request.stalledAfterHours());
             buildChildren(workflow, request.conditions(), request.actions());
+            if (workflow.isActive()) {
+                requireEmailReady(workflow);
+            }
             workflowRepository.save(workflow);
             return toResponse(workflow);
         } finally {
@@ -140,7 +149,7 @@ public class WorkflowService implements WorkflowUseCase {
         try {
             TenantContext.setCompanyId(companyId);
             Workflow workflow = requireOwned(companyId, workflowId);
-            requireEmailPreviewed(workflow);
+            requireEmailReady(workflow);
             workflow.activate();
             workflowRepository.save(workflow);
             return toResponse(workflow);
@@ -349,6 +358,14 @@ public class WorkflowService implements WorkflowUseCase {
 
     private static String text(Object value) {
         return value == null ? "" : value.toString().strip();
+    }
+
+    private void requireEmailReady(Workflow workflow) {
+        requireEmailPreviewed(workflow);
+        boolean hasAiEmail = workflow.getActions().stream().anyMatch(a -> a.getActionType() == ActionType.SEND_AI_EMAIL);
+        if (hasAiEmail && companyMail != null && !companyMail.isConfigured(workflow.getCompanyId())) {
+            throw new WorkflowValidationException("Configure o e-mail da empresa.");
+        }
     }
 
     /** A edição recria as ações: o "previewedAt" vive no config persistido de cada ação de e-mail. */

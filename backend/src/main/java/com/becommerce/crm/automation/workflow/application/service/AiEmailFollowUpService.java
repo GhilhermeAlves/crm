@@ -15,7 +15,13 @@ import com.becommerce.crm.sales.activity.domain.ActivityType;
 import com.fasterxml.jackson.core.JsonProcessingException;
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
+import com.becommerce.crm.shared.tenant.context.TenantContext;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.PlatformTransactionManager;
+import org.springframework.transaction.TransactionDefinition;
+import org.springframework.transaction.support.TransactionTemplate;
 
 import java.time.LocalDateTime;
 import java.util.Optional;
@@ -35,6 +41,8 @@ public class AiEmailFollowUpService {
     static final int MAX_FAILURES = 3;
     private static final String NO_MAIL_REASON = "Configure o e-mail da empresa.";
 
+    private static final Logger log = LoggerFactory.getLogger(AiEmailFollowUpService.class);
+
     private final AiEmailFollowUpRepository repo;
     private final AiEmailService aiEmail;
     private final ActivityUseCase activities;
@@ -46,6 +54,20 @@ public class AiEmailFollowUpService {
         this.aiEmail = aiEmail;
         this.activities = activities;
         this.mapper = mapper;
+    }
+
+    private TransactionTemplate newTransaction;
+
+    @org.springframework.beans.factory.annotation.Autowired(required = false)
+    public void setTransactionManager(PlatformTransactionManager manager) {
+        TransactionTemplate t = new TransactionTemplate(manager);
+        t.setPropagationBehavior(TransactionDefinition.PROPAGATION_REQUIRES_NEW);
+        this.newTransaction = t;
+    }
+
+    /** Quem chamamos (ActivityService, e-mail) pode limpar o tenant: reafirma antes de seguir. */
+    private static void tenant(FollowUp f) {
+        TenantContext.setCompanyId(f.companyId());
     }
 
     public String start(Workflow workflow, String configJson, WorkflowTriggerEvent event) {
@@ -74,7 +96,9 @@ public class AiEmailFollowUpService {
 
     /** Roda um passo e devolve o estado novo, já salvo. */
     public FollowUp process(FollowUp f) {
+        tenant(f);
         FollowUp next = step(f);
+        tenant(f);
         repo.save(next);
         return next;
     }
@@ -94,25 +118,54 @@ public class AiEmailFollowUpService {
             return f.stopped(STAGE_CHANGED);
         }
         UUID contact = opp.get().contactId() == null ? f.contactId() : opp.get().contactId();
-        Optional<String> blocked = contact == null ? Optional.of("Contato sem e-mail.")
-                : aiEmail.blockedReason(f.companyId(), contact);
+        Optional<String> blocked;
+        try {
+            blocked = contact == null ? Optional.of("Contato sem e-mail.")
+                    : aiEmail.blockedReason(f.companyId(), contact);
+        } finally {
+            tenant(f);
+        }
         if (blocked.isPresent()) {
             return f.stopped(NO_MAIL_REASON.equals(blocked.get()) ? NO_COMPANY_MAIL : CONTACT_BLOCKED);
         }
+        EmailDraft draft;
         try {
-            EmailDraft draft = aiEmail.draft(f.companyId(), f.agentProfileId(), f.objective(), contact,
+            String objective = f.objective() + "\n\n(Este é o envio " + (f.sends() + 1) + " de " + f.maxSends() + ".)";
+            draft = aiEmail.draft(f.companyId(), f.agentProfileId(), objective, contact,
                     f.opportunityId(), f.lastSubject());
             aiEmail.send(f.companyId(), contact, draft);
-            activities.create(f.companyId(), new CreateActivityRequest(contact, f.opportunityId(), ActivityType.EMAIL,
-                    draft.subject(), draft.body() + "\n\n(E-mail automático do workflow)", LocalDateTime.now()),
-                    WorkflowActionRunner.SYSTEM_ACTOR);
-            return f.sent(draft.subject(), LocalDateTime.now());
         } catch (EmailBlockedException e) {
             return f.stopped(CONTACT_BLOCKED);
         } catch (MailNotConfiguredException e) {
             return f.stopped(NO_COMPANY_MAIL);
         } catch (RuntimeException e) {
             return f.failures() + 1 >= MAX_FAILURES ? f.stopped(AI_FAILED) : f.failed(LocalDateTime.now());
+        } finally {
+            tenant(f);
+        }
+        // Ponto sem volta: o e-mail saiu. Nada abaixo pode virar nova tentativa.
+        FollowUp next = f.sent(draft.subject(), LocalDateTime.now());
+        logActivity(f, contact, draft);
+        return next;
+    }
+
+    /** Registro na linha do tempo: transação própria e falha só vira aviso. */
+    private void logActivity(FollowUp f, UUID contact, EmailDraft draft) {
+        try {
+            tenant(f);
+            Runnable create = () -> activities.create(f.companyId(), new CreateActivityRequest(contact,
+                    f.opportunityId(), ActivityType.EMAIL, draft.subject(),
+                    draft.body() + "\n\n(E-mail automático do workflow)", LocalDateTime.now()),
+                    WorkflowActionRunner.SYSTEM_ACTOR);
+            if (newTransaction != null) {
+                newTransaction.executeWithoutResult(status -> create.run());
+            } else {
+                create.run();
+            }
+        } catch (RuntimeException e) {
+            log.warn("E-mail enviado, mas a atividade não foi registrada (followUp={}): {}", f.id(), e.getMessage());
+        } finally {
+            tenant(f);
         }
     }
 

@@ -3,7 +3,11 @@ package com.becommerce.crm.automation.workflow.infrastructure.persistence;
 import com.becommerce.crm.automation.workflow.application.port.output.AiEmailFollowUpRepository;
 import org.springframework.jdbc.core.namedparam.MapSqlParameterSource;
 import org.springframework.jdbc.core.namedparam.NamedParameterJdbcTemplate;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 import org.springframework.stereotype.Repository;
+import org.springframework.transaction.annotation.Propagation;
+import org.springframework.transaction.annotation.Transactional;
 
 import java.sql.ResultSet;
 import java.sql.SQLException;
@@ -16,13 +20,17 @@ import java.util.UUID;
 @Repository
 public class AiEmailFollowUpJdbcRepository implements AiEmailFollowUpRepository {
 
+    private static final Logger log = LoggerFactory.getLogger(AiEmailFollowUpJdbcRepository.class);
+
     private final NamedParameterJdbcTemplate jdbc;
 
     public AiEmailFollowUpJdbcRepository(NamedParameterJdbcTemplate jdbc) {
         this.jdbc = jdbc;
     }
 
+    /** Commit próprio: um rollback posterior da ação não pode apagar o follow-up de um e-mail já enviado. */
     @Override
+    @Transactional(propagation = Propagation.REQUIRES_NEW)
     public Optional<FollowUp> start(FollowUp f) {
         List<FollowUp> rows = jdbc.query("""
                 INSERT INTO ai_email_followups (id, company_id, workflow_id, opportunity_id, stage_id, contact_id,
@@ -42,11 +50,16 @@ public class AiEmailFollowUpJdbcRepository implements AiEmailFollowUpRepository 
     }
 
     @Override
+    @Transactional(propagation = Propagation.REQUIRES_NEW)
     public void save(FollowUp f) {
-        jdbc.update("""
+        int updated = jdbc.update("""
                 UPDATE ai_email_followups SET sends = :sends, next_at = :next, last_subject = :subject,
                        failures = :failures, status = :status, stop_reason = :reason, updated_at = CURRENT_TIMESTAMP
                  WHERE id = :id AND company_id = :c""", params(f));
+        if (updated != 1) {
+            log.warn("Follow-up por e-mail não atualizado (id={}, linhas={}): tenant perdido?", f.id(), updated);
+            throw new IllegalStateException("Follow-up por e-mail não foi salvo: " + f.id());
+        }
     }
 
     @Override
