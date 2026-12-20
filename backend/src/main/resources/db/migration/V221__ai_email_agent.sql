@@ -57,6 +57,9 @@ CREATE POLICY tenant_isolation_policy ON ai_email_followups
     USING (company_id = app.current_tenant_id()) WITH CHECK (company_id = app.current_tenant_id());
 GRANT SELECT, INSERT, UPDATE, DELETE ON ai_email_followups TO crm_app;
 
+-- Separação por especialidade (V210), como o workflow e o negócio.
+SELECT app.apply_segment_isolation('public.ai_email_followups'::regclass);
+
 -- O scanner roda sem tenant: esta função lista só os ids das empresas com follow-up vencido
 -- (mesmo padrão de app.knowledge_chunk_candidates, V216).
 CREATE OR REPLACE FUNCTION app.ai_email_followup_due_companies()
