@@ -16,6 +16,12 @@ public interface UserRepository {
     Optional<User> findByKeycloakSub(String keycloakSub);
     List<User> findAllByCompanyId(UUID companyId);
     boolean existsByEmail(String email);
+
+    /**
+     * Tira o usuário da empresa. Se ele não estiver ativo em nenhuma outra, a conta é encerrada e
+     * o e-mail fica livre; devolve então o keycloak_sub para apagar o login.
+     */
+    Optional<String> releaseFromCompany(UUID userId, UUID companyId);
     boolean existsByEmailAndIdNot(String email, UUID id);
     void deleteById(UUID id);
 

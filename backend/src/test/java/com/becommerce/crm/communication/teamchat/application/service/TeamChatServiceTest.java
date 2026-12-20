@@ -147,4 +147,19 @@ class TeamChatServiceTest {
                 List.of(new Member(ana, "Ana"), new Member(bruno, "Bruno"))));
         assertEquals("Bruno", service.list(companyId, ana).getFirst().name());
     }
+
+    @Test
+    void apagarConversaAvisaTodosOsParticipantes() {
+        chat(TeamChatKind.GROUP, bruno, ana, bruno, carla);
+        service.delete(companyId, chatId, ana);
+        verify(chats).delete(companyId, chatId);
+        verify(notifier).changed(companyId, chatId, Set.of(ana, bruno, carla));
+    }
+
+    @Test
+    void quemNaoParticipaNaoApagaAConversa() {
+        chat(TeamChatKind.DIRECT, bruno, bruno, carla);
+        assertThrows(OmnichannelNotFoundException.class, () -> service.delete(companyId, chatId, ana));
+        verify(chats, never()).delete(any(), any());
+    }
 }

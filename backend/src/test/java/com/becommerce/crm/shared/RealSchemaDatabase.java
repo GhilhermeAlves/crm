@@ -65,14 +65,20 @@ public final class RealSchemaDatabase {
     }
 
     public static UUID company(String name) {
+        return company(name, "GENERIC");
+    }
+
+    /** Empresa já com a especialidade do cadastro: ela nunca muda depois (V217). */
+    public static UUID company(String name, String segment) {
         UUID id = UUID.randomUUID();
         admin.update("""
                 INSERT INTO companies (id, legal_name, trading_name, cnpj, email, phone,
                     address_zip_code, address_street, address_number, address_neighborhood,
-                    address_city, address_state, address_country, plan, status, max_users, max_storage_mb)
+                    address_city, address_state, address_country, plan, status, max_users, max_storage_mb,
+                    segment)
                 VALUES (?, ?, ?, ?, ?, '0000-0000', '00000-000', 'Rua Teste', '0', 'Centro',
-                    'Sao Paulo', 'SP', 'Brasil', 'STARTER', 'ACTIVE', 10, 1024)
-                """, id, name, name, id.toString().substring(0, 18), id + "@crm.local");
+                    'Sao Paulo', 'SP', 'Brasil', 'STARTER', 'ACTIVE', 10, 1024, ?)
+                """, id, name, name, id.toString().substring(0, 18), id + "@crm.local", segment);
         return id;
     }
 

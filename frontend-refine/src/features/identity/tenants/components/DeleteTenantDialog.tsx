@@ -1,6 +1,5 @@
 "use client";
 
-import { useState } from "react";
 import { ConfirmDialog } from "@/components/common/ConfirmDialog";
 import { useDeleteTenant } from "../hooks/useTenants";
 
@@ -32,7 +31,7 @@ export function DeleteTenantDialog({
       open={open}
       onOpenChange={onOpenChange}
       title="Excluir empresa"
-      description={`Tem certeza que deseja excluir "${tenantName}"? Esta ação não pode ser desfeita.`}
+      description={`Tem certeza que deseja excluir "${tenantName}"? Todos os dados da empresa são apagados e os usuários que só pertencem a ela têm a conta encerrada (o e-mail fica livre). Esta ação não pode ser desfeita.`}
       confirmLabel="Excluir"
       cancelLabel="Cancelar"
       variant="destructive"

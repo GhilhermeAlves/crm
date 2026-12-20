@@ -2,7 +2,7 @@
 
 import { useEffect } from "react";
 import { usePathname } from "next/navigation";
-import { NAVIGATION, SETTINGS_NAV_ITEMS, type NavItem } from "./navigation";
+import { APP_PAGES, NAVIGATION, SETTINGS_NAV_ITEMS, type NavItem } from "./navigation";
 import { ROUTES } from "@/lib/constants";
 
 const STORAGE_KEY = "home.recentShortcuts";
@@ -11,6 +11,7 @@ const MAX_STORED = 12;
 const ITEMS: NavItem[] = [
   ...NAVIGATION.flatMap((group) => group.items),
   ...SETTINGS_NAV_ITEMS,
+  ...APP_PAGES,
 ].filter((item) => item.href !== ROUTES.CRM);
 
 /** Item do menu da página atual (o href mais longo que é prefixo do caminho). */

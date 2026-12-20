@@ -3,13 +3,15 @@ import { fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { CompanyInvitationDialog } from "@/features/identity/company-invitations/components/CompanyInvitationDialog";
 
-const { readDocument, fetchCep } = vi.hoisted(() => ({
+const { readDocument, fetchCep, create, uploadDocument } = vi.hoisted(() => ({
   readDocument: vi.fn(),
   fetchCep: vi.fn(),
+  create: vi.fn(),
+  uploadDocument: vi.fn(),
 }));
 
 vi.mock("@/features/identity/company-invitations/service", () => ({
-  CompanyInvitationService: { readDocument, create: vi.fn(), list: vi.fn() },
+  CompanyInvitationService: { readDocument, create, uploadDocument, list: vi.fn() },
 }));
 vi.mock("@/features/identity/tenants/services/cep.service", () => ({
   fetchAddressByCep: fetchCep,
@@ -30,6 +32,18 @@ function openDialog() {
     </QueryClientProvider>,
   );
   fireEvent.click(screen.getByRole("button", { name: /Convidar empresa/ }));
+}
+
+const next = () => fireEvent.click(screen.getByRole("button", { name: "Continuar" }));
+
+/** Responsável → Plano → Módulos → Documentos. */
+function goToDocuments() {
+  fireEvent.change(screen.getByLabelText("E-mail do convidado"), {
+    target: { value: "dono@empresa.com" },
+  });
+  next();
+  next();
+  next();
 }
 
 const valueOf = (label: string) => (screen.getByLabelText(label) as HTMLInputElement).value;
@@ -60,6 +74,7 @@ describe("CompanyInvitationDialog — leitura do documento", () => {
       },
     });
     openDialog();
+    goToDocuments();
 
     const file = upload();
 
@@ -77,6 +92,7 @@ describe("CompanyInvitationDialog — leitura do documento", () => {
       response: { status: 422, data: { message: "Não consegui ler este PDF." } },
     });
     openDialog();
+    goToDocuments();
 
     upload();
 
@@ -95,6 +111,7 @@ describe("CompanyInvitationDialog — leitura do documento", () => {
       state: "SP",
     });
     openDialog();
+    goToDocuments();
     fireEvent.click(screen.getByText("Adiantar dados da empresa (opcional)"));
 
     fireEvent.change(screen.getByLabelText("CEP"), { target: { value: "01001000" } });
@@ -102,5 +119,42 @@ describe("CompanyInvitationDialog — leitura do documento", () => {
     await waitFor(() => expect(valueOf("Rua")).toBe("Praça da Sé"));
     expect(valueOf("CEP")).toBe("01001-000");
     expect(valueOf("Estado (UF)")).toBe("SP");
+  });
+});
+
+describe("CompanyInvitationDialog — etapas", () => {
+  beforeEach(() => {
+    create.mockReset();
+    uploadDocument.mockReset();
+  });
+
+  it("não sai da primeira etapa sem e-mail válido", () => {
+    openDialog();
+    next();
+
+    expect(screen.getByRole("alert").textContent).toBe("Informe um e-mail válido.");
+    expect(screen.getByLabelText("E-mail do convidado")).toBeTruthy();
+  });
+
+  it("envia o convite e depois anexa os documentos escolhidos", async () => {
+    create.mockResolvedValue({
+      invitation: { id: "inv-1", email: "dono@empresa.com" },
+      link: "https://crm/convite/tok",
+      emailSent: true,
+    });
+    uploadDocument.mockResolvedValue({});
+    openDialog();
+    goToDocuments();
+    const file = new File(["%PDF-1.4"], "contrato.pdf", { type: "application/pdf" });
+    fireEvent.change(screen.getByLabelText("Anexar documentos da empresa (opcional)"), {
+      target: { files: [file] },
+    });
+    expect(screen.getByText("contrato.pdf")).toBeTruthy();
+    next();
+    expect(screen.getByText("dono@empresa.com")).toBeTruthy();
+    fireEvent.click(screen.getByRole("button", { name: "Enviar convite" }));
+
+    await waitFor(() => expect(uploadDocument).toHaveBeenCalledWith("inv-1", file));
+    expect(create.mock.calls[0][0].email).toBe("dono@empresa.com");
   });
 });

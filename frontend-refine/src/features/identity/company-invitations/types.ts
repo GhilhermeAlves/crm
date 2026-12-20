@@ -55,7 +55,28 @@ export type CompanyInvitationPreview = {
   expiresAt: string;
   hasAccount: boolean;
   company: CompanyPrefill | null;
+  /** Módulos que quem convidou habilitou (só leitura). */
+  enabledModules: string[];
+  /** Centavos por módulo; `null` = sob consulta; ausente = sem valor cadastrado. */
+  modulePrices: Record<string, number | null>;
+  planMonthlyPriceCents: number | null;
+  /** E-mail de quem enviou o convite: o contato de suporte do convidado. */
+  supportEmail: string | null;
+  /** Conta existente: já definiu a senha nova exigida neste convite. */
+  passwordUpdated: boolean;
+  documents: InvitationDocument[];
 };
+
+/** Documento adiantado pelo dono do CRM no convite. */
+export type InvitationDocument = {
+  id: string;
+  fileName: string;
+  contentType: string;
+  sizeBytes: number;
+  createdAt: string;
+};
+
+export type ModuleRequestResult = { sent: boolean; supportEmail: string | null };
 
 /** Dados da empresa preenchidos pelo convidado. */
 export type InvitedCompanyDetails = {

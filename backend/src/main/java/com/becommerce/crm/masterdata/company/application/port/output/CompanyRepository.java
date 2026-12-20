@@ -26,4 +26,9 @@ public interface CompanyRepository {
      */
     List<UUID> findAllIds();
     void deleteById(UUID id);
+    /**
+     * Exclui a empresa (V219, so o dono do CRM) e encerra as contas que so existiam nela.
+     * Devolve os keycloak_sub dessas contas, para apagar o login depois do commit.
+     */
+    List<String> deleteWithAccounts(UUID id);
 }

@@ -53,6 +53,12 @@ public class JpaCompanyInvitation {
     @Column(name = "invited_by")
     private UUID invitedBy;
 
+    @Column(name = "inviter_email")
+    private String inviterEmail;
+
+    @Column(name = "password_updated_at")
+    private LocalDateTime passwordUpdatedAt;
+
     @Enumerated(EnumType.STRING)
     @Column(name = "status")
     private InvitationStatus status;
@@ -89,6 +95,10 @@ public class JpaCompanyInvitation {
     public void setCompanyPrefill(Map<String, String> companyPrefill) { this.companyPrefill = companyPrefill; }
     public String getTokenHash() { return tokenHash; }
     public void setTokenHash(String tokenHash) { this.tokenHash = tokenHash; }
+    public String getInviterEmail() { return inviterEmail; }
+    public void setInviterEmail(String inviterEmail) { this.inviterEmail = inviterEmail; }
+    public LocalDateTime getPasswordUpdatedAt() { return passwordUpdatedAt; }
+    public void setPasswordUpdatedAt(LocalDateTime passwordUpdatedAt) { this.passwordUpdatedAt = passwordUpdatedAt; }
     public UUID getInvitedBy() { return invitedBy; }
     public void setInvitedBy(UUID invitedBy) { this.invitedBy = invitedBy; }
     public InvitationStatus getStatus() { return status; }

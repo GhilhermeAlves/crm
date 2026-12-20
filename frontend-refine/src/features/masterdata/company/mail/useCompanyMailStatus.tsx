@@ -26,9 +26,9 @@ export function MailNotConfiguredNotice() {
     >
       <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0" />
       <p>
-        Cadastre o e-mail da empresa antes de enviar convites por e-mail.{" "}
-        <Link href={ROUTES.SETTINGS_EMAIL} className="font-medium underline">
-          Ir para Configurações &gt; E-mail
+        Conecte o e-mail da empresa antes de enviar convites por e-mail.{" "}
+        <Link href={ROUTES.CHANNELS} className="font-medium underline">
+          Ir para Conexões › Canais
         </Link>
         . Ou desmarque o envio por e-mail para gerar só o link.
       </p>

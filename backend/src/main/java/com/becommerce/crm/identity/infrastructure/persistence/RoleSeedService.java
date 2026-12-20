@@ -105,7 +105,7 @@ public class RoleSeedService {
             "omnichannel:delete", "omnichannel:send", "omnichannel:takeover", "omnichannel:monitor",
             "omnichannel:followup", "omnichannel:followup:read",
             "contact:page:view", "contact:field:email:update", "contact:field:phone:update",
-            "security:page:view"
+            "security:page:view", "team-chat:delete"
         ), "audit:page:view"));
         rolePermissions.put(RoleName.MANAGER, withPageViews(List.of(
             "user:read", "user:update",

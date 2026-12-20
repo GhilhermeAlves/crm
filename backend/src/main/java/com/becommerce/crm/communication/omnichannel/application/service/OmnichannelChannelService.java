@@ -4,6 +4,7 @@ import com.becommerce.crm.communication.omnichannel.application.dto.ChannelReque
 import com.becommerce.crm.communication.omnichannel.application.dto.ChannelResponse;
 import com.becommerce.crm.communication.omnichannel.application.port.input.OmnichannelChannelUseCase;
 import com.becommerce.crm.communication.omnichannel.application.port.output.EmailConnectionTester;
+import com.becommerce.crm.communication.omnichannel.application.port.output.SystemMailAccount;
 import com.becommerce.crm.communication.omnichannel.application.port.output.FlowRepository;
 import com.becommerce.crm.communication.omnichannel.application.port.output.OmnichannelChannelRepository;
 import com.becommerce.crm.communication.omnichannel.application.port.output.OmnichannelCompanyResolver;
@@ -16,6 +17,7 @@ import com.becommerce.crm.communication.omnichannel.domain.OmnichannelNotFoundEx
 import com.becommerce.crm.communication.omnichannel.domain.OmnichannelValidationException;
 import com.becommerce.crm.shared.security.crypto.TenantSecretCipher;
 import com.fasterxml.jackson.core.JsonProcessingException;
+import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.becommerce.crm.shared.tenant.context.TenantContext;
 import org.springframework.stereotype.Service;
@@ -23,6 +25,7 @@ import org.springframework.transaction.annotation.Transactional;
 
 import java.util.List;
 import java.util.Objects;
+import java.util.Optional;
 import java.util.UUID;
 
 /**
@@ -40,17 +43,20 @@ public class OmnichannelChannelService implements OmnichannelChannelUseCase {
     private final TenantSecretCipher cipher;
     private final FlowRepository flowRepository;
     private final EmailConnectionTester emailTester;
+    private final SystemMailAccount systemMail;
 
     public OmnichannelChannelService(OmnichannelChannelRepository channelRepository,
                                      OmnichannelCompanyResolver companyResolver,
                                      TenantSecretCipher cipher,
                                      FlowRepository flowRepository,
-                                     EmailConnectionTester emailTester) {
+                                     EmailConnectionTester emailTester,
+                                     SystemMailAccount systemMail) {
         this.channelRepository = channelRepository;
         this.companyResolver = companyResolver;
         this.cipher = cipher;
         this.flowRepository = flowRepository;
         this.emailTester = emailTester;
+        this.systemMail = systemMail;
     }
 
     @Override
@@ -64,8 +70,10 @@ public class OmnichannelChannelService implements OmnichannelChannelUseCase {
                     req.name(), req.externalId(), req.config(), req.secretsRef());
             applyIgnoreGroups(channel, req);
             applyBotFlow(companyId, channel, req);
-            applyCredentials(channel, req, true);
-            return toResponse(channelRepository.save(channel));
+            EmailConnectionTester.EmailAccount tested = applyCredentials(channel, req, true);
+            Channel saved = channelRepository.save(channel);
+            syncSystemMail(companyId, saved, req, tested);
+            return toResponse(saved);
         } finally {
             TenantContext.clear();
         }
@@ -108,8 +116,10 @@ public class OmnichannelChannelService implements OmnichannelChannelUseCase {
             channel.update(req.name(), status, req.externalId(), req.config(), req.secretsRef());
             applyIgnoreGroups(channel, req);
             applyBotFlow(companyId, channel, req);
-            applyCredentials(channel, req, false);
-            return toResponse(channelRepository.save(channel));
+            EmailConnectionTester.EmailAccount tested = applyCredentials(channel, req, false);
+            Channel saved = channelRepository.save(channel);
+            syncSystemMail(companyId, saved, req, tested);
+            return toResponse(saved);
         } finally {
             TenantContext.clear();
         }
@@ -135,6 +145,9 @@ public class OmnichannelChannelService implements OmnichannelChannelUseCase {
         try {
             TenantContext.setCompanyId(companyId);
             Channel channel = requireOwned(companyId, channelId);
+            if (channel.getType() == ChannelType.EMAIL) {
+                systemMail.detachChannel(companyId, channelId);
+            }
             channelRepository.delete(channel);
         } finally {
             TenantContext.clear();
@@ -204,9 +217,10 @@ public class OmnichannelChannelService implements OmnichannelChannelUseCase {
 
     /**
      * Token (ou conta de e-mail) informado na tela: testa (e-mail), cifra e grava.
-     * Vazio na edição mantém a credencial atual.
+     * Vazio na edição mantém a credencial atual. Devolve a conta de e-mail testada.
      */
-    private void applyCredentials(Channel channel, ChannelRequest request, boolean creating) {
+    private EmailConnectionTester.EmailAccount applyCredentials(Channel channel, ChannelRequest request,
+                                                                boolean creating) {
         if (request.type() == ChannelType.EMAIL) {
             ChannelRequest.EmailSettings e = request.email();
             boolean hasPassword = e.password() != null && !e.password().isBlank();
@@ -214,7 +228,7 @@ public class OmnichannelChannelService implements OmnichannelChannelUseCase {
                 if (creating || channel.getEncryptedCredentials() == null) {
                     throw new OmnichannelValidationException("Informe a senha da conta de e-mail.");
                 }
-                return;
+                return null;
             }
             EmailConnectionTester.EmailAccount account = resolveEmailAccount(request.provider(), e);
             String problem = emailTester.test(account);
@@ -222,11 +236,46 @@ public class OmnichannelChannelService implements OmnichannelChannelUseCase {
                 throw new OmnichannelValidationException(problem);
             }
             channel.setEncryptedCredentials(cipher.encrypt(toJson(account)));
-            return;
+            return account;
         }
         String token = request.credentials();
         if (token != null && !token.isBlank()) {
             channel.setEncryptedCredentials(cipher.encrypt(token.trim()));
+        }
+        return null;
+    }
+
+    /**
+     * O e-mail conectado em Canais também envia convites e formulários. Passa a enviar
+     * quando a empresa pede ("Usar para enviar") ou quando ainda não tem conta de envio;
+     * o canal que já envia acompanha a troca de senha.
+     */
+    private void syncSystemMail(UUID companyId, Channel channel, ChannelRequest request,
+                                EmailConnectionTester.EmailAccount tested) {
+        if (request.type() != ChannelType.EMAIL) {
+            return;
+        }
+        boolean asked = Boolean.TRUE.equals(request.email().useForSystemMail());
+        Optional<UUID> source = systemMail.sourceChannel(companyId);
+        boolean isSource = source.map(channel.getId()::equals).orElse(false);
+        boolean first = source.isEmpty() && !systemMail.isConfigured(companyId);
+        if (!asked && !first && !(isSource && tested != null)) {
+            return;
+        }
+        EmailConnectionTester.EmailAccount account = tested != null ? tested : storedAccount(channel);
+        systemMail.useChannel(companyId, channel.getId(), account.address(), account.smtpHost(),
+                account.smtpPort(), account.password());
+    }
+
+    /** Conta de e-mail guardada (cifrada) no canal. */
+    private EmailConnectionTester.EmailAccount storedAccount(Channel channel) {
+        try {
+            JsonNode n = JSON.readTree(cipher.decrypt(channel.getEncryptedCredentials()));
+            return new EmailConnectionTester.EmailAccount(n.path("address").asText(), n.path("username").asText(),
+                    n.path("password").asText(), n.path("imapHost").asText(), n.path("imapPort").asInt(),
+                    n.path("smtpHost").asText(), n.path("smtpPort").asInt(), n.path("smtpSsl").asBoolean());
+        } catch (JsonProcessingException e) {
+            throw new IllegalStateException("Conta de e-mail do canal ilegível.", e);
         }
     }
 

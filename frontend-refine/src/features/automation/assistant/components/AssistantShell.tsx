@@ -30,7 +30,7 @@ const OTHER_TABS = [
   { label: "Relatório", href: `${ROUTES.ASSISTANT}/relatorio` },
 ];
 
-/** Cabeçalho das quatro abas do Assistente da conta. Ocupa toda a área da tela. */
+/** Cabeçalho das quatro abas do Léo (assistente da conta). Ocupa toda a área da tela. */
 export function AssistantShell({ children }: { children: ReactNode }) {
   const pathname = usePathname();
   const router = useRouter();
@@ -84,7 +84,7 @@ export function AssistantShell({ children }: { children: ReactNode }) {
           <div className="flex min-w-0 flex-wrap items-center gap-x-6 gap-y-2">
             <h1 className="flex items-center gap-2 py-2 text-lg font-semibold">
               <Sparkles className="h-5 w-5 text-primary" />
-              Assistente da conta
+              Léo
             </h1>
             <nav aria-label="Abas do assistente" className="flex gap-1 overflow-x-auto">
               {tabs.map((tab) => (

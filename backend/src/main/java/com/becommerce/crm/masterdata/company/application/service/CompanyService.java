@@ -316,8 +316,12 @@ public class CompanyService implements CompanyUseCase {
             throw new CompanyDeletionForbiddenException(id);
         }
         assertCompanyAccess(id, requesterCompanyId, isPlatformAdmin);
-        companyRepository.deleteById(id);
+        // V219: encerra as contas que só existiam nesta empresa (e-mails liberados) e apaga a empresa.
+        java.util.List<String> closedLogins = companyRepository.deleteWithAccounts(id);
         eventPublisher.publish(CompanyDeletedEvent.create(id, company.getLegalName(), company.getCnpj()));
+        if (!closedLogins.isEmpty()) {
+            eventPublisher.publish(new com.becommerce.crm.identity.domain.event.AccountsClosedEvent(closedLogins));
+        }
     }
 
     @Override

@@ -16,7 +16,8 @@ import { Input } from "@/components/ui/input";
 import { cn } from "@/lib/utils";
 import { AGENT_KEYS } from "../../hooks/useAgents";
 import { AgentsService, agentsErrorMessage } from "../../services/agents.service";
-import type { AgentProfile, SandboxMessage } from "../../types/agents.types";
+import type { AgentProfile, KnowledgeSource, SandboxMessage } from "../../types/agents.types";
+import { KnowledgeSources } from "./KnowledgeSources";
 
 /** Conversa de teste com a configuração salva: não envia nada ao WhatsApp. */
 export function SandboxDialog({
@@ -30,11 +31,14 @@ export function SandboxDialog({
 }) {
   const queryClient = useQueryClient();
   const [messages, setMessages] = useState<SandboxMessage[]>([]);
+  // Trechos da base usados em cada resposta, pela posição da resposta na conversa (só para mostrar).
+  const [sources, setSources] = useState<Record<number, KnowledgeSource[]>>({});
   const [text, setText] = useState("");
   const send = useMutation({
     mutationFn: (history: SandboxMessage[]) => AgentsService.sandbox(agent.id, history),
     onSuccess: (r, history) => {
       setMessages([...history, { role: "assistant", content: r.reply }]);
+      setSources((prev) => ({ ...prev, [history.length]: r.sources ?? [] }));
       queryClient.invalidateQueries({ queryKey: AGENT_KEYS.overview });
     },
     onError: (e: unknown) => {
@@ -66,15 +70,20 @@ export function SandboxDialog({
             </p>
           )}
           {messages.map((m, i) => (
-            <p
+            <div
               key={i}
-              className={cn(
-                "max-w-[80%] whitespace-pre-wrap rounded-lg px-3 py-2 text-sm",
-                m.role === "user" ? "self-end bg-primary text-primary-foreground" : "bg-background",
-              )}
+              className={cn("flex max-w-[80%] flex-col gap-1", m.role === "user" && "self-end")}
             >
-              {m.content}
-            </p>
+              <p
+                className={cn(
+                  "whitespace-pre-wrap rounded-lg px-3 py-2 text-sm",
+                  m.role === "user" ? "bg-primary text-primary-foreground" : "bg-background",
+                )}
+              >
+                {m.content}
+              </p>
+              {m.role === "assistant" && i in sources && <KnowledgeSources sources={sources[i]} />}
+            </div>
           ))}
           {send.isPending && <Loader2 className="h-4 w-4 animate-spin" />}
         </div>
@@ -90,7 +99,12 @@ export function SandboxDialog({
             placeholder="Mensagem do cliente"
             onChange={(e) => setText(e.target.value)}
           />
-          <Button type="submit" size="icon" aria-label="Enviar" disabled={!text.trim()}>
+          <Button
+            type="submit"
+            size="icon"
+            aria-label="Enviar"
+            disabled={!text.trim() || send.isPending}
+          >
             <Send className="h-4 w-4" />
           </Button>
         </form>

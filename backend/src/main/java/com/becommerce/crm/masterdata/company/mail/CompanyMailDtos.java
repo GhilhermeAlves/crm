@@ -7,16 +7,20 @@ import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.Size;
 
 import java.time.LocalDateTime;
+import java.util.UUID;
 
 public final class CompanyMailDtos {
 
     private CompanyMailDtos() {
     }
 
-    /** Sem senha na resposta: só se há uma salva. */
+    /**
+     * Sem senha na resposta: só se há uma salva. {@code sourceChannelId} é o canal de
+     * e-mail que envia; nulo = conta cadastrada antes, fora de Canais.
+     */
     public record MailSettingsResponse(boolean configured, String email, String senderName, String host,
                                        Integer port, boolean hasPassword, LocalDateTime updatedAt,
-                                       InviteTemplate inviteTemplate) {
+                                       InviteTemplate inviteTemplate, UUID sourceChannelId) {
     }
 
     /**

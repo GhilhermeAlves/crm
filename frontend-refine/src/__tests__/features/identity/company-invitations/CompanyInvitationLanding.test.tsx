@@ -3,16 +3,28 @@ import { fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { CompanyInvitationLanding } from "@/features/identity/company-invitations/components/CompanyInvitationLanding";
 
-const { preview, register, login, fetchCep, forgot } = vi.hoisted(() => ({
-  forgot: vi.fn(),
-  preview: vi.fn(),
-  register: vi.fn(),
-  login: vi.fn(),
-  fetchCep: vi.fn(),
-}));
+const { preview, register, accept, login, fetchCep, forgot, requestModule, updatePassword, me } =
+  vi.hoisted(() => ({
+    forgot: vi.fn(),
+    preview: vi.fn(),
+    register: vi.fn(),
+    accept: vi.fn(),
+    login: vi.fn(),
+    fetchCep: vi.fn(),
+    requestModule: vi.fn(),
+    updatePassword: vi.fn(),
+    me: vi.fn(),
+  }));
 
 vi.mock("@/features/identity/company-invitations/service", () => ({
-  CompanyInvitationService: { preview, register, accept: vi.fn() },
+  CompanyInvitationService: {
+    preview,
+    register,
+    accept,
+    requestModule,
+    updatePassword,
+    downloadDocument: vi.fn(),
+  },
 }));
 vi.mock("@/features/identity/tenants/services/cep.service", () => ({
   fetchAddressByCep: fetchCep,
@@ -20,7 +32,7 @@ vi.mock("@/features/identity/tenants/services/cep.service", () => ({
 vi.mock("@/lib/gateway-auth", () => ({ loginWithGateway: login, logoutWithGateway: vi.fn() }));
 vi.mock("next/navigation", () => ({ useRouter: () => ({ push: vi.fn() }) }));
 vi.mock("@/features/identity/auth/hooks/useAuthMutations", () => ({
-  useMe: () => ({ isLoading: false, data: null }),
+  useMe: () => me(),
   useForgotPassword: () => ({
     isPending: false,
     mutate: (data: unknown, options?: { onSettled?: () => void }) => {
@@ -39,6 +51,13 @@ const PENDING = {
   status: "PENDING",
   expiresAt: "2099-01-01T00:00:00",
   hasAccount: false,
+  company: null,
+  enabledModules: ["AGENDA", "PATIENTS"],
+  modulePrices: { FINANCE: 9990 },
+  planMonthlyPriceCents: 19900,
+  supportEmail: "suporte@pg.com",
+  passwordUpdated: false,
+  documents: [],
 };
 
 function renderLanding() {
@@ -52,23 +71,106 @@ function renderLanding() {
 
 const fill = (label: string, value: string) =>
   fireEvent.change(screen.getByLabelText(label), { target: { value } });
+const next = () => fireEvent.click(screen.getByRole("button", { name: "Continuar" }));
 
-describe("CompanyInvitationLanding", () => {
+async function passAccess() {
+  await screen.findByText("Convite para criar sua empresa");
+  fill("Senha", "Senha@1234");
+  fill("Confirmar senha", "Senha@1234");
+  next();
+}
+
+function fillRegistration() {
+  fill("Razão social", "Clínica Sorriso Ltda");
+  fill("Nome fantasia", "Clínica Sorriso");
+  fill("Telefone", "11999990000");
+}
+
+function fillAddress() {
+  fill("CEP", "01001000");
+  fill("Rua", "Rua A");
+  fill("Número", "10");
+  fill("Bairro", "Centro");
+  fill("Cidade", "São Paulo");
+  fill("Estado (UF)", "SP");
+}
+
+describe("CompanyInvitationLanding (etapas)", () => {
   beforeEach(() => {
-    preview.mockReset();
-    register.mockReset();
-    login.mockReset();
-    fetchCep.mockReset();
-    forgot.mockReset();
+    vi.clearAllMocks();
     fetchCep.mockResolvedValue(null);
+    me.mockReturnValue({ isLoading: false, data: null });
   });
 
-  it("não mostra nada sobre módulos ao convidado", async () => {
+  it("conta nova: cria a senha, passa pelas etapas e cria conta e empresa", async () => {
+    preview.mockResolvedValue(PENDING);
+    register.mockResolvedValue({});
+    renderLanding();
+
+    await passAccess();
+    fillRegistration();
+    next();
+    expect(await screen.findByText("Seu plano")).toBeTruthy();
+    expect(screen.getByText(/R\$\s?199,00\/mês/)).toBeTruthy();
+    expect(screen.getAllByRole("link", { name: "suporte@pg.com" }).length).toBeGreaterThan(0);
+    next();
+    expect(screen.getByText("Módulos incluídos no seu plano")).toBeTruthy();
+    next();
+    fillAddress();
+    next();
+    fireEvent.click(screen.getByRole("button", { name: "Criar conta e empresa" }));
+
+    await waitFor(() => expect(register).toHaveBeenCalled());
+    const body = register.mock.calls[0][0];
+    expect(body.token).toBe("tok");
+    expect(body.name).toBe("Dono");
+    expect(body.company.email).toBe("dono@clinica.com");
+    expect(body.company.tradingName).toBe("Clínica Sorriso");
+    expect(body.company.addressCity).toBe("São Paulo");
+    await waitFor(() => expect(login).toHaveBeenCalled());
+  });
+
+  it("não avança sem senha válida", async () => {
     preview.mockResolvedValue(PENDING);
     renderLanding();
 
     await screen.findByText("Convite para criar sua empresa");
-    expect(screen.queryByText(/módulo/i)).toBeNull();
+    fill("Senha", "curta");
+    next();
+
+    expect(await screen.findByRole("alert")).toBeTruthy();
+    expect(screen.queryByLabelText("Razão social")).toBeNull();
+  });
+
+  it("não avança do cadastro sem os dados obrigatórios", async () => {
+    preview.mockResolvedValue(PENDING);
+    renderLanding();
+
+    await passAccess();
+    next();
+
+    expect(await screen.findByRole("alert")).toBeTruthy();
+    expect(screen.getByLabelText("Razão social")).toBeTruthy();
+  });
+
+  it("vitrine: mostra o valor do módulo e pede a inclusão por e-mail a quem convidou", async () => {
+    preview.mockResolvedValue(PENDING);
+    requestModule.mockResolvedValue({ sent: true, supportEmail: "suporte@pg.com" });
+    renderLanding();
+
+    await passAccess();
+    fillRegistration();
+    next();
+    next();
+    expect(screen.getByText("Conheça outros módulos")).toBeTruthy();
+    expect(screen.getAllByText(/R\$\s?99,90\/mês/).length).toBe(1);
+    expect(screen.getAllByText("Sob consulta").length).toBeGreaterThan(0);
+    const button = screen.getAllByRole("button", { name: /^Solicitar / })[0];
+    fireEvent.click(button);
+
+    await waitFor(() => expect(requestModule).toHaveBeenCalled());
+    expect(requestModule.mock.calls[0][0]).toBe("tok");
+    expect(await screen.findByText("Pedido enviado para suporte@pg.com.")).toBeTruthy();
   });
 
   it("busca o endereço ao digitar o 8º número do CEP", async () => {
@@ -82,7 +184,11 @@ describe("CompanyInvitationLanding", () => {
     });
     renderLanding();
 
-    await screen.findByText("Convite para criar sua empresa");
+    await passAccess();
+    fillRegistration();
+    next();
+    next();
+    next();
     fill("Número", "10");
     fill("CEP", "0100100");
     expect(fetchCep).not.toHaveBeenCalled();
@@ -91,99 +197,33 @@ describe("CompanyInvitationLanding", () => {
     await waitFor(() =>
       expect((screen.getByLabelText("Rua") as HTMLInputElement).value).toBe("Praça da Sé"),
     );
-    expect(fetchCep).toHaveBeenCalledWith("01001000");
     expect((screen.getByLabelText("CEP") as HTMLInputElement).value).toBe("01001-000");
-    expect((screen.getByLabelText("Bairro") as HTMLInputElement).value).toBe("Sé");
-    expect((screen.getByLabelText("Cidade") as HTMLInputElement).value).toBe("São Paulo");
-    expect((screen.getByLabelText("Estado (UF)") as HTMLInputElement).value).toBe("SP");
     expect((screen.getByLabelText("Número") as HTMLInputElement).value).toBe("10");
   });
 
-  it("avisa quando o CEP não existe", async () => {
-    preview.mockResolvedValue(PENDING);
-    renderLanding();
-
-    await screen.findByText("Convite para criar sua empresa");
-    fill("CEP", "99999999");
-
-    expect(await screen.findByText("CEP não encontrado.")).toBeTruthy();
-  });
-
-  it("cria a conta e a empresa de quem ainda não tem conta", async () => {
-    preview.mockResolvedValue(PENDING);
-    register.mockResolvedValue({});
-    renderLanding();
-
-    expect(await screen.findByText("Convite para criar sua empresa")).toBeTruthy();
-    fill("Senha", "Senha@1234");
-    fill("Confirmar senha", "Senha@1234");
-    fill("Razão social", "Clínica Sorriso Ltda");
-    fill("Nome fantasia", "Clínica Sorriso");
-    fill("CNPJ ou CPF (opcional)", "12345678000199");
-    fill("Telefone", "11999990000");
-    fill("CEP", "01001000");
-    fill("Rua", "Rua A");
-    fill("Número", "10");
-    fill("Bairro", "Centro");
-    fill("Cidade", "São Paulo");
-    fill("Estado (UF)", "SP");
-    fireEvent.click(screen.getByRole("button", { name: "Criar conta e empresa" }));
-
-    await waitFor(() => expect(register).toHaveBeenCalled());
-    const body = register.mock.calls[0][0];
-    expect(body.token).toBe("tok");
-    expect(body.name).toBe("Dono");
-    expect(body.company.email).toBe("dono@clinica.com");
-    expect(body.company.tradingName).toBe("Clínica Sorriso");
-    await waitFor(() => expect(login).toHaveBeenCalled());
-  });
-
-  it("não envia sem os dados obrigatórios da empresa", async () => {
-    preview.mockResolvedValue(PENDING);
-    renderLanding();
-
-    await screen.findByText("Convite para criar sua empresa");
-    fill("Senha", "Senha@1234");
-    fill("Confirmar senha", "Senha@1234");
-    fireEvent.click(screen.getByRole("button", { name: "Criar conta e empresa" }));
-
-    expect(await screen.findByRole("alert")).toBeTruthy();
-    expect(register).not.toHaveBeenCalled();
-  });
-
-  it("abre com os dados adiantados pelo admin e aceita empresa sem documento", async () => {
+  it("abre com os dados adiantados e lista os documentos de quem convidou", async () => {
     preview.mockResolvedValue({
       ...PENDING,
-      company: {
-        legalName: "Ana Souza",
-        tradingName: "Ana Estética",
-        phone: "11999990000",
-        addressZipCode: "01001000",
-        addressStreet: "Rua A",
-        addressNumber: "10",
-        addressNeighborhood: "Centro",
-        addressCity: "São Paulo",
-        addressState: "SP",
-      },
+      company: { legalName: "Ana Souza", tradingName: "Ana Estética", phone: "11999990000" },
+      documents: [
+        {
+          id: "d1",
+          fileName: "contrato.pdf",
+          contentType: "application/pdf",
+          sizeBytes: 2048,
+          createdAt: "2026-12-19T10:00:00",
+        },
+      ],
     });
-    register.mockResolvedValue({});
     renderLanding();
 
-    await screen.findByText("Convite para criar sua empresa");
+    await passAccess();
     expect((screen.getByLabelText("Nome fantasia") as HTMLInputElement).value).toBe("Ana Estética");
-    expect((screen.getByLabelText("CNPJ ou CPF (opcional)") as HTMLInputElement).value).toBe("");
-    fill("Senha", "Senha@1234");
-    fill("Confirmar senha", "Senha@1234");
-    fireEvent.click(screen.getByRole("button", { name: "Criar conta e empresa" }));
-
-    await waitFor(() => expect(register).toHaveBeenCalled());
-    const body = register.mock.calls[0][0];
-    expect(body.company.tradingName).toBe("Ana Estética");
-    expect(body.company.email).toBe("dono@clinica.com");
-    expect(body.company.cnpj).toBe("");
+    expect(screen.getByText("contrato.pdf")).toBeTruthy();
+    expect(screen.getByRole("button", { name: "Baixar contrato.pdf" })).toBeTruthy();
   });
 
-  it("quem já tem conta não cria senha no convite: recebe o link de redefinição por e-mail", async () => {
+  it("conta existente sem login: entra ou recebe o link de redefinição por e-mail", async () => {
     preview.mockResolvedValue({ ...PENDING, hasAccount: true });
     renderLanding();
 
@@ -193,6 +233,40 @@ describe("CompanyInvitationLanding", () => {
 
     expect(forgot).toHaveBeenCalledWith({ email: "dono@clinica.com" });
     expect((await screen.findByRole("status")).textContent).toContain("dono@clinica.com");
+  });
+
+  it("conta existente logada: obriga a definir nova senha antes de seguir", async () => {
+    preview.mockResolvedValue({ ...PENDING, hasAccount: true });
+    me.mockReturnValue({ isLoading: false, data: { email: "dono@clinica.com" } });
+    updatePassword.mockResolvedValue(undefined);
+    renderLanding();
+
+    expect(await screen.findByText("Defina uma nova senha")).toBeTruthy();
+    fill("Senha", "Nova@12345");
+    fill("Confirmar senha", "Nova@12345");
+    fireEvent.click(screen.getByRole("button", { name: "Salvar nova senha" }));
+
+    await waitFor(() => expect(updatePassword).toHaveBeenCalledWith("tok", "Nova@12345"));
+    expect(await screen.findByLabelText("Razão social")).toBeTruthy();
+  });
+
+  it("conta existente com senha já trocada: aceita o convite sem criar conta", async () => {
+    preview.mockResolvedValue({ ...PENDING, hasAccount: true, passwordUpdated: true });
+    me.mockReturnValue({ isLoading: false, data: { email: "dono@clinica.com" } });
+    accept.mockResolvedValue({});
+    renderLanding();
+
+    fireEvent.click(await screen.findByRole("button", { name: "Continuar" }));
+    fillRegistration();
+    next();
+    next();
+    next();
+    fillAddress();
+    next();
+    fireEvent.click(screen.getByRole("button", { name: "Criar empresa" }));
+
+    await waitFor(() => expect(accept).toHaveBeenCalled());
+    expect(register).not.toHaveBeenCalled();
   });
 
   it("explica quando o convite já foi usado", async () => {

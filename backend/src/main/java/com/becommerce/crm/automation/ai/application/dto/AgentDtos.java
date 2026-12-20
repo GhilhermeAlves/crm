@@ -96,7 +96,7 @@ public final class AgentDtos {
 
     public record KnowledgeDocumentRequest(
             @NotBlank @Size(max = 200) String title,
-            @NotBlank @Size(max = 20000) String content,
+            @NotBlank @Size(max = 200000) String content,
             String sourceType,
             UUID agentProfileId,
             Boolean active,

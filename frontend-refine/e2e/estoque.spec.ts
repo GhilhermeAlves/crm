@@ -12,9 +12,12 @@ test.describe("Estoque", () => {
     const name = `E2E Estoque ${Date.now().toString(36)}`;
     await login(page);
 
-    await page.goto("/catalog");
+    // O diálogo do catálogo (aba Serviços) tem Unidade e Estoque mínimo quando o tipo é Produto.
+    await page.goto("/catalog?tab=servicos");
     await expect(page.getByRole("heading", { name: "Catálogo", level: 1 })).toBeVisible();
-    await page.getByRole("button", { name: "Novo item" }).click();
+    await page.getByRole("button", { name: "Novo serviço" }).click();
+    await page.getByLabel("Tipo").click();
+    await page.getByRole("option", { name: "Produto" }).click();
     await page.getByLabel("Nome").fill(name);
     await page.getByLabel("Categoria").click();
     await page.getByRole("option", { name: "Material de consumo" }).click();

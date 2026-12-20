@@ -34,8 +34,9 @@ export function DeleteUserDialog({
         <DialogHeader>
           <DialogTitle>Excluir Usuário</DialogTitle>
           <DialogDescription>
-            Tem certeza que deseja excluir o usuário <strong>{user.name}</strong>? Esta ação
-            excluirá o usuário do sistema.
+            Tem certeza que deseja excluir o usuário <strong>{user.name}</strong>? Ele sai desta
+            empresa. Se não fizer parte de outra, a conta e o login são encerrados e o e-mail fica
+            livre para um novo cadastro.
           </DialogDescription>
         </DialogHeader>
         <DialogFooter>

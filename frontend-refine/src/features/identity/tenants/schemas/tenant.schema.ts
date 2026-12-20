@@ -116,14 +116,15 @@ const STARTER_MODULES: CompanyModuleName[] = [
   ...ESSENTIAL_MODULES,
   "FINANCE",
   "CRM",
+  "SALES",
   "REPORTS",
-  "EMAIL_SETTINGS",
   "INVENTORY",
   "DATA_MIGRATION",
 ];
 const PROFESSIONAL_MODULES: CompanyModuleName[] = [
   ...STARTER_MODULES,
   "INBOX",
+  "CHANNELS",
   "FOLLOW_UPS",
   "CAMPAIGNS",
   "ROLES",

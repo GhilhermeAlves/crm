@@ -44,16 +44,18 @@ public enum CompanyPlan {
                 CompanyModule.TRICHOLOGY);
         if (this == ESSENTIAL) return modules;
         modules.addAll(EnumSet.of(
-                CompanyModule.FINANCE, CompanyModule.CRM, CompanyModule.REPORTS,
-                CompanyModule.EMAIL_SETTINGS, CompanyModule.INVENTORY, CompanyModule.DATA_MIGRATION,
-                CompanyModule.CREDIT_SIMULATOR, CompanyModule.CARD_FEES, CompanyModule.PATIENT_BILLING));
+                CompanyModule.FINANCE, CompanyModule.CRM, CompanyModule.SALES, CompanyModule.REPORTS,
+                CompanyModule.INVENTORY, CompanyModule.DATA_MIGRATION,
+                CompanyModule.CREDIT_SIMULATOR, CompanyModule.PATIENT_BILLING));
         if (this == STARTER) return modules;
         modules.addAll(EnumSet.of(
-                CompanyModule.INBOX, CompanyModule.FOLLOW_UPS, CompanyModule.CAMPAIGNS,
-                CompanyModule.ROLES, CompanyModule.AUDIT, CompanyModule.WHATSAPP));
+                CompanyModule.INBOX, CompanyModule.CHANNELS, CompanyModule.FOLLOW_UPS, CompanyModule.CAMPAIGNS,
+                CompanyModule.ROLES, CompanyModule.AUDIT,
+                // WhatsApp e Telegram vêm dentro de Canais (V214).
+                CompanyModule.WHATSAPP, CompanyModule.TELEGRAM));
         if (this == PROFESSIONAL) return modules;
         modules.addAll(EnumSet.of(
-                CompanyModule.WORKFLOWS, CompanyModule.ASSISTANT, CompanyModule.AI_AGENT, CompanyModule.TELEGRAM));
+                CompanyModule.WORKFLOWS, CompanyModule.ASSISTANT, CompanyModule.AI_AGENT));
         if (this == BUSINESS) return modules;
         return EnumSet.allOf(CompanyModule.class);
     }

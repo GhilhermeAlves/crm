@@ -122,7 +122,7 @@ const VIEW_KEY = "crm-home-view";
 
 /**
  * Tela inicial depois do login. Mostra só o que a empresa usa: agenda e tarefas
- * do dia, receita do mês, atalhos dos módulos ligados e, com o módulo Comercial,
+ * do dia, receita do mês, atalhos dos módulos ligados e, com o módulo Vendas,
  * o painel de vendas.
  */
 export default function HomePage() {
@@ -131,7 +131,7 @@ export default function HomePage() {
   const { isEnabled } = useActiveCompanyModules();
   const companyId = user?.companyId ?? null;
 
-  const showCrm = isEnabled("CRM");
+  const showCrm = isEnabled("SALES");
   const showAgenda = isEnabled("AGENDA") && can("appointment:read");
   const showTasks = isEnabled("TASKS") && can("task:page:view");
   const showFinance = isEnabled("FINANCE") && can("finance:read");

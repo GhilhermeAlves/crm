@@ -713,7 +713,7 @@ export function CreateAppointmentDialog({
               <div className="flex items-center justify-between">
                 <Label>Procedimentos</Label>
                 <a
-                  href={ROUTES.CATALOG}
+                  href={`${ROUTES.CATALOG}?tab=servicos`}
                   target="_blank"
                   rel="noopener noreferrer"
                   className="inline-flex items-center gap-1 text-xs font-medium text-primary hover:underline"
