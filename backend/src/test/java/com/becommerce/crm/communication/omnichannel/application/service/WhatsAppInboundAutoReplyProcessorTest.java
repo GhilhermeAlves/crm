@@ -192,6 +192,15 @@ class WhatsAppInboundAutoReplyProcessorTest {
     }
 
     @Test
+    void greetingGetsTheCompanyName() {
+        assertEquals("Oi! Sou a Bia, da Praia Clube.",
+                WhatsAppInboundAutoReplyProcessor.greeting("Oi! Sou a Bia, da {{empresa}}.", "Praia Clube"));
+        assertEquals("Oi! Sou a Bia, da nossa empresa.",
+                WhatsAppInboundAutoReplyProcessor.greeting("Oi! Sou a Bia, da {{empresa}}.", null));
+        assertEquals("Sem variável.", WhatsAppInboundAutoReplyProcessor.greeting("Sem variável.", "X"));
+    }
+
+    @Test
     void shouldNotReplyWhenConversationInHumanMode() {
         conversation.takeover();
         config(true, true, "Você responde como Léo.", 60, 1000);

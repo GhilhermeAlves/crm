@@ -22,6 +22,11 @@ vi.mock("@/features/automation/ai/hooks/useAi", () => ({
   useUpdateAgentConfig: () => ({ mutate: mutateMock, isPending: false }),
 }));
 
+vi.mock("@/features/automation/ai/hooks/useAiModels", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("@/features/automation/ai/hooks/useAiModels")>()),
+  useAiModels: () => ({ data: { models: ["gpt-4o-mini", "gpt-4o"], fromKey: true } }),
+}));
+
 vi.mock("@/features/identity/auth/hooks/useAuth", () => ({
   useAuth: () => ({ user: { companyId: "c1" } }),
 }));

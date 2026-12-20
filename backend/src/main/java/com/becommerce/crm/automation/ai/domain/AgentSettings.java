@@ -42,7 +42,9 @@ public record AgentSettings(
     public static final String RASCUNHO = "RASCUNHO";
 
     public static final Set<String> STATUSES = Set.of(LIGADO, SO_EM_FLUXOS, PAUSADO, RASCUNHO);
-    public static final Set<String> MODELS = Set.of("gpt-4o-mini", "gpt-4.1-mini", "gpt-4o", "gpt-4.1");
+    /** Modelos suportados, do mais barato ao mais capaz (ordem da tela). */
+    public static final List<String> MODEL_OPTIONS = List.of("gpt-4o-mini", "gpt-4.1-mini", "gpt-4o", "gpt-4.1");
+    public static final Set<String> MODELS = Set.copyOf(MODEL_OPTIONS);
     public static final Set<String> TONES = Set.of("AMIGAVEL", "FORMAL", "DIVERTIDO", "OBJETIVO");
     public static final Set<String> LENGTHS = Set.of("CURTAS", "EQUILIBRADAS", "DETALHADAS");
     public static final Set<String> LANGUAGES = Set.of("SEGUIR_CANAL", "DETECTAR_AUTO");

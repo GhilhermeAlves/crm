@@ -68,6 +68,34 @@ class AgentProfileServiceTest {
     }
 
     @Test
+    void agentFromATemplateIsBornConfiguredForItsRole() {
+        com.becommerce.crm.automation.ai.application.port.output.AgentSettingsRepository settings =
+                mock(com.becommerce.crm.automation.ai.application.port.output.AgentSettingsRepository.class);
+        AgentProfileService full = new AgentProfileService(repo, settings,
+                mock(com.becommerce.crm.automation.ai.application.port.output.AgentLabRepository.class),
+                mock(com.becommerce.crm.automation.ai.application.port.output.KnowledgeRepository.class),
+                mock(com.becommerce.crm.automation.ai.application.port.output.AgentConfigRepository.class),
+                new com.fasterxml.jackson.databind.ObjectMapper().findAndRegisterModules());
+        when(repo.findAll(company)).thenReturn(List.of());
+        when(repo.findDefault(company)).thenReturn(Optional.of(mock(AgentProfile.class)));
+        when(repo.findChannels(company)).thenReturn(List.of());
+        when(repo.save(any())).thenAnswer(inv -> inv.getArgument(0));
+
+        full.cloneTemplate(company, "agenda_clinica");
+
+        org.mockito.ArgumentCaptor<AgentProfile> profile = org.mockito.ArgumentCaptor.forClass(AgentProfile.class);
+        verify(repo).save(profile.capture());
+        assertThat(profile.getValue().name()).isEqualTo("Clara · Recepção da clínica");
+        org.mockito.ArgumentCaptor<com.becommerce.crm.automation.ai.domain.AgentSettings> saved =
+                org.mockito.ArgumentCaptor.forClass(com.becommerce.crm.automation.ai.domain.AgentSettings.class);
+        verify(settings).save(org.mockito.ArgumentMatchers.eq(company), any(), saved.capture());
+        assertThat(saved.getValue().status()).isEqualTo("RASCUNHO");
+        assertThat(saved.getValue().behaviorFlags().canSchedule()).isTrue();
+        assertThat(saved.getValue().connectedAppCategories()).containsExactly("AGENDA", "CRM");
+        assertThat(saved.getValue().greetingMessage()).contains("{{empresa}}");
+    }
+
+    @Test
     void firstAgentOfTheCompanyBecomesDefault() {
         when(repo.findDefault(company)).thenReturn(Optional.empty());
         when(repo.findChannels(company)).thenReturn(List.of());
