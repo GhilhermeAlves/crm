@@ -18,6 +18,7 @@ import type { AgentSettings } from "../../types/agents.types";
 import { ActivationDialog } from "../ActivationDialog";
 import { AgentAvatar } from "../AgentAvatar";
 import { ChannelLinkDialog } from "../ChannelLinkDialog";
+import { DeactivationDialog } from "../DeactivationDialog";
 import { AgentStatusBadge, statusOf } from "../StatusBadge";
 import { AgentKnowledgeTab } from "./AgentKnowledgeTab";
 import { AppsTab } from "./AppsTab";
@@ -54,6 +55,9 @@ export function AgentDetailPage({ id }: { id: string }) {
   const [testing, setTesting] = useState(false);
   const [activating, setActivating] = useState(false);
   const [linking, setLinking] = useState(false);
+  const [deactivating, setDeactivating] = useState(false);
+  /** Modal que abriu o de vincular: ao fechar, volta para ele. */
+  const [returnTo, setReturnTo] = useState<"activate" | "deactivate" | null>(null);
 
   useEffect(() => {
     if (agent) setDraft(toDraft(agent));
@@ -75,8 +79,10 @@ export function AgentDetailPage({ id }: { id: string }) {
   const resolve = (code: string) => {
     setActivating(false);
     if (code === "NOT_TESTED") setTesting(true);
-    else if (code === "NO_CHANNEL") setLinking(true);
-    else if (RESOLVE_TAB[code]) setTab(RESOLVE_TAB[code]);
+    else if (code === "NO_CHANNEL") {
+      setReturnTo("activate");
+      setLinking(true);
+    } else if (RESOLVE_TAB[code]) setTab(RESOLVE_TAB[code]);
   };
 
   return (
@@ -118,10 +124,15 @@ export function AgentDetailPage({ id }: { id: string }) {
             <FlaskConical className="mr-2 h-4 w-4" />
             Testar
           </Button>
-          {status !== "LIGADO" && (
+          {status !== "LIGADO" ? (
             <Button variant="outline" onClick={() => setActivating(true)}>
               <Power className="mr-2 h-4 w-4" />
               Ligar
+            </Button>
+          ) : (
+            <Button variant="outline" onClick={() => setDeactivating(true)}>
+              <Power className="mr-2 h-4 w-4" />
+              Desligar
             </Button>
           )}
           <Button disabled={saved || update.isPending} onClick={() => save()}>
@@ -216,9 +227,25 @@ export function AgentDetailPage({ id }: { id: string }) {
         onOpenChange={(v) => !v && setActivating(false)}
         onResolve={resolve}
       />
+      <DeactivationDialog
+        agent={deactivating ? agent : null}
+        channels={overview.data?.channels ?? []}
+        onOpenChange={(v) => !v && setDeactivating(false)}
+        onUnlink={() => {
+          setDeactivating(false);
+          setReturnTo("deactivate");
+          setLinking(true);
+        }}
+      />
       <ChannelLinkDialog
         open={linking}
-        onOpenChange={setLinking}
+        onOpenChange={(v) => {
+          setLinking(v);
+          if (v) return;
+          if (returnTo === "activate") setActivating(true);
+          if (returnTo === "deactivate") setDeactivating(true);
+          setReturnTo(null);
+        }}
         agent={agent}
         agents={overview.data?.agents ?? []}
         channels={overview.data?.channels ?? []}
