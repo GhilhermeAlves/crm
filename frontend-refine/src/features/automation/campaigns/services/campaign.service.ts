@@ -1,5 +1,6 @@
 import { normalizePage } from "@/types/page";
 import api from "@/lib/api";
+import type { EmailSample } from "../components/EmailSamples";
 import type {
   AttachChannelRequest,
   Campaign,
@@ -53,6 +54,13 @@ export const CampaignService = {
     data: AttachChannelRequest,
   ): Promise<Campaign> {
     const response = await api.post<Campaign>(`${BASE}/${companyId}/campaigns/${id}/channel`, data);
+    return response.data;
+  },
+
+  async emailPreview(companyId: string, id: string): Promise<EmailSample[]> {
+    const response = await api.post<EmailSample[]>(
+      `${BASE}/${companyId}/campaigns/${id}/email-preview`,
+    );
     return response.data;
   },
 

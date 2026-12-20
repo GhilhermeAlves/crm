@@ -1,4 +1,5 @@
 import { useMutation, useQuery } from "@tanstack/react-query";
+import { toast } from "sonner";
 import { useMutationDefaults } from "@/lib/query/mutation-utils";
 import { CampaignService, TemplateService } from "../services/campaign.service";
 import type {
@@ -103,6 +104,15 @@ export function useAttachChannel(companyId: string | null) {
         qc.invalidateQueries({ queryKey: ["campaigns", companyId, id] }),
     }),
     onError: onError({ errorMessage: "Erro ao vincular canal à campanha" }),
+  });
+}
+
+/** Pede ao agente 3 e-mails de amostra; o backend marca que a campanha foi pré-visualizada. */
+export function useCampaignEmailPreview(companyId: string | null) {
+  return useMutation({
+    mutationFn: (campaignId: string) =>
+      CampaignService.emailPreview(companyId as string, campaignId),
+    onError: (error: Error) => toast.error(error.message || "Não foi possível gerar as amostras."),
   });
 }
 

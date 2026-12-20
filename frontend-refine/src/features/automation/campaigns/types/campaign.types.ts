@@ -21,7 +21,7 @@ export const AUDIENCE_SHORT_LABEL: Record<AudienceType, string> = {
 export const isCampaignEditable = (status: CampaignStatus) =>
   status === "DRAFT" || status === "SCHEDULED";
 
-export const CHANNEL_TYPES = ["WHATSAPP"] as const;
+export const CHANNEL_TYPES = ["WHATSAPP", "EMAIL"] as const;
 export type ChannelType = (typeof CHANNEL_TYPES)[number];
 
 export type CampaignChannelInfo = {
@@ -52,6 +52,10 @@ export type Campaign = {
   providerChannelId: string | null;
   templateId: string | null;
   templateVersion: number | null;
+  /** Campanha por e-mail: agente que escreve, objetivo e quando as amostras foram vistas. */
+  agentProfileId: string | null;
+  objective: string | null;
+  previewedAt: string | null;
   createdAt: string;
   updatedAt: string;
 };
@@ -117,8 +121,11 @@ export type UpdateCampaignRequest = {
 
 export type AttachChannelRequest = {
   channelType: string;
-  providerChannelId: string;
-  templateId: string;
+  /** WhatsApp: canal do omnichannel. E-mail não usa (sai pela conta da empresa). */
+  providerChannelId?: string;
+  templateId?: string;
+  agentProfileId?: string;
+  objective?: string;
 };
 
 export type ScheduleCampaignRequest = {
