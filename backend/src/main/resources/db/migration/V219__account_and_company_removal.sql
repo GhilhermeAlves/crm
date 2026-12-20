@@ -39,6 +39,27 @@ BEGIN
     END LOOP;
 END $$;
 
+-- 1b. Imagens de tricoscopia -> arquivo era RESTRICT (checado na hora, linha a linha): ao apagar a
+--     empresa, o arquivo pode sair antes da imagem e travar tudo. NO ACTION confere só no fim do
+--     comando: apagar só o arquivo continua proibido, mas a empresa inteira sai junto.
+DO $$
+DECLARE
+    fk record;
+BEGIN
+    FOR fk IN
+        SELECT c.conname, c.conrelid::regclass AS tbl, pg_get_constraintdef(c.oid) AS def
+          FROM pg_constraint c
+         WHERE c.contype = 'f'
+           AND c.conrelid = 'patient_trichoscopy_images'::regclass
+           AND c.confrelid = 'storage_objects'::regclass
+           AND c.confdeltype = 'r'
+    LOOP
+        EXECUTE format('ALTER TABLE %s DROP CONSTRAINT %I', fk.tbl, fk.conname);
+        EXECUTE format('ALTER TABLE %s ADD CONSTRAINT %I %s', fk.tbl, fk.conname,
+                       replace(fk.def, 'ON DELETE RESTRICT', ''));
+    END LOOP;
+END $$;
+
 -- 2. E-mail original da conta encerrada (o campo email fica com um endereço inválido único).
 ALTER TABLE users ADD COLUMN IF NOT EXISTS deleted_email varchar(255);
 
