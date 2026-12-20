@@ -1,12 +1,12 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { Suspense, useEffect, useState } from "react";
 import { useSearchParams } from "next/navigation";
 
 type State = "loading" | "done" | "invalid";
 
 /** Link "não quero mais receber" dos e-mails: chama a rota pública e confirma. */
-export default function UnsubscribePage() {
+function UnsubscribeContent() {
   const token = useSearchParams().get("t");
   const [state, setState] = useState<State>("loading");
 
@@ -40,5 +40,13 @@ export default function UnsubscribePage() {
         </>
       )}
     </main>
+  );
+}
+
+export default function UnsubscribePage() {
+  return (
+    <Suspense>
+      <UnsubscribeContent />
+    </Suspense>
   );
 }
