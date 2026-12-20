@@ -32,6 +32,10 @@ export const TeamChatService = {
   async markRead(chatId: string, upTo: number): Promise<void> {
     await api.post(`${BASE}/${chatId}/read`, { upTo });
   },
+  /** Apaga a conversa para todos (permissão team-chat:delete). */
+  async remove(chatId: string): Promise<void> {
+    await api.delete(`${BASE}/${chatId}`);
+  },
   async addMembers(chatId: string, userIds: string[]): Promise<void> {
     await api.post(`${BASE}/${chatId}/members`, { userIds });
   },

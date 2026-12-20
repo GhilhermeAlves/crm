@@ -47,9 +47,6 @@ export default function PeoplePage() {
   const [draft, setDraft] = useState("");
   const [q, setQ] = useState("");
   const [type, setType] = useState("");
-  const [role, setRole] = useState("");
-  const [status, setStatus] = useState("true");
-  const [provisional, setProvisional] = useState("");
   const [uf, setUf] = useState("");
   const [page, setPage] = useState(0);
   const [size, setSize] = useState(25);
@@ -57,9 +54,6 @@ export default function PeoplePage() {
   const { data, isLoading, isError, refetch, isFetching } = usePeopleSearch({
     q,
     type,
-    role,
-    active: status === "" ? undefined : status,
-    provisional: provisional === "" ? undefined : provisional,
     uf,
     page,
     size,
@@ -119,48 +113,6 @@ export default function PeoplePage() {
           <option value="">Física e jurídica</option>
           <option value="F">Pessoa física</option>
           <option value="J">Pessoa jurídica</option>
-        </NativeSelect>
-        <NativeSelect
-          aria-label="Papel"
-          className="lg:w-44"
-          value={role}
-          onChange={(e) => {
-            setRole(e.target.value);
-            reset();
-          }}
-        >
-          <option value="">Todos os papéis</option>
-          <option value="CUSTOMER">Clientes</option>
-          <option value="PATIENT">Pacientes</option>
-          <option value="SUPPLIER">Fornecedores</option>
-          <option value="EMPLOYEE">Funcionários</option>
-          <option value="NONE">Sem papel</option>
-        </NativeSelect>
-        <NativeSelect
-          aria-label="Situação"
-          className="lg:w-36"
-          value={status}
-          onChange={(e) => {
-            setStatus(e.target.value);
-            reset();
-          }}
-        >
-          <option value="true">Ativas</option>
-          <option value="false">Inativas</option>
-          <option value="">Todas</option>
-        </NativeSelect>
-        <NativeSelect
-          aria-label="Provisório"
-          className="lg:w-40"
-          value={provisional}
-          onChange={(e) => {
-            setProvisional(e.target.value);
-            reset();
-          }}
-        >
-          <option value="">Provisórias ou não</option>
-          <option value="true">Só provisórias</option>
-          <option value="false">Sem provisórias</option>
         </NativeSelect>
         <NativeSelect
           aria-label="UF"

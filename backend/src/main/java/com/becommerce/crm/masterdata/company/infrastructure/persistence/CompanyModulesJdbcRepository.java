@@ -47,6 +47,13 @@ public class CompanyModulesJdbcRepository implements CompanyModulesRepository {
         return rows > 0;
     }
 
+    @Override
+    public boolean isSegmentLocked(UUID companyId) {
+        return jdbc.query("SELECT segment_locked FROM companies WHERE id = :id",
+                new MapSqlParameterSource("id", companyId), (rs, i) -> rs.getBoolean(1))
+                .stream().findFirst().orElse(true);
+    }
+
     private static CompanySegment parseSegment(String value) {
         try {
             return value == null ? CompanySegment.GENERIC : CompanySegment.valueOf(value);

@@ -6,6 +6,7 @@ import com.becommerce.crm.communication.omnichannel.application.port.output.Emai
 import com.becommerce.crm.communication.omnichannel.application.port.output.FlowRepository;
 import com.becommerce.crm.communication.omnichannel.application.port.output.OmnichannelChannelRepository;
 import com.becommerce.crm.communication.omnichannel.application.port.output.OmnichannelCompanyResolver;
+import com.becommerce.crm.communication.omnichannel.application.port.output.SystemMailAccount;
 import com.becommerce.crm.communication.omnichannel.domain.Channel;
 import com.becommerce.crm.communication.omnichannel.domain.ChannelProvider;
 import com.becommerce.crm.communication.omnichannel.domain.ChannelStatus;
@@ -41,6 +42,7 @@ class OmnichannelChannelServiceTest {
     @Mock TenantSecretCipher cipher;
     @Mock FlowRepository flowRepository;
     @Mock EmailConnectionTester emailTester;
+    @Mock SystemMailAccount systemMail;
 
     @InjectMocks OmnichannelChannelService service;
 
@@ -211,7 +213,22 @@ class OmnichannelChannelServiceTest {
         return new ChannelRequest("Contato", ChannelType.EMAIL, ChannelProvider.EMAIL_GMAIL,
                 null, null, null, ChannelStatus.ACTIVE, null, null, null,
                 new ChannelRequest.EmailSettings(" Clinica@Gmail.com ", null, password,
-                        null, null, null, null, null));
+                        null, null, null, null, null, null));
+    }
+
+    private ChannelRequest gmailUsedForSystemMail(String password) {
+        return new ChannelRequest("Contato", ChannelType.EMAIL, ChannelProvider.EMAIL_GMAIL,
+                null, null, null, ChannelStatus.ACTIVE, null, null, null,
+                new ChannelRequest.EmailSettings("clinica@gmail.com", null, password,
+                        null, null, null, null, null, true));
+    }
+
+    private Channel emailChannel(String credentials) {
+        Channel c = Channel.reconstitute(UUID.randomUUID(), companyId, ChannelType.EMAIL,
+                ChannelProvider.EMAIL_GMAIL, "Contato", ChannelStatus.ACTIVE, "clinica@gmail.com", null, null,
+                java.time.LocalDateTime.now(), java.time.LocalDateTime.now());
+        c.setEncryptedCredentials(credentials);
+        return c;
     }
 
     @Test
@@ -239,7 +256,98 @@ class OmnichannelChannelServiceTest {
     void create_imapWithoutServers_shouldThrowValidation() {
         ChannelRequest req = new ChannelRequest("Contato", ChannelType.EMAIL, ChannelProvider.EMAIL_IMAP,
                 null, null, null, ChannelStatus.ACTIVE, null, null, null,
-                new ChannelRequest.EmailSettings("a@empresa.com", null, "senha", null, null, null, null, null));
+                new ChannelRequest.EmailSettings("a@empresa.com", null, "senha", null, null, null, null, null,
+                        null));
         assertThrows(OmnichannelValidationException.class, () -> service.create(companyId, req));
+    }
+
+    @Test
+    void create_firstEmail_shouldBecomeSystemMailAccount() {
+        when(emailTester.test(any())).thenReturn(null);
+        when(cipher.encrypt(any())).thenReturn("v1:conta");
+        when(channelRepository.save(any(Channel.class))).thenAnswer(inv -> inv.getArgument(0));
+        when(systemMail.sourceChannel(companyId)).thenReturn(Optional.empty());
+        when(systemMail.isConfigured(companyId)).thenReturn(false);
+
+        ChannelResponse r = service.create(companyId, gmail("abcd efgh ijkl mnop"));
+
+        verify(systemMail).useChannel(companyId, r.id(), "clinica@gmail.com", "smtp.gmail.com", 465,
+                "abcdefghijklmnop");
+    }
+
+    @Test
+    void create_secondEmailWithoutAsking_shouldKeepCurrentSender() {
+        when(emailTester.test(any())).thenReturn(null);
+        when(cipher.encrypt(any())).thenReturn("v1:conta");
+        when(channelRepository.save(any(Channel.class))).thenAnswer(inv -> inv.getArgument(0));
+        when(systemMail.sourceChannel(companyId)).thenReturn(Optional.of(UUID.randomUUID()));
+
+        service.create(companyId, gmail("abcd efgh ijkl mnop"));
+
+        verify(systemMail, never()).useChannel(any(), any(), any(), any(), anyInt(), any());
+    }
+
+    @Test
+    void create_withLegacySenderAndNoAsk_shouldNotReplaceIt() {
+        when(emailTester.test(any())).thenReturn(null);
+        when(cipher.encrypt(any())).thenReturn("v1:conta");
+        when(channelRepository.save(any(Channel.class))).thenAnswer(inv -> inv.getArgument(0));
+        when(systemMail.sourceChannel(companyId)).thenReturn(Optional.empty());
+        when(systemMail.isConfigured(companyId)).thenReturn(true);
+
+        service.create(companyId, gmail("abcd efgh ijkl mnop"));
+
+        verify(systemMail, never()).useChannel(any(), any(), any(), any(), anyInt(), any());
+    }
+
+    @Test
+    void update_askedWithoutNewPassword_shouldUseStoredAccount() {
+        Channel c = emailChannel("v1:guardada");
+        when(channelRepository.findById(c.getId())).thenReturn(Optional.of(c));
+        when(channelRepository.save(any(Channel.class))).thenAnswer(inv -> inv.getArgument(0));
+        when(systemMail.sourceChannel(companyId)).thenReturn(Optional.of(UUID.randomUUID()));
+        when(cipher.decrypt("v1:guardada")).thenReturn("""
+                {"address":"clinica@gmail.com","username":"clinica@gmail.com","password":"segredo",
+                 "imapHost":"imap.gmail.com","imapPort":993,"smtpHost":"smtp.gmail.com","smtpPort":465,
+                 "smtpSsl":true}""");
+
+        service.update(companyId, c.getId(), gmailUsedForSystemMail(null));
+
+        verify(emailTester, never()).test(any());
+        verify(systemMail).useChannel(companyId, c.getId(), "clinica@gmail.com", "smtp.gmail.com", 465,
+                "segredo");
+    }
+
+    @Test
+    void update_senderWithNewPassword_shouldFollowTheChange() {
+        Channel c = emailChannel("v1:antiga");
+        when(channelRepository.findById(c.getId())).thenReturn(Optional.of(c));
+        when(channelRepository.save(any(Channel.class))).thenAnswer(inv -> inv.getArgument(0));
+        when(emailTester.test(any())).thenReturn(null);
+        when(cipher.encrypt(any())).thenReturn("v1:nova");
+        when(systemMail.sourceChannel(companyId)).thenReturn(Optional.of(c.getId()));
+
+        service.update(companyId, c.getId(), gmail("nova senha"));
+
+        verify(systemMail).useChannel(companyId, c.getId(), "clinica@gmail.com", "smtp.gmail.com", 465,
+                "novasenha");
+    }
+
+    @Test
+    void delete_emailChannel_shouldDetachSystemMail() {
+        Channel c = emailChannel("v1:conta");
+        when(channelRepository.findById(c.getId())).thenReturn(Optional.of(c));
+
+        service.delete(companyId, c.getId());
+
+        verify(systemMail).detachChannel(companyId, c.getId());
+        verify(channelRepository).delete(c);
+    }
+
+    @Test
+    void create_whatsapp_shouldNotTouchSystemMail() {
+        when(channelRepository.save(any(Channel.class))).thenAnswer(inv -> inv.getArgument(0));
+        service.create(companyId, request(ChannelStatus.ACTIVE));
+        verifyNoInteractions(systemMail);
     }
 }

@@ -277,7 +277,15 @@ export default function DocumentTemplatesPage() {
             <Button variant="outline" onClick={() => setDialogOpen(false)}>
               Cancelar
             </Button>
-            <Button onClick={handleSave} disabled={!title.trim() || !body.trim()}>
+            <Button
+              onClick={handleSave}
+              disabled={
+                !title.trim() ||
+                !body.trim() ||
+                createMutation.isPending ||
+                updateMutation.isPending
+              }
+            >
               Salvar
             </Button>
           </DialogFooter>

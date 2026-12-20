@@ -1,24 +1,10 @@
-"use client";
+import { redirect } from "next/navigation";
+import { ROUTES } from "@/lib/constants";
 
-import { PageTitle } from "@/components/common/PageTitle";
-import { useAuth } from "@/features/identity/auth/hooks/useAuth";
-import { CompanyMailCard } from "@/features/masterdata/company/mail/CompanyMailCard";
-import { InviteTemplateCard } from "@/features/masterdata/company/mail/InviteTemplateCard";
-
-export default function EmailSettingsPage() {
-  const { user } = useAuth();
-  const companyId = user?.companyId ?? null;
-
-  return (
-    <div className="w-full space-y-6">
-      <div className="space-y-1">
-        <PageTitle>E-mail</PageTitle>
-        <p className="text-sm text-muted-foreground">
-          Conta de e-mail da clínica e modelo do convite enviado para novas pessoas.
-        </p>
-      </div>
-      {companyId && <CompanyMailCard companyId={companyId} />}
-      {companyId && <InviteTemplateCard companyId={companyId} />}
-    </div>
-  );
+/**
+ * Endereço antigo: o e-mail que envia convites e formulários agora é o canal de e-mail
+ * conectado em Conexões › Canais.
+ */
+export default function LegacyEmailSettingsPage() {
+  redirect(ROUTES.CHANNELS);
 }

@@ -42,17 +42,40 @@ public class MonitorRepositoryImpl implements MonitorRepository {
             """.formatted(WAITING, OVERDUE, ACTIVE, OmnichannelInboxQueryRepositoryImpl.WINDOWED, LAST_INBOUND,
             LAST_INBOUND, ASSIGNED, ASSIGNED, ACTIVE);
 
+    /** Fora os contatos ignorados, como na lista do Inbox. */
+    private static String notIgnored(String conversationId) {
+        return """
+                NOT EXISTS (SELECT 1 FROM omnichannel_conversations ic
+                              JOIN omnichannel_ignored_contacts ig ON ig.company_id = ic.company_id
+                               AND ig.phone = regexp_replace(ic.external_phone, '\\D', '', 'g')
+                             WHERE ic.id = %s)""".formatted(conversationId);
+    }
+
+    /**
+     * Primeira resposta do atendimento: de uma pessoa (a do prazo) ou da IA, o que vier antes.
+     * Só o tempo médio de espera do painel usa a da IA; o prazo continua contando só a humana.
+     */
+    private static final String FIRST_REPLY = """
+            LEAST(t.first_responded_at,
+                  (SELECT MIN(ai.created_at) FROM omnichannel_messages ai
+                    WHERE ai.conversation_id = t.conversation_id AND ai.direction = 'OUTBOUND'
+                      AND ai.origin = 'AI' AND ai.created_at >= t.opened_at
+                      AND (t.closed_at IS NULL OR ai.created_at <= t.closed_at)))""";
+
     private static final String TODAY = """
-            SELECT (SELECT COUNT(*) FROM omnichannel_tickets
-                     WHERE company_id = :companyId AND closed_at >= :today) AS resolved_today,
-                   (SELECT EXTRACT(EPOCH FROM AVG(first_responded_at - opened_at))::bigint FROM omnichannel_tickets
-                     WHERE company_id = :companyId AND first_responded_at >= :today) AS average_wait,
-                   (SELECT EXTRACT(EPOCH FROM AVG(closed_at - opened_at))::bigint FROM omnichannel_tickets
-                     WHERE company_id = :companyId AND closed_at >= :today) AS average_handle,
-                   (SELECT COUNT(*) FROM omnichannel_messages
-                     WHERE company_id = :companyId AND direction = 'INBOUND' AND created_at > :hourAgo)
-                       AS messages_last_hour
-            """;
+            SELECT (SELECT COUNT(*) FROM omnichannel_tickets t
+                     WHERE t.company_id = :companyId AND t.closed_at >= :today AND %1$s) AS resolved_today,
+                   (SELECT EXTRACT(EPOCH FROM AVG(r.replied_at - r.opened_at))::bigint FROM (
+                       SELECT t.opened_at, %2$s AS replied_at FROM omnichannel_tickets t
+                        WHERE t.company_id = :companyId AND (t.closed_at IS NULL OR t.closed_at >= :today)
+                          AND %1$s) r
+                     WHERE r.replied_at >= :today) AS average_wait,
+                   (SELECT EXTRACT(EPOCH FROM AVG(t.closed_at - t.opened_at))::bigint FROM omnichannel_tickets t
+                     WHERE t.company_id = :companyId AND t.closed_at >= :today AND %1$s) AS average_handle,
+                   (SELECT COUNT(*) FROM omnichannel_messages m
+                     WHERE m.company_id = :companyId AND m.direction = 'INBOUND' AND m.created_at > :hourAgo
+                       AND %3$s) AS messages_last_hour
+            """.formatted(notIgnored("t.conversation_id"), FIRST_REPLY, notIgnored("m.conversation_id"));
 
     private final NamedParameterJdbcTemplate jdbc;
 
@@ -97,6 +120,8 @@ public class MonitorRepositoryImpl implements MonitorRepository {
                   LEFT JOIN omnichannel_queues q ON q.id = c.queue_id
                   LEFT JOIN users u ON u.id = c.assignee_id
                  WHERE t.company_id = :companyId AND t.opened_at >= :today
+                   AND \s""" + notIgnored("t.conversation_id") + """
+
                  ORDER BY t.opened_at DESC, t.number DESC
                  LIMIT :limit
                 """, params(companyId, now).addValue("limit", limit), (rs, n) -> new MonitorArrivalResponse(

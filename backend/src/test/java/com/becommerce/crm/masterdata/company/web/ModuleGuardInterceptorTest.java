@@ -55,7 +55,13 @@ class ModuleGuardInterceptorTest {
         assertEquals(Optional.empty(), ModuleGuardInterceptor.requiredModule("contacts", "/abc"));
         assertEquals(Optional.of(CompanyModule.PATIENTS),
                 ModuleGuardInterceptor.requiredModule("document-templates", "/x"));
-        assertEquals(Optional.of(CompanyModule.CRM), ModuleGuardInterceptor.requiredModule("opportunities", null));
+        assertEquals(Optional.of(CompanyModule.SALES), ModuleGuardInterceptor.requiredModule("opportunities", null));
+        assertEquals(Optional.of(CompanyModule.SALES), ModuleGuardInterceptor.requiredModule("pipelines", "/x"));
+        assertEquals(Optional.of(CompanyModule.SALES), ModuleGuardInterceptor.requiredModule("orders", null));
+        assertEquals(Optional.of(CompanyModule.CRM), ModuleGuardInterceptor.requiredModule("leads", null));
+        assertEquals(Optional.of(CompanyModule.CRM), ModuleGuardInterceptor.requiredModule("activities", null));
+        // A conta de envio é o canal de e-mail: não depende de módulo.
+        assertEquals(Optional.empty(), ModuleGuardInterceptor.requiredModule("mail-settings", null));
         assertEquals(Optional.of(CompanyModule.AGENDA), ModuleGuardInterceptor.requiredModule("appointments", null));
         assertEquals(Optional.of(CompanyModule.FINANCE), ModuleGuardInterceptor.requiredModule("finance", "/t"));
         assertEquals(Optional.empty(), ModuleGuardInterceptor.requiredModule("users", null));

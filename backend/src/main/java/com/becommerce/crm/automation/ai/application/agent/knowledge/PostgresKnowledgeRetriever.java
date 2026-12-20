@@ -16,8 +16,9 @@ import java.util.UUID;
 @Component
 public class PostgresKnowledgeRetriever implements KnowledgeRetriever {
 
-    static final int MAX_SNIPPETS = 4;
-    static final int SNIPPET_MAX_CHARS = 1200;
+    /** Trechos de ~1.000 caracteres (V216): cabem mais deles do que os documentos inteiros de antes. */
+    static final int MAX_SNIPPETS = 6;
+    static final int SNIPPET_MAX_CHARS = 1500;
     static final int QUERY_MAX_CHARS = 500;
 
     private final KnowledgeRepository knowledge;

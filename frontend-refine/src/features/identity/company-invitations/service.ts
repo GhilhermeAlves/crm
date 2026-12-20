@@ -5,6 +5,8 @@ import type {
   CompanyInvitationPreview,
   CreateCompanyInvitationRequest,
   DocumentReadResult,
+  InvitationDocument,
+  ModuleRequestResult,
   InvitedCompanyDetails,
 } from "./types";
 
@@ -57,6 +59,36 @@ export const CompanyInvitationService = {
   }): Promise<CompanyInvitation> {
     const response = await api.post<CompanyInvitation>(`${BASE}/register`, data);
     return response.data;
+  },
+  /** Documentos adiantados no convite (PDF, JPG ou PNG até 10 MB). */
+  async uploadDocument(invitationId: string, file: File): Promise<InvitationDocument> {
+    const form = new FormData();
+    form.append("file", file);
+    const response = await api.post<InvitationDocument>(`${BASE}/${invitationId}/documents`, form, {
+      headers: { "Content-Type": null },
+    });
+    return response.data;
+  },
+  /** Público: baixa um documento do convite. O token vai no corpo, nunca na URL. */
+  async downloadDocument(token: string, documentId: string): Promise<Blob> {
+    const response = await api.post<Blob>(
+      `${BASE}/documents/${documentId}/download`,
+      { token },
+      { responseType: "blob" },
+    );
+    return response.data;
+  },
+  /** Público: pede um módulo não assinado. Nada é ativado: vai e-mail para quem convidou. */
+  async requestModule(token: string, module: string): Promise<ModuleRequestResult> {
+    const response = await api.post<ModuleRequestResult>(`${BASE}/module-request`, {
+      token,
+      module,
+    });
+    return response.data;
+  },
+  /** Conta que já existia: senha nova obrigatória antes de concluir o convite. */
+  async updatePassword(token: string, newPassword: string): Promise<void> {
+    await api.post(`${BASE}/password`, { token, newPassword });
   },
   async accept(token: string, company: InvitedCompanyDetails): Promise<CompanyInvitation> {
     const response = await api.post<CompanyInvitation>(`${BASE}/accept`, { token, company });

@@ -42,7 +42,7 @@ const routeLabels: Record<string, string> = {
   finance: "Financeiro",
   control: "Controle financeiro",
   "card-fees": "Taxas de cartão",
-  "credit-simulator": "Simulador de crédito",
+  "credit-simulator": "Simulador e taxas",
   activities: "Histórico",
   agenda: "Agenda",
   tasks: "Atividades",

@@ -50,6 +50,10 @@ public class CompanyMailSettingsJpaEntity {
     @Column(name = "invite_footer")
     private String inviteFooter;
 
+    /** Canal de e-mail de onde a conta veio (V212); nulo = cadastrada na página antiga. */
+    @Column(name = "source_channel_id")
+    private UUID sourceChannelId;
+
     @Column(name = "updated_by")
     private UUID updatedBy;
 
@@ -76,6 +80,21 @@ public class CompanyMailSettingsJpaEntity {
         this.updatedAt = LocalDateTime.now();
     }
 
+    /** Conta do canal de e-mail conectado em Canais; o nome do remetente e o modelo ficam. */
+    public void useChannel(UUID channelId, String email, String host, int port, String passwordCipher) {
+        this.sourceChannelId = channelId;
+        this.email = email;
+        this.host = host;
+        this.port = port;
+        this.passwordCipher = passwordCipher;
+        this.updatedAt = LocalDateTime.now();
+    }
+
+    public void detachChannel() {
+        this.sourceChannelId = null;
+        this.updatedAt = LocalDateTime.now();
+    }
+
     /** Modelo do e-mail de convite (V127). */
     public void updateInviteTemplate(boolean enabled, String logo, String color, String title, String message,
                                      String footer, UUID updatedBy) {
@@ -96,6 +115,7 @@ public class CompanyMailSettingsJpaEntity {
     public int getPort() { return port; }
     public String getPasswordCipher() { return passwordCipher; }
     public LocalDateTime getUpdatedAt() { return updatedAt; }
+    public UUID getSourceChannelId() { return sourceChannelId; }
     public boolean isInviteEnabled() { return inviteEnabled; }
     public String getInviteLogo() { return inviteLogo; }
     public String getInviteColor() { return inviteColor; }

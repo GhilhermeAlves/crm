@@ -10,6 +10,7 @@ import com.becommerce.crm.identity.invitation.application.dto.CompanyInvitationD
 import com.becommerce.crm.identity.invitation.application.dto.CompanyInvitationDtos.CompanyPrefill;
 import com.becommerce.crm.identity.invitation.application.dto.CompanyInvitationDtos.CreateRequest;
 import com.becommerce.crm.identity.invitation.application.dto.CompanyInvitationDtos.LinkResponse;
+import com.becommerce.crm.identity.invitation.application.dto.CompanyInvitationDtos.ModuleRequestResponse;
 import com.becommerce.crm.identity.invitation.application.dto.CompanyInvitationDtos.PreviewResponse;
 import com.becommerce.crm.identity.invitation.application.dto.CompanyInvitationDtos.Response;
 import com.becommerce.crm.identity.invitation.application.port.output.CompanyInvitationRepository;
@@ -36,7 +37,11 @@ import java.util.Map;
 import java.util.Optional;
 import java.util.UUID;
 
+import com.becommerce.crm.masterdata.company.mail.CompanyMailService;
+
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
@@ -93,6 +98,13 @@ class CompanyInvitationServiceTest {
     private CompanyInvitation pendingInvitation() {
         return CompanyInvitation.create(adminCompanyId, "dono@clinica.com", "Dono", "DENTAL", "CRM,AGENDA",
                 "PROFESSIONAL", 3, null, InvitationTokenService.hash("tok"), crmAdminId);
+    }
+
+    /** Conta existente que já trocou a senha neste convite (exigido antes do aceite, V218). */
+    private CompanyInvitation passwordUpdatedInvitation() {
+        CompanyInvitation invitation = pendingInvitation();
+        invitation.markPasswordUpdated();
+        return invitation;
     }
 
     @Test
@@ -161,7 +173,7 @@ class CompanyInvitationServiceTest {
         when(user.getId()).thenReturn(userId);
         when(user.getEmail()).thenReturn(new Email("dono@clinica.com"));
         when(userRepository.findById(userId)).thenReturn(Optional.of(user));
-        when(repository.findByTokenHashForUpdate(anyString())).thenReturn(Optional.of(pendingInvitation()));
+        when(repository.findByTokenHashForUpdate(anyString())).thenReturn(Optional.of(passwordUpdatedInvitation()));
         CompanyResponse company = mock(CompanyResponse.class);
         when(company.id()).thenReturn(newCompanyId.toString());
         when(companyUseCase.createCompany(any(CreateCompanyRequest.class), eq(userId))).thenReturn(company);
@@ -216,7 +228,7 @@ class CompanyInvitationServiceTest {
         when(user.getId()).thenReturn(userId);
         when(user.getEmail()).thenReturn(new Email("dono@clinica.com"));
         when(userRepository.findById(userId)).thenReturn(Optional.of(user));
-        when(repository.findByTokenHashForUpdate(anyString())).thenReturn(Optional.of(pendingInvitation()));
+        when(repository.findByTokenHashForUpdate(anyString())).thenReturn(Optional.of(passwordUpdatedInvitation()));
         CompanyResponse company = mock(CompanyResponse.class);
         when(company.id()).thenReturn(UUID.randomUUID().toString());
         when(companyUseCase.createCompany(any(CreateCompanyRequest.class), eq(userId))).thenReturn(company);
@@ -252,5 +264,97 @@ class CompanyInvitationServiceTest {
         assertThrows(InvitationNoLongerValidException.class,
                 () -> service.accept("tok", details(), UUID.randomUUID()));
         verify(companyUseCase, never()).createCompany(any(), any());
+    }
+
+    @Test
+    void acceptRequiresNewPasswordForExistingAccount() {
+        UUID userId = UUID.randomUUID();
+        User user = mock(User.class);
+        when(user.getEmail()).thenReturn(new Email("dono@clinica.com"));
+        when(userRepository.findById(userId)).thenReturn(Optional.of(user));
+        when(repository.findByTokenHashForUpdate(anyString())).thenReturn(Optional.of(pendingInvitation()));
+
+        InvitationRuleViolationException e = assertThrows(InvitationRuleViolationException.class,
+                () -> service.accept("tok", details(), userId));
+        assertTrue(e.getMessage().contains("nova senha"));
+        verify(companyUseCase, never()).createCompany(any(), any());
+    }
+
+    @Test
+    void updatePasswordReplacesItAndUnlocksTheAccept() {
+        UUID userId = UUID.randomUUID();
+        User user = mock(User.class);
+        when(user.getEmail()).thenReturn(new Email("dono@clinica.com"));
+        when(userRepository.findById(userId)).thenReturn(Optional.of(user));
+        CompanyInvitation invitation = pendingInvitation();
+        when(repository.findByTokenHashForUpdate(anyString())).thenReturn(Optional.of(invitation));
+
+        service.updatePassword("tok", "NovaSenha!2026", userId);
+
+        verify(authService).replaceInvitedAccountPassword(user, "NovaSenha!2026");
+        assertNotNull(invitation.getPasswordUpdatedAt());
+    }
+
+    @Test
+    void updatePasswordRejectsAnotherAccount() {
+        UUID userId = UUID.randomUUID();
+        User user = mock(User.class);
+        when(user.getEmail()).thenReturn(new Email("outro@clinica.com"));
+        when(userRepository.findById(userId)).thenReturn(Optional.of(user));
+        when(repository.findByTokenHashForUpdate(anyString())).thenReturn(Optional.of(pendingInvitation()));
+
+        assertThrows(InvitationRuleViolationException.class,
+                () -> service.updatePassword("tok", "NovaSenha!2026", userId));
+        verify(authService, never()).replaceInvitedAccountPassword(any(), anyString());
+    }
+
+    @Test
+    void createStoresWhoSentTheInvitationAsSupport() {
+        User admin = mock(User.class);
+        when(admin.getEmail()).thenReturn(new Email("suporte@crm.com"));
+        when(userRepository.findById(crmAdminId)).thenReturn(Optional.of(admin));
+
+        service.create(adminCompanyId, request("DENTAL", "STARTER", false), crmAdminId);
+
+        ArgumentCaptor<CompanyInvitation> saved = ArgumentCaptor.forClass(CompanyInvitation.class);
+        verify(repository).save(saved.capture());
+        assertEquals("suporte@crm.com", saved.getValue().getInviterEmail());
+    }
+
+    @Test
+    void previewShowsEnabledModulesAndSupportEmail() {
+        CompanyInvitation invitation = pendingInvitation();
+        invitation.setInviterEmail("suporte@crm.com");
+        when(repository.findByTokenHash(anyString())).thenReturn(Optional.of(invitation));
+
+        PreviewResponse preview = service.preview("tok");
+
+        assertEquals(List.of("AGENDA", "CRM"), preview.enabledModules());
+        assertEquals("suporte@crm.com", preview.supportEmail());
+        assertFalse(preview.passwordUpdated());
+    }
+
+    @Test
+    void moduleRequestGoesByEmailToWhoInvitedAndActivatesNothing() {
+        CompanyMailService mail = mock(CompanyMailService.class);
+        service.setCompanyMail(mail);
+        CompanyInvitation invitation = pendingInvitation();
+        invitation.setInviterEmail("suporte@crm.com");
+        when(repository.findByTokenHash(anyString())).thenReturn(Optional.of(invitation));
+        when(mail.sendNotice(eq(adminCompanyId), eq("suporte@crm.com"), anyString(), anyString())).thenReturn(true);
+
+        ModuleRequestResponse response = service.requestModule("tok", "finance");
+
+        assertTrue(response.sent());
+        assertEquals("suporte@crm.com", response.supportEmail());
+        assertEquals("CRM,AGENDA", invitation.getEnabledModules());
+        verify(repository, never()).save(any());
+    }
+
+    @Test
+    void moduleRequestRejectsModuleAlreadyInTheInvitation() {
+        when(repository.findByTokenHash(anyString())).thenReturn(Optional.of(pendingInvitation()));
+
+        assertThrows(InvitationRuleViolationException.class, () -> service.requestModule("tok", "AGENDA"));
     }
 }

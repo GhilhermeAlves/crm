@@ -1,7 +1,15 @@
 "use client";
 
-import { useMemo, useState } from "react";
-import { AlertTriangle, MessageSquareOff, Plus, Settings2, Trash2 } from "lucide-react";
+import { useMemo, useState, type ReactNode } from "react";
+import {
+  AlertTriangle,
+  Mail,
+  MailCheck,
+  MessageSquareOff,
+  Plus,
+  Settings2,
+  Trash2,
+} from "lucide-react";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
@@ -10,7 +18,9 @@ import { EmptyState } from "@/components/common/EmptyState";
 import { ErrorCard } from "@/components/common/ErrorCard";
 import { PageTitle } from "@/components/common/PageTitle";
 import { SkeletonTable } from "@/components/feedback/SkeletonTable";
+import { useAuth } from "@/features/identity/auth/hooks/useAuth";
 import { useAuthorization } from "@/features/identity/auth/hooks/useAuthorization";
+import { useCompanyMailSettings } from "@/features/masterdata/company/mail/useCompanyMailSettings";
 import { useAgentsOverview } from "@/features/automation/agents/hooks/useAgents";
 import { useFlows } from "@/features/communication/omnichannel/hooks/useFlows";
 import {
@@ -35,6 +45,14 @@ export default function ConnectionsChannelsPage() {
   const { can } = useAuthorization();
   const { data: agentsOverview } = useAgentsOverview(can("ai:agent-config"));
   const { data: flows } = useFlows();
+  // O e-mail de envio cadastrado antes, fora de Canais, também conta como conexão.
+  const { user } = useAuth();
+  const companyId = user?.companyId ?? null;
+  const canCompany = can("company:update");
+  const { data: systemMail } = useCompanyMailSettings(companyId, canCompany);
+  const senderChannelId = systemMail?.sourceChannelId ?? null;
+  // Conta cadastrada antes, na página antiga, e ainda sem canal.
+  const legacySender = systemMail?.configured && !senderChannelId ? systemMail : null;
 
   const [dialogOpen, setDialogOpen] = useState(false);
   const [editing, setEditing] = useState<Channel | null>(null);
@@ -55,6 +73,11 @@ export default function ConnectionsChannelsPage() {
     setEditing(null);
     setDialogOpen(true);
   };
+  const openEdit = (channel: Channel) => {
+    setEditing(channel);
+    setDialogOpen(true);
+  };
+  const connected = visible.length + (legacySender ? 1 : 0);
 
   return (
     <div className="space-y-6">
@@ -65,7 +88,7 @@ export default function ConnectionsChannelsPage() {
             Números de WhatsApp, Instagram e e-mails que atendem em Conversas.
           </p>
         </div>
-        {canCreate && (
+        {canCreate && connected > 0 && (
           <Button onClick={openCreate}>
             <Plus className="mr-1 h-4 w-4" /> Adicionar canal
           </Button>
@@ -91,10 +114,7 @@ export default function ConnectionsChannelsPage() {
                       variant="link"
                       size="sm"
                       className="h-auto p-0"
-                      onClick={() => {
-                        setEditing(channel);
-                        setDialogOpen(true);
-                      }}
+                      onClick={() => openEdit(channel)}
                     >
                       Resolver
                     </Button>
@@ -110,13 +130,26 @@ export default function ConnectionsChannelsPage() {
         <SkeletonTable rows={4} columns={3} />
       ) : error ? (
         <ErrorCard message={error.message} onRetry={() => refetch()} />
-      ) : visible.length === 0 ? (
+      ) : connected === 0 ? (
         <Card>
           <CardContent className="p-0">
             <EmptyState
               icon={<MessageSquareOff className="h-8 w-8" />}
               title="Nenhum canal conectado"
               description="Adicione um WhatsApp, Instagram ou e-mail para começar a atender."
+              action={
+                canCreate && (
+                  <Button
+                    size="icon"
+                    className="h-12 w-12 rounded-full"
+                    aria-label="Fazer uma conexão"
+                    title="Fazer uma conexão"
+                    onClick={openCreate}
+                  >
+                    <Plus className="h-6 w-6" />
+                  </Button>
+                )
+              }
             />
           </CardContent>
         </Card>
@@ -154,17 +187,15 @@ export default function ConnectionsChannelsPage() {
                         Precisa de atenção
                       </Badge>
                     )}
+                    {channel.id === senderChannelId && (
+                      <Badge variant="outline" className="gap-1 border-primary/40 text-primary">
+                        <MailCheck className="h-3 w-3" /> Envia convites e formulários
+                      </Badge>
+                    )}
                   </div>
                   <div className="flex justify-end gap-2">
                     {canUpdate && (
-                      <Button
-                        variant="outline"
-                        size="sm"
-                        onClick={() => {
-                          setEditing(channel);
-                          setDialogOpen(true);
-                        }}
-                      >
+                      <Button variant="outline" size="sm" onClick={() => openEdit(channel)}>
                         <Settings2 className="mr-1 h-4 w-4" /> Configurar
                       </Button>
                     )}
@@ -184,6 +215,23 @@ export default function ConnectionsChannelsPage() {
               </Card>
             );
           })}
+          {legacySender && (
+            <ConnectionCard
+              icon={<Mail className="h-5 w-5" />}
+              iconClassName="bg-rose-100 text-rose-700"
+              title="E-mail de envio"
+              subtitle={legacySender.email ?? ""}
+              badge="Envia convites e formulários"
+              note="Conecte este e-mail como canal para configurar tudo por aqui e atender também nas Conversas."
+              action={
+                canCreate && (
+                  <Button variant="outline" size="sm" onClick={openCreate}>
+                    <Plus className="mr-1 h-4 w-4" /> Conectar como canal
+                  </Button>
+                )
+              }
+            />
+          )}
         </div>
       )}
 
@@ -210,5 +258,48 @@ export default function ConnectionsChannelsPage() {
         }}
       />
     </div>
+  );
+}
+
+/** Conexão da empresa que não é canal das Conversas (e-mail de envio antigo). */
+function ConnectionCard({
+  icon,
+  iconClassName,
+  title,
+  subtitle,
+  badge,
+  note,
+  action,
+}: {
+  icon: ReactNode;
+  iconClassName: string;
+  title: string;
+  subtitle: string;
+  badge: string;
+  note?: string;
+  action?: ReactNode;
+}) {
+  return (
+    <Card data-testid="connection-card">
+      <CardContent className="space-y-3 p-4">
+        <div className="flex items-start gap-3">
+          <span
+            className={`flex h-9 w-9 shrink-0 items-center justify-center rounded-lg ${iconClassName}`}
+          >
+            {icon}
+          </span>
+          <div className="min-w-0 flex-1">
+            <p className="truncate font-medium">{title}</p>
+            <p className="truncate text-xs text-muted-foreground">{subtitle}</p>
+          </div>
+          <Badge variant="secondary">Conectado</Badge>
+        </div>
+        <div className="flex flex-wrap gap-1.5 text-xs">
+          <Badge variant="secondary">{badge}</Badge>
+        </div>
+        {note && <p className="text-xs text-muted-foreground">{note}</p>}
+        {action && <div className="flex justify-end gap-2">{action}</div>}
+      </CardContent>
+    </Card>
   );
 }

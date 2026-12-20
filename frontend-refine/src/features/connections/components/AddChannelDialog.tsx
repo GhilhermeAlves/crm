@@ -2,7 +2,8 @@
 
 import { useState, type ReactNode } from "react";
 import Link from "next/link";
-import { ArrowLeft, ExternalLink, KeyRound, Loader2 } from "lucide-react";
+import { useQueryClient } from "@tanstack/react-query";
+import { ArrowLeft, ExternalLink, KeyRound, Loader2, MailCheck } from "lucide-react";
 import { ROUTES } from "@/lib/constants";
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { Button } from "@/components/ui/button";
@@ -18,7 +19,14 @@ import {
 } from "@/components/ui/select";
 import { t } from "@/i18n";
 import { cn } from "@/lib/utils";
+import { useAuth } from "@/features/identity/auth/hooks/useAuth";
 import { useAuthorization } from "@/features/identity/auth/hooks/useAuthorization";
+import { InviteTemplateCard } from "@/features/masterdata/company/mail/InviteTemplateCard";
+import { SenderNameCard } from "@/features/masterdata/company/mail/SenderNameCard";
+import {
+  companyMailKey,
+  useCompanyMailSettings,
+} from "@/features/masterdata/company/mail/useCompanyMailSettings";
 import { useAgentsOverview, useLinkChannel } from "@/features/automation/agents/hooks/useAgents";
 import { useFlows } from "@/features/communication/omnichannel/hooks/useFlows";
 import {
@@ -126,21 +134,18 @@ export function AddChannelDialog({ open, onOpenChange, channel, agentProfileId }
           <DialogTitle>{editing ? `Configurar ${channel?.name}` : "Adicionar canal"}</DialogTitle>
         </DialogHeader>
         {!provider ? (
-          <div className="grid gap-3 sm:grid-cols-2">
-            {OPTIONS.map((option) => (
-              <button
-                key={option.provider}
-                type="button"
-                onClick={() => setProvider(option.provider)}
-                className="flex items-start gap-3 rounded-xl border p-4 text-left transition hover:border-primary hover:bg-muted/40 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
-              >
-                <span className="shrink-0">{option.logo}</span>
-                <span>
-                  <span className="block font-medium">{option.title}</span>
-                  <span className="block text-xs text-muted-foreground">{option.description}</span>
-                </span>
-              </button>
-            ))}
+          <div className="space-y-4">
+            <div className="grid gap-3 sm:grid-cols-2">
+              {OPTIONS.map((option) => (
+                <OptionButton
+                  key={option.provider}
+                  title={option.title}
+                  description={option.description}
+                  logo={option.logo}
+                  onClick={() => setProvider(option.provider)}
+                />
+              ))}
+            </div>
           </div>
         ) : provider === "EVOLUTION" && !editing ? (
           <div className="space-y-3">
@@ -148,23 +153,52 @@ export function AddChannelDialog({ open, onOpenChange, channel, agentProfileId }
             <WhatsAppConnectionCard />
           </div>
         ) : (
-          <ChannelForm
-            provider={provider}
-            channel={channel ?? null}
-            agentProfileId={agentProfileId ?? null}
-            onBack={editing ? undefined : () => setProvider(null)}
-            onDone={() => onOpenChange(false)}
-          />
+          <div className="space-y-6">
+            <ChannelForm
+              provider={provider}
+              channel={channel ?? null}
+              agentProfileId={agentProfileId ?? null}
+              onBack={editing ? undefined : () => setProvider(null)}
+              onDone={() => onOpenChange(false)}
+            />
+            {channel && <SenderInviteTemplate channel={channel} />}
+          </div>
         )}
       </DialogContent>
     </Dialog>
   );
 }
 
+function OptionButton({
+  title,
+  description,
+  logo,
+  onClick,
+}: {
+  title: string;
+  description: string;
+  logo: ReactNode;
+  onClick: () => void;
+}) {
+  return (
+    <button
+      type="button"
+      onClick={onClick}
+      className="flex items-start gap-3 rounded-xl border p-4 text-left transition hover:border-primary hover:bg-muted/40 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+    >
+      <span className="shrink-0">{logo}</span>
+      <span>
+        <span className="block font-medium">{title}</span>
+        <span className="block text-xs text-muted-foreground">{description}</span>
+      </span>
+    </button>
+  );
+}
+
 function BackButton({ onClick }: { onClick: () => void }) {
   return (
     <Button type="button" variant="ghost" size="sm" onClick={onClick} className="-ml-2">
-      <ArrowLeft className="mr-1 h-4 w-4" /> Outros canais
+      <ArrowLeft className="mr-1 h-4 w-4" /> Voltar
     </Button>
   );
 }
@@ -189,7 +223,17 @@ type FormProps = {
 
 function ChannelForm({ provider, channel, agentProfileId, onBack, onDone }: FormProps) {
   const { can } = useAuthorization();
+  const { user } = useAuth();
+  const queryClient = useQueryClient();
+  const companyId = user?.companyId ?? null;
   const canAgents = can("ai:agent-config");
+  // A conta de envio é da empresa: só quem pode alterá-la escolhe qual e-mail envia.
+  const canSystemMail = can("company:update");
+  const { data: systemMail } = useCompanyMailSettings(
+    companyId,
+    canSystemMail && isEmail(provider),
+  );
+  const isSender = !!channel && systemMail?.sourceChannelId === channel.id;
   const createChannel = useCreateChannel();
   const updateChannel = useUpdateChannel();
   const linkChannel = useLinkChannel();
@@ -212,6 +256,7 @@ function ChannelForm({ provider, channel, agentProfileId, onBack, onDone }: Form
   const [agentId, setAgentId] = useState(agentProfileId ?? NONE);
   const [ignoreGroups, setIgnoreGroups] = useState(channel?.ignoreGroups ?? true);
   const [status, setStatus] = useState<ChannelStatus>(channel?.status ?? "ACTIVE");
+  const [useForSystemMail, setUseForSystemMail] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
   const saving = createChannel.isPending || updateChannel.isPending || linkChannel.isPending;
@@ -261,6 +306,7 @@ function ChannelForm({ provider, channel, agentProfileId, onBack, onDone }: Form
             imapPort: provider === "EMAIL_IMAP" ? Number(imapPort) || undefined : undefined,
             smtpHost: provider === "EMAIL_IMAP" ? smtpHost.trim() : undefined,
             smtpPort: provider === "EMAIL_IMAP" ? Number(smtpPort) || undefined : undefined,
+            useForSystemMail: useForSystemMail || undefined,
           }
         : undefined,
     };
@@ -272,6 +318,10 @@ function ChannelForm({ provider, channel, agentProfileId, onBack, onDone }: Form
       const nextAgent = agentId === NONE ? null : agentId;
       if (canAgents && saved?.id && nextAgent !== agentProfileId) {
         await linkChannel.mutateAsync({ channelId: saved.id, agentProfileId: nextAgent });
+      }
+      if (email) {
+        void queryClient.invalidateQueries({ queryKey: companyMailKey(companyId) });
+        void queryClient.invalidateQueries({ queryKey: ["company-mail-status", companyId] });
       }
       onDone();
     } catch (e) {
@@ -431,6 +481,15 @@ function ChannelForm({ provider, channel, agentProfileId, onBack, onDone }: Form
             Ao salvar, testamos o login no IMAP e no SMTP. O recebimento de e-mails nas Conversas
             chega numa próxima etapa.
           </p>
+          {canSystemMail && (
+            <SystemMailChoice
+              isSender={isSender}
+              firstAccount={systemMail ? !systemMail.configured : false}
+              currentSender={systemMail?.configured ? systemMail.email : null}
+              checked={useForSystemMail}
+              onCheckedChange={setUseForSystemMail}
+            />
+          )}
         </div>
       )}
 
@@ -531,5 +590,67 @@ function ChannelForm({ provider, channel, agentProfileId, onBack, onDone }: Form
         </Button>
       </div>
     </form>
+  );
+}
+
+/** No e-mail que envia, o modelo do convite fica junto da configuração do canal. */
+function SenderInviteTemplate({ channel }: { channel: Channel }) {
+  const { can } = useAuthorization();
+  const { user } = useAuth();
+  const companyId = user?.companyId ?? null;
+  const allowed = can("company:update") && isEmail(channel.provider);
+  const { data } = useCompanyMailSettings(companyId, allowed);
+  if (!allowed || !companyId || data?.sourceChannelId !== channel.id) return null;
+  return (
+    <div className="space-y-4">
+      <SenderNameCard companyId={companyId} />
+      <InviteTemplateCard companyId={companyId} />
+    </div>
+  );
+}
+
+/** Qual e-mail conectado envia os convites e formulários da empresa. */
+function SystemMailChoice({
+  isSender,
+  firstAccount,
+  currentSender,
+  checked,
+  onCheckedChange,
+}: {
+  isSender: boolean;
+  firstAccount: boolean;
+  currentSender: string | null;
+  checked: boolean;
+  onCheckedChange: (checked: boolean) => void;
+}) {
+  if (isSender) {
+    return (
+      <p className="flex items-start gap-2 rounded-md border bg-muted/40 p-2 text-xs">
+        <MailCheck className="mt-0.5 h-3.5 w-3.5 shrink-0 text-primary" />
+        Este e-mail envia os convites e os formulários da empresa. O modelo do convite fica logo
+        abaixo.
+      </p>
+    );
+  }
+  if (firstAccount) {
+    return (
+      <p className="flex items-start gap-2 rounded-md border bg-muted/40 p-2 text-xs">
+        <MailCheck className="mt-0.5 h-3.5 w-3.5 shrink-0 text-primary" />
+        Como é o primeiro e-mail da empresa, ele também vai enviar os convites e os formulários.
+      </p>
+    );
+  }
+  return (
+    <div className="flex items-center justify-between gap-4">
+      <div>
+        <Label htmlFor="use-for-system-mail">Usar para enviar convites e formulários</Label>
+        <p className="text-xs text-muted-foreground">
+          {currentSender
+            ? `Hoje eles saem de ${currentSender}.`
+            : "Os convites e formulários passam a sair deste e-mail."}
+        </p>
+      </div>
+      <Switch id="use-for-system-mail" checked={checked} onCheckedChange={onCheckedChange} />
+    </div>
   );
 }

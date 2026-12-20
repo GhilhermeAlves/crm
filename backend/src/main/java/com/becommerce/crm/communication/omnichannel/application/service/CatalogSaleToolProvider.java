@@ -1,0 +1,277 @@
+package com.becommerce.crm.communication.omnichannel.application.service;
+
+import com.becommerce.crm.automation.ai.application.agent.tool.AgentToolProvider;
+import com.becommerce.crm.automation.ai.application.agent.tool.AgentToolSession;
+import com.becommerce.crm.automation.ai.application.port.output.AiProvider;
+import com.becommerce.crm.automation.ai.domain.AgentConfig;
+import com.becommerce.crm.communication.omnichannel.application.port.output.OmnichannelChannelRepository;
+import com.becommerce.crm.communication.omnichannel.application.port.output.OmnichannelConversationRepository;
+import com.becommerce.crm.communication.omnichannel.domain.ChannelType;
+import com.becommerce.crm.communication.omnichannel.domain.Conversation;
+import com.becommerce.crm.masterdata.catalog.application.dto.CatalogItemResponse;
+import com.becommerce.crm.masterdata.catalog.application.service.CatalogService;
+import com.becommerce.crm.masterdata.catalog.domain.CatalogItemType;
+import com.becommerce.crm.masterdata.company.application.service.CompanyModulesService;
+import com.becommerce.crm.masterdata.company.domain.CompanyModule;
+import com.becommerce.crm.sales.order.application.OrderRequest;
+import com.becommerce.crm.sales.order.application.OrderService;
+import com.becommerce.crm.sales.order.application.OrderView;
+import com.becommerce.crm.sales.order.domain.OrderValidationException;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
+import org.springframework.stereotype.Component;
+
+import java.math.BigDecimal;
+import java.text.NumberFormat;
+import java.util.ArrayList;
+import java.util.LinkedHashMap;
+import java.util.List;
+import java.util.Locale;
+import java.util.Map;
+import java.util.Optional;
+import java.util.UUID;
+import java.util.stream.Collectors;
+
+import static com.becommerce.crm.communication.omnichannel.application.service.AgentToolSupport.inTenant;
+import static com.becommerce.crm.communication.omnichannel.application.service.AgentToolSupport.prop;
+import static com.becommerce.crm.communication.omnichannel.application.service.AgentToolSupport.schema;
+import static com.becommerce.crm.communication.omnichannel.application.service.AgentToolSupport.text;
+import static com.becommerce.crm.communication.omnichannel.application.service.AgentToolSupport.truncate;
+
+/**
+ * Venda pelo catálogo na conversa: {@code consultar_catalogo} devolve produtos e serviços ativos com preço e
+ * estoque (com o módulo Estoque), e {@code registrar_pedido} lança o pedido (tela Pedidos) com os itens
+ * escolhidos. Preço vem sempre do catálogo, nunca do modelo; empresa e contato vêm da sessão. Exige os módulos
+ * Catálogo e Vendas.
+ */
+@Component
+public class CatalogSaleToolProvider implements AgentToolProvider {
+
+    private static final Logger log = LoggerFactory.getLogger(CatalogSaleToolProvider.class);
+
+    static final String SEARCH = "consultar_catalogo";
+    static final String ORDER = "registrar_pedido";
+    static final int SEARCH_LIMIT = 10;
+    static final int DESCRIPTION_LIMIT = 200;
+    static final int MAX_ITEMS = 30;
+
+    private static final String STRING = "string";
+    private static final String NOT_REGISTERED = "Pedido não registrado: ";
+    private static final String SEARCH_FAILURE =
+            "Não foi possível consultar o catálogo agora. Diga que vai confirmar com a equipe.";
+    private static final String FAILURE = "Não foi possível registrar o pedido agora. Diga que a equipe vai "
+            + "confirmar o pedido em instantes.";
+
+    private final OmnichannelConversationRepository conversationRepository;
+    private final OmnichannelChannelRepository channelRepository;
+    private final ConversationContactResolver contacts;
+    private final CatalogService catalog;
+    private final OrderService orders;
+    private final CompanyModulesService modules;
+
+    public CatalogSaleToolProvider(OmnichannelConversationRepository conversationRepository,
+                                   OmnichannelChannelRepository channelRepository,
+                                   ConversationContactResolver contacts,
+                                   CatalogService catalog,
+                                   OrderService orders,
+                                   CompanyModulesService modules) {
+        this.conversationRepository = conversationRepository;
+        this.channelRepository = channelRepository;
+        this.contacts = contacts;
+        this.catalog = catalog;
+        this.orders = orders;
+        this.modules = modules;
+    }
+
+    /** Itens aceitos e o que impediu os outros. */
+    record CheckedItems(List<OrderRequest.Item> items, List<String> problems) {
+    }
+
+    @Override
+    public String id() {
+        return "catalog_sale";
+    }
+
+    @Override
+    public boolean isAvailable(AgentConfig agent, AgentToolSession session) {
+        return session.conversationId() != null
+                && modules.isEnabled(session.companyId(), CompanyModule.CATALOG)
+                && modules.isEnabled(session.companyId(), CompanyModule.SALES);
+    }
+
+    @Override
+    public List<AiProvider.ToolDefinition> definitions() {
+        Map<String, Object> searchProps = Map.of("busca",
+                prop(STRING, "Nome, categoria ou código do produto; vazio lista os primeiros itens"));
+        Map<String, Object> itemProps = new LinkedHashMap<>();
+        itemProps.put("id", prop(STRING, "id do item, vindo de consultar_catalogo"));
+        itemProps.put("quantidade", prop("number", "Quantidade"));
+        Map<String, Object> items = prop("array", "Itens do pedido");
+        items.put("items", schema(itemProps, List.of("id", "quantidade")));
+        Map<String, Object> fulfillment = prop(STRING, "entrega no endereço ou retirada no local");
+        fulfillment.put("enum", List.of("entrega", "retirada"));
+        Map<String, Object> orderProps = new LinkedHashMap<>();
+        orderProps.put("nome", prop(STRING, "Nome de quem está comprando"));
+        orderProps.put("itens", items);
+        orderProps.put("entrega", fulfillment);
+        orderProps.put("endereco", prop(STRING, "Endereço completo, se for entrega"));
+        orderProps.put("pagamento", prop(STRING, "Forma de pagamento combinada"));
+        orderProps.put("observacoes", prop(STRING, "Tamanho, cor, recado e outros detalhes"));
+        return List.of(
+                new AiProvider.ToolDefinition(SEARCH,
+                        "Consulta produtos e serviços do catálogo com preço e estoque.",
+                        schema(searchProps, List.of())),
+                new AiProvider.ToolDefinition(ORDER,
+                        "Registra o pedido da pessoa desta conversa com os itens escolhidos do catálogo.",
+                        schema(orderProps, List.of("nome", "itens", "entrega"))));
+    }
+
+    @Override
+    public Optional<String> guidance(AgentConfig agent, AgentToolSession session) {
+        return Optional.of("Para falar de produto, preço ou estoque, use consultar_catalogo: nunca invente preço "
+                + "nem disponibilidade. Quando a pessoa confirmar os itens, a quantidade e se é entrega (com "
+                + "endereço) ou retirada, use registrar_pedido uma vez e repita para ela o resumo com o total.");
+    }
+
+    @Override
+    public String execute(AgentToolSession session, AiProvider.ToolCall call) {
+        Map<String, Object> args = call.arguments() == null ? Map.of() : call.arguments();
+        boolean isOrder = ORDER.equals(call.name());
+        try {
+            return isOrder ? order(session, args) : search(session, args);
+        } catch (OrderValidationException e) {
+            return NOT_REGISTERED + e.getMessage();
+        } catch (RuntimeException e) {
+            log.warn("[AGENT][CATALOG] falha em {} (company={}, conversation={}): {}", call.name(),
+                    session.companyId(), session.conversationId(), e.getMessage());
+            return isOrder ? FAILURE : SEARCH_FAILURE;
+        }
+    }
+
+    private String search(AgentToolSession session, Map<String, Object> args) {
+        String query = text(args.get("busca"));
+        List<CatalogItemResponse> found = inTenant(session.companyId(),
+                () -> catalog.list(session.companyId(), query, null, true, 0, SEARCH_LIMIT)).content();
+        if (found.isEmpty()) {
+            return query == null ? "O catálogo está vazio." : "Nada encontrado para \"" + query + "\".";
+        }
+        boolean stock = tracksStock(session.companyId());
+        return found.stream().map(i -> line(i, stock)).collect(Collectors.joining("\n"));
+    }
+
+    /** O saldo só vale com o módulo Estoque ligado; sem ele, os produtos ficam com saldo zero. */
+    private boolean tracksStock(UUID companyId) {
+        return modules.isEnabled(companyId, CompanyModule.INVENTORY);
+    }
+
+    static String line(CatalogItemResponse i, boolean stock) {
+        StringBuilder sb = new StringBuilder("id=").append(i.id()).append(" | ").append(i.name())
+                .append(" | ").append(brl(i.price()));
+        if (stock && i.type() == CatalogItemType.PRODUCT) {
+            sb.append(" | estoque: ").append(Math.max(i.quantity(), 0));
+        }
+        if (i.category() != null) {
+            sb.append(" | ").append(i.category());
+        }
+        // A descrição deixa o agente explicar o item (ex.: os módulos MODULO-* da vitrine do convite).
+        if (i.description() != null && !i.description().isBlank()) {
+            String text = i.description().strip().replaceAll("\\s+", " ");
+            sb.append(" | ").append(text.length() > DESCRIPTION_LIMIT
+                    ? text.substring(0, DESCRIPTION_LIMIT) + "…" : text);
+        }
+        return sb.toString();
+    }
+
+    private String order(AgentToolSession session, Map<String, Object> args) {
+        String name = Optional.ofNullable(text(args.get("nome"))).orElse(text(session.senderName()));
+        if (name == null) {
+            return "Falta o nome de quem está comprando.";
+        }
+        CheckedItems checked = checkItems(session.companyId(), args.get("itens"));
+        if (!checked.problems().isEmpty()) {
+            return NOT_REGISTERED + String.join("; ", checked.problems())
+                    + ". Use consultar_catalogo e confirme com a pessoa.";
+        }
+        if (checked.items().isEmpty() || checked.items().size() > MAX_ITEMS) {
+            return NOT_REGISTERED + "informe de 1 a " + MAX_ITEMS + " itens.";
+        }
+        Conversation conversation = conversationRepository.findById(session.conversationId()).orElse(null);
+        if (conversation == null) {
+            return FAILURE;
+        }
+        ChannelType type = AgentToolSupport.channelType(channelRepository, conversation);
+        String phone = type == ChannelType.WHATSAPP ? conversation.getExternalPhone() : null;
+        UUID contactId = AgentToolSupport.contactOf(session, conversation, type, name, contacts,
+                conversationRepository);
+        OrderRequest request = request(args, contactId, name, phone, checked.items());
+        OrderView created = inTenant(session.companyId(), () -> orders.create(session.companyId(), request, null));
+        log.info("[AGENT][CATALOG] pedido {} registrado (company={}, conversation={})", created.number(),
+                session.companyId(), session.conversationId());
+        return "Pedido nº " + created.number() + " registrado. Total " + brl(created.total())
+                + ". Repita o resumo para a pessoa e diga que a equipe confirma o pagamento e a entrega.";
+    }
+
+    static OrderRequest request(Map<String, Object> args, UUID contactId, String name, String phone,
+                                List<OrderRequest.Item> items) {
+        String fulfillment = "retirada".equalsIgnoreCase(text(args.get("entrega"))) ? "PICKUP" : "DELIVERY";
+        String extra = text(args.get("observacoes"));
+        String notes = truncate("Pedido pelo agente de IA" + (extra == null ? "." : ": " + extra), 1000);
+        return new OrderRequest(contactId, truncate(name, 150), truncate(phone, 30), fulfillment,
+                text(args.get("endereco")), truncate(text(args.get("pagamento")), 40), false, null, notes, items);
+    }
+
+    /** Confere cada item no catálogo: existe, está ativo e, com o módulo Estoque, tem saldo. Preço do catálogo. */
+    CheckedItems checkItems(UUID companyId, Object rawItems) {
+        boolean stock = tracksStock(companyId);
+        List<OrderRequest.Item> items = new ArrayList<>();
+        List<String> problems = new ArrayList<>();
+        List<?> entries = rawItems instanceof List<?> l ? l : List.of();
+        for (Object raw : entries) {
+            if (raw instanceof Map<?, ?> entry) {
+                checkItem(companyId, entry, stock, items, problems);
+            }
+        }
+        return new CheckedItems(items, problems);
+    }
+
+    private void checkItem(UUID companyId, Map<?, ?> entry, boolean stock, List<OrderRequest.Item> items,
+                           List<String> problems) {
+        UUID id = uuid(entry.get("id"));
+        BigDecimal quantity = AgentToolSupport.money(entry.get("quantidade"));
+        if (id == null || quantity == null) {
+            problems.add("item sem id ou quantidade");
+            return;
+        }
+        CatalogItemResponse product = find(companyId, id);
+        if (product == null || !product.active()) {
+            problems.add("item " + id + " não está no catálogo");
+        } else if (stock && product.type() == CatalogItemType.PRODUCT
+                && BigDecimal.valueOf(product.quantity()).compareTo(quantity) < 0) {
+            problems.add(product.name() + " só tem " + Math.max(product.quantity(), 0) + " em estoque");
+        } else {
+            items.add(new OrderRequest.Item(product.id(), product.name(), quantity,
+                    product.price() == null ? BigDecimal.ZERO : product.price()));
+        }
+    }
+
+    private CatalogItemResponse find(UUID companyId, UUID id) {
+        try {
+            return inTenant(companyId, () -> catalog.getById(companyId, id));
+        } catch (RuntimeException e) {
+            return null;
+        }
+    }
+
+    static String brl(BigDecimal value) {
+        return NumberFormat.getCurrencyInstance(Locale.forLanguageTag("pt-BR"))
+                .format(value == null ? BigDecimal.ZERO : value).replace(' ', ' ');
+    }
+
+    private static UUID uuid(Object value) {
+        try {
+            return value == null ? null : UUID.fromString(String.valueOf(value).trim());
+        } catch (IllegalArgumentException e) {
+            return null;
+        }
+    }
+}

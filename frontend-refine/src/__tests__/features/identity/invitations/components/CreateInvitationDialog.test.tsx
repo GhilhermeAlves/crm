@@ -42,11 +42,11 @@ describe("CreateInvitationDialog", () => {
     render(<CreateInvitationDialog companyId="co1" />);
     fireEvent.click(screen.getByRole("button", { name: "Convidar membro" }));
 
-    expect(screen.getByText(/Cadastre o e-mail da empresa/)).toBeTruthy();
+    expect(screen.getByText(/Conecte o e-mail da empresa/)).toBeTruthy();
     expect(screen.getByRole("button", { name: "Enviar convite" })).toHaveProperty("disabled", true);
 
     fireEvent.click(screen.getByLabelText("Enviar convite por e-mail"));
-    expect(screen.queryByText(/Cadastre o e-mail da empresa/)).toBeNull();
+    expect(screen.queryByText(/Conecte o e-mail da empresa/)).toBeNull();
     expect(screen.getByRole("button", { name: "Enviar convite" })).toHaveProperty(
       "disabled",
       false,

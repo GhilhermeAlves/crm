@@ -29,6 +29,10 @@ public class CompanyInvitation {
     private Map<String, String> companyPrefill;
     private String tokenHash;
     private UUID invitedBy;
+    /** E-mail de quem enviou: é o contato de suporte do convidado (V218). */
+    private String inviterEmail;
+    /** Conta já existente: quando definiu a senha nova exigida no aceite (V218). */
+    private LocalDateTime passwordUpdatedAt;
     private InvitationStatus status;
     private UUID companyId;
     private LocalDateTime expiresAt;
@@ -132,6 +136,17 @@ public class CompanyInvitation {
     public void setCompanyPrefill(Map<String, String> companyPrefill) { this.companyPrefill = companyPrefill; }
     public String getTokenHash() { return tokenHash; }
     public void setTokenHash(String tokenHash) { this.tokenHash = tokenHash; }
+    public String getInviterEmail() { return inviterEmail; }
+    public void setInviterEmail(String inviterEmail) { this.inviterEmail = inviterEmail; }
+    public LocalDateTime getPasswordUpdatedAt() { return passwordUpdatedAt; }
+    public void setPasswordUpdatedAt(LocalDateTime passwordUpdatedAt) { this.passwordUpdatedAt = passwordUpdatedAt; }
+
+    /** A conta existente trocou a senha durante este convite. */
+    public void markPasswordUpdated() {
+        this.passwordUpdatedAt = LocalDateTime.now();
+        this.updatedAt = this.passwordUpdatedAt;
+    }
+
     public UUID getInvitedBy() { return invitedBy; }
     public void setInvitedBy(UUID invitedBy) { this.invitedBy = invitedBy; }
     public InvitationStatus getStatus() { return status; }

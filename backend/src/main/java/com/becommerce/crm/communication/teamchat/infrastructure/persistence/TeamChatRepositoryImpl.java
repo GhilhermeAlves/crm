@@ -142,6 +142,13 @@ public class TeamChatRepositoryImpl implements TeamChatRepository {
     }
 
     @Override
+    public void delete(UUID companyId, UUID chatId) {
+        // Mensagens e participantes saem junto (ON DELETE CASCADE).
+        jdbc.update("DELETE FROM team_chats WHERE company_id = :companyId AND id = :chatId",
+                company(companyId).addValue("chatId", chatId));
+    }
+
+    @Override
     public List<TeamMessageResponse> findMessages(UUID companyId, UUID chatId, Long before, int limit) {
         List<TeamMessageResponse> found = new ArrayList<>(jdbc.query("""
                 SELECT id, seq, author_id, author_name, body, created_at FROM team_chat_messages

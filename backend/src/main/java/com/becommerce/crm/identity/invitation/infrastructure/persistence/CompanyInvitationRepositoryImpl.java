@@ -66,6 +66,8 @@ public class CompanyInvitationRepositoryImpl implements CompanyInvitationReposit
         e.setCompanyPrefill(i.getCompanyPrefill());
         e.setTokenHash(i.getTokenHash());
         e.setInvitedBy(i.getInvitedBy());
+        e.setInviterEmail(i.getInviterEmail());
+        e.setPasswordUpdatedAt(i.getPasswordUpdatedAt());
         e.setStatus(i.getStatus());
         e.setCompanyId(i.getCompanyId());
         e.setExpiresAt(i.getExpiresAt());
@@ -87,6 +89,8 @@ public class CompanyInvitationRepositoryImpl implements CompanyInvitationReposit
         i.setCompanyPrefill(e.getCompanyPrefill());
         i.setTokenHash(e.getTokenHash());
         i.setInvitedBy(e.getInvitedBy());
+        i.setInviterEmail(e.getInviterEmail());
+        i.setPasswordUpdatedAt(e.getPasswordUpdatedAt());
         i.setStatus(e.getStatus());
         i.setCompanyId(e.getCompanyId());
         i.setExpiresAt(e.getExpiresAt());

@@ -18,6 +18,7 @@ import com.becommerce.crm.identity.domain.exception.CrmAccessDeniedException;
 import com.becommerce.crm.identity.infrastructure.persistence.RoleSeedService;
 import com.becommerce.crm.shared.tenant.context.TenantContext;
 import org.junit.jupiter.api.BeforeEach;
+import com.becommerce.crm.identity.domain.event.AccountsClosedEvent;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.ArgumentCaptor;
@@ -421,7 +422,7 @@ class CompanyServiceTest {
 
         assertThrows(CompanyDeletionForbiddenException.class,
                 () -> companyService.deleteCompany(sampleCompany.getId(), sampleCompany.getId(), true));
-        verify(companyRepository, never()).deleteById(any());
+        verify(companyRepository, never()).deleteWithAccounts(any());
         verify(eventPublisher, never()).publish(any(CompanyDeletedEvent.class));
     }
 
@@ -429,12 +430,24 @@ class CompanyServiceTest {
     void shouldAllowSuperAdminDeletingOtherCompany() {
         UUID otherCompanyId = UUID.randomUUID();
         when(companyRepository.findById(otherCompanyId)).thenReturn(Optional.of(sampleCompany));
-        doNothing().when(companyRepository).deleteById(otherCompanyId);
+        when(companyRepository.deleteWithAccounts(otherCompanyId)).thenReturn(List.of());
 
         companyService.deleteCompany(otherCompanyId, sampleCompany.getId(), true);
 
-        verify(companyRepository).deleteById(otherCompanyId);
+        verify(companyRepository).deleteWithAccounts(otherCompanyId);
         verify(eventPublisher).publish(any(CompanyDeletedEvent.class));
+        verify(eventPublisher, never()).publish(any(AccountsClosedEvent.class));
+    }
+
+    @Test
+    void deletingCompanyAsksToRemoveTheLoginsOfAccountsThatOnlyExistedThere() {
+        UUID otherCompanyId = UUID.randomUUID();
+        when(companyRepository.findById(otherCompanyId)).thenReturn(Optional.of(sampleCompany));
+        when(companyRepository.deleteWithAccounts(otherCompanyId)).thenReturn(List.of("kc-1", "kc-2"));
+
+        companyService.deleteCompany(otherCompanyId, sampleCompany.getId(), true);
+
+        verify(eventPublisher).publish(new AccountsClosedEvent(List.of("kc-1", "kc-2")));
     }
 
     @Test
@@ -444,7 +457,7 @@ class CompanyServiceTest {
 
         assertThrows(CompanyNotFoundException.class,
                 () -> companyService.deleteCompany(id, id, true));
-        verify(companyRepository, never()).deleteById(any());
+        verify(companyRepository, never()).deleteWithAccounts(any());
     }
 
     @Test

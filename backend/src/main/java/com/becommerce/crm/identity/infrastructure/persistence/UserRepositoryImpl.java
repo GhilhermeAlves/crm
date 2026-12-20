@@ -66,6 +66,11 @@ public class UserRepositoryImpl implements UserRepository {
     }
 
     @Override
+    public Optional<String> releaseFromCompany(UUID userId, UUID companyId) {
+        return Optional.ofNullable(repository.releaseUser(userId, companyId));
+    }
+
+    @Override
     public boolean existsByEmail(String email) {
         return repository.existsByEmail(email);
     }

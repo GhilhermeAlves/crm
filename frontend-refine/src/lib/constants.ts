@@ -51,7 +51,6 @@ export const ROUTES = {
   SETTINGS_WHATSAPP: "/connections/integrations/whatsapp",
   SETTINGS_EMAIL: "/connections/integrations/email",
   SETTINGS_IMPORT: "/settings/import",
-  SETTINGS_TELEGRAM: "/connections/integrations/telegram",
   SETTINGS_COMPANY: "/settings/company",
   SETTINGS_COMPANY_PREFERENCES: "/settings/company/preferences",
   SETTINGS_COMPANY_USERS_NEW: "/settings/company/users/new",
@@ -87,7 +86,8 @@ export const ROUTES = {
   FINANCE: "/finance",
   FINANCE_CONTROL: "/finance/control",
   FINANCE_CREDIT_SIMULATOR: "/finance/credit-simulator",
-  FINANCE_CARD_FEES: "/finance/card-fees",
+  /** Aba Taxas do cartão da tela Simulador e taxas. */
+  FINANCE_CARD_FEES: "/finance/credit-simulator?aba=taxas",
   CARD_FEE_PRESETS: "/card-fee-presets",
   REPORTS_ANALYTICS: "/reports/analytics",
   REPORTS_OVERVIEW: "/reports/overview",

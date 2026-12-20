@@ -4,6 +4,9 @@ import com.becommerce.crm.automation.ai.application.dto.AgentDtos.AnswerQuestion
 import com.becommerce.crm.automation.ai.application.dto.AgentDtos.KnowledgeDocumentRequest;
 import com.becommerce.crm.automation.ai.application.dto.AgentDtos.KnowledgeDocumentResponse;
 import com.becommerce.crm.automation.ai.application.dto.AgentDtos.UnansweredQuestionResponse;
+import com.becommerce.crm.automation.ai.application.dto.AgentSuiteDtos.FaqSaveRequest;
+import com.becommerce.crm.automation.ai.application.dto.AgentSuiteDtos.FaqSuggestionsResponse;
+import com.becommerce.crm.automation.ai.application.service.KnowledgeFaqService;
 import com.becommerce.crm.automation.ai.application.service.KnowledgeService;
 import com.becommerce.crm.shared.security.filter.CurrentUser;
 import jakarta.validation.Valid;
@@ -35,9 +38,26 @@ import java.util.UUID;
 public class AiKnowledgeController {
 
     private final KnowledgeService knowledge;
+    private final KnowledgeFaqService faqs;
 
-    public AiKnowledgeController(KnowledgeService knowledge) {
+    public AiKnowledgeController(KnowledgeService knowledge, KnowledgeFaqService faqs) {
         this.knowledge = knowledge;
+        this.faqs = faqs;
+    }
+
+    /** Perguntas e respostas sugeridas pela IA a partir do documento, para revisão (não grava). */
+    @PostMapping("/api/v1/ai/knowledge/{id}/faq-suggestions")
+    public FaqSuggestionsResponse suggestFaqs(@PathVariable UUID id, @AuthenticationPrincipal CurrentUser user) {
+        return faqs.suggest(AiAgentProfileController.company(user), user.userId(), id);
+    }
+
+    /** Grava como FAQ as perguntas aprovadas, no mesmo agente e assunto do documento. */
+    @PostMapping("/api/v1/ai/knowledge/{id}/faqs")
+    public ResponseEntity<List<KnowledgeDocumentResponse>> saveFaqs(@PathVariable UUID id,
+                                                                    @Valid @RequestBody FaqSaveRequest request,
+                                                                    @AuthenticationPrincipal CurrentUser user) {
+        return ResponseEntity.status(HttpStatus.CREATED)
+                .body(faqs.save(AiAgentProfileController.company(user), id, request.items()));
     }
 
     @GetMapping("/api/v1/ai/knowledge")

@@ -33,14 +33,19 @@ class CompanyPlanModulesTest {
     @Test
     void featuresArriveAtTheProposedPlan() {
         assertTrue(CompanyPlan.STARTER.defaultModules().contains(CompanyModule.FINANCE));
+        assertTrue(CompanyPlan.STARTER.defaultModules().contains(CompanyModule.CRM));
+        assertTrue(CompanyPlan.STARTER.defaultModules().contains(CompanyModule.SALES));
+        assertFalse(CompanyPlan.BUSINESS.defaultModules().contains(CompanyModule.EMAIL_SETTINGS));
         assertFalse(CompanyPlan.STARTER.defaultModules().contains(CompanyModule.INBOX));
         assertTrue(CompanyPlan.PROFESSIONAL.defaultModules().contains(CompanyModule.INBOX));
+        assertTrue(CompanyPlan.PROFESSIONAL.defaultModules().contains(CompanyModule.CHANNELS));
+        assertFalse(CompanyPlan.BUSINESS.defaultModules().contains(CompanyModule.CARD_FEES));
         assertFalse(CompanyPlan.PROFESSIONAL.defaultModules().contains(CompanyModule.WORKFLOWS));
         assertTrue(CompanyPlan.BUSINESS.defaultModules().contains(CompanyModule.AI_AGENT));
         assertTrue(CompanyPlan.STARTER.defaultModules().contains(CompanyModule.CREDIT_SIMULATOR));
         assertTrue(CompanyPlan.STARTER.defaultModules().contains(CompanyModule.PATIENT_BILLING));
         assertTrue(CompanyPlan.PROFESSIONAL.defaultModules().contains(CompanyModule.WHATSAPP));
-        assertFalse(CompanyPlan.PROFESSIONAL.defaultModules().contains(CompanyModule.TELEGRAM));
+        assertTrue(CompanyPlan.PROFESSIONAL.defaultModules().contains(CompanyModule.TELEGRAM));
         assertTrue(CompanyPlan.BUSINESS.defaultModules().contains(CompanyModule.TELEGRAM));
         assertEquals(EnumSet.allOf(CompanyModule.class), CompanyPlan.ENTERPRISE.defaultModules());
     }
