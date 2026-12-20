@@ -20,6 +20,7 @@ import {
   type ConversationMode,
   type ConversationSla,
   type InboxQueue,
+  agentLabel,
 } from "../../types/omnichannel.types";
 import { useNow } from "../../hooks/useOmnichannel";
 import { slaStatus } from "../../utils/sla";
@@ -42,6 +43,8 @@ type Props = {
   /** Conversa de grupo: ícone próprio e sem os botões da IA. */
   isGroup?: boolean;
   mode: ConversationMode;
+  /** Agente de IA que atende agora (nome completo). */
+  agentName?: string | null;
   /** Minutos até a 1ª resposta; null = ainda sem resposta; undefined = não mostra. */
   firstResponseMinutes?: number | null;
   /** Prazo do protocolo aberto. */
@@ -86,6 +89,7 @@ export function ThreadHeader({
   contactLinked,
   isGroup = false,
   mode,
+  agentName,
   firstResponseMinutes,
   sla,
   showOwner = false,
@@ -233,7 +237,7 @@ export function ThreadHeader({
         {!humanMode && (
           <Badge variant="outline" className="gap-1">
             <LionIcon className="h-3.5 w-3.5" />
-            {t("inbox.tab.ai")}
+            {agentLabel(agentName)}
           </Badge>
         )}
         {!humanMode && onTakeover && (

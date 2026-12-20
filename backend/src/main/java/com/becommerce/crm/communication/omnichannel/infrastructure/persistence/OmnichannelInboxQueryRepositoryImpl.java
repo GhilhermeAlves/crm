@@ -71,6 +71,19 @@ public class OmnichannelInboxQueryRepositoryImpl implements OmnichannelInboxQuer
     static final String PINNED = "EXISTS (SELECT 1 FROM omnichannel_pinned_conversations pin"
             + " WHERE pin.conversation_id = c.id AND pin.user_id = CAST(:userId AS uuid))";
 
+    /**
+     * Agente que atende agora, na ordem do AgentRoutingService: o da conversa (handoff),
+     * o do número (só LIGADO) e o padrão da empresa (só LIGADO).
+     */
+    static final String AGENT_NAME = """
+            COALESCE(
+                (SELECT ap.name FROM agent_profiles ap WHERE ap.id = c.agent_profile_id AND ap.is_active),
+                (SELECT ap.name FROM agent_profiles ap
+                  WHERE ap.id = ch.agent_profile_id AND ap.is_active AND ap.status = 'LIGADO'),
+                (SELECT ap.name FROM agent_profiles ap
+                  WHERE ap.company_id = c.company_id AND ap.is_default AND ap.is_active AND ap.status = 'LIGADO'
+                  LIMIT 1))""";
+
     static final String SELECT = select("FALSE");
     static final String LIST_SELECT = select(PINNED);
 
@@ -91,8 +104,9 @@ public class OmnichannelInboxQueryRepositoryImpl implements OmnichannelInboxQuer
                    c.waiting_since, c.first_response_at, c.snoozed_until, c.is_group,
                    tk.first_responded_at, tk.first_attention_at, tk.first_critical_at,
                    tk.resolution_attention_at, tk.resolution_critical_at, tk.sla_paused_since,
-                   ch.provider, CASE WHEN %s THEN %s END AS last_inbound_at
-            """.formatted(HUMAN, pinned, WINDOWED, LAST_INBOUND);
+                   ch.provider, CASE WHEN %s THEN %s END AS last_inbound_at,
+                   %s AS agent_name
+            """.formatted(HUMAN, pinned, WINDOWED, LAST_INBOUND, AGENT_NAME);
     }
 
     static final RowMapper<ConversationResponse> MAPPER = OmnichannelInboxQueryRepositoryImpl::map;
@@ -341,7 +355,7 @@ public class OmnichannelInboxQueryRepositoryImpl implements OmnichannelInboxQuer
                 sla(rs), MessageWindow.appliesTo(ChannelProvider.valueOf(rs.getString("provider")))
                         ? MessageWindow.since(toLocal(rs.getTimestamp("last_inbound_at"))) : null,
                 part(rs.getString("last_message_state"), 0), part(rs.getString("last_message_state"), 1),
-                rs.getBoolean("pinned"));
+                rs.getBoolean("pinned"), rs.getString("agent_name"));
     }
 
     /** "OUTBOUND:READ" → direção (0) ou situação (1). */
