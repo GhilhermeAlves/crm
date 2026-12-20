@@ -72,7 +72,7 @@ public final class AgentContextRenderer {
     }
 
     /** Camada permanente: quem o agente é e como se comporta. */
-    static String agentConfiguration(AgentConfig agent) {
+    public static String agentConfiguration(AgentConfig agent) {
         if (!agent.hasStructuredProfile()) {
             return agent.getLegacyPrompt();
         }
