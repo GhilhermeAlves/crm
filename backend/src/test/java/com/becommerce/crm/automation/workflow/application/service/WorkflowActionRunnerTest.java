@@ -161,4 +161,22 @@ class WorkflowActionRunnerTest {
         verify(executionRepository).updateResult(any(), eq(companyId), eq(ExecutionStatus.FAILED),
                 isNull(), contains("Contato inválido"));
     }
+
+    @Test
+    void run_sendAiEmail_delegatesToTheFollowUpService() {
+        var followUps = mock(AiEmailFollowUpService.class);
+        runner.setAiEmailFollowUps(followUps);
+        Workflow wf = workflow();
+        WorkflowAction action = WorkflowAction.create(companyId, wf.getId(), ActionType.SEND_AI_EMAIL, 0,
+                "{\"objective\":\"Retomar\"}");
+        when(executionRepository.insertNew(any(), eq(companyId), any(), any(), any(), any(), any(), any()))
+                .thenReturn(1);
+        WorkflowTriggerEvent event = stageChangedEvent();
+        when(followUps.start(wf, action.getConfig(), event)).thenReturn("E-mail enviado (1/2): A1");
+
+        runner.run(wf, action, event);
+
+        verify(executionRepository).updateResult(any(), eq(companyId), eq(ExecutionStatus.SUCCESS),
+                eq("E-mail enviado (1/2): A1"), isNull());
+    }
 }

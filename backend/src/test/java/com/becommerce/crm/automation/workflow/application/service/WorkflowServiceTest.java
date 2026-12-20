@@ -19,6 +19,7 @@ import com.becommerce.crm.automation.workflow.domain.WorkflowExecution;
 import com.becommerce.crm.automation.workflow.domain.WorkflowNotFoundException;
 import com.becommerce.crm.automation.workflow.domain.WorkflowRun;
 import com.becommerce.crm.automation.workflow.domain.WorkflowRunStatus;
+import com.becommerce.crm.automation.workflow.domain.WorkflowValidationException;
 import com.becommerce.crm.shared.tenant.context.TenantContext;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import org.junit.jupiter.api.AfterEach;
@@ -252,5 +253,53 @@ class WorkflowServiceTest {
         assertEquals(existing.getId(), summaries.get(0).workflowId());
         assertEquals(3, summaries.get(0).runCount());
         assertEquals("contato inválido", summaries.get(0).lastError());
+    }
+
+    private WorkflowActionRequest aiEmailAction(Map<String, Object> config) {
+        return new WorkflowActionRequest(null, ActionType.SEND_AI_EMAIL, 0, config);
+    }
+
+    private CreateWorkflowRequest aiEmailRequest(TriggerEvent trigger, Map<String, Object> config) {
+        return new CreateWorkflowRequest("Retomar por e-mail", null, trigger, List.of(),
+                List.of(aiEmailAction(config)));
+    }
+
+    @Test
+    void aiEmailActionNeedsAgentAndObjectiveAndABusinessTrigger() {
+        UUID agent = UUID.randomUUID();
+        var noObjective = assertThrows(WorkflowValidationException.class, () -> service.create(companyId,
+                aiEmailRequest(TriggerEvent.OPPORTUNITY_STALLED, Map.of("agentProfileId", agent.toString()))));
+        assertEquals("Escreva o objetivo do e-mail.", noObjective.getMessage());
+
+        var noAgent = assertThrows(WorkflowValidationException.class, () -> service.create(companyId,
+                aiEmailRequest(TriggerEvent.OPPORTUNITY_STALLED, Map.of("objective", "Retomar"))));
+        assertEquals("Escolha o agente que escreve o e-mail.", noAgent.getMessage());
+
+        var wrongTrigger = assertThrows(WorkflowValidationException.class, () -> service.create(companyId,
+                aiEmailRequest(TriggerEvent.CONTACT_CREATED,
+                        Map.of("agentProfileId", agent.toString(), "objective", "Retomar"))));
+        assertTrue(wrongTrigger.getMessage().contains("gatilho de negócio"));
+
+        assertDoesNotThrow(() -> service.create(companyId, aiEmailRequest(TriggerEvent.OPPORTUNITY_STAGE_CHANGED,
+                Map.of("agentProfileId", agent.toString(), "objective", "Retomar"))));
+    }
+
+    @Test
+    void cannotActivateBeforeThePreview() {
+        UUID agent = UUID.randomUUID();
+        Workflow w = Workflow.create(companyId, "Retomar", null, TriggerEvent.OPPORTUNITY_STALLED);
+        w.replaceActions(List.of(com.becommerce.crm.automation.workflow.domain.WorkflowAction.create(companyId,
+                w.getId(), ActionType.SEND_AI_EMAIL, 0,
+                "{\"agentProfileId\":\"" + agent + "\",\"objective\":\"Retomar\"}")));
+        when(workflowRepository.findById(w.getId())).thenReturn(Optional.of(w));
+
+        var e = assertThrows(WorkflowValidationException.class, () -> service.activate(companyId, w.getId()));
+        assertEquals("Gere uma amostra do e-mail antes de ativar.", e.getMessage());
+        assertFalse(w.isActive());
+
+        w.replaceActions(List.of(com.becommerce.crm.automation.workflow.domain.WorkflowAction.create(companyId,
+                w.getId(), ActionType.SEND_AI_EMAIL, 0,
+                "{\"agentProfileId\":\"" + agent + "\",\"objective\":\"Retomar\",\"previewedAt\":\"2026-12-20T10:00:00\"}")));
+        assertTrue(service.activate(companyId, w.getId()).active());
     }
 }

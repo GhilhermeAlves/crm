@@ -11,6 +11,8 @@ import com.becommerce.crm.automation.workflow.application.dto.WorkflowRunDetailR
 import com.becommerce.crm.automation.workflow.application.dto.WorkflowRunResponse;
 import com.becommerce.crm.automation.workflow.application.dto.WorkflowRunSummary;
 import com.becommerce.crm.automation.workflow.application.port.input.WorkflowUseCase;
+import com.becommerce.crm.automation.ai.application.email.AiEmailService;
+import com.becommerce.crm.automation.workflow.application.service.WorkflowService;
 import com.becommerce.crm.shared.security.config.CurrentCompanyId;
 import jakarta.validation.Valid;
 import org.springframework.format.annotation.DateTimeFormat;
@@ -33,8 +35,11 @@ public class WorkflowController {
 
     private final WorkflowUseCase workflowUseCase;
 
-    public WorkflowController(WorkflowUseCase workflowUseCase) {
+    private final WorkflowService workflowService;
+
+    public WorkflowController(WorkflowUseCase workflowUseCase, WorkflowService workflowService) {
         this.workflowUseCase = workflowUseCase;
+        this.workflowService = workflowService;
     }
 
     @PostMapping("/api/v1/companies/{companyId}/workflows")
@@ -43,6 +48,14 @@ public class WorkflowController {
             @CurrentCompanyId("Você só pode gerenciar workflows da sua própria empresa.") UUID companyId,
             @Valid @RequestBody CreateWorkflowRequest request) {
         return ResponseEntity.status(HttpStatus.CREATED).body(workflowUseCase.create(companyId, request));
+    }
+
+    @PostMapping("/api/v1/companies/{companyId}/workflows/email-preview")
+    @PreAuthorize("hasAuthority('workflow:create')")
+    public ResponseEntity<AiEmailService.Sample> emailPreview(
+            @CurrentCompanyId("Você só pode gerenciar workflows da sua própria empresa.") UUID companyId,
+            @RequestBody WorkflowService.EmailPreviewRequest request) {
+        return ResponseEntity.ok(workflowService.emailPreview(companyId, request));
     }
 
     @GetMapping("/api/v1/companies/{companyId}/workflows")

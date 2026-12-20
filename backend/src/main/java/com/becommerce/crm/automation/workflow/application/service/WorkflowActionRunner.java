@@ -76,6 +76,24 @@ public class WorkflowActionRunner {
         this.jdbc = jdbc;
     }
 
+    private AiEmailFollowUpService aiEmailFollowUps;
+
+    @org.springframework.beans.factory.annotation.Autowired(required = false)
+    public void setAiEmailFollowUps(AiEmailFollowUpService service) {
+        this.aiEmailFollowUps = service;
+    }
+
+    private String executeSendAiEmail(Workflow workflow, String configJson, WorkflowTriggerEvent event) {
+        if (aiEmailFollowUps == null) {
+            return "Não enviado: e-mail indisponível.";
+        }
+        try {
+            return aiEmailFollowUps.start(workflow, configJson, event);
+        } finally {
+            com.becommerce.crm.shared.tenant.context.TenantContext.setCompanyId(event.companyId());
+        }
+    }
+
     private String executeSendWhatsApp(Workflow workflow, String configJson, WorkflowTriggerEvent event) {
         if (whatsAppSender == null) {
             return "Não enviado: WhatsApp indisponível.";
@@ -158,6 +176,7 @@ public class WorkflowActionRunner {
             case SEND_NOTIFICATION -> executeSendNotification(action.getConfig(), event);
             case EXECUTE_CAMPAIGN -> executeCampaign(action.getConfig(), event);
             case SEND_WHATSAPP_MESSAGE -> executeSendWhatsApp(workflow, action.getConfig(), event);
+            case SEND_AI_EMAIL -> executeSendAiEmail(workflow, action.getConfig(), event);
         };
     }
 

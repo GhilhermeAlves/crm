@@ -27,7 +27,11 @@ import com.becommerce.crm.automation.workflow.domain.WorkflowNotFoundException;
 import com.becommerce.crm.automation.workflow.domain.WorkflowRun;
 import com.becommerce.crm.automation.workflow.domain.WorkflowRunStatus;
 import com.becommerce.crm.automation.workflow.domain.WorkflowValidationException;
+import com.becommerce.crm.automation.ai.application.email.AiEmailService;
+import com.becommerce.crm.automation.workflow.domain.ActionType;
+import com.becommerce.crm.automation.workflow.domain.TriggerEvent;
 import com.becommerce.crm.shared.tenant.context.TenantContext;
+import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.core.JsonProcessingException;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import org.springframework.stereotype.Service;
@@ -71,12 +75,26 @@ public class WorkflowService implements WorkflowUseCase {
         this.objectMapper = objectMapper;
     }
 
+    private AiEmailService aiEmailService;
+    private org.springframework.jdbc.core.JdbcTemplate jdbc;
+
+    @org.springframework.beans.factory.annotation.Autowired(required = false)
+    public void setAiEmailService(AiEmailService aiEmailService) {
+        this.aiEmailService = aiEmailService;
+    }
+
+    @org.springframework.beans.factory.annotation.Autowired(required = false)
+    public void setJdbc(org.springframework.jdbc.core.JdbcTemplate jdbc) {
+        this.jdbc = jdbc;
+    }
+
     @Override
     @Transactional
     public WorkflowResponse create(UUID companyId, CreateWorkflowRequest request) {
         try {
             TenantContext.setCompanyId(companyId);
             validateAtLeastOneAction(request.actions());
+            validateAiEmail(request.trigger(), request.actions());
             Workflow workflow = Workflow.create(companyId, request.name(), request.description(), request.trigger());
             workflow.setStalledAfterHours(request.stalledAfterHours());
             buildChildren(workflow, request.conditions(), request.actions());
@@ -104,6 +122,7 @@ public class WorkflowService implements WorkflowUseCase {
         try {
             TenantContext.setCompanyId(companyId);
             validateAtLeastOneAction(request.actions());
+            validateAiEmail(request.trigger(), request.actions());
             Workflow workflow = requireOwned(companyId, workflowId);
             workflow.update(request.name(), request.description(), request.trigger());
             workflow.setStalledAfterHours(request.stalledAfterHours());
@@ -121,6 +140,7 @@ public class WorkflowService implements WorkflowUseCase {
         try {
             TenantContext.setCompanyId(companyId);
             Workflow workflow = requireOwned(companyId, workflowId);
+            requireEmailPreviewed(workflow);
             workflow.activate();
             workflowRepository.save(workflow);
             return toResponse(workflow);
@@ -305,6 +325,69 @@ public class WorkflowService implements WorkflowUseCase {
     private void validateAtLeastOneAction(List<WorkflowActionRequest> actions) {
         if (actions == null || actions.isEmpty()) {
             throw new WorkflowValidationException("Pelo menos uma ação é obrigatória.");
+        }
+    }
+
+    private void validateAiEmail(TriggerEvent trigger, List<WorkflowActionRequest> actions) {
+        for (WorkflowActionRequest a : actions) {
+            if (a.actionType() != ActionType.SEND_AI_EMAIL) {
+                continue;
+            }
+            if (trigger != TriggerEvent.OPPORTUNITY_STALLED && trigger != TriggerEvent.OPPORTUNITY_STAGE_CHANGED
+                    && trigger != TriggerEvent.OPPORTUNITY_CREATED) {
+                throw new WorkflowValidationException("O e-mail da IA só funciona com gatilho de negócio.");
+            }
+            Map<String, Object> cfg = a.config() == null ? Map.of() : a.config();
+            if (text(cfg.get("agentProfileId")).isBlank()) {
+                throw new WorkflowValidationException("Escolha o agente que escreve o e-mail.");
+            }
+            if (text(cfg.get("objective")).isBlank()) {
+                throw new WorkflowValidationException("Escreva o objetivo do e-mail.");
+            }
+        }
+    }
+
+    private static String text(Object value) {
+        return value == null ? "" : value.toString().strip();
+    }
+
+    /** A edição recria as ações: o "previewedAt" vive no config persistido de cada ação de e-mail. */
+    private void requireEmailPreviewed(Workflow workflow) {
+        for (WorkflowAction a : workflow.getActions()) {
+            if (a.getActionType() != ActionType.SEND_AI_EMAIL) {
+                continue;
+            }
+            if (text(parseConfig(a.getConfig()).get("previewedAt")).isBlank()) {
+                throw new WorkflowValidationException("Gere uma amostra do e-mail antes de ativar.");
+            }
+        }
+    }
+
+    public record EmailPreviewRequest(UUID agentProfileId, String objective, String stageName) {
+    }
+
+    /** Amostra sem estado: usa um negócio real da etapa (ou dados de exemplo) e não grava nada. */
+    @Transactional(readOnly = true)
+    public AiEmailService.Sample emailPreview(UUID companyId, EmailPreviewRequest r) {
+        if (aiEmailService == null || jdbc == null) {
+            throw new WorkflowValidationException("E-mail da IA indisponível.");
+        }
+        if (r.agentProfileId() == null || r.objective() == null || r.objective().isBlank()) {
+            throw new WorkflowValidationException("Escolha o agente e escreva o objetivo do e-mail.");
+        }
+        try {
+            TenantContext.setCompanyId(companyId);
+            String stage = r.stageName() == null || r.stageName().isBlank() ? null : r.stageName();
+            UUID[] pick = jdbc.query("""
+                    SELECT o.contact_id, o.id FROM opportunities o JOIN stages s ON s.id = o.stage_id
+                     WHERE o.company_id = ? AND o.status = 'OPEN' AND o.contact_id IS NOT NULL
+                       AND (CAST(? AS text) IS NULL OR s.name = ?)
+                     ORDER BY o.updated_at DESC LIMIT 1""",
+                    (rs, n) -> new UUID[] {rs.getObject(1, UUID.class), rs.getObject(2, UUID.class)},
+                    companyId, stage, stage).stream().findFirst().orElse(new UUID[] {null, null});
+            return aiEmailService.sample(companyId, r.agentProfileId(), r.objective().strip(), pick[0], pick[1]);
+        } finally {
+            TenantContext.clear();
         }
     }
 
