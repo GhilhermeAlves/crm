@@ -4,6 +4,7 @@ import com.becommerce.crm.analytics.audit.application.service.TenantAuditRecorde
 import com.becommerce.crm.analytics.audit.domain.AuditAction;
 import com.becommerce.crm.analytics.audit.domain.AuditModule;
 import com.becommerce.crm.communication.notification.application.EmailSender;
+import com.becommerce.crm.communication.omnichannel.application.service.WorkflowWhatsAppSender;
 import com.becommerce.crm.identity.application.port.output.UserRepository;
 import com.becommerce.crm.identity.application.service.AuthService;
 import com.becommerce.crm.identity.domain.User;
@@ -77,6 +78,7 @@ public class CompanyInvitationService {
     private CompanyInvitationDocumentService documentService;
     private ModulePriceService modulePriceService;
     private CompanyMailService companyMail;
+    private WorkflowWhatsAppSender whatsAppSender;
 
     public CompanyInvitationService(CompanyInvitationRepository repository,
                                     CompanyUseCase companyUseCase,
@@ -106,6 +108,11 @@ public class CompanyInvitationService {
     @Autowired(required = false)
     public void setModulePriceService(ModulePriceService modulePriceService) {
         this.modulePriceService = modulePriceService;
+    }
+
+    @Autowired(required = false)
+    public void setWhatsAppSender(WorkflowWhatsAppSender whatsAppSender) {
+        this.whatsAppSender = whatsAppSender;
     }
 
     @Autowired(required = false)
@@ -145,11 +152,32 @@ public class CompanyInvitationService {
         if (request.shouldSendEmail()) {
             emailSender.sendInvitation(email, "" /* vazio = convite de abertura de empresa */, "ADMIN", url);
         }
+        Boolean whatsAppSent = request.shouldSendWhatsApp()
+                ? sendByWhatsApp(inviterCompanyId, request.whatsappPhone(), invitation, url)
+                : null;
         auditor.record(inviterCompanyId, AuditAction.CREATE, AuditModule.INVITATIONS, "CompanyInvitation",
                 invitation.getId().toString(), "Convite de criação de empresa para " + email, invitedBy,
                 Map.of("email", email, "segment", segment, "plan", plan,
-                        "sent", String.valueOf(request.shouldSendEmail())));
-        return new LinkResponse(toResponse(invitation), url);
+                        "sent", String.valueOf(request.shouldSendEmail()),
+                        "whatsapp", String.valueOf(whatsAppSent)));
+        return new LinkResponse(toResponse(invitation), url, whatsAppSent);
+    }
+
+    /** O link sai pelo WhatsApp conectado de quem convida; a conversa fica no Atendimento. */
+    private boolean sendByWhatsApp(UUID inviterCompanyId, String phone, CompanyInvitation invitation, String url) {
+        if (whatsAppSender == null) {
+            return false;
+        }
+        String greeting = invitation.getInviteeName() == null ? "Olá!" : "Olá, " + invitation.getInviteeName() + "!";
+        String body = greeting + " Você recebeu um convite para criar a sua empresa no CRM.\n\n"
+                + "Acesse o link para criar sua conta e conferir os dados:\n" + url;
+        return whatsAppSender.sendToPhone(inviterCompanyId, phone, body, "Convite de empresa");
+    }
+
+    /** Diálogo de convite: mostra o botão de WhatsApp só quando há canal conectado. */
+    @Transactional(readOnly = true)
+    public boolean whatsAppAvailable(UUID inviterCompanyId) {
+        return whatsAppSender != null && whatsAppSender.hasActiveChannel(inviterCompanyId);
     }
 
     @Transactional(readOnly = true)

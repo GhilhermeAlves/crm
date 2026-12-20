@@ -20,13 +20,27 @@ export function useCompanyInvitations(enabled: boolean) {
   });
 }
 
+/** Mostra o envio por WhatsApp no convite só quando há canal conectado. */
+export function useInvitationWhatsAppAvailable(enabled: boolean) {
+  return useQuery({
+    queryKey: [...KEY, "whatsapp-available"],
+    queryFn: () => CompanyInvitationService.whatsAppAvailable(),
+    enabled,
+    staleTime: 60_000,
+  });
+}
+
 export function useCreateCompanyInvitation() {
   const queryClient = useQueryClient();
   return useMutation({
     mutationFn: (data: CreateCompanyInvitationRequest) => CompanyInvitationService.create(data),
-    onSuccess: () => {
+    onSuccess: (link) => {
       queryClient.invalidateQueries({ queryKey: KEY });
       toast.success("Convite de empresa criado");
+      if (link.whatsAppSent === true) toast.success("Link enviado pelo WhatsApp da empresa");
+      if (link.whatsAppSent === false) {
+        toast.warning("O WhatsApp não saiu: a empresa está sem WhatsApp conectado");
+      }
     },
     onError: showError,
   });

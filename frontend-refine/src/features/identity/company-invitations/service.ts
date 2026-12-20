@@ -18,6 +18,11 @@ export const CompanyInvitationService = {
     const response = await api.get<CompanyInvitation[]>(BASE);
     return response.data;
   },
+  /** Se a empresa de quem convida tem WhatsApp conectado para mandar o link. */
+  async whatsAppAvailable(): Promise<boolean> {
+    const response = await api.get<{ available: boolean }>(`${BASE}/whatsapp-available`);
+    return response.data.available;
+  },
   async create(data: CreateCompanyInvitationRequest): Promise<CompanyInvitationLink> {
     const response = await api.post<CompanyInvitationLink>(BASE, data);
     return response.data;

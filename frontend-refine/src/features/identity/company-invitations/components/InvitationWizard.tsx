@@ -35,7 +35,7 @@ import {
   type CompanyField,
 } from "./invitationForm";
 
-const STEPS = ["Acesso", "Cadastro", "Plano", "Módulos", "Endereço", "Concluir"] as const;
+const STEPS = ["Acesso", "Cadastro", "Módulos", "Plano", "Endereço", "Concluir"] as const;
 
 const MODULE_LABEL = new Map<string, string>(MODULE_OPTIONS.map((o) => [o.value, o.label]));
 
@@ -87,6 +87,14 @@ export function InvitationWizard({
     setStep((s) => Math.max(s - 1, 0));
   }
 
+  /** Etapas do topo: volta para uma etapa já passada. A de acesso só volta para conta nova. */
+  function backTo(target: number) {
+    if (target >= step || submitting) return;
+    if (target === 0 && preview.hasAccount) return;
+    setError(null);
+    setStep(target);
+  }
+
   async function finish() {
     if (inFlight.current) return;
     const problem = validate(1) ?? validate(4);
@@ -117,7 +125,7 @@ export function InvitationWizard({
 
   return (
     <div className="space-y-5">
-      <Stepper current={step} />
+      <Stepper current={step} onSelect={backTo} lockFirst={preview.hasAccount} />
 
       {step === 0 &&
         (preview.hasAccount ? (
@@ -144,8 +152,8 @@ export function InvitationWizard({
           <DocumentsBlock token={token} documents={preview.documents} />
         </div>
       )}
-      {step === 2 && <PlanBlock preview={preview} />}
-      {step === 3 && <ModulesBlock token={token} preview={preview} />}
+      {step === 2 && <ModulesBlock token={token} preview={preview} />}
+      {step === 3 && <PlanBlock preview={preview} />}
       {step === 4 && (
         <FieldsBlock
           legend="Endereço da empresa"
@@ -191,7 +199,16 @@ export function InvitationWizard({
   );
 }
 
-function Stepper({ current }: { current: number }) {
+function Stepper({
+  current,
+  onSelect,
+  lockFirst,
+}: {
+  current: number;
+  onSelect: (index: number) => void;
+  /** Conta existente: a senha já foi trocada, não volta para o acesso. */
+  lockFirst: boolean;
+}) {
   return (
     <ol className="flex flex-wrap justify-center gap-x-3 gap-y-1 text-xs" aria-label="Etapas">
       {STEPS.map((label, index) => (
@@ -203,8 +220,21 @@ function Stepper({ current }: { current: number }) {
             index === current ? "font-semibold text-crm-primary" : "text-crm-text-secondary",
           )}
         >
-          {index < current ? <Check className="h-3 w-3" /> : <span>{index + 1}.</span>}
-          {label}
+          {index < current && !(index === 0 && lockFirst) ? (
+            <button
+              type="button"
+              className="flex items-center gap-1 underline-offset-2 hover:text-crm-primary hover:underline"
+              onClick={() => onSelect(index)}
+            >
+              <Check className="h-3 w-3" />
+              {label}
+            </button>
+          ) : (
+            <>
+              {index < current ? <Check className="h-3 w-3" /> : <span>{index + 1}.</span>}
+              {label}
+            </>
+          )}
         </li>
       ))}
     </ol>

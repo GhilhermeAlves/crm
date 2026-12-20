@@ -41,6 +41,7 @@ import org.springframework.web.multipart.MultipartFile;
 
 import java.io.IOException;
 import java.util.List;
+import java.util.Map;
 import java.util.UUID;
 
 /**
@@ -84,6 +85,13 @@ public class CompanyInvitationController {
     public ResponseEntity<DocumentReadResponse> readDocument(@RequestPart("file") MultipartFile file)
             throws IOException {
         return ResponseEntity.ok(documentReader.read(file.getBytes()));
+    }
+
+    /** Mostra o botão "Enviar por WhatsApp" no convite só quando a empresa tem canal conectado. */
+    @GetMapping("/whatsapp-available")
+    @PreAuthorize("hasRole('SUPER_ADMIN')")
+    public ResponseEntity<Map<String, Boolean>> whatsAppAvailable(@AuthenticationPrincipal CurrentUser principal) {
+        return ResponseEntity.ok(Map.of("available", invitationService.whatsAppAvailable(principal.companyId())));
     }
 
     @GetMapping

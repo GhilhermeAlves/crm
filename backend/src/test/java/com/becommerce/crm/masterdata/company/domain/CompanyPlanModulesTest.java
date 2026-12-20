@@ -17,7 +17,7 @@ class CompanyPlanModulesTest {
                 CompanyModule.CATALOG, CompanyModule.DOCUMENTS,
                 CompanyModule.TASKS, CompanyModule.STORAGE,
                 CompanyModule.PEOPLE, CompanyModule.SUPPLIERS, CompanyModule.EMPLOYEES, CompanyModule.LOCATIONS,
-                CompanyModule.TRICHOLOGY),
+                CompanyModule.PATIENT_BILLING, CompanyModule.TRICHOLOGY),
                 CompanyPlan.ESSENTIAL.defaultModules());
     }
 
@@ -43,7 +43,7 @@ class CompanyPlanModulesTest {
         assertFalse(CompanyPlan.PROFESSIONAL.defaultModules().contains(CompanyModule.WORKFLOWS));
         assertTrue(CompanyPlan.BUSINESS.defaultModules().contains(CompanyModule.AI_AGENT));
         assertTrue(CompanyPlan.STARTER.defaultModules().contains(CompanyModule.CREDIT_SIMULATOR));
-        assertTrue(CompanyPlan.STARTER.defaultModules().contains(CompanyModule.PATIENT_BILLING));
+        assertTrue(CompanyPlan.ESSENTIAL.defaultModules().contains(CompanyModule.PATIENT_BILLING));
         assertTrue(CompanyPlan.PROFESSIONAL.defaultModules().contains(CompanyModule.WHATSAPP));
         assertTrue(CompanyPlan.PROFESSIONAL.defaultModules().contains(CompanyModule.TELEGRAM));
         assertTrue(CompanyPlan.BUSINESS.defaultModules().contains(CompanyModule.TELEGRAM));
