@@ -41,4 +41,12 @@ class WhatsAppTextFormatterTest {
     void cifraoNoTextoNaoQuebraASubstituicao() {
         assertEquals("*R$ 1.500,00 em $USD*", WhatsAppTextFormatter.toWhatsApp("## R$ 1.500,00 em $USD"));
     }
+
+    @Test
+    void enderecoComSublinhadoDuploFicaIntacto() {
+        String url = "https://clin3dpro.cloud/cadastro/Ab__cd__Ef_g";
+        assertEquals("*Cadastro*: " + url + " _rápido_",
+                WhatsAppTextFormatter.toWhatsApp("**Cadastro**: " + url + " __rápido__"));
+        assertEquals("Link: " + url, WhatsAppTextFormatter.toWhatsApp("[Link](" + url + ")"));
+    }
 }

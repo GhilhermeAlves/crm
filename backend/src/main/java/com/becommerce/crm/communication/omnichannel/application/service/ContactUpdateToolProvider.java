@@ -107,7 +107,9 @@ public class ContactUpdateToolProvider implements AgentToolProvider {
     public Optional<String> guidance(AgentConfig agent, AgentToolSession session) {
         return Optional.of("Quando a pessoa informar e-mail, nome completo, data de nascimento ou endereço, use "
                 + "atualizar_cadastro na mesma resposta, só com os campos que ela disse. Só diga que salvou depois "
-                + "que a ferramenta confirmar. Se o e-mail vier inválido, peça para a pessoa conferir.");
+                + "que a ferramenta confirmar. Se o e-mail vier inválido, peça para a pessoa conferir. Você não envia "
+                + "e-mail: não prometa mandar orçamento ou confirmação por e-mail; diga que o e-mail ficou no "
+                + "cadastro e passe o orçamento aqui na conversa.");
     }
 
     @Override
