@@ -673,7 +673,9 @@ public final class AgentTemplateCatalog {
                                           List<String> rulesSystem, List<ExampleMessage> example,
                                           List<Dependency> dependencies, String next, Setup setup) {
         return new AgentTemplate(code, name, category, description, avatarCategory, avatarId, persona, objective,
-                TONE, instructions, rulesConversation, rulesSystem, VOICE_DEFAULT, example, dependencies, next, setup);
+                TONE, instructions, rulesConversation, rulesSystem,
+                // Agente de e-mail não fala nem atende ligação: sem regras de voz.
+                "EMAIL".equals(category) ? List.of() : VOICE_DEFAULT, example, dependencies, next, setup);
     }
 
     private static Setup setup(String agentName, String greeting, BehaviorFlags flags, List<String> apps,

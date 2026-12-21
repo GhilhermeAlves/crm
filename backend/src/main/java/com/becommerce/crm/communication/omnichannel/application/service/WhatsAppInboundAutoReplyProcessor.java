@@ -396,7 +396,8 @@ public class WhatsAppInboundAutoReplyProcessor {
                         companyId, conversationId);
                 return;
             }
-            String text = parsed.text();
+            // Formata só o texto final: os marcadores internos (__SILENCIO__, [[...]]) já foram tratados.
+            String text = WhatsAppTextFormatter.toWhatsApp(parsed.text());
             // Saudação configurada: abre a primeira resposta da conversa.
             if (agentConfig.getGreetingMessage() != null) {
                 boolean answeredBefore = messageRepository.findRecentByConversation(conversationId, BOT_CHECK_WINDOW)

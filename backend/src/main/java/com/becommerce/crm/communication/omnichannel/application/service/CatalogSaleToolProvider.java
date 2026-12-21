@@ -136,7 +136,11 @@ public class CatalogSaleToolProvider implements AgentToolProvider {
     public Optional<String> guidance(AgentConfig agent, AgentToolSession session) {
         return Optional.of("Para falar de produto, preço ou estoque, use consultar_catalogo: nunca invente preço "
                 + "nem disponibilidade. Quando a pessoa confirmar os itens, a quantidade e se é entrega (com "
-                + "endereço) ou retirada, use registrar_pedido uma vez e repita para ela o resumo com o total.");
+                + "endereço) ou retirada, use registrar_pedido uma vez e repita para ela o resumo com o total. "
+                + "Para calcular valores: o preço vale por unidade do item (kit, peça, hora), conforme o nome, a "
+                + "unidade e a descrição; multiplique pela quantidade que a pessoa pediu. Adicional cobrado \"por "
+                + "peça\" multiplica pelo número de peças. Siga as regras de cobrança da descrição e da base de "
+                + "conhecimento (ex.: quando um serviço não é cobrado). Mostre a conta item a item.");
     }
 
     @Override
@@ -185,6 +189,10 @@ public class CatalogSaleToolProvider implements AgentToolProvider {
     static String line(CatalogItemResponse i, boolean stock) {
         StringBuilder sb = new StringBuilder("id=").append(i.id()).append(" | ").append(i.name())
                 .append(" | ").append(brl(i.price()));
+        String unit = unitLabel(i.unit());
+        if (unit != null) {
+            sb.append(" por ").append(unit);
+        }
         if (stock && i.type() == CatalogItemType.PRODUCT) {
             sb.append(" | estoque: ").append(Math.max(i.quantity(), 0));
         }
@@ -278,6 +286,22 @@ public class CatalogSaleToolProvider implements AgentToolProvider {
         } catch (RuntimeException e) {
             return null;
         }
+    }
+
+    /** Unidade de estoque do produto (CAIXA, PACOTE...) em texto para o agente; nulo sem unidade. */
+    static String unitLabel(String unit) {
+        if (unit == null || unit.isBlank()) {
+            return null;
+        }
+        return switch (unit.strip().toUpperCase(Locale.ROOT)) {
+            case "MILILITROS" -> "ml";
+            case "UNIDADE" -> "unidade";
+            case "CAIXA" -> "caixa";
+            case "CARTELA" -> "cartela";
+            case "PACOTE" -> "pacote";
+            case "ROLO" -> "rolo";
+            default -> unit.strip().toLowerCase(Locale.ROOT);
+        };
     }
 
     static String brl(BigDecimal value) {

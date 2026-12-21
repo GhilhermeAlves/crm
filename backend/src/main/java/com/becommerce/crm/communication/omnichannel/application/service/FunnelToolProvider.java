@@ -16,6 +16,7 @@ import com.becommerce.crm.sales.pipeline.application.dto.OpportunityReason;
 import com.becommerce.crm.sales.pipeline.application.dto.OpportunityResponse;
 import com.becommerce.crm.sales.pipeline.application.dto.PipelineResponse;
 import com.becommerce.crm.sales.pipeline.application.dto.StageResponse;
+import com.becommerce.crm.sales.pipeline.application.dto.UpdateOpportunityRequest;
 import com.becommerce.crm.sales.pipeline.application.port.in.OpportunityUseCase;
 import com.becommerce.crm.sales.pipeline.application.port.in.PipelineUseCase;
 import com.becommerce.crm.sales.pipeline.application.service.OpportunityReasonService;
@@ -44,7 +45,8 @@ import static com.becommerce.crm.communication.omnichannel.application.service.A
 
 /**
  * Funil de vendas na conversa: {@code registrar_oportunidade} abre a negociação no primeiro funil ativo,
- * {@code mover_oportunidade} leva a negociação aberta do contato para outra etapa e
+ * {@code mover_oportunidade} leva a negociação aberta do contato para outra etapa,
+ * {@code atualizar_oportunidade} corrige título, valor e observações quando o pedido muda e
  * {@code marcar_oportunidade_perdida} encerra com o motivo. Ganhar fica com a equipe. Empresa e contato vêm
  * sempre da sessão, nunca dos argumentos do modelo. Só existe com o módulo Vendas ligado e um funil com etapas.
  */
@@ -56,6 +58,7 @@ public class FunnelToolProvider implements AgentToolProvider {
     static final String CREATE = "registrar_oportunidade";
     static final String MOVE = "mover_oportunidade";
     static final String LOSE = "marcar_oportunidade_perdida";
+    static final String UPDATE = "atualizar_oportunidade";
     static final int MAX_TITLE = 200;
     static final int MAX_TEXT = 500;
     static final int MAX_NOTES = 1000;
@@ -114,6 +117,10 @@ public class FunnelToolProvider implements AgentToolProvider {
         Map<String, Object> moveProps = new LinkedHashMap<>();
         moveProps.put("etapa", prop(STRING, "Nome da etapa do funil de destino"));
         moveProps.put(REASON, prop(STRING, "O que aconteceu para mudar de etapa"));
+        Map<String, Object> updateProps = new LinkedHashMap<>();
+        updateProps.put("titulo", prop(STRING, "Novo título, quando o pedido mudou (ex.: quantidade ou data)"));
+        updateProps.put("valor", prop("number", "Valor total em reais do orçamento passado à pessoa"));
+        updateProps.put("observacoes", prop(STRING, "Detalhes novos do pedido (substituem as observações)"));
         Map<String, Object> loseProps = Map.of(REASON,
                 prop(STRING, "Por que a pessoa desistiu (ex.: preço, prazo, comprou de outro)"));
         return List.of(
@@ -123,6 +130,9 @@ public class FunnelToolProvider implements AgentToolProvider {
                 new AiProvider.ToolDefinition(MOVE,
                         "Move a negociação aberta desta conversa para outra etapa do funil.",
                         schema(moveProps, List.of("etapa"))),
+                new AiProvider.ToolDefinition(UPDATE,
+                        "Atualiza título, valor ou observações da negociação aberta desta conversa.",
+                        schema(updateProps, List.of())),
                 new AiProvider.ToolDefinition(LOSE,
                         "Marca a negociação aberta desta conversa como perdida, com o motivo.",
                         schema(loseProps, List.of(REASON))));
@@ -132,8 +142,10 @@ public class FunnelToolProvider implements AgentToolProvider {
     public Optional<String> guidance(AgentConfig agent, AgentToolSession session) {
         return activePipeline(session.companyId()).map(p -> "Funil de vendas \"" + p.name() + "\", etapas: "
                 + stageNames(p) + ". Quando a pessoa mostrar interesse real em comprar, use registrar_oportunidade "
-                + "uma vez. Quando a negociação avançar (proposta enviada, reunião marcada, pedido fechado), use "
-                + "mover_oportunidade com o nome exato da etapa. Se a pessoa desistir, use "
+                + "uma vez. Sempre que a negociação avançar, use mover_oportunidade com o nome exato da etapa na "
+                + "mesma resposta: logo depois de marcar reunião ou visita na agenda, de passar o valor do "
+                + "orçamento ou de fechar o pedido. Se a quantidade, a data ou o valor mudarem, use "
+                + "atualizar_oportunidade (com o valor total quando passar o orçamento). Se a pessoa desistir, use "
                 + "marcar_oportunidade_perdida com o motivo. Não comente com a pessoa que registrou ou moveu.");
     }
 
@@ -145,6 +157,7 @@ public class FunnelToolProvider implements AgentToolProvider {
                 case CREATE -> create(session, args);
                 case MOVE -> move(session, args);
                 case LOSE -> lose(session, args);
+                case UPDATE -> update(session, args);
                 default -> FAILURE;
             };
         } catch (RuntimeException e) {
@@ -206,6 +219,25 @@ public class FunnelToolProvider implements AgentToolProvider {
                 new MoveOpportunityRequest(null, note, stage.id(), null, null), null));
         log.info("[AGENT][FUNNEL] negociação {} -> {} (company={})", open.id(), stage.name(), session.companyId());
         return "Negociação movida para " + stage.name() + ". Continue o atendimento normalmente.";
+    }
+
+    private String update(AgentToolSession session, Map<String, Object> args) {
+        String title = text(args.get("titulo"));
+        BigDecimal value = AgentToolSupport.money(args.get("valor"));
+        String extra = text(args.get("observacoes"));
+        if (title == null && value == null && extra == null) {
+            return "Informe o que mudou: título, valor ou observações.";
+        }
+        OpportunityResponse open = openForConversation(session).orElse(null);
+        if (open == null) {
+            return NO_OPPORTUNITY;
+        }
+        String notes = extra == null ? null : truncate("Atualizada pelo agente de IA: " + extra, MAX_NOTES);
+        UpdateOpportunityRequest request = new UpdateOpportunityRequest(truncate(title, MAX_TITLE), value, null,
+                null, notes);
+        inTenant(session.companyId(), () -> opportunities.update(session.companyId(), open.id(), request, null));
+        log.info("[AGENT][FUNNEL] negociação {} atualizada (company={})", open.id(), session.companyId());
+        return "Negociação atualizada. Continue o atendimento normalmente.";
     }
 
     private String lose(AgentToolSession session, Map<String, Object> args) {

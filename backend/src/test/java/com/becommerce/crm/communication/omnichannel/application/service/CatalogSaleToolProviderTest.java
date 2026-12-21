@@ -209,4 +209,15 @@ class CatalogSaleToolProviderTest {
         return new OrderView(UUID.randomUUID(), 7, contactId, "Ana Souza", null, "PICKUP", null, null, false, "NEW",
                 new BigDecimal("179.80"), BigDecimal.ZERO, new BigDecimal("179.80"), null, null, null, null, List.of());
     }
+
+    @Test
+    void linhaMostraAUnidadeDoPreco() {
+        CatalogItemResponse kit = new CatalogItemResponse(UUID.randomUUID(), companyId,
+                CatalogItemType.PRODUCT, "Lembrancinha (kit 20 un.)", null, null, new BigDecimal("120.00"), "BRL",
+                null, "PACOTE", 0, 0, true, null, null);
+
+        assertTrue(CatalogSaleToolProvider.line(kit, false).contains("120,00 por pacote"));
+        assertEquals("ml", CatalogSaleToolProvider.unitLabel("MILILITROS"));
+        org.junit.jupiter.api.Assertions.assertNull(CatalogSaleToolProvider.unitLabel(" "));
+    }
 }

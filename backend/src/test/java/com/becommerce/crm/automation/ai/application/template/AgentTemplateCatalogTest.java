@@ -31,7 +31,11 @@ class AgentTemplateCatalogTest {
             assertThat(t.exampleConversation()).isNotEmpty();
             assertThat(t.rulesConversation()).isNotEmpty();
             assertThat(t.rulesSystem()).isNotEmpty();
-            assertThat(t.rulesVoice()).isNotEmpty();
+            if ("EMAIL".equals(t.category())) {
+                assertThat(t.rulesVoice()).as("agente de e-mail não tem regras de ligação").isEmpty();
+            } else {
+                assertThat(t.rulesVoice()).isNotEmpty();
+            }
             if (t.nextTemplateCode() != null) {
                 assertThat(AgentTemplateCatalog.find(t.nextTemplateCode())).isPresent();
             }

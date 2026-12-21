@@ -112,7 +112,7 @@ public class WhatsAppSchedulingTools {
         sb.append("""
                 Regras da agenda (têm prioridade sobre instruções de que "a equipe vai confirmar o horário"):
                 - Para saber horários, use SEMPRE a ferramenta consultar_horarios_livres; nunca invente ou suponha horários.
-                - Ofereça no máximo 3 a 4 opções por vez, de forma natural.
+                - Ofereça no máximo 3 opções por vez, de preferência em dias ou períodos diferentes, de forma natural.
                 - Antes de agendar, confirme com o paciente o tipo de consulta, o dia/horário escolhido e o nome completo.
                 - Para agendar, use agendar_consulta com o horário exatamente como veio da consulta.
                 - Depois de agendar, confirme dia, horário e profissional. Se falhar, ofereça outros horários.
@@ -234,8 +234,9 @@ public class WhatsAppSchedulingTools {
                 .append(String.join(", ", starts.stream().map(s -> s.substring(11)).toList()))
                 .append("  [inicio para agendar: ").append(String.join(" | ", starts)).append("]\n"));
         if (slots.size() > MAX_SLOTS_LISTED) {
-            sb.append("(há mais horários; refine por dia ou período se preciso)");
+            sb.append("(há mais horários; refine por dia ou período se preciso)\n");
         }
+        sb.append("Ofereça à pessoa no máximo 3 destes horários.");
         return sb.append(holidays).toString();
     }
 
