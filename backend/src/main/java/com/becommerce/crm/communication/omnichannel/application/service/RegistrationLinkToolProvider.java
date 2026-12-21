@@ -10,9 +10,15 @@ import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.stereotype.Component;
 
+import java.time.Duration;
+import java.time.Instant;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
+import java.util.UUID;
+import java.util.concurrent.ConcurrentHashMap;
+import java.util.regex.Matcher;
+import java.util.regex.Pattern;
 
 /**
  * {@code enviar_link_cadastro}: gera o link público para o próprio paciente
@@ -29,7 +35,16 @@ public class RegistrationLinkToolProvider implements AgentToolProvider {
     private static final String FAILURE =
             "Não foi possível gerar o link agora. Diga que a equipe vai retornar em breve.";
 
+    /** O modelo escreve este marcador; o link real entra na hora do envio (o modelo erra ao copiar o token). */
+    static final String PLACEHOLDER = "{{LINK_CADASTRO}}";
+    private static final Pattern ANY_REGISTRATION_URL = Pattern.compile("https?://\\S*?/cadastro/[A-Za-z0-9_\\-]+");
+    private static final Duration PENDING_TTL = Duration.ofMinutes(10);
+
     private final RegistrationLinkService registrationLinkService;
+    private final Map<UUID, Pending> pending = new ConcurrentHashMap<>();
+
+    private record Pending(String url, Instant at) {
+    }
 
     public RegistrationLinkToolProvider(RegistrationLinkService registrationLinkService) {
         this.registrationLinkService = registrationLinkService;
@@ -55,8 +70,9 @@ public class RegistrationLinkToolProvider implements AgentToolProvider {
 
     @Override
     public Optional<String> guidance(AgentConfig agent, AgentToolSession session) {
-        return Optional.of("Se o paciente precisar informar ou corrigir dados cadastrais (CPF, data de nascimento, "
-                + "e-mail, endereço), use enviar_link_cadastro e envie o link; não peça CPF pela conversa.");
+        return Optional.of("Se a pessoa precisar informar CPF ou documentos, ou preferir preencher um formulário, "
+                + "use enviar_link_cadastro; não peça CPF pela conversa. E-mail, nome, nascimento e endereço que ela "
+                + "escrever na conversa você mesma grava com atualizar_cadastro, sem mandar link.");
     }
 
     @Override
@@ -67,10 +83,38 @@ public class RegistrationLinkToolProvider implements AgentToolProvider {
             }
             RegistrationLinkResponse link = registrationLinkService.create(
                     session.companyId(), session.contactId(), null);
-            return "Link de cadastro: " + link.url() + " (válido por 7 dias). Envie ao paciente.";
+            if (session.conversationId() == null) {
+                return "Link de cadastro: " + link.url() + " (válido por 7 dias). Envie ao paciente.";
+            }
+            purgeOld();
+            pending.put(session.conversationId(), new Pending(link.url(), Instant.now()));
+            return "Link de cadastro gerado (válido por 7 dias). Na resposta, escreva exatamente " + PLACEHOLDER
+                    + " onde o link deve aparecer: o sistema troca pelo endereço. Não escreva o endereço.";
         } catch (RuntimeException e) {
             log.warn("[AGENT][CADASTRO] falha ao gerar link (company={}): {}", session.companyId(), e.getMessage());
             return FAILURE;
         }
+    }
+
+    /**
+     * Coloca o link gerado nesta conversa na resposta: troca o marcador, ou um link de cadastro que o modelo
+     * tenha copiado errado; sem nenhum dos dois, acrescenta o link no fim. Sem link pendente, não muda nada.
+     */
+    public String applyPendingLink(UUID conversationId, String text) {
+        if (conversationId == null || text == null) {
+            return text;
+        }
+        Pending p = pending.remove(conversationId);
+        if (p == null || Duration.between(p.at(), Instant.now()).compareTo(PENDING_TTL) > 0) {
+            return text;
+        }
+        String out = text.replace(PLACEHOLDER, p.url());
+        out = ANY_REGISTRATION_URL.matcher(out).replaceAll(Matcher.quoteReplacement(p.url()));
+        return out.contains(p.url()) ? out : out.stripTrailing() + "\n\nLink de cadastro: " + p.url();
+    }
+
+    private void purgeOld() {
+        Instant limit = Instant.now().minus(PENDING_TTL);
+        pending.values().removeIf(p -> p.at().isBefore(limit));
     }
 }

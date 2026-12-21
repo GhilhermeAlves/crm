@@ -140,7 +140,9 @@ public class CatalogSaleToolProvider implements AgentToolProvider {
                 + "Para calcular valores: o preço vale por unidade do item (kit, peça, hora), conforme o nome, a "
                 + "unidade e a descrição; multiplique pela quantidade que a pessoa pediu. Adicional cobrado \"por "
                 + "peça\" multiplica pelo número de peças. Siga as regras de cobrança da descrição e da base de "
-                + "conhecimento (ex.: quando um serviço não é cobrado). Mostre a conta item a item.");
+                + "conhecimento (ex.: quando um serviço não é cobrado). Mostre a conta item a item. Ao repetir um total, "
+                + "refaça a conta com consultar_catalogo: não copie valores de mensagens anteriores, que podem "
+                + "estar errados.");
     }
 
     @Override

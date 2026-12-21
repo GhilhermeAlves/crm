@@ -916,6 +916,20 @@ class WhatsAppInboundAutoReplyProcessorTest {
         verify(eventPublisher).publishSend(argThat(e -> "*Total: R$ 240,00* (2 kits)".equals(e.body())));
     }
 
+    @Test
+    void shouldPutTheRealRegistrationLinkInTheReply() {
+        config(true, true);
+        RegistrationLinkToolProvider links = mock(RegistrationLinkToolProvider.class);
+        processor.setRegistrationLinks(links);
+        when(aiProvider.chatWithTools(any())).thenReturn(AiProvider.ChatResult.content("Preencha: {{LINK_CADASTRO}}"));
+        when(links.applyPendingLink(conversationId, "Preencha: {{LINK_CADASTRO}}"))
+                .thenReturn("Preencha: https://app/cadastro/Ab__c__d");
+
+        processor.processInbound(companyId, conversationId, inboundMessageId, from, body);
+
+        verify(messagePersister).persistPending(argThat(m -> "Preencha: https://app/cadastro/Ab__c__d".equals(m.getBody())));
+    }
+
     private Message message(MessageDirection direction, String text, String externalId) {
         return Message.reconstitute(UUID.randomUUID(), companyId, conversationId, channelId,
                 direction, from, "120000000", MessageType.TEXT, text,

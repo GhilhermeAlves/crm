@@ -16,6 +16,7 @@ final class WhatsAppTextFormatter {
     private static final Pattern STRIKE = Pattern.compile("~~([^~\\n]+)~~");
     private static final Pattern HEADING = Pattern.compile("(?m)^#{1,6}[ \\t]+([^\\n]+)$");
     private static final Pattern LINK = Pattern.compile("\\[([^\\]\\n]+)]\\((https?://[^)\\s]+)\\)");
+    private static final Pattern URL = Pattern.compile("https?://\\S+");
 
     private WhatsAppTextFormatter() {
     }
@@ -24,11 +25,23 @@ final class WhatsAppTextFormatter {
         if (text == null || text.isEmpty()) {
             return text;
         }
+        String out = LINK.matcher(text).replaceAll(m -> Matcher.quoteReplacement(link(m.group(1), m.group(2))));
+        // Endereços ficam intactos: um "__" num token de link não pode virar itálico.
+        StringBuilder sb = new StringBuilder();
+        Matcher url = URL.matcher(out);
+        int last = 0;
+        while (url.find()) {
+            sb.append(formatPlain(out.substring(last, url.start()))).append(url.group());
+            last = url.end();
+        }
+        return sb.append(formatPlain(out.substring(last))).toString();
+    }
+
+    private static String formatPlain(String text) {
         String out = BOLD.matcher(text).replaceAll("*$1*");
         out = ITALIC.matcher(out).replaceAll("_$1_");
         out = STRIKE.matcher(out).replaceAll("~$1~");
-        out = HEADING.matcher(out).replaceAll(m -> "*" + Matcher.quoteReplacement(stripStars(m.group(1))) + "*");
-        return LINK.matcher(out).replaceAll(m -> Matcher.quoteReplacement(link(m.group(1), m.group(2))));
+        return HEADING.matcher(out).replaceAll(m -> "*" + Matcher.quoteReplacement(stripStars(m.group(1))) + "*");
     }
 
     /** Título que já vinha em negrito ("## **Total**") não ganha asterisco duplo. */

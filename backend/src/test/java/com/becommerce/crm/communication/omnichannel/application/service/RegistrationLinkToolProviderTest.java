@@ -28,9 +28,20 @@ class RegistrationLinkToolProviderTest {
     private final UUID companyId = UUID.randomUUID();
     private final UUID contactId = UUID.randomUUID();
 
+    private final UUID conversationId = UUID.randomUUID();
+
     private AgentToolSession session(UUID contact) {
-        return new AgentToolSession(companyId, UUID.randomUUID(), UUID.randomUUID(), contact,
+        return new AgentToolSession(companyId, UUID.randomUUID(), conversationId, contact,
                 "5511999999999", "Maria", UUID.randomUUID());
+    }
+
+    private AgentToolSession sessionWithoutConversation() {
+        return new AgentToolSession(companyId, UUID.randomUUID(), null, contactId,
+                "5511999999999", "Maria", UUID.randomUUID());
+    }
+
+    private void link(String url) {
+        when(service.create(companyId, contactId, null)).thenReturn(new RegistrationLinkResponse(url, LocalDateTime.now()));
     }
 
     private static AiProvider.ToolCall call() {
@@ -51,13 +62,49 @@ class RegistrationLinkToolProviderTest {
 
     @Test
     void geraLinkComEscopoDaSessaoESemAtor() {
-        when(service.create(companyId, contactId, null))
-                .thenReturn(new RegistrationLinkResponse("https://app/cadastro/abc", LocalDateTime.now()));
+        link("https://app/cadastro/abc");
 
-        String result = provider.execute(session(contactId), call());
+        String result = provider.execute(sessionWithoutConversation(), call());
 
         assertEquals("Link de cadastro: https://app/cadastro/abc (válido por 7 dias). Envie ao paciente.", result);
         verify(service).create(companyId, contactId, null);
+    }
+
+    @Test
+    void naConversaOModeloRecebeOMarcadorENaoOEndereco() {
+        link("https://app/cadastro/Ab__c_d-9");
+
+        String result = provider.execute(session(contactId), call());
+
+        assertTrue(result.contains(RegistrationLinkToolProvider.PLACEHOLDER));
+        assertFalse(result.contains("https://app/cadastro/"));
+        assertEquals("Preencha aqui: https://app/cadastro/Ab__c_d-9",
+                provider.applyPendingLink(conversationId, "Preencha aqui: {{LINK_CADASTRO}}"));
+    }
+
+    @Test
+    void linkCopiadoErradoETrocadoPeloCerto() {
+        link("https://app/cadastro/TOKEN_certo-123");
+        provider.execute(session(contactId), call());
+
+        assertEquals("Link: https://app/cadastro/TOKEN_certo-123 (7 dias)",
+                provider.applyPendingLink(conversationId, "Link: https://app/cadastro/TOKENcerto (7 dias)"));
+    }
+
+    @Test
+    void semMarcadorOLinkVaiNoFimEUmaVezSo() {
+        link("https://app/cadastro/xyz");
+        provider.execute(session(contactId), call());
+
+        assertEquals("Vou te mandar o link.\n\nLink de cadastro: https://app/cadastro/xyz",
+                provider.applyPendingLink(conversationId, "Vou te mandar o link."));
+        assertEquals("Outra resposta", provider.applyPendingLink(conversationId, "Outra resposta"));
+    }
+
+    @Test
+    void semLinkPendenteNadaMuda() {
+        assertEquals("Oi", provider.applyPendingLink(conversationId, "Oi"));
+        assertEquals("Oi", provider.applyPendingLink(null, "Oi"));
     }
 
     @Test

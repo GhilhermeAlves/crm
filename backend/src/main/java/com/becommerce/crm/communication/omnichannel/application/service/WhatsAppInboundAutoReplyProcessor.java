@@ -141,6 +141,13 @@ public class WhatsAppInboundAutoReplyProcessor {
     /** Onde o assistente foi reiniciado; ausente nos testes que montam o processador à mão. */
     private ConversationEventRepository eventRepository;
 
+    private RegistrationLinkToolProvider registrationLinks;
+
+    @Autowired(required = false)
+    void setRegistrationLinks(RegistrationLinkToolProvider registrationLinks) {
+        this.registrationLinks = registrationLinks;
+    }
+
     @Autowired(required = false)
     void setEventRepository(ConversationEventRepository eventRepository) {
         this.eventRepository = eventRepository;
@@ -397,7 +404,11 @@ public class WhatsAppInboundAutoReplyProcessor {
                 return;
             }
             // Formata só o texto final: os marcadores internos (__SILENCIO__, [[...]]) já foram tratados.
-            String text = WhatsAppTextFormatter.toWhatsApp(parsed.text());
+            String text = parsed.text();
+            if (registrationLinks != null) {
+                text = registrationLinks.applyPendingLink(conversationId, text);
+            }
+            text = WhatsAppTextFormatter.toWhatsApp(text);
             // Saudação configurada: abre a primeira resposta da conversa.
             if (agentConfig.getGreetingMessage() != null) {
                 boolean answeredBefore = messageRepository.findRecentByConversation(conversationId, BOT_CHECK_WINDOW)
