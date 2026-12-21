@@ -22,8 +22,12 @@ import com.becommerce.crm.sales.pipeline.application.port.in.PipelineUseCase;
 import com.becommerce.crm.sales.pipeline.application.service.OpportunityReasonService;
 import com.becommerce.crm.sales.pipeline.domain.OpportunityStatus;
 import com.becommerce.crm.sales.pipeline.domain.ReasonKind;
+import com.becommerce.crm.sales.pipeline.domain.exception.PipelineValidationException;
+import com.becommerce.crm.sales.playbook.application.dto.SalesGuide;
+import com.becommerce.crm.sales.playbook.application.service.PlaybookService;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Component;
 
 import java.math.BigDecimal;
@@ -59,6 +63,7 @@ public class FunnelToolProvider implements AgentToolProvider {
     static final String MOVE = "mover_oportunidade";
     static final String LOSE = "marcar_oportunidade_perdida";
     static final String UPDATE = "atualizar_oportunidade";
+    static final String STEP = "concluir_passo";
     static final int MAX_TITLE = 200;
     static final int MAX_TEXT = 500;
     static final int MAX_NOTES = 1000;
@@ -78,6 +83,12 @@ public class FunnelToolProvider implements AgentToolProvider {
     private final OpportunityUseCase opportunities;
     private final OpportunityReasonService reasons;
     private final CompanyModulesService modules;
+    private PlaybookService playbooks;
+
+    @Autowired(required = false)
+    void setPlaybooks(PlaybookService playbooks) {
+        this.playbooks = playbooks;
+    }
 
     public FunnelToolProvider(OmnichannelConversationRepository conversationRepository,
                               OmnichannelChannelRepository channelRepository,
@@ -121,6 +132,8 @@ public class FunnelToolProvider implements AgentToolProvider {
         updateProps.put("titulo", prop(STRING, "Novo título, quando o pedido mudou (ex.: quantidade ou data)"));
         updateProps.put("valor", prop("number", "Valor total em reais do orçamento passado à pessoa"));
         updateProps.put("observacoes", prop(STRING, "Detalhes novos do pedido (substituem as observações)"));
+        Map<String, Object> stepProps = Map.of("passo",
+                prop(STRING, "Texto do passo da etapa atual que já aconteceu na conversa"));
         Map<String, Object> loseProps = Map.of(REASON,
                 prop(STRING, "Por que a pessoa desistiu (ex.: preço, prazo, comprou de outro)"));
         return List.of(
@@ -133,6 +146,9 @@ public class FunnelToolProvider implements AgentToolProvider {
                 new AiProvider.ToolDefinition(UPDATE,
                         "Atualiza título, valor ou observações da negociação aberta desta conversa.",
                         schema(updateProps, List.of())),
+                new AiProvider.ToolDefinition(STEP,
+                        "Marca como cumprido um passo da etapa atual da negociação (checklist do funil).",
+                        schema(stepProps, List.of("passo"))),
                 new AiProvider.ToolDefinition(LOSE,
                         "Marca a negociação aberta desta conversa como perdida, com o motivo.",
                         schema(loseProps, List.of(REASON))));
@@ -146,7 +162,9 @@ public class FunnelToolProvider implements AgentToolProvider {
                 + "mesma resposta: logo depois de marcar reunião ou visita na agenda, de passar o valor do "
                 + "orçamento ou de fechar o pedido. Se a quantidade, a data ou o valor mudarem, use "
                 + "atualizar_oportunidade (com o valor total quando passar o orçamento). Se a pessoa desistir, use "
-                + "marcar_oportunidade_perdida com o motivo. Não comente com a pessoa que registrou ou moveu."
+                + "marcar_oportunidade_perdida com o motivo. Algumas etapas têm passos obrigatórios: quando um "
+                + "passo da etapa atual acontecer na conversa, use concluir_passo com o texto do passo; só marque "
+                + "o que de fato aconteceu. Não comente com a pessoa que registrou, marcou ou moveu."
                 + openDealContext(session));
     }
 
@@ -159,6 +177,7 @@ public class FunnelToolProvider implements AgentToolProvider {
                 case MOVE -> move(session, args);
                 case LOSE -> lose(session, args);
                 case UPDATE -> update(session, args);
+                case STEP -> step(session, args);
                 default -> FAILURE;
             };
         } catch (RuntimeException e) {
@@ -216,8 +235,18 @@ public class FunnelToolProvider implements AgentToolProvider {
         }
         String reason = text(args.get(REASON));
         String note = truncate("Movida pelo agente de IA" + (reason == null ? "." : ": " + reason), MAX_TEXT);
-        inTenant(session.companyId(), () -> opportunities.move(session.companyId(), open.id(),
-                new MoveOpportunityRequest(null, note, stage.id(), null, null), null));
+        try {
+            inTenant(session.companyId(), () -> opportunities.move(session.companyId(), open.id(),
+                    new MoveOpportunityRequest(null, note, stage.id(), null, null), null));
+        } catch (PipelineValidationException e) {
+            String msg = e.getMessage() == null ? "" : e.getMessage();
+            if (!msg.startsWith("Falta cumprir")) {
+                throw e;
+            }
+            return "Ainda não deu para mover: " + msg + " Use concluir_passo para cada passo que já aconteceu na "
+                    + "conversa e tente mover de novo. O que ainda não aconteceu, siga no atendimento para cumprir. "
+                    + "Não diga à pessoa que a negociação avançou.";
+        }
         log.info("[AGENT][FUNNEL] negociação {} -> {} (company={})", open.id(), stage.name(), session.companyId());
         return "Negociação movida para " + stage.name() + ". Continue o atendimento normalmente.";
     }
@@ -278,6 +307,55 @@ public class FunnelToolProvider implements AgentToolProvider {
         return contactId == null ? Optional.empty() : openOpportunity(session.companyId(), contactId);
     }
 
+    private String step(AgentToolSession session, Map<String, Object> args) {
+        String wanted = text(args.get("passo"));
+        if (wanted == null) {
+            return "Diga qual passo foi cumprido.";
+        }
+        if (playbooks == null) {
+            return FAILURE;
+        }
+        OpportunityResponse open = openForConversation(session).orElse(null);
+        if (open == null) {
+            return NO_OPPORTUNITY;
+        }
+        List<SalesGuide.Step> steps = stepsOf(session.companyId(), open.id());
+        String key = normalize(wanted);
+        SalesGuide.Step step = steps.stream().filter(s -> normalize(s.text()).equals(key)).findFirst()
+                .or(() -> steps.stream().filter(s -> normalize(s.text()).contains(key)
+                        || key.contains(normalize(s.text()))).findFirst())
+                .orElse(null);
+        if (step == null) {
+            return steps.isEmpty() ? "A etapa atual não tem passos para marcar."
+                    : "Passo não encontrado. Passos da etapa atual: " + stepList(steps) + ".";
+        }
+        if (!step.done()) {
+            inTenant(session.companyId(), () -> {
+                playbooks.check(session.companyId(), open.id(), step.id(), true, null);
+                return null;
+            });
+            log.info("[AGENT][FUNNEL] passo cumprido na negociação {} (company={})", open.id(), session.companyId());
+        }
+        List<String> pending = stepsOf(session.companyId(), open.id()).stream().filter(s -> !s.done())
+                .map(SalesGuide.Step::text).toList();
+        return "Passo marcado: " + step.text() + "."
+                + (pending.isEmpty() ? " Todos os passos da etapa estão cumpridos."
+                : " Ainda pendentes: " + String.join("; ", pending) + ".");
+    }
+
+    private List<SalesGuide.Step> stepsOf(UUID companyId, UUID opportunityId) {
+        if (playbooks == null) {
+            return List.of();
+        }
+        List<SalesGuide.Step> steps = inTenant(companyId, () -> playbooks.guide(companyId, opportunityId).steps());
+        return steps == null ? List.of() : steps;
+    }
+
+    private static String stepList(List<SalesGuide.Step> steps) {
+        return steps.stream().map(s -> (s.done() ? "[feito] " : "") + s.text() + (s.required() ? " (obrigatório)" : ""))
+                .collect(Collectors.joining("; "));
+    }
+
     /** O negócio aberto entra no contexto: a conversa pode ter mudado de assunto e o pedido sumir do histórico. */
     private String openDealContext(AgentToolSession session) {
         if (session.contactId() == null) {
@@ -289,11 +367,17 @@ public class FunnelToolProvider implements AgentToolProvider {
                             + (o.stageName() == null ? "" : ", etapa " + o.stageName())
                             + (o.value() == null ? "" : ", valor " + CatalogSaleToolProvider.brl(o.value()))
                             + ". Se ela pedir o orçamento, calcule a partir dele (confirme a quantidade se não "
-                            + "estiver clara).")
+                            + "estiver clara)." + pendingStepsText(session.companyId(), o.id()))
                     .orElse("");
         } catch (RuntimeException e) {
             return "";
         }
+    }
+
+    private String pendingStepsText(UUID companyId, UUID opportunityId) {
+        List<String> pending = stepsOf(companyId, opportunityId).stream().filter(s -> !s.done())
+                .map(s -> s.text() + (s.required() ? " (obrigatório)" : "")).toList();
+        return pending.isEmpty() ? "" : " Passos pendentes da etapa atual: " + String.join("; ", pending) + ".";
     }
 
     private Optional<OpportunityResponse> openOpportunity(UUID companyId, UUID contactId) {
