@@ -14,10 +14,22 @@ import java.util.UUID;
  * @param profileName nome do perfil no canal (ex.: WhatsApp)
  */
 public record PatientContext(UUID contactId, String name, String profileName,
-                             List<UpcomingAppointment> upcomingAppointments) {
+                             List<UpcomingAppointment> upcomingAppointments, Registration registration) {
 
     public PatientContext {
         upcomingAppointments = upcomingAppointments == null ? List.of() : List.copyOf(upcomingAppointments);
+    }
+
+    public PatientContext(UUID contactId, String name, String profileName,
+                          List<UpcomingAppointment> upcomingAppointments) {
+        this(contactId, name, profileName, upcomingAppointments, null);
+    }
+
+    /**
+     * O que já está no cadastro do CRM, para o agente não pedir de novo nem dizer que falta cadastro.
+     * O CPF entra só como "tem ou não tem": o número nunca vai para o modelo.
+     */
+    public record Registration(String email, boolean hasCpf, boolean hasBirthDate, boolean hasAddress) {
     }
 
     public static PatientContext unknown(String profileName) {

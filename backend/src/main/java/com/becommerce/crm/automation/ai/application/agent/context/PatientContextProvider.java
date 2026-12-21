@@ -64,7 +64,7 @@ public class PatientContextProvider {
                     .map(a -> new PatientContext.UpcomingAppointment(a.getTitle(), a.getStartAt().atZone(zone),
                             a.getStatus() != null ? a.getStatus().name() : null))
                     .toList();
-            return new PatientContext(resolvedId, fullName(contact), profileName, upcoming);
+            return new PatientContext(resolvedId, fullName(contact), profileName, upcoming, registration(contact));
         } catch (RuntimeException e) {
             log.warn("Contexto do paciente indisponível (company={}): {}", companyId, e.getMessage());
             return PatientContext.unknown(profileName);
@@ -84,6 +84,15 @@ public class PatientContextProvider {
             }
         }
         return Optional.empty();
+    }
+
+    static PatientContext.Registration registration(Contact c) {
+        return new PatientContext.Registration(blankToNull(c.getEmail()), blankToNull(c.getCpf()) != null,
+                c.getBirthDate() != null, blankToNull(c.getStreet()) != null || blankToNull(c.getZipCode()) != null);
+    }
+
+    private static String blankToNull(String s) {
+        return s == null || s.isBlank() ? null : s.trim();
     }
 
     private static String fullName(Contact c) {

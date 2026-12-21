@@ -135,6 +135,9 @@ public final class AgentContextRenderer {
                         .append("(ao confirmar um horário, na despedida), sem repetir em toda mensagem.\n"),
                 () -> sb.append("- Nome do paciente ainda desconhecido: não invente um nome; quando for agendar, ")
                         .append("pergunte o nome de forma natural.\n"));
+        if (patient.registration() != null) {
+            sb.append("- ").append(registrationLine(patient.registration())).append('\n');
+        }
         if (!patient.isIdentified()) {
             sb.append("- Contato ainda não identificado no cadastro.\n");
         } else if (patient.upcomingAppointments().isEmpty()) {
@@ -224,5 +227,28 @@ public final class AgentContextRenderer {
             case PROFILE -> "Perfil";
             case CONTEXTUAL -> "Pendência";
         };
+    }
+
+    /** O que o cadastro já tem e o que falta; o agente não pede de novo nem diz que a pessoa não tem cadastro. */
+    static String registrationLine(PatientContext.Registration r) {
+        java.util.List<String> has = new java.util.ArrayList<>();
+        java.util.List<String> missing = new java.util.ArrayList<>();
+        if (r.email() != null) {
+            has.add("e-mail " + r.email());
+        } else {
+            missing.add("e-mail");
+        }
+        (r.hasCpf() ? has : missing).add("CPF");
+        (r.hasBirthDate() ? has : missing).add("data de nascimento");
+        (r.hasAddress() ? has : missing).add("endereço");
+        StringBuilder line = new StringBuilder("A pessoa já tem cadastro no CRM");
+        if (!has.isEmpty()) {
+            line.append(" com ").append(String.join(", ", has));
+        }
+        if (!missing.isEmpty()) {
+            line.append("; ainda falta ").append(String.join(", ", missing));
+        }
+        return line.append(". Não peça de novo o que já está no cadastro e não diga que ela não tem cadastro.")
+                .toString();
     }
 }
