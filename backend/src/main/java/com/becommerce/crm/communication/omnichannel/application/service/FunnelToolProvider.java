@@ -146,7 +146,8 @@ public class FunnelToolProvider implements AgentToolProvider {
                 + "mesma resposta: logo depois de marcar reunião ou visita na agenda, de passar o valor do "
                 + "orçamento ou de fechar o pedido. Se a quantidade, a data ou o valor mudarem, use "
                 + "atualizar_oportunidade (com o valor total quando passar o orçamento). Se a pessoa desistir, use "
-                + "marcar_oportunidade_perdida com o motivo. Não comente com a pessoa que registrou ou moveu.");
+                + "marcar_oportunidade_perdida com o motivo. Não comente com a pessoa que registrou ou moveu."
+                + openDealContext(session));
     }
 
     @Override
@@ -275,6 +276,24 @@ public class FunnelToolProvider implements AgentToolProvider {
         UUID contactId = AgentToolSupport.contactOf(session, conversation,
                 AgentToolSupport.channelType(channelRepository, conversation), null, contacts, conversationRepository);
         return contactId == null ? Optional.empty() : openOpportunity(session.companyId(), contactId);
+    }
+
+    /** O negócio aberto entra no contexto: a conversa pode ter mudado de assunto e o pedido sumir do histórico. */
+    private String openDealContext(AgentToolSession session) {
+        if (session.contactId() == null) {
+            return "";
+        }
+        try {
+            return openOpportunity(session.companyId(), session.contactId())
+                    .map(o -> " Negócio aberto desta pessoa: \"" + o.title() + "\""
+                            + (o.stageName() == null ? "" : ", etapa " + o.stageName())
+                            + (o.value() == null ? "" : ", valor " + CatalogSaleToolProvider.brl(o.value()))
+                            + ". Se ela pedir o orçamento, calcule a partir dele (confirme a quantidade se não "
+                            + "estiver clara).")
+                    .orElse("");
+        } catch (RuntimeException e) {
+            return "";
+        }
     }
 
     private Optional<OpportunityResponse> openOpportunity(UUID companyId, UUID contactId) {

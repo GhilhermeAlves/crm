@@ -231,4 +231,23 @@ class FunnelToolProviderTest {
         assertTrue(result.contains("registrar_oportunidade"));
         verify(opportunities, never()).update(any(), any(), any(), any());
     }
+
+    @Test
+    void orientacaoMostraONegocioAbertoDaPessoa() {
+        StageResponse novo = stage("Novo contato", 1);
+        openAt(novo, opportunity(novo));
+
+        String guidance = provider.guidance(mock(AgentConfig.class), session()).orElseThrow();
+
+        assertTrue(guidance.contains("Negócio aberto desta pessoa: \"Plano\", etapa Novo contato"));
+    }
+
+    @Test
+    void orientacaoSemNegocioAbertoNaoInventaContexto() {
+        openAt(null, null);
+
+        String guidance = provider.guidance(mock(AgentConfig.class), session()).orElseThrow();
+
+        assertFalse(guidance.contains("Negócio aberto"));
+    }
 }

@@ -42,6 +42,12 @@ public class RegistrationLinkToolProvider implements AgentToolProvider {
 
     private final RegistrationLinkService registrationLinkService;
     private final Map<UUID, Pending> pending = new ConcurrentHashMap<>();
+    /**
+     * Gerar um link novo invalida o anterior: dentro deste prazo o mesmo link é reenviado, senão o que a pessoa
+     * já recebeu para de funcionar quando o modelo chama a ferramenta de novo.
+     */
+    static final Duration REUSE_WINDOW = Duration.ofHours(2);
+    private final Map<UUID, Pending> issued = new ConcurrentHashMap<>();
 
     private record Pending(String url, Instant at) {
     }
@@ -70,9 +76,10 @@ public class RegistrationLinkToolProvider implements AgentToolProvider {
 
     @Override
     public Optional<String> guidance(AgentConfig agent, AgentToolSession session) {
-        return Optional.of("Se a pessoa precisar informar CPF ou documentos, ou preferir preencher um formulário, "
-                + "use enviar_link_cadastro; não peça CPF pela conversa. E-mail, nome, nascimento e endereço que ela "
-                + "escrever na conversa você mesma grava com atualizar_cadastro, sem mandar link.");
+        return Optional.of("Use enviar_link_cadastro só quando a pessoa pedir o link ou precisar informar CPF ou "
+                + "documentos; não peça CPF pela conversa e não reenvie o link se ela não pediu. Cadastro nunca é "
+                + "condição para atender: passe preço, orçamento e horários mesmo sem cadastro. E-mail, nome, "
+                + "nascimento e endereço que ela escrever na conversa você mesma grava com atualizar_cadastro.");
     }
 
     @Override
@@ -81,8 +88,12 @@ public class RegistrationLinkToolProvider implements AgentToolProvider {
             if (session.contactId() == null) {
                 return FAILURE;
             }
-            RegistrationLinkResponse link = registrationLinkService.create(
-                    session.companyId(), session.contactId(), null);
+            String url = reusableUrl(session.contactId());
+            if (url == null) {
+                url = registrationLinkService.create(session.companyId(), session.contactId(), null).url();
+                issued.put(session.contactId(), new Pending(url, Instant.now()));
+            }
+            RegistrationLinkResponse link = new RegistrationLinkResponse(url, null);
             if (session.conversationId() == null) {
                 return "Link de cadastro: " + link.url() + " (válido por 7 dias). Envie ao paciente.";
             }
@@ -113,8 +124,18 @@ public class RegistrationLinkToolProvider implements AgentToolProvider {
         return out.contains(p.url()) ? out : out.stripTrailing() + "\n\nLink de cadastro: " + p.url();
     }
 
+    private String reusableUrl(UUID contactId) {
+        Pending p = issued.get(contactId);
+        if (p == null || Duration.between(p.at(), Instant.now()).compareTo(REUSE_WINDOW) > 0) {
+            return null;
+        }
+        return p.url();
+    }
+
     private void purgeOld() {
         Instant limit = Instant.now().minus(PENDING_TTL);
         pending.values().removeIf(p -> p.at().isBefore(limit));
+        Instant reuseLimit = Instant.now().minus(REUSE_WINDOW);
+        issued.values().removeIf(p -> p.at().isBefore(reuseLimit));
     }
 }

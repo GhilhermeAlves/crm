@@ -115,4 +115,22 @@ class RegistrationLinkToolProviderTest {
 
         assertTrue(result.startsWith("Não foi possível gerar o link"));
     }
+
+    @Test
+    void segundaChamadaReenviaOMesmoLinkSemInvalidarOAnterior() {
+        link("https://app/cadastro/primeiro");
+
+        provider.execute(session(contactId), call());
+        provider.applyPendingLink(conversationId, "{{LINK_CADASTRO}}");
+        provider.execute(session(contactId), call());
+
+        assertEquals("https://app/cadastro/primeiro", provider.applyPendingLink(conversationId, "{{LINK_CADASTRO}}"));
+        verify(service, org.mockito.Mockito.times(1)).create(companyId, contactId, null);
+    }
+
+    @Test
+    void orientacaoNaoExigeCadastroParaAtender() {
+        String guidance = provider.guidance(agent, session(contactId)).orElseThrow();
+        assertTrue(guidance.contains("Cadastro nunca é condição para atender"));
+    }
 }
