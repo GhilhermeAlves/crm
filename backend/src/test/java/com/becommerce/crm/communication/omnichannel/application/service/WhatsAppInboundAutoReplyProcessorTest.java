@@ -904,6 +904,18 @@ class WhatsAppInboundAutoReplyProcessorTest {
         verify(messagePersister, never()).persistPending(any());
     }
 
+    @Test
+    void shouldSendMarkdownInWhatsAppFormat() {
+        config(true, true);
+        when(aiProvider.chatWithTools(any()))
+                .thenReturn(AiProvider.ChatResult.content("**Total: R$ 240,00** (2 kits)"));
+
+        processor.processInbound(companyId, conversationId, inboundMessageId, from, body);
+
+        verify(messagePersister).persistPending(argThat(m -> "*Total: R$ 240,00* (2 kits)".equals(m.getBody())));
+        verify(eventPublisher).publishSend(argThat(e -> "*Total: R$ 240,00* (2 kits)".equals(e.body())));
+    }
+
     private Message message(MessageDirection direction, String text, String externalId) {
         return Message.reconstitute(UUID.randomUUID(), companyId, conversationId, channelId,
                 direction, from, "120000000", MessageType.TEXT, text,

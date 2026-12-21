@@ -396,7 +396,8 @@ public class WhatsAppInboundAutoReplyProcessor {
                         companyId, conversationId);
                 return;
             }
-            String text = parsed.text();
+            // Formata só o texto final: os marcadores internos (__SILENCIO__, [[...]]) já foram tratados.
+            String text = WhatsAppTextFormatter.toWhatsApp(parsed.text());
             // Saudação configurada: abre a primeira resposta da conversa.
             if (agentConfig.getGreetingMessage() != null) {
                 boolean answeredBefore = messageRepository.findRecentByConversation(conversationId, BOT_CHECK_WINDOW)
@@ -526,7 +527,7 @@ public class WhatsAppInboundAutoReplyProcessor {
             log.info("Auto-resposta gerada (company={}, conversation={}, model={}, elapsedMs={})",
                     agentConfig.getCompanyId(), conversationId,
                     params.model() != null ? params.model() : "default", elapsedMillis(generationStart));
-            return WhatsAppTextFormatter.toWhatsApp(reply.trim());
+            return reply.trim();
         } catch (AiProviderException e) {
             log.error("Falha na geração da auto-resposta (company={}, conversation={}, recuperável={}, elapsedMs={}): {}",
                     agentConfig.getCompanyId(), conversationId, e.isRecoverable(),
