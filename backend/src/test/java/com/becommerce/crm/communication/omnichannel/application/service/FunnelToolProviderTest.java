@@ -26,6 +26,9 @@ import com.becommerce.crm.sales.pipeline.application.port.in.PipelineUseCase;
 import com.becommerce.crm.sales.pipeline.application.service.OpportunityReasonService;
 import com.becommerce.crm.sales.pipeline.domain.OpportunityStatus;
 import com.becommerce.crm.sales.pipeline.domain.ReasonKind;
+import com.becommerce.crm.sales.pipeline.domain.exception.PipelineValidationException;
+import com.becommerce.crm.sales.playbook.application.dto.SalesGuide;
+import com.becommerce.crm.sales.playbook.application.service.PlaybookService;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.mockito.ArgumentCaptor;
@@ -230,5 +233,78 @@ class FunnelToolProviderTest {
 
         assertTrue(result.contains("registrar_oportunidade"));
         verify(opportunities, never()).update(any(), any(), any(), any());
+    }
+
+    @Test
+    void orientacaoMostraONegocioAbertoDaPessoa() {
+        StageResponse novo = stage("Novo contato", 1);
+        openAt(novo, opportunity(novo));
+
+        String guidance = provider.guidance(mock(AgentConfig.class), session()).orElseThrow();
+
+        assertTrue(guidance.contains("Negócio aberto desta pessoa: \"Plano\", etapa Novo contato"));
+    }
+
+    @Test
+    void orientacaoSemNegocioAbertoNaoInventaContexto() {
+        openAt(null, null);
+
+        String guidance = provider.guidance(mock(AgentConfig.class), session()).orElseThrow();
+
+        assertFalse(guidance.contains("Negócio aberto"));
+    }
+
+    private SalesGuide guideWith(SalesGuide.Step... steps) {
+        return new SalesGuide("Novo contato", true, List.of(steps), List.of());
+    }
+
+    @Test
+    void concluirPassoMarcaOPassoDaEtapaAtual() {
+        PlaybookService playbook = mock(PlaybookService.class);
+        provider.setPlaybooks(playbook);
+        StageResponse novo = stage("Novo contato", 1);
+        OpportunityResponse open = opportunity(novo);
+        openAt(novo, open);
+        UUID festa = UUID.randomUUID();
+        UUID data = UUID.randomUUID();
+        when(playbook.guide(companyId, open.id())).thenReturn(
+                guideWith(new SalesGuide.Step(festa, "Saber se é festa ou empresa", true, false, null, null),
+                        new SalesGuide.Step(data, "Anotar data de entrega e quantidade", true, false, null, null)),
+                guideWith(new SalesGuide.Step(festa, "Saber se é festa ou empresa", true, true, null, null),
+                        new SalesGuide.Step(data, "Anotar data de entrega e quantidade", true, false, null, null)));
+
+        String result = run(FunnelToolProvider.STEP, Map.of("passo", "saber se e festa ou empresa"));
+
+        verify(playbook).check(companyId, open.id(), festa, true, null);
+        assertTrue(result.startsWith("Passo marcado: Saber se é festa ou empresa."));
+        assertTrue(result.contains("Ainda pendentes: Anotar data de entrega e quantidade"));
+    }
+
+    @Test
+    void passoDesconhecidoListaOsPassosSemMarcar() {
+        PlaybookService playbook = mock(PlaybookService.class);
+        provider.setPlaybooks(playbook);
+        StageResponse novo = stage("Novo contato", 1);
+        OpportunityResponse open = opportunity(novo);
+        openAt(novo, open);
+        when(playbook.guide(companyId, open.id())).thenReturn(guideWith(
+                new SalesGuide.Step(UUID.randomUUID(), "Marcar a Reunião de briefing", true, false, null, null)));
+
+        String result = run(FunnelToolProvider.STEP, Map.of("passo", "Enviar contrato"));
+
+        verify(playbook, never()).check(any(), any(), any(), eq(true), any());
+        assertTrue(result.contains("Marcar a Reunião de briefing (obrigatório)"));
+    }
+
+    @Test
+    void moverComPassosPendentesExplicaSemDizerQueAvancou() {
+        openAt(novo, opportunity(novo));
+        when(opportunities.move(eq(companyId), any(), any(), any()))
+                .thenThrow(new PipelineValidationException("Falta cumprir antes de avançar: Saber se é festa."));
+
+        String result = run(FunnelToolProvider.MOVE, Map.of("etapa", "Proposta enviada"));
+
+        assertTrue(result.contains("Ainda não deu para mover: Falta cumprir antes de avançar: Saber se é festa."));
+        assertTrue(result.contains("concluir_passo"));
     }
 }

@@ -49,9 +49,10 @@ describe("PublicRegistrationForm", () => {
   });
 
   it("envia o POST com os campos e mostra a tela de sucesso", async () => {
-    fetchMock
-      .mockResolvedValueOnce(jsonResponse(200, PREVIEW))
-      .mockResolvedValueOnce(jsonResponse(204));
+    fetchMock.mockImplementation(async (url: string, init?: RequestInit) => {
+      if (url.includes("viacep")) return jsonResponse(200, { erro: true });
+      return init?.method === "POST" ? jsonResponse(204) : jsonResponse(200, PREVIEW);
+    });
     render(<PublicRegistrationForm token="tok" />);
     await screen.findByText(/Clínica Sorriso/);
 
@@ -68,7 +69,7 @@ describe("PublicRegistrationForm", () => {
     fireEvent.click(screen.getByRole("button", { name: "Enviar cadastro" }));
 
     expect(await screen.findByText("Cadastro concluído")).toBeTruthy();
-    const [url, init] = fetchMock.mock.calls[1];
+    const [url, init] = fetchMock.mock.calls.find(([, i]) => i?.method === "POST")!;
     expect(url).toBe("/api/v1/public/registration/tok");
     expect(init.method).toBe("POST");
     expect(JSON.parse(init.body)).toEqual({
@@ -99,5 +100,56 @@ describe("PublicRegistrationForm", () => {
     fireEvent.click(screen.getByRole("button", { name: "Enviar cadastro" }));
     expect(await screen.findByText("CPF inválido")).toBeTruthy();
     await waitFor(() => expect(fetchMock).toHaveBeenCalledTimes(1));
+  });
+
+  it("CEP completo busca o endereço e preenche rua, bairro, cidade e UF", async () => {
+    fetchMock.mockImplementation(async (url: string) =>
+      url.includes("viacep")
+        ? jsonResponse(200, {
+            logradouro: "Avenida Brasil",
+            bairro: "Centro",
+            localidade: "Uberlândia",
+            uf: "MG",
+          })
+        : jsonResponse(200, PREVIEW),
+    );
+    render(<PublicRegistrationForm token="tok" />);
+    await screen.findByText(/Clínica Sorriso/);
+
+    fireEvent.change(screen.getByLabelText("CEP"), { target: { value: "38400000" } });
+
+    await waitFor(() =>
+      expect((screen.getByLabelText("Rua") as HTMLInputElement).value).toBe("Avenida Brasil"),
+    );
+    expect(
+      fetchMock.mock.calls.some(([u]) => String(u).includes("viacep.com.br/ws/38400000")),
+    ).toBe(true);
+    expect((screen.getByLabelText("Bairro") as HTMLInputElement).value).toBe("Centro");
+    expect((screen.getByLabelText("Cidade") as HTMLInputElement).value).toBe("Uberlândia");
+    expect((screen.getByLabelText("UF") as HTMLInputElement).value).toBe("MG");
+  });
+
+  it("CEP inexistente avisa e deixa preencher à mão", async () => {
+    fetchMock.mockImplementation(async (url: string) =>
+      url.includes("viacep") ? jsonResponse(200, { erro: true }) : jsonResponse(200, PREVIEW),
+    );
+    render(<PublicRegistrationForm token="tok" />);
+    await screen.findByText(/Clínica Sorriso/);
+
+    fireEvent.change(screen.getByLabelText("CEP"), { target: { value: "99999999" } });
+
+    expect(await screen.findByText(/CEP não encontrado/)).toBeTruthy();
+  });
+
+  it("avisa CPF inválido assim que os 11 dígitos são digitados", async () => {
+    fetchMock.mockResolvedValueOnce(jsonResponse(200, PREVIEW));
+    render(<PublicRegistrationForm token="tok" />);
+    await screen.findByText(/Clínica Sorriso/);
+
+    fireEvent.change(screen.getByLabelText("CPF"), { target: { value: "1234567890" } });
+    expect(screen.queryByText("CPF inválido")).toBeNull();
+    fireEvent.change(screen.getByLabelText("CPF"), { target: { value: "12345678901" } });
+
+    expect(await screen.findByText("CPF inválido")).toBeTruthy();
   });
 });

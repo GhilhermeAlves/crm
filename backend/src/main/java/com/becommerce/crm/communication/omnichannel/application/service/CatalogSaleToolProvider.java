@@ -142,7 +142,8 @@ public class CatalogSaleToolProvider implements AgentToolProvider {
                 + "peça\" multiplica pelo número de peças. Siga as regras de cobrança da descrição e da base de "
                 + "conhecimento (ex.: quando um serviço não é cobrado). Mostre a conta item a item. Ao repetir um total, "
                 + "refaça a conta com consultar_catalogo: não copie valores de mensagens anteriores, que podem "
-                + "estar errados.");
+                + "estar errados. Só diga que o pedido foi registrado depois que registrar_pedido confirmar; "
+                + "orçamento passado não é pedido registrado.");
     }
 
     @Override

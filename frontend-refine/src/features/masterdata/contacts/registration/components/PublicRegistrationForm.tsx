@@ -9,6 +9,7 @@ import { Label } from "@/components/ui/label";
 import { DateInput } from "@/components/ui/date-input";
 import { formatCpf, validateCpf } from "@/lib/format";
 import { maskCep, maskPhone, onlyDigits } from "@/lib/masks";
+import { useCepLookup } from "@/features/identity/tenants/hooks/useCepLookup";
 import {
   RegistrationService,
   type PatientRegistrationPayload,
@@ -129,10 +130,44 @@ export function PublicRegistrationForm({ token }: { token: string }) {
     setErrors((e) => ({ ...e, [key]: undefined }));
   };
 
+  // CEP completo: preenche rua, bairro, cidade e UF; número e complemento ficam com a pessoa.
+  const cep = useCepLookup((address) => {
+    setForm((f) => ({
+      ...f,
+      street: address.street || f.street,
+      neighborhood: address.neighborhood || f.neighborhood,
+      city: address.city || f.city,
+      state: address.state || f.state,
+      complement: f.complement || address.complement,
+    }));
+    setErrors((e) => ({ ...e, street: undefined, city: undefined, state: undefined }));
+  });
+
+  const changeCep = (value: string) => {
+    const masked = maskCep(value);
+    set("zipCode", masked);
+    void cep.lookup(masked);
+  };
+
+  // CPF: avisa assim que os 11 dígitos estão digitados (ou ao sair do campo), sem esperar o envio.
+  const changeCpf = (value: string) => {
+    const masked = formatCpf(value);
+    set("cpf", masked);
+    if (onlyDigits(masked).length === 11 && !validateCpf(masked)) {
+      setErrors((e) => ({ ...e, cpf: "CPF inválido" }));
+    }
+  };
+
+  const blurCpf = () => {
+    if (form.cpf && !validateCpf(form.cpf)) setErrors((e) => ({ ...e, cpf: "CPF inválido" }));
+  };
+
   const validate = (): boolean => {
     const next: Partial<Record<keyof FormState, string>> = {};
     if (!form.firstName.trim()) next.firstName = "Informe o nome";
     if (form.cpf && !validateCpf(form.cpf)) next.cpf = "CPF inválido";
+    // CEP que a ViaCEP não conhece não trava o envio: a pessoa preenche o endereço à mão.
+    if (form.zipCode && onlyDigits(form.zipCode).length !== 8) next.zipCode = "CEP com 8 dígitos";
     if (form.email && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(form.email.trim())) {
       next.email = "E-mail inválido";
     }
@@ -227,6 +262,9 @@ export function PublicRegistrationForm({ token }: { token: string }) {
       autoComplete?: string;
       className?: string;
       maxLength?: number;
+      onChange?: (v: string) => void;
+      onBlur?: () => void;
+      hint?: string;
     } = {},
   ) => (
     <div className={`space-y-1.5 ${opts.className ?? ""}`}>
@@ -246,10 +284,19 @@ export function PublicRegistrationForm({ token }: { token: string }) {
           autoComplete={opts.autoComplete}
           maxLength={opts.maxLength}
           value={form[key]}
-          onChange={(e) => set(key, opts.mask ? opts.mask(e.target.value) : e.target.value)}
+          onBlur={opts.onBlur}
+          onChange={(e) =>
+            opts.onChange
+              ? opts.onChange(e.target.value)
+              : set(key, opts.mask ? opts.mask(e.target.value) : e.target.value)
+          }
         />
       )}
-      {errors[key] && <p className="text-sm text-destructive">{errors[key]}</p>}
+      {errors[key] ? (
+        <p className="text-sm text-destructive">{errors[key]}</p>
+      ) : (
+        opts.hint && <p className="text-sm text-crm-text-secondary">{opts.hint}</p>
+      )}
     </div>
   );
 
@@ -267,7 +314,7 @@ export function PublicRegistrationForm({ token }: { token: string }) {
         <form onSubmit={handleSubmit} noValidate className="grid gap-4 sm:grid-cols-2">
           {field("firstName", "Nome", { autoComplete: "given-name", maxLength: 100 })}
           {field("lastName", "Sobrenome", { autoComplete: "family-name", maxLength: 100 })}
-          {field("cpf", "CPF", { mask: formatCpf, inputMode: "numeric" })}
+          {field("cpf", "CPF", { onChange: changeCpf, onBlur: blurCpf, inputMode: "numeric" })}
           {field("birthDate", "Data de nascimento", { type: "date", autoComplete: "bday" })}
           {field("email", "E-mail", {
             type: "email",
@@ -276,7 +323,16 @@ export function PublicRegistrationForm({ token }: { token: string }) {
             maxLength: 255,
           })}
           {field("phone", "Celular", { mask: maskPhone, inputMode: "tel", autoComplete: "tel" })}
-          {field("zipCode", "CEP", { mask: maskCep, inputMode: "numeric" })}
+          {field("zipCode", "CEP", {
+            onChange: changeCep,
+            inputMode: "numeric",
+            autoComplete: "postal-code",
+            hint: cep.loading
+              ? "Buscando endereço..."
+              : cep.notFound
+                ? "CEP não encontrado: preencha o endereço."
+                : undefined,
+          })}
           {field("street", "Rua", { autoComplete: "address-line1", maxLength: 160 })}
           {field("number", "Número", { maxLength: 20 })}
           {field("complement", "Complemento", { maxLength: 80 })}
