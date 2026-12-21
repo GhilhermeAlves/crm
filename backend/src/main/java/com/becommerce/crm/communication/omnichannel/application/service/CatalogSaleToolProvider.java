@@ -189,8 +189,9 @@ public class CatalogSaleToolProvider implements AgentToolProvider {
     static String line(CatalogItemResponse i, boolean stock) {
         StringBuilder sb = new StringBuilder("id=").append(i.id()).append(" | ").append(i.name())
                 .append(" | ").append(brl(i.price()));
-        if (i.unit() != null && !i.unit().isBlank()) {
-            sb.append(" por ").append(i.unit().strip());
+        String unit = unitLabel(i.unit());
+        if (unit != null) {
+            sb.append(" por ").append(unit);
         }
         if (stock && i.type() == CatalogItemType.PRODUCT) {
             sb.append(" | estoque: ").append(Math.max(i.quantity(), 0));
@@ -285,6 +286,22 @@ public class CatalogSaleToolProvider implements AgentToolProvider {
         } catch (RuntimeException e) {
             return null;
         }
+    }
+
+    /** Unidade de estoque do produto (CAIXA, PACOTE...) em texto para o agente; nulo sem unidade. */
+    static String unitLabel(String unit) {
+        if (unit == null || unit.isBlank()) {
+            return null;
+        }
+        return switch (unit.strip().toUpperCase(Locale.ROOT)) {
+            case "MILILITROS" -> "ml";
+            case "UNIDADE" -> "unidade";
+            case "CAIXA" -> "caixa";
+            case "CARTELA" -> "cartela";
+            case "PACOTE" -> "pacote";
+            case "ROLO" -> "rolo";
+            default -> unit.strip().toLowerCase(Locale.ROOT);
+        };
     }
 
     static String brl(BigDecimal value) {

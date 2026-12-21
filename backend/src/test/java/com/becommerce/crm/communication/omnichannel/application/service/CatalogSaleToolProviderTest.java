@@ -212,10 +212,12 @@ class CatalogSaleToolProviderTest {
 
     @Test
     void linhaMostraAUnidadeDoPreco() {
-        CatalogItemResponse acabamento = new CatalogItemResponse(UUID.randomUUID(), companyId,
-                CatalogItemType.SERVICE, "Pintura e acabamento", null, null, new BigDecimal("30.00"), "BRL", null,
-                "peça", 0, 0, true, null, null);
+        CatalogItemResponse kit = new CatalogItemResponse(UUID.randomUUID(), companyId,
+                CatalogItemType.PRODUCT, "Lembrancinha (kit 20 un.)", null, null, new BigDecimal("120.00"), "BRL",
+                null, "PACOTE", 0, 0, true, null, null);
 
-        assertTrue(CatalogSaleToolProvider.line(acabamento, false).contains("30,00 por peça"));
+        assertTrue(CatalogSaleToolProvider.line(kit, false).contains("120,00 por pacote"));
+        assertEquals("ml", CatalogSaleToolProvider.unitLabel("MILILITROS"));
+        org.junit.jupiter.api.Assertions.assertNull(CatalogSaleToolProvider.unitLabel(" "));
     }
 }
