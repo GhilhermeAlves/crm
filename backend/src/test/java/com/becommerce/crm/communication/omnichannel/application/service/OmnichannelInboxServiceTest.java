@@ -409,6 +409,49 @@ class OmnichannelInboxServiceTest {
                 eq("Conversation"), eq(c.getId().toString()), any(), isNull(), isNull());
     }
 
+    private Message pending(com.becommerce.crm.communication.omnichannel.domain.MessageDirection direction,
+                            LocalDateTime at) {
+        return Message.reconstitute(UUID.randomUUID(), companyId, UUID.randomUUID(), channelId, direction,
+                "5511999998888", "120000000", com.becommerce.crm.communication.omnichannel.domain.MessageType.TEXT,
+                "Quero um orçamento", MessageStatus.SENT, "w1", UUID.randomUUID(), null, null, null, at, at);
+    }
+
+    @Test
+    void release_withUnansweredCustomerMessage_shouldAskTheAiToReply() {
+        Conversation c = conversation();
+        c.takeover();
+        when(conversationRepository.findById(c.getId())).thenReturn(Optional.of(c));
+        when(conversationRepository.save(any(Conversation.class))).thenAnswer(inv -> inv.getArgument(0));
+        Message last = pending(com.becommerce.crm.communication.omnichannel.domain.MessageDirection.INBOUND,
+                LocalDateTime.now().minusMinutes(3));
+        when(messageRepository.findRecentByConversation(c.getId(), 1)).thenReturn(List.of(last));
+
+        service.release(companyId, c.getId(), actor);
+
+        verify(eventPublisher).publishAutoAi(org.mockito.ArgumentMatchers.argThat(e ->
+                e.conversationId().equals(c.getId()) && e.inboundMessageId().equals(last.getId())
+                        && "Quero um orçamento".equals(e.body())));
+    }
+
+    @Test
+    void release_whenLastMessageIsOursOrOld_shouldNotTriggerTheAi() {
+        Conversation c = conversation();
+        c.takeover();
+        when(conversationRepository.findById(c.getId())).thenReturn(Optional.of(c));
+        when(conversationRepository.save(any(Conversation.class))).thenAnswer(inv -> inv.getArgument(0));
+        when(messageRepository.findRecentByConversation(c.getId(), 1)).thenReturn(List.of(
+                pending(com.becommerce.crm.communication.omnichannel.domain.MessageDirection.OUTBOUND,
+                        LocalDateTime.now())));
+        service.release(companyId, c.getId(), actor);
+
+        when(messageRepository.findRecentByConversation(c.getId(), 1)).thenReturn(List.of(
+                pending(com.becommerce.crm.communication.omnichannel.domain.MessageDirection.INBOUND,
+                        LocalDateTime.now().minusDays(2))));
+        service.release(companyId, c.getId(), actor);
+
+        verify(eventPublisher, never()).publishAutoAi(any());
+    }
+
     @Test
     void takeover_whenAuditFails_shouldNotFailOperation() {
         Conversation c = conversation();
