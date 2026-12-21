@@ -4,7 +4,14 @@ import com.becommerce.crm.automation.ai.application.agent.tool.AgentToolProvider
 import com.becommerce.crm.automation.ai.application.agent.tool.AgentToolSession;
 import com.becommerce.crm.automation.ai.application.port.output.AiProvider;
 import com.becommerce.crm.automation.ai.domain.AgentConfig;
+import com.becommerce.crm.communication.omnichannel.application.port.output.ConversationEventRepository;
+import com.becommerce.crm.communication.omnichannel.domain.ConversationEventType;
+import com.becommerce.crm.shared.tenant.context.TenantContext;
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Component;
+
+import java.time.Duration;
+import java.time.LocalDateTime;
 
 import java.util.List;
 import java.util.Map;
@@ -26,10 +33,19 @@ public class BotDetectionToolProvider implements AgentToolProvider {
     /** Resposta que o processador reconhece para não enviar nada ao robô. */
     static final String SILENCE = "__SILENCIO__";
 
+    /** Depois que alguém da equipe devolve a conversa para a IA, ela não a repassa de volta por este tempo. */
+    static final Duration RETURNED_GRACE = Duration.ofHours(24);
+
     private final AutomatedSenderGuard guard;
+    private ConversationEventRepository eventRepository;
 
     public BotDetectionToolProvider(AutomatedSenderGuard guard) {
         this.guard = guard;
+    }
+
+    @Autowired(required = false)
+    void setEventRepository(ConversationEventRepository eventRepository) {
+        this.eventRepository = eventRepository;
     }
 
     @Override
@@ -39,7 +55,7 @@ public class BotDetectionToolProvider implements AgentToolProvider {
 
     @Override
     public boolean isAvailable(AgentConfig agent, AgentToolSession session) {
-        return session.conversationId() != null && session.phone() != null;
+        return session.conversationId() != null && session.phone() != null && !recentlyReturnedToAi(session);
     }
 
     @Override
@@ -76,5 +92,25 @@ public class BotDetectionToolProvider implements AgentToolProvider {
         String motivo = reason == null ? "identificado pelo agente" : "agente: " + reason;
         guard.handToTeam(session.companyId(), session.conversationId(), session.phone(), motivo);
         return "Conversa deixada com a equipe. Responda exatamente " + SILENCE + " para não enviar nada.";
+    }
+
+    /**
+     * A equipe devolveu esta conversa para a IA há pouco: ela já decidiu que é para responder. Sem isso a IA lia
+     * o histórico pessoal antigo e repassava de novo na primeira mensagem, sem responder nada.
+     */
+    private boolean recentlyReturnedToAi(AgentToolSession session) {
+        if (eventRepository == null) {
+            return false;
+        }
+        try {
+            return eventRepository.lastAt(session.companyId(), session.conversationId(),
+                            ConversationEventType.RETURNED_TO_ASSISTANT)
+                    .map(at -> at.isAfter(LocalDateTime.now().minus(RETURNED_GRACE)))
+                    .orElse(false);
+        } catch (RuntimeException e) {
+            return false;
+        } finally {
+            TenantContext.setCompanyId(session.companyId());
+        }
     }
 }
