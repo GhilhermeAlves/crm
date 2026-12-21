@@ -43,7 +43,9 @@ import com.becommerce.crm.analytics.audit.domain.AuditModule;
 import com.becommerce.crm.communication.omnichannel.domain.Channel;
 import com.becommerce.crm.communication.omnichannel.domain.Conversation;
 import com.becommerce.crm.communication.omnichannel.domain.ConversationEventType;
+import com.becommerce.crm.communication.omnichannel.application.event.WhatsAppAutoAiEvent;
 import com.becommerce.crm.communication.omnichannel.domain.Message;
+import com.becommerce.crm.communication.omnichannel.domain.MessageDirection;
 import com.becommerce.crm.communication.omnichannel.domain.MessageAuthor;
 import com.becommerce.crm.communication.omnichannel.domain.MessageOrigin;
 import com.becommerce.crm.communication.omnichannel.domain.OmnichannelNotFoundException;
@@ -329,9 +331,47 @@ public class OmnichannelInboxService implements OmnichannelInboxUseCase {
     @Override
     @Transactional
     public ConversationResponse release(UUID companyId, UUID conversationId, Actor actor) {
-        return change(companyId, conversationId, Conversation::releaseAutomation, actor,
+        ConversationResponse response = change(companyId, conversationId, Conversation::releaseAutomation, actor,
                 ConversationEventType.RETURNED_TO_ASSISTANT, null,
                 "Atendimento automático (IA) restabelecido na conversa");
+        replyPendingAfterRelease(companyId, conversationId);
+        return response;
+    }
+
+    /** Mensagem do cliente mais antiga que isto não é respondida ao devolver: virou conversa velha. */
+    static final java.time.Duration PENDING_REPLY_WINDOW = java.time.Duration.ofHours(24);
+
+    /**
+     * Ao devolver para a IA, ela responde o que ficou sem resposta durante a pausa: a última mensagem do
+     * cliente, se nada foi enviado depois dela (as anteriores entram no histórico). Antes a pessoa precisava
+     * mandar tudo de novo. A publicação sai depois do commit; o consumer revalida o modo da conversa.
+     */
+    private void replyPendingAfterRelease(UUID companyId, UUID conversationId) {
+        try {
+            TenantContext.setCompanyId(companyId);
+            Conversation conversation = conversationRepository.findById(conversationId).orElse(null);
+            if (conversation == null || conversation.getExternalPhone() == null) {
+                return;
+            }
+            List<Message> recent = messageRepository.findRecentByConversation(conversationId, 1);
+            if (recent.isEmpty()) {
+                return;
+            }
+            Message last = recent.get(recent.size() - 1);
+            if (last.getDirection() != MessageDirection.INBOUND || last.getCreatedAt() == null
+                    || last.getCreatedAt().isBefore(LocalDateTime.now().minus(PENDING_REPLY_WINDOW))) {
+                return;
+            }
+            eventPublisher.publishAutoAi(WhatsAppAutoAiEvent.of(companyId, conversationId, last.getId(),
+                    conversation.getExternalPhone(), last.getBody(), last.getSenderName()));
+            log.info("[INBOX] conversa devolvida para a IA com mensagem pendente (company={}, conversation={})",
+                    companyId, conversationId);
+        } catch (RuntimeException e) {
+            log.warn("Falha ao acionar a IA após devolver (company={}, conversation={}): {}",
+                    companyId, conversationId, e.getMessage());
+        } finally {
+            TenantContext.clear();
+        }
     }
 
     @Override

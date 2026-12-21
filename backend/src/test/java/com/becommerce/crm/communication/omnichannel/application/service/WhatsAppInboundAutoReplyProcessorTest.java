@@ -895,6 +895,29 @@ class WhatsAppInboundAutoReplyProcessorTest {
     }
 
     @Test
+    void repeatedMessageRightAfterTeamReturnedToAiIsAnswered() {
+        config(true, true);
+        AutomatedSenderGuard guard = mock(AutomatedSenderGuard.class);
+        processor.setAutomatedSenderGuard(guard);
+        com.becommerce.crm.communication.omnichannel.application.port.output.ConversationEventRepository events =
+                mock(com.becommerce.crm.communication.omnichannel.application.port.output.ConversationEventRepository.class);
+        processor.setEventRepository(events);
+        when(events.lastAt(companyId, conversationId,
+                com.becommerce.crm.communication.omnichannel.domain.ConversationEventType.RETURNED_TO_ASSISTANT))
+                .thenReturn(Optional.of(LocalDateTime.now().minusMinutes(2)));
+        String ask = "Quero um orçamento de lembrancinhas";
+        when(messageRepository.findRecentByConversation(eq(conversationId), anyInt())).thenReturn(List.of(
+                message(MessageDirection.INBOUND, ask, "w1"),
+                message(MessageDirection.OUTBOUND, "Claro! Quantas peças?", "w2"),
+                message(MessageDirection.INBOUND, ask, "w3")));
+
+        processor.processInbound(companyId, conversationId, inboundMessageId, from, ask);
+
+        verify(guard, never()).handToTeam(any(), any(), any(), any());
+        verify(aiProvider).chatWithTools(any());
+    }
+
+    @Test
     void shouldNotSendWhenAgentMarkedSenderAsBot() {
         config(true, true);
         when(aiProvider.chatWithTools(any())).thenReturn(AiProvider.ChatResult.content(BotDetectionToolProvider.SILENCE));

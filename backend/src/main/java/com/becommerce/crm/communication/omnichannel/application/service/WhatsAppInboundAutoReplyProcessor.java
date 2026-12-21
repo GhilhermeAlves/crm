@@ -355,7 +355,8 @@ public class WhatsAppInboundAutoReplyProcessor {
                     return;
                 }
                 Optional<String> repeated = AutomatedSenderDetector.detectRepeated(currentText, recent);
-                if (repeated.isPresent()) {
+                // Indício fraco não vale logo depois que a equipe devolveu a conversa: é gente pedindo de novo.
+                if (repeated.isPresent() && !recentlyReturnedToAi(companyId, conversationId)) {
                     automatedSenderGuard.handToTeam(companyId, conversationId, conversation.getExternalPhone(),
                             repeated.get());
                     return;
@@ -644,5 +645,20 @@ public class WhatsAppInboundAutoReplyProcessor {
     private static String safeMessage(Throwable t) {
         String msg = t.getMessage();
         return msg == null ? t.getClass().getSimpleName() : msg;
+    }
+
+    private boolean recentlyReturnedToAi(UUID companyId, UUID conversationId) {
+        if (eventRepository == null) {
+            return false;
+        }
+        try {
+            return eventRepository.lastAt(companyId, conversationId, ConversationEventType.RETURNED_TO_ASSISTANT)
+                    .map(at -> at.isAfter(java.time.LocalDateTime.now().minus(BotDetectionToolProvider.RETURNED_GRACE)))
+                    .orElse(false);
+        } catch (RuntimeException e) {
+            return false;
+        } finally {
+            TenantContext.setCompanyId(companyId);
+        }
     }
 }
