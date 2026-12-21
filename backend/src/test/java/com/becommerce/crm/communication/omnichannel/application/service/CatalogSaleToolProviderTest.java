@@ -209,4 +209,13 @@ class CatalogSaleToolProviderTest {
         return new OrderView(UUID.randomUUID(), 7, contactId, "Ana Souza", null, "PICKUP", null, null, false, "NEW",
                 new BigDecimal("179.80"), BigDecimal.ZERO, new BigDecimal("179.80"), null, null, null, null, List.of());
     }
+
+    @Test
+    void linhaMostraAUnidadeDoPreco() {
+        CatalogItemResponse acabamento = new CatalogItemResponse(UUID.randomUUID(), companyId,
+                CatalogItemType.SERVICE, "Pintura e acabamento", null, null, new BigDecimal("30.00"), "BRL", null,
+                "peça", 0, 0, true, null, null);
+
+        assertTrue(CatalogSaleToolProvider.line(acabamento, false).contains("30,00 por peça"));
+    }
 }

@@ -20,6 +20,7 @@ import com.becommerce.crm.sales.pipeline.application.dto.OpportunityReason;
 import com.becommerce.crm.sales.pipeline.application.dto.OpportunityResponse;
 import com.becommerce.crm.sales.pipeline.application.dto.PipelineResponse;
 import com.becommerce.crm.sales.pipeline.application.dto.StageResponse;
+import com.becommerce.crm.sales.pipeline.application.dto.UpdateOpportunityRequest;
 import com.becommerce.crm.sales.pipeline.application.port.in.OpportunityUseCase;
 import com.becommerce.crm.sales.pipeline.application.port.in.PipelineUseCase;
 import com.becommerce.crm.sales.pipeline.application.service.OpportunityReasonService;
@@ -193,5 +194,41 @@ class FunnelToolProviderTest {
         assertEquals(new BigDecimal("1500.00"), AgentToolSupport.money("R$ 1.500"));
         assertEquals(new BigDecimal("1.50"), AgentToolSupport.money("1.5"));
         assertFalse(AgentToolSupport.isThousands("1.50"));
+    }
+
+    @Test
+    void atualizaTituloEValorDaNegociacaoAberta() {
+        OpportunityResponse open = opportunity(novo);
+        openAt(novo, open);
+
+        String result = run(FunnelToolProvider.UPDATE,
+                Map.of("titulo", "Lembrancinha dinossauro — 20 un.", "valor", 120, "observacoes", "Festa 10/01"));
+
+        assertTrue(result.contains("atualizada"));
+        ArgumentCaptor<UpdateOpportunityRequest> request = ArgumentCaptor.forClass(UpdateOpportunityRequest.class);
+        verify(opportunities).update(eq(companyId), eq(open.id()), request.capture(), any());
+        assertEquals("Lembrancinha dinossauro — 20 un.", request.getValue().title());
+        assertEquals(new BigDecimal("120.00"), request.getValue().value());
+        assertTrue(request.getValue().notes().contains("Festa 10/01"));
+    }
+
+    @Test
+    void atualizarSemNadaParaMudarNaoChamaOServico() {
+        openAt(novo, opportunity(novo));
+
+        String result = run(FunnelToolProvider.UPDATE, Map.of());
+
+        assertTrue(result.contains("Informe o que mudou"));
+        verify(opportunities, never()).update(any(), any(), any(), any());
+    }
+
+    @Test
+    void atualizarSemNegociacaoAbertaPedeParaRegistrarAntes() {
+        openAt(null, null);
+
+        String result = run(FunnelToolProvider.UPDATE, Map.of("valor", 120));
+
+        assertTrue(result.contains("registrar_oportunidade"));
+        verify(opportunities, never()).update(any(), any(), any(), any());
     }
 }

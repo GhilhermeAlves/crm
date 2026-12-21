@@ -114,13 +114,16 @@ describe("AppsTab", () => {
 });
 
 describe("CallsTab", () => {
-  it("liga o atendimento de ligações", () => {
+  it("deixa o atendimento de ligações desligado e marcado como em breve", () => {
     const onSettings = vi.fn();
     render(
       <CallsTab agent={agent} draft={toDraft(agent)} onChange={vi.fn()} onSettings={onSettings} />,
     );
-    fireEvent.click(screen.getByRole("switch", { name: "Atender ligações" }));
-    expect(onSettings).toHaveBeenCalledWith({ answerCalls: true });
+    const toggle = screen.getByRole("switch", { name: "Atender ligações" });
+    expect(toggle).toHaveProperty("disabled", true);
+    fireEvent.click(toggle);
+    expect(onSettings).not.toHaveBeenCalled();
+    expect(screen.getByText("Ligações (em breve)")).toBeTruthy();
   });
 });
 

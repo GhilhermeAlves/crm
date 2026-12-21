@@ -48,26 +48,34 @@ function Choice({
 
 const asOptions = (list: string[]) => list.map((v) => ({ value: v, label: v }));
 
-/** Aba Ligações: atender chamadas e voz usada em áudio e telefone. */
+/**
+ * Aba Ligações. O sistema ainda não recebe chamadas de voz do WhatsApp: o atendimento de ligações fica
+ * desligado e marcado "em breve", para a tela não prometer o que não existe. A voz das mensagens de
+ * áudio já funciona (responder com áudio).
+ */
 export function CallsTab({ draft, onSettings }: DraftProps) {
   const s = draft.settings;
   return (
     <div className="space-y-4">
-      <Section title="Ligações">
-        <FieldRow label="Atender ligações" help="O agente atende chamadas de voz do canal.">
-          <Switch
-            aria-label="Atender ligações"
-            checked={s.answerCalls}
-            onCheckedChange={(v) => onSettings({ answerCalls: v })}
-          />
-        </FieldRow>
-        <FieldRow label="Voz das mensagens de áudio">
+      <Section title="Mensagens de áudio">
+        <FieldRow
+          label="Voz das mensagens de áudio"
+          help="Usada quando o agente responde com áudio (aba Persona › Comportamento)."
+        >
           <Choice
             label="Voz das mensagens de áudio"
             value={s.voiceName}
             options={asOptions(VOICES)}
             onChange={(v) => onSettings({ voiceName: v })}
           />
+        </FieldRow>
+      </Section>
+      <Section
+        title="Ligações (em breve)"
+        description="O agente ainda não atende chamadas de voz. Quem ligar para o número não será atendido pela IA."
+      >
+        <FieldRow label="Atender ligações" help="Disponível em breve.">
+          <Switch aria-label="Atender ligações" checked={false} disabled />
         </FieldRow>
         <FieldRow label="Voz na ligação">
           <Choice
@@ -85,13 +93,6 @@ export function CallsTab({ draft, onSettings }: DraftProps) {
             onChange={(v) => onSettings({ callPace: v })}
           />
         </FieldRow>
-      </Section>
-      <Section title="Como as ligações funcionam">
-        <ul className="list-disc space-y-1 pl-5 text-sm text-muted-foreground">
-          <li>Boleto, Pix e links são enviados pelo WhatsApp durante ou depois da ligação.</li>
-          <li>Fora do horário de atendimento, cria a tarefa &quot;Retornar ligação&quot;.</li>
-          <li>Ao desligar, grava um resumo da chamada na conversa do cliente.</li>
-        </ul>
       </Section>
     </div>
   );
