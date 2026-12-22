@@ -86,6 +86,43 @@ class EmailHandoffToolProviderTest {
     }
 
     @Test
+    void comPedidoRegistradoOEmailUsaOsDadosDoSistema() {
+        AgentProfile eva = profile("EMAIL", true);
+        when(profiles.findAll(companyId)).thenReturn(List.of(eva));
+        when(email.blockedReason(companyId, contactId)).thenReturn(Optional.empty());
+        com.becommerce.crm.sales.order.application.OrderService orderService =
+                mock(com.becommerce.crm.sales.order.application.OrderService.class);
+        provider.setOrders(orderService);
+        when(orderService.list(companyId)).thenReturn(List.of(order(1, "NEW")));
+        when(email.draft(any(), any(), any(), any(), any(), any())).thenReturn(new EmailDraft("Pedido", "x"));
+
+        run(Map.of("conteudo", "Se tudo estiver certo, posso registrar o seu pedido!"));
+
+        verify(email).draft(eq(companyId), eq(eva.id()), argThat(o -> o.contains("Pedido nº 1")
+                && o.contains("aguardando a equipe") && o.contains("Total: R$ 174,80")
+                && o.contains("Use SÓ os dados do sistema")), eq(contactId), any(), any());
+    }
+
+    @Test
+    void dadosDoPedidoSaemItemAItemComEntrega() {
+        String facts = EmailHandoffToolProvider.orderFacts(order(3, "CONFIRMED"));
+
+        assertTrue(facts.contains("Pedido nº 3 — confirmado"));
+        assertTrue(facts.contains("Impressão 3D até 15 cm: 2 × R$ 49,90 = R$ 99,80"));
+        assertTrue(facts.contains("Entrega em Rua A, 1: R$ 15,00"));
+    }
+
+    private com.becommerce.crm.sales.order.application.OrderView order(int number, String status) {
+        return new com.becommerce.crm.sales.order.application.OrderView(UUID.randomUUID(), number, contactId,
+                "Raquel", null, "DELIVERY", "Rua A, 1", null, false, status, new java.math.BigDecimal("159.80"),
+                new java.math.BigDecimal("15.00"), new java.math.BigDecimal("174.80"), null, null,
+                java.time.LocalDateTime.now(), null, List.of(
+                        new com.becommerce.crm.sales.order.application.OrderView.Item(UUID.randomUUID(), null,
+                                "Impressão 3D até 15 cm", new java.math.BigDecimal("2.000"),
+                                new java.math.BigDecimal("49.90"))));
+    }
+
+    @Test
     void semEmailNoCadastroPedeOEmail() {
         when(profiles.findAll(companyId)).thenReturn(List.of(profile("EMAIL", true)));
         when(email.blockedReason(companyId, contactId)).thenReturn(Optional.of("Contato sem e-mail."));

@@ -20,7 +20,10 @@ import { PageTitle } from "@/components/common/PageTitle";
 import { SkeletonTable } from "@/components/feedback/SkeletonTable";
 import { useAuth } from "@/features/identity/auth/hooks/useAuth";
 import { useAuthorization } from "@/features/identity/auth/hooks/useAuthorization";
-import { useCompanyMailSettings } from "@/features/masterdata/company/mail/useCompanyMailSettings";
+import {
+  useCompanyMailSettings,
+  useDeleteCompanyMail,
+} from "@/features/masterdata/company/mail/useCompanyMailSettings";
 import { useAgentsOverview } from "@/features/automation/agents/hooks/useAgents";
 import { useFlows } from "@/features/communication/omnichannel/hooks/useFlows";
 import {
@@ -57,6 +60,8 @@ export default function ConnectionsChannelsPage() {
   const [dialogOpen, setDialogOpen] = useState(false);
   const [editing, setEditing] = useState<Channel | null>(null);
   const [toDelete, setToDelete] = useState<Channel | null>(null);
+  const [removeSender, setRemoveSender] = useState(false);
+  const deleteSender = useDeleteCompanyMail(companyId);
 
   const visible = useMemo(
     () => (channels ?? []).filter((channel) => channel.provider !== "FAKE"),
@@ -224,11 +229,24 @@ export default function ConnectionsChannelsPage() {
               badge="Envia convites e formulários"
               note="Conecte este e-mail como canal para configurar tudo por aqui e atender também nas Conversas."
               action={
-                canCreate && (
-                  <Button variant="outline" size="sm" onClick={openCreate}>
-                    <Plus className="mr-1 h-4 w-4" /> Conectar como canal
-                  </Button>
-                )
+                <>
+                  {canCreate && (
+                    <Button variant="outline" size="sm" onClick={openCreate}>
+                      <Plus className="mr-1 h-4 w-4" /> Conectar como canal
+                    </Button>
+                  )}
+                  {canCompany && (
+                    <Button
+                      variant="outline"
+                      size="sm"
+                      className="text-destructive"
+                      aria-label="Remover e-mail de envio"
+                      onClick={() => setRemoveSender(true)}
+                    >
+                      <Trash2 className="h-4 w-4" />
+                    </Button>
+                  )}
+                </>
               }
             />
           )}
@@ -242,6 +260,20 @@ export default function ConnectionsChannelsPage() {
         onOpenChange={setDialogOpen}
         channel={editing}
         agentProfileId={editing ? agentOf(editing.id) : null}
+      />
+
+      <ConfirmDialog
+        open={removeSender}
+        onOpenChange={setRemoveSender}
+        title="Remover e-mail de envio"
+        description={`Remover ${legacySender?.email ?? "este e-mail"}? Convites, formulários e os e-mails da IA param de sair até você marcar outro e-mail em Canais como "Usar para enviar convites e formulários".`}
+        confirmLabel="Remover"
+        variant="destructive"
+        isLoading={deleteSender.isPending}
+        onConfirm={() => {
+          deleteSender.mutate();
+          setRemoveSender(false);
+        }}
       />
 
       <ConfirmDialog

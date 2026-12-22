@@ -1,6 +1,6 @@
 "use client";
 
-import { useQuery } from "@tanstack/react-query";
+import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import api from "@/lib/api";
 
 /**
@@ -30,5 +30,19 @@ export function useCompanyMailSettings(companyId: string | null | undefined, ena
     queryFn: async () =>
       (await api.get<CompanyMailSettings>(`/companies/${companyId}/mail-settings`)).data,
     enabled: Boolean(companyId) && enabled,
+  });
+}
+
+/** Apaga a conta de envio cadastrada fora de Canais: convites e formulários ficam sem e-mail até conectar outro. */
+export function useDeleteCompanyMail(companyId: string | null | undefined) {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: async () => {
+      await api.delete(`/companies/${companyId}/mail-settings`);
+    },
+    onSuccess: () => {
+      void queryClient.invalidateQueries({ queryKey: companyMailKey(companyId) });
+      void queryClient.invalidateQueries({ queryKey: ["company-mail-status", companyId] });
+    },
   });
 }
