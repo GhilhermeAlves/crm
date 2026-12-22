@@ -23,6 +23,13 @@ public interface WhatsAppProvider {
      */
     SendResult send(SendRequest request);
 
+    /**
+     * Mostra "digitando…" para {@code request.to()} por até {@code millis}. Só aparência: providers sem
+     * suporte ignoram, e falhas nunca são propagadas.
+     */
+    default void sendTyping(SendRequest request, int millis) {
+    }
+
     /** Nome do provider (para logs/observabilidade, sem expor secrets). */
     String providerName();
 

@@ -15,6 +15,9 @@ import com.becommerce.crm.masterdata.inventory.domain.exception.InsufficientStoc
 import com.becommerce.crm.masterdata.inventory.domain.exception.InventoryItemNotFoundException;
 import com.becommerce.crm.shared.application.dto.PageResponse;
 import com.becommerce.crm.shared.tenant.context.TenantContext;
+import com.becommerce.crm.masterdata.inventory.domain.event.StockReplenishedEvent;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -35,6 +38,14 @@ public class InventoryService {
         this.catalogRepository = catalogRepository;
         this.movementRepository = movementRepository;
         this.auditor = auditor;
+    }
+
+    private ApplicationEventPublisher events;
+
+    /** Opcional: com ele, a subida do saldo avisa quem pediu o produto (lista "avise quando chegar"). */
+    @Autowired(required = false)
+    public void setEvents(ApplicationEventPublisher events) {
+        this.events = events;
     }
 
     @Transactional(readOnly = true)
@@ -82,8 +93,13 @@ public class InventoryService {
             if (newQuantity < 0) {
                 throw new InsufficientStockException(item.getName(), item.getQuantity(), request.quantity());
             }
+            int previousQuantity = item.getQuantity();
             item.updateQuantity(newQuantity);
             CatalogItem saved = catalogRepository.save(item);
+            if (events != null && newQuantity > previousQuantity) {
+                events.publishEvent(new StockReplenishedEvent(companyId, item.getId(), item.getName(),
+                        previousQuantity, newQuantity));
+            }
             StockMovement movement = movementRepository.save(StockMovement.create(
                     companyId, item.getId(), request.type(), delta, request.note()));
             auditor.record(companyId, AuditAction.CREATE, AuditModule.INVENTORY, "InventoryMovement",

@@ -82,9 +82,12 @@ public class CatalogItemRepositoryImpl implements CatalogItemRepository {
     }
 
     static CatalogItem toDomain(CatalogItemJpaEntity e) {
-        return CatalogItem.reconstitute(e.getId(), e.getCompanyId(), CatalogItemType.valueOf(e.getItemType()),
-                e.getName(), e.getDescription(), e.getCategory(), e.getPrice(), e.getCurrency(), e.getSku(),
-                e.isActive(), e.getUnit(), e.getMinStock(), e.getQuantity(), e.getCreatedAt(), e.getUpdatedAt());
+        CatalogItem item = CatalogItem.reconstitute(e.getId(), e.getCompanyId(),
+                CatalogItemType.valueOf(e.getItemType()), e.getName(), e.getDescription(), e.getCategory(),
+                e.getPrice(), e.getCurrency(), e.getSku(), e.isActive(), e.getUnit(), e.getMinStock(),
+                e.getQuantity(), e.getCreatedAt(), e.getUpdatedAt());
+        item.setMadeToOrder(e.isMadeToOrder());
+        return item;
     }
 
     static CatalogItemJpaEntity toEntity(CatalogItem i) {
@@ -102,6 +105,7 @@ public class CatalogItemRepositoryImpl implements CatalogItemRepository {
         e.setMinStock(i.getMinStock());
         e.setQuantity(i.getQuantity());
         e.setActive(i.isActive());
+        e.setMadeToOrder(i.isMadeToOrder());
         e.setCreatedAt(i.getCreatedAt());
         e.setUpdatedAt(i.getUpdatedAt());
         return e;

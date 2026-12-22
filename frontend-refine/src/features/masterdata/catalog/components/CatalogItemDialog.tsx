@@ -7,6 +7,7 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
+import { Checkbox } from "@/components/ui/checkbox";
 import {
   Select,
   SelectContent,
@@ -49,6 +50,7 @@ type FormState = {
   sku: string;
   unit: StockUnit | "";
   minStock: string;
+  madeToOrder: boolean;
 };
 
 function initialState(item: CatalogItem | null, defaultType: CatalogItemType): FormState {
@@ -61,6 +63,7 @@ function initialState(item: CatalogItem | null, defaultType: CatalogItemType): F
     sku: item?.sku ?? "",
     unit: item?.unit ?? "",
     minStock: item ? String(item.minStock) : "0",
+    madeToOrder: item?.madeToOrder ?? false,
   };
 }
 
@@ -113,6 +116,7 @@ export function CatalogItemDialog({
       sku: form.sku.trim() || undefined,
       unit: form.type === "PRODUCT" && form.unit ? form.unit : null,
       minStock: form.type === "PRODUCT" ? minStock : 0,
+      madeToOrder: form.type === "PRODUCT" && form.madeToOrder,
     });
   };
 
@@ -217,6 +221,19 @@ export function CatalogItemDialog({
                   value={form.minStock}
                   onChange={(e) => set("minStock", e.target.value)}
                 />
+              </div>
+              <div className="flex items-start gap-2 sm:col-span-2">
+                <Checkbox
+                  id="catalog-made-to-order"
+                  checked={form.madeToOrder}
+                  onCheckedChange={(checked) => set("madeToOrder", checked === true)}
+                />
+                <div className="space-y-0.5">
+                  <Label htmlFor="catalog-made-to-order">Sob encomenda</Label>
+                  <p className="text-xs text-muted-foreground">
+                    Feito depois do pedido: a IA vende sem olhar o estoque.
+                  </p>
+                </div>
               </div>
             </div>
           ) : null}

@@ -59,6 +59,22 @@ class InventoryServiceTest {
     }
 
     @Test
+    void entradaAvisaQueOEstoqueSubiuESaidaNao() {
+        org.springframework.context.ApplicationEventPublisher events =
+                mock(org.springframework.context.ApplicationEventPublisher.class);
+        service.setEvents(events);
+        CatalogItem item = product(0);
+        when(catalogRepository.findByIdForUpdate(item.getId())).thenReturn(Optional.of(item));
+
+        service.registerMovement(COMPANY, item.getId(), new RegisterMovementRequest(StockMovementType.ENTRADA, 10, null));
+        service.registerMovement(COMPANY, item.getId(), new RegisterMovementRequest(StockMovementType.SAIDA, 4, null));
+
+        verify(events).publishEvent(new com.becommerce.crm.masterdata.inventory.domain.event.StockReplenishedEvent(
+                COMPANY, item.getId(), "Luva", 0, 10));
+        verify(events, org.mockito.Mockito.times(1)).publishEvent(any(Object.class));
+    }
+
+    @Test
     void saidaDecreasesQuantity() {
         CatalogItem item = product(10);
         when(catalogRepository.findByIdForUpdate(item.getId())).thenReturn(Optional.of(item));

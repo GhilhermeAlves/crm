@@ -713,6 +713,37 @@ class WhatsAppInboundAutoReplyProcessorTest {
         verify(aiProvider).chatWithTools(any());
     }
 
+    @Test
+    void shouldDropReplyWhenNewerInboundArrivesWhileTheAiThinks() {
+        config(true, true);
+        WhatsAppInboundAutoReplyProcessor debounced = new WhatsAppInboundAutoReplyProcessor(agentConfigRepository,
+                autoReplyRepository, conversationRepository, channelRepository, messageRepository,
+                aiChatFailover, messagePersister, eventPublisher, 1L);
+        Message current = message(MessageDirection.INBOUND, "faça com os dinossauros", "wamid-c");
+        when(messageRepository.findById(inboundMessageId)).thenReturn(Optional.of(current));
+        // Nada novo no agrupamento; "20 dinossauros" chega enquanto a IA responde.
+        when(messageRepository.existsInboundAfter(eq(conversationId), any())).thenReturn(false, true);
+
+        debounced.processInbound(companyId, conversationId, inboundMessageId, from, "faça com os dinossauros");
+
+        verify(aiProvider).chatWithTools(any());
+        verify(eventPublisher, never()).publishSend(any());
+    }
+
+    @Test
+    void shouldShowTypingWhileTheAiThinks() {
+        config(true, true);
+        com.becommerce.crm.communication.omnichannel.application.port.output.WhatsAppProvider typing =
+                mock(com.becommerce.crm.communication.omnichannel.application.port.output.WhatsAppProvider.class);
+        processor.setTypingProvider(typing);
+
+        processor.processInbound(companyId, conversationId, inboundMessageId, from, "oi");
+
+        verify(typing, org.mockito.Mockito.timeout(2_000)).sendTyping(
+                argThat(r -> r.to() != null),
+                eq(WhatsAppInboundAutoReplyProcessor.THINKING_TYPING_MILLIS));
+    }
+
     // ------------------------------------------------------------ tenant context
 
     @Test

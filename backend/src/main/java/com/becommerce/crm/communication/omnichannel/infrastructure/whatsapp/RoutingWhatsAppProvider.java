@@ -88,6 +88,12 @@ public class RoutingWhatsAppProvider implements WhatsAppProvider {
     }
 
     @Override
+    public void sendTyping(SendRequest request, int millis) {
+        byChannel(request.channelId() == null ? Optional.empty()
+                : channelRepository.findById(request.channelId())).sendTyping(request, millis);
+    }
+
+    @Override
     public String providerName() {
         return configured.providerName() + "+META_CLOUD+META_INSTAGRAM";
     }
