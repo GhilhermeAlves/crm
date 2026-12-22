@@ -29,6 +29,8 @@ export type CatalogItem = {
   unit: StockUnit | null;
   minStock: number;
   quantity: number;
+  /** Sob encomenda: feito depois do pedido, vende sem olhar o estoque. */
+  madeToOrder?: boolean;
   active: boolean;
   createdAt: string;
   updatedAt: string;
@@ -44,6 +46,7 @@ export type CatalogItemRequest = {
   sku?: string;
   unit?: StockUnit | null;
   minStock?: number;
+  madeToOrder?: boolean;
 };
 
 export type CatalogFilters = {

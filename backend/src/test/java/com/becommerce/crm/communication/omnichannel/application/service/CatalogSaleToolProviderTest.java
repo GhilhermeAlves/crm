@@ -194,6 +194,23 @@ class CatalogSaleToolProviderTest {
     }
 
     @Test
+    void produtoSobEncomendaVendeSemOlharOEstoque() {
+        CatalogItemResponse topo = new CatalogItemResponse(UUID.randomUUID(), companyId, CatalogItemType.PRODUCT,
+                "Topo de bolo", null, null, new BigDecimal("45.00"), "BRL", null, null, 0, 0, true, null, null,
+                true);
+        when(catalog.getById(companyId, topo.id())).thenReturn(topo);
+        when(orders.create(eq(companyId), any(), any())).thenReturn(view());
+
+        String result = run(CatalogSaleToolProvider.ORDER, Map.of("nome", "Ana", "entrega", "retirada",
+                "itens", List.of(Map.of("id", topo.id().toString(), "quantidade", 20))));
+
+        assertTrue(result.contains("Pedido nº 7"));
+        String line = CatalogSaleToolProvider.line(topo, true);
+        assertTrue(line.contains("sob encomenda"));
+        assertFalse(line.contains("estoque: 0"));
+    }
+
+    @Test
     void itemForaDoCatalogoNaoRegistra() {
         Map<String, Object> args = Map.of("nome", "Ana", "entrega", "retirada",
                 "itens", List.of(Map.of("id", UUID.randomUUID().toString(), "quantidade", 1)));
@@ -202,6 +219,7 @@ class CatalogSaleToolProviderTest {
         String result = run(CatalogSaleToolProvider.ORDER, args);
 
         assertTrue(result.contains("não está no catálogo"));
+        assertTrue(result.contains("passe para a equipe"));
         verify(orders, never()).create(any(), any(), any());
     }
 

@@ -38,6 +38,8 @@ import java.util.function.Function;
 @ConditionalOnProperty(name = "omnichannel.whatsapp.provider", havingValue = "evolution")
 public class EvolutionWhatsAppProvider implements WhatsAppProvider {
 
+    private static final org.slf4j.Logger log = org.slf4j.LoggerFactory.getLogger(EvolutionWhatsAppProvider.class);
+
     static final String DEFAULT_KEY_ENV = "EVOLUTION_API_KEY";
 
     private final RestClient restClient;
@@ -173,6 +175,29 @@ public class EvolutionWhatsAppProvider implements WhatsAppProvider {
             throw e;
         } catch (RuntimeException e) {
             throw new OmnichannelProviderException("Falha Evolution: " + e.getMessage(), e);
+        }
+    }
+
+    /**
+     * {@code POST /chat/sendPresence/{instance}} com {@code composing}: a Evolution segura a presença
+     * pelo {@code delay} e depois manda {@code paused}. Bloqueia esse tempo: chame fora do fluxo principal.
+     */
+    @Override
+    public void sendTyping(SendRequest request, int millis) {
+        String instance = request.phoneNumberId();
+        if (instance == null || instance.isBlank() || baseUrl.isEmpty()) {
+            return;
+        }
+        try {
+            restClient.post()
+                    .uri(baseUrl + "/chat/sendPresence/{instance}", instance)
+                    .header("apikey", resolveApiKey(request.secretsRef()))
+                    .contentType(MediaType.APPLICATION_JSON)
+                    .body(Map.of("number", request.to(), "presence", "composing", "delay", millis))
+                    .retrieve()
+                    .toBodilessEntity();
+        } catch (RuntimeException e) {
+            log.debug("Evolution: \"digitando\" não enviado ({}): {}", instance, e.getMessage());
         }
     }
 

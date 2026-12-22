@@ -244,6 +244,49 @@ public class WhatsAppInboundAutoReplyProcessor {
         this.agentLab = agentLab;
     }
 
+    /** Tempo de "digitando…" mostrado enquanto a IA agrupa as mensagens e pensa. */
+    static final int THINKING_TYPING_MILLIS = 20_000;
+
+    private static final java.util.concurrent.ExecutorService TYPING = java.util.concurrent.Executors
+            .newCachedThreadPool(r -> {
+                Thread t = new Thread(r, "ia-digitando");
+                t.setDaemon(true);
+                return t;
+            });
+
+    private com.becommerce.crm.communication.omnichannel.application.port.output.WhatsAppProvider typingProvider;
+
+    /** Opcional: com ele, a pessoa vê "digitando…" desde que a mensagem chega. */
+    @Autowired(required = false)
+    void setTypingProvider(
+            com.becommerce.crm.communication.omnichannel.application.port.output.WhatsAppProvider typingProvider) {
+        this.typingProvider = typingProvider;
+    }
+
+    /** Dispara o "digitando…" em paralelo: a chamada da Evolution segura a presença pelo tempo pedido. */
+    private void showTyping(UUID companyId, Channel channel, Conversation conversation, AgentConfig agentConfig) {
+        if (typingProvider == null || agentConfig.isShadowMode() || conversation.getExternalPhone() == null) {
+            return;
+        }
+        var request = new com.becommerce.crm.communication.omnichannel.application.port.output.WhatsAppProvider
+                .SendRequest(companyId, channel.getId(), channel.getExternalId(), conversation.getExternalPhone(),
+                null, channel.getCredentialRef());
+        try {
+            TYPING.execute(() -> {
+                try {
+                    TenantContext.setCompanyId(companyId);
+                    typingProvider.sendTyping(request, THINKING_TYPING_MILLIS);
+                } catch (RuntimeException e) {
+                    log.debug("\"Digitando\" falhou (company={}): {}", companyId, e.getMessage());
+                } finally {
+                    TenantContext.clear();
+                }
+            });
+        } catch (java.util.concurrent.RejectedExecutionException e) {
+            log.debug("\"Digitando\" ignorado: {}", e.getMessage());
+        }
+    }
+
     @Autowired(required = false)
     void setKnowledgeService(KnowledgeService knowledgeService) {
         this.knowledgeService = knowledgeService;
@@ -317,6 +360,9 @@ public class WhatsAppInboundAutoReplyProcessor {
                 log.debug("Auto-resposta em cooldown (company={}, conversation={})", companyId, conversationId);
                 return;
             }
+
+            // A pessoa vê "digitando…" durante o agrupamento e enquanto a IA pensa.
+            showTyping(companyId, channel, conversation, agentConfig);
 
             // Mídia é interpretada ANTES do agrupamento: mesmo um áudio "engolido" por
             // uma mensagem seguinte entra transcrito no histórico.
@@ -404,6 +450,13 @@ public class WhatsAppInboundAutoReplyProcessor {
                         companyId, conversationId);
                 return;
             }
+            // A pessoa mandou outra mensagem enquanto a IA pensava: a resposta dela (com o histórico
+            // inteiro) substitui esta, que já estaria desatualizada.
+            if (newerInboundArrived(conversationId, inboundMessageId)) {
+                log.info("Auto-resposta descartada: mensagem mais nova chegou durante a resposta "
+                        + "(company={}, conversation={}, inbound={})", companyId, conversationId, inboundMessageId);
+                return;
+            }
             // Formata só o texto final: os marcadores internos (__SILENCIO__, [[...]]) já foram tratados.
             String text = parsed.text();
             if (registrationLinks != null) {
@@ -452,6 +505,15 @@ public class WhatsAppInboundAutoReplyProcessor {
      * Espera a janela de agrupamento e verifica se o paciente mandou outra
      * mensagem depois desta. Sem janela configurada, nunca agrupa.
      */
+    private boolean newerInboundArrived(UUID conversationId, UUID inboundMessageId) {
+        if (replyDebounceMillis <= 0 || inboundMessageId == null) {
+            return false;
+        }
+        return messageRepository.findById(inboundMessageId)
+                .map(inbound -> messageRepository.existsInboundAfter(conversationId, inbound.getCreatedAt()))
+                .orElse(false);
+    }
+
     private boolean supersededByNewerInbound(UUID conversationId, UUID inboundMessageId) {
         if (replyDebounceMillis <= 0 || inboundMessageId == null) {
             return false;

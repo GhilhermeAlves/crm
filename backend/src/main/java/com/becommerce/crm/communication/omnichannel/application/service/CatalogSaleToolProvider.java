@@ -143,7 +143,11 @@ public class CatalogSaleToolProvider implements AgentToolProvider {
                 + "conhecimento (ex.: quando um serviço não é cobrado). Mostre a conta item a item. Ao repetir um total, "
                 + "refaça a conta com consultar_catalogo: não copie valores de mensagens anteriores, que podem "
                 + "estar errados. Só diga que o pedido foi registrado depois que registrar_pedido confirmar; "
-                + "orçamento passado não é pedido registrado.");
+                + "orçamento passado não é pedido registrado. Peça personalizada se monta com os itens do "
+                + "catálogo que a cobram (ex.: modelagem uma vez por modelo novo mais o produto impresso); "
+                + "descreva a peça em observacoes. Se nenhum item do catálogo cobre o que a pessoa fechou, nunca "
+                + "diga que não dá para seguir: registre o valor combinado no negócio (atualizar_oportunidade), "
+                + "avance o funil e passe para a equipe confirmar o pedido.");
     }
 
     @Override
@@ -196,7 +200,9 @@ public class CatalogSaleToolProvider implements AgentToolProvider {
         if (unit != null) {
             sb.append(" por ").append(unit);
         }
-        if (stock && i.type() == CatalogItemType.PRODUCT) {
+        if (i.madeToOrder()) {
+            sb.append(" | sob encomenda (vende sem estoque)");
+        } else if (stock && i.type() == CatalogItemType.PRODUCT) {
             sb.append(" | estoque: ").append(Math.max(i.quantity(), 0));
         }
         if (i.category() != null) {
@@ -219,7 +225,8 @@ public class CatalogSaleToolProvider implements AgentToolProvider {
         CheckedItems checked = checkItems(session.companyId(), args.get("itens"));
         if (!checked.problems().isEmpty()) {
             return NOT_REGISTERED + String.join("; ", checked.problems())
-                    + ". Use consultar_catalogo e confirme com a pessoa.";
+                    + ". Use consultar_catalogo e confirme com a pessoa. Se o que ela fechou não está no "
+                    + "catálogo, não recuse: registre o valor no negócio e passe para a equipe confirmar.";
         }
         if (checked.items().isEmpty() || checked.items().size() > MAX_ITEMS) {
             return NOT_REGISTERED + "informe de 1 a " + MAX_ITEMS + " itens.";
@@ -274,7 +281,7 @@ public class CatalogSaleToolProvider implements AgentToolProvider {
         CatalogItemResponse product = find(companyId, id);
         if (product == null || !product.active()) {
             problems.add("item " + id + " não está no catálogo");
-        } else if (stock && product.type() == CatalogItemType.PRODUCT
+        } else if (stock && product.type() == CatalogItemType.PRODUCT && !product.madeToOrder()
                 && BigDecimal.valueOf(product.quantity()).compareTo(quantity) < 0) {
             problems.add(product.name() + " só tem " + Math.max(product.quantity(), 0) + " em estoque");
         } else {

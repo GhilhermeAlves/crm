@@ -49,6 +49,12 @@ public class CatalogItemJpaEntity {
     @Column(name = "quantity")
     private int quantity;
 
+    @Column(name = "made_to_order", nullable = false)
+    private boolean madeToOrder;
+
+    public boolean isMadeToOrder() { return madeToOrder; }
+    public void setMadeToOrder(boolean madeToOrder) { this.madeToOrder = madeToOrder; }
+
     @Column(name = "active")
     private boolean active;
 

@@ -28,6 +28,8 @@ public class CatalogItem {
     private int minStock;
     private int quantity;
     private boolean active;
+    /** Sob encomenda: feito depois do pedido, a venda não depende do estoque. */
+    private boolean madeToOrder;
     private final LocalDateTime createdAt;
     private LocalDateTime updatedAt;
 
@@ -126,6 +128,12 @@ public class CatalogItem {
     public int getMinStock() { return minStock; }
     public int getQuantity() { return quantity; }
     public boolean isActive() { return active; }
+    public boolean isMadeToOrder() { return madeToOrder; }
+
+    /** Só produtos podem ser sob encomenda; serviço não tem estoque. */
+    public void setMadeToOrder(boolean madeToOrder) {
+        this.madeToOrder = madeToOrder && type == CatalogItemType.PRODUCT;
+    }
     public LocalDateTime getCreatedAt() { return createdAt; }
     public LocalDateTime getUpdatedAt() { return updatedAt; }
 }

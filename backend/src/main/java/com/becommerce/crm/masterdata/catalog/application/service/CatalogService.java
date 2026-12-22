@@ -94,9 +94,11 @@ public class CatalogService {
             String unit = normalizeUnit(request.type(), request.unit());
             int minStock = request.type() == CatalogItemType.PRODUCT && request.minStock() != null
                     ? request.minStock() : 0;
-            CatalogItem saved = repository.save(CatalogItem.create(companyId, request.type(), request.name(),
+            CatalogItem created = CatalogItem.create(companyId, request.type(), request.name(),
                     request.description(), category, request.price(), request.currency(),
-                    request.sku(), unit, minStock));
+                    request.sku(), unit, minStock);
+            created.setMadeToOrder(Boolean.TRUE.equals(request.madeToOrder()));
+            CatalogItem saved = repository.save(created);
             auditor.record(companyId, AuditAction.CREATE, AuditModule.CATALOG, "CatalogItem",
                     saved.getId().toString(), "Item de catálogo criado: " + saved.getName(), null,
                     Map.of("type", saved.getType().name()));
@@ -118,6 +120,8 @@ public class CatalogService {
                     ? request.minStock() : 0;
             item.update(request.type(), request.name(), request.description(), category,
                     request.price(), request.currency(), request.sku(), unit, minStock);
+            // Nulo mantém o valor; reaplicar também desliga se o item virou serviço.
+            item.setMadeToOrder(request.madeToOrder() != null ? request.madeToOrder() : item.isMadeToOrder());
             CatalogItem saved = repository.save(item);
             auditor.record(companyId, AuditAction.UPDATE, AuditModule.CATALOG, "CatalogItem",
                     saved.getId().toString(), "Item de catálogo atualizado: " + saved.getName(), null,
