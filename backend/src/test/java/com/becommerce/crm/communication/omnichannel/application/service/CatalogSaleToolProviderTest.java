@@ -223,6 +223,32 @@ class CatalogSaleToolProviderTest {
         verify(orders, never()).create(any(), any(), any());
     }
 
+    @Test
+    void entregaLevaATaxaEPedidoAtualizaOValorDoNegocio() {
+        com.becommerce.crm.sales.pipeline.application.port.in.OpportunityUseCase deals =
+                mock(com.becommerce.crm.sales.pipeline.application.port.in.OpportunityUseCase.class);
+        provider.setOpportunities(deals);
+        com.becommerce.crm.sales.pipeline.application.dto.OpportunityResponse open =
+                mock(com.becommerce.crm.sales.pipeline.application.dto.OpportunityResponse.class);
+        UUID dealId = UUID.randomUUID();
+        when(open.id()).thenReturn(dealId);
+        when(deals.search(eq(companyId), any(), any(), eq(contactId), any(), any(), anyInt()))
+                .thenReturn(List.of(open));
+        when(orders.create(eq(companyId), any(), any())).thenReturn(view());
+
+        String result = run(CatalogSaleToolProvider.ORDER, Map.of("nome", "Ana", "entrega", "entrega",
+                "endereco", "Rua A, 1", "taxa_entrega", 15,
+                "itens", List.of(Map.of("id", camiseta.id().toString(), "quantidade", 2))));
+
+        assertTrue(result.contains("valor do negócio foi atualizado"));
+        ArgumentCaptor<OrderRequest> request = ArgumentCaptor.forClass(OrderRequest.class);
+        verify(orders).create(eq(companyId), request.capture(), any());
+        assertEquals(0, new BigDecimal("15").compareTo(request.getValue().deliveryFee()));
+        verify(deals).update(eq(companyId), eq(dealId),
+                org.mockito.ArgumentMatchers.argThat(r -> new BigDecimal("179.80").compareTo(r.value()) == 0),
+                any());
+    }
+
     private OrderView view() {
         return new OrderView(UUID.randomUUID(), 7, contactId, "Ana Souza", null, "PICKUP", null, null, false, "NEW",
                 new BigDecimal("179.80"), BigDecimal.ZERO, new BigDecimal("179.80"), null, null, null, null, List.of());

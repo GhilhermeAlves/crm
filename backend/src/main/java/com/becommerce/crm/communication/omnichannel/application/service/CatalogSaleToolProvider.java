@@ -17,6 +17,10 @@ import com.becommerce.crm.sales.order.application.OrderRequest;
 import com.becommerce.crm.sales.order.application.OrderService;
 import com.becommerce.crm.sales.order.application.OrderView;
 import com.becommerce.crm.sales.order.domain.OrderValidationException;
+import com.becommerce.crm.sales.pipeline.application.dto.OpportunityResponse;
+import com.becommerce.crm.sales.pipeline.application.dto.UpdateOpportunityRequest;
+import com.becommerce.crm.sales.pipeline.application.port.in.OpportunityUseCase;
+import com.becommerce.crm.sales.pipeline.domain.OpportunityStatus;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.stereotype.Component;
@@ -121,6 +125,7 @@ public class CatalogSaleToolProvider implements AgentToolProvider {
         orderProps.put("itens", items);
         orderProps.put("entrega", fulfillment);
         orderProps.put("endereco", prop(STRING, "Endereço completo, se for entrega"));
+        orderProps.put("taxa_entrega", prop("number", "Taxa de entrega informada à pessoa, se houver"));
         orderProps.put("pagamento", prop(STRING, "Forma de pagamento combinada"));
         orderProps.put("observacoes", prop(STRING, "Tamanho, cor, recado e outros detalhes"));
         return List.of(
@@ -243,8 +248,42 @@ public class CatalogSaleToolProvider implements AgentToolProvider {
         OrderView created = inTenant(session.companyId(), () -> orders.create(session.companyId(), request, null));
         log.info("[AGENT][CATALOG] pedido {} registrado (company={}, conversation={})", created.number(),
                 session.companyId(), session.conversationId());
+        String deal = updateOpenDeal(session.companyId(), contactId, created);
         return "Pedido nº " + created.number() + " registrado. Total " + brl(created.total())
-                + ". Repita o resumo para a pessoa e diga que a equipe confirma o pagamento e a entrega.";
+                + (created.deliveryFee() != null && created.deliveryFee().signum() > 0
+                        ? " (com entrega de " + brl(created.deliveryFee()) + ")" : "")
+                + ". Repita o resumo para a pessoa com este total e diga que a equipe confirma o pagamento e a "
+                + "entrega." + deal;
+    }
+
+    private OpportunityUseCase opportunities;
+
+    /** Opcional: com ele, o pedido registrado leva o valor para o negócio aberto da pessoa. */
+    @org.springframework.beans.factory.annotation.Autowired(required = false)
+    public void setOpportunities(OpportunityUseCase opportunities) {
+        this.opportunities = opportunities;
+    }
+
+    /** O pedido fecha o valor: o negócio aberto da pessoa passa a ter o total do pedido. */
+    private String updateOpenDeal(UUID companyId, UUID contactId, OrderView order) {
+        if (opportunities == null || contactId == null || order.total() == null || order.total().signum() <= 0) {
+            return "";
+        }
+        try {
+            Optional<OpportunityResponse> open = inTenant(companyId, () -> opportunities.search(companyId,
+                    OpportunityStatus.OPEN, null, contactId, null, null, 1)).stream().findFirst();
+            if (open.isEmpty()) {
+                return "";
+            }
+            inTenant(companyId, () -> opportunities.update(companyId, open.get().id(),
+                    new UpdateOpportunityRequest(null, order.total(), null, null, null), null));
+            return " O valor do negócio foi atualizado para o total do pedido; conclua os passos da etapa e use "
+                    + "mover_oportunidade para a etapa de fechamento.";
+        } catch (RuntimeException e) {
+            log.warn("[AGENT][CATALOG] pedido {} sem valor no negócio (company={}): {}", order.number(), companyId,
+                    e.getMessage());
+            return "";
+        }
     }
 
     static OrderRequest request(Map<String, Object> args, UUID contactId, String name, String phone,
@@ -252,8 +291,9 @@ public class CatalogSaleToolProvider implements AgentToolProvider {
         String fulfillment = "retirada".equalsIgnoreCase(text(args.get("entrega"))) ? "PICKUP" : "DELIVERY";
         String extra = text(args.get("observacoes"));
         String notes = truncate("Pedido pelo agente de IA" + (extra == null ? "." : ": " + extra), 1000);
+        BigDecimal fee = "DELIVERY".equals(fulfillment) ? AgentToolSupport.money(args.get("taxa_entrega")) : null;
         return new OrderRequest(contactId, truncate(name, 150), truncate(phone, 30), fulfillment,
-                text(args.get("endereco")), truncate(text(args.get("pagamento")), 40), false, null, notes, items);
+                text(args.get("endereco")), truncate(text(args.get("pagamento")), 40), false, fee, notes, items);
     }
 
     /** Confere cada item no catálogo: existe, está ativo e, com o módulo Estoque, tem saldo. Preço do catálogo. */
