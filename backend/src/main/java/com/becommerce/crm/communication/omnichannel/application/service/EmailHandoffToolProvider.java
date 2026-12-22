@@ -13,6 +13,8 @@ import com.becommerce.crm.communication.omnichannel.domain.Conversation;
 import com.becommerce.crm.sales.activity.application.dto.CreateActivityRequest;
 import com.becommerce.crm.sales.activity.application.port.in.ActivityUseCase;
 import com.becommerce.crm.sales.activity.domain.ActivityType;
+import com.becommerce.crm.sales.order.application.OrderService;
+import com.becommerce.crm.sales.order.application.OrderView;
 import com.becommerce.crm.sales.pipeline.application.dto.OpportunityResponse;
 import com.becommerce.crm.sales.pipeline.application.port.in.OpportunityUseCase;
 import com.becommerce.crm.sales.pipeline.domain.OpportunityStatus;
@@ -45,6 +47,7 @@ public class EmailHandoffToolProvider implements AgentToolProvider {
 
     static final String SEND = "enviar_por_email";
     static final int MAX_CONTENT = 3000;
+    static final int ORDER_DAYS = 30;
 
     private final AgentProfileRepository profiles;
     private final AiEmailService email;
@@ -122,11 +125,18 @@ public class EmailHandoffToolProvider implements AgentToolProvider {
         try {
             UUID dealId = openDeal(companyId, contactId);
             String subject = text(args.get("assunto"));
-            String objective = "A pessoa pediu pelo WhatsApp para receber isto por e-mail. Escreva o e-mail com "
-                    + "estas informações, sem mudar itens nem valores e sem inventar nada:\n"
-                    + truncate(content, MAX_CONTENT)
-                    + (subject == null ? "" : "\nAssunto sugerido: " + truncate(subject, 120));
-            var draft = inTenant(companyId, () -> email.draft(companyId, agent.id(), objective, contactId, dealId,
+            String order = lastOrder(companyId, contactId).map(EmailHandoffToolProvider::orderFacts).orElse(null);
+            String objective = order == null
+                    ? "A pessoa pediu pelo WhatsApp para receber isto por e-mail. Escreva o e-mail com estas "
+                    + "informações, sem mudar itens nem valores e sem inventar nada:\n" + truncate(content, MAX_CONTENT)
+                    : "A pessoa pediu pelo WhatsApp para receber por e-mail o pedido dela. Use SÓ os dados do "
+                    + "sistema abaixo para itens, quantidades, valores, total, entrega e situação; eles valem sobre "
+                    + "qualquer resumo da conversa. Não diga que o pedido ainda será registrado nem acrescente "
+                    + "observações que não estão nos dados.\n" + order
+                    + "\nContexto da conversa (só para o tom; pode estar desatualizado):\n"
+                    + truncate(content, MAX_CONTENT / 2);
+            String brief = objective + (subject == null ? "" : "\nAssunto sugerido: " + truncate(subject, 120));
+            var draft = inTenant(companyId, () -> email.draft(companyId, agent.id(), brief, contactId, dealId,
                     null));
             inTenant(companyId, () -> {
                 email.send(companyId, contactId, draft);
@@ -165,6 +175,67 @@ public class EmailHandoffToolProvider implements AgentToolProvider {
         } catch (RuntimeException e) {
             log.warn("[AGENT][EMAIL] e-mail enviado sem nota (company={}): {}", companyId, e.getMessage());
         }
+    }
+
+    private OrderService orders;
+
+    /** Opcional: com ele, o e-mail leva os dados reais do pedido registrado. */
+    @org.springframework.beans.factory.annotation.Autowired(required = false)
+    public void setOrders(OrderService orders) {
+        this.orders = orders;
+    }
+
+    /** Pedido mais recente da pessoa, dos últimos 30 dias, que não foi cancelado. */
+    private Optional<OrderView> lastOrder(UUID companyId, UUID contactId) {
+        if (orders == null) {
+            return Optional.empty();
+        }
+        LocalDateTime since = LocalDateTime.now().minusDays(ORDER_DAYS);
+        return inTenant(companyId, () -> orders.list(companyId)).stream()
+                .filter(o -> contactId.equals(o.contactId()))
+                .filter(o -> !"CANCELLED".equals(o.status()))
+                .filter(o -> o.createdAt() == null || o.createdAt().isAfter(since))
+                .max(java.util.Comparator.comparing(OrderView::number));
+    }
+
+    /** Dados do pedido como estão no sistema, para o e-mail não depender do resumo da conversa. */
+    static String orderFacts(OrderView o) {
+        StringBuilder sb = new StringBuilder("Pedido nº ").append(o.number()).append(" — ")
+                .append(statusLabel(o.status())).append('\n');
+        for (OrderView.Item i : o.items() == null ? List.<OrderView.Item>of() : o.items()) {
+            sb.append("- ").append(i.name()).append(": ").append(quantity(i.quantity())).append(" × ")
+                    .append(brl(i.unitPrice())).append(" = ")
+                    .append(brl(i.unitPrice().multiply(i.quantity()))).append('\n');
+        }
+        sb.append("Subtotal: ").append(brl(o.subtotal())).append('\n');
+        if ("PICKUP".equals(o.fulfillment())) {
+            sb.append("Retirada no local\n");
+        } else {
+            sb.append("Entrega").append(o.address() == null ? "" : " em " + o.address())
+                    .append(": ").append(brl(o.deliveryFee())).append('\n');
+        }
+        sb.append("Total: ").append(brl(o.total()));
+        return sb.toString();
+    }
+
+    private static String statusLabel(String status) {
+        return switch (status == null ? "" : status) {
+            case "NEW" -> "registrado, aguardando a equipe confirmar pagamento e prazo";
+            case "CONFIRMED" -> "confirmado";
+            case "PREPARING" -> "em produção";
+            case "READY" -> "pronto";
+            case "OUT_FOR_DELIVERY" -> "saiu para entrega";
+            case "DELIVERED" -> "entregue";
+            default -> "registrado";
+        };
+    }
+
+    private static String quantity(java.math.BigDecimal q) {
+        return q == null ? "1" : q.stripTrailingZeros().toPlainString();
+    }
+
+    private static String brl(java.math.BigDecimal value) {
+        return CatalogSaleToolProvider.brl(value);
     }
 
     private UUID openDeal(UUID companyId, UUID contactId) {
